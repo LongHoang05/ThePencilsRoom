@@ -1,0 +1,333 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TangleUntangler
+{
+    public enum CableStatus
+    {
+        Unknown,
+        Inactive,   // Safe to untangle & cut
+        Active,     // Live power line — hazard if cut
+        Cut         // Already removed & spooled
+    }
+
+    public enum CableMaterialType
+    {
+        Copper,
+        Plastic,
+        Fiber
+    }
+
+    /// <summary>
+    /// Procedural 3D cable mesh built from spline control points + optional knot loop.
+    /// Supports scanning reveal, hover highlight, wind sway, and spooling-to-coil collection animation.
+    /// </summary>
+    [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider))]
+    public class CableStrand : MonoBehaviour
+    {
+        [Header("Cable Spec (GDD 3.3)")]
+        public string CableId = "CBL-001";
+        public int ClusterId = 1;
+        public CableMaterialType MaterialType = CableMaterialType.Copper;
+        public bool IsLiveHazard = false;
+        public bool StartsScanned = false;
+        public int KnotLevel = 1;
+        public int CoinValue = 25;
+        public int MaterialAmount = 3;
+
+        [Header("Geometry")]
+        public Vector3 StartLocal = new Vector3(-1.5f, 0f, 0f);
+        public Vector3 EndLocal = new Vector3(1.5f, 0f, 0f);
+        public float Sag = 0.55f;
+        public float KnotRadius = 0.16f;
+        public float Radius = 0.032f;
+        public int LengthSegments = 22;
+        public int RadialSegments = 8;
+
+        public CableStatus CurrentStatus { get; private set; } = CableStatus.Unknown;
+        public bool IsHighlighted { get; private set; }
+
+        private MeshFilter _mf;
+        private MeshRenderer _mr;
+        private MeshCollider _mc;
+        private Material _mat;
+        private Mesh _mesh;
+        private Vector3[] _baseVerts;
+        private Vector3[] _workVerts;
+        private float _swaySeed;
+        private bool _isSpooling;
+
+        private void Awake()
+        {
+            _mf = GetComponent<MeshFilter>();
+            _mr = GetComponent<MeshRenderer>();
+            _mc = GetComponent<MeshCollider>();
+            _swaySeed = (Mathf.Abs(CableId != null ? CableId.GetHashCode() : 17) % 97) * 0.17f;
+
+            CurrentStatus = StartsScanned
+                ? (IsLiveHazard ? CableStatus.Active : CableStatus.Inactive)
+                : CableStatus.Unknown;
+
+            RebuildMesh();
+            EnsureMaterial();
+            RefreshVisualColor();
+        }
+
+        private void Update()
+        {
+            if (_isSpooling || CurrentStatus == CableStatus.Cut || _baseVerts == null)
+                return;
+
+            // Gentle wind sway on middle vertices so wires feel alive without full physics overhead
+            float t = Time.time * 1.9f + _swaySeed;
+            int ringVerts = RadialSegments + 1;
+            int totalRings = LengthSegments + 1;
+            for (int i = 0; i < totalRings; i++)
+            {
+                float u = (float)i / LengthSegments;
+                float weight = Mathf.Sin(u * Mathf.PI);
+                float dx = Mathf.Sin(t + u * 3.2f) * 0.018f * weight;
+                float dy = Mathf.Cos(t * 0.8f + u * 2.5f) * 0.010f * weight;
+                int offset = i * ringVerts;
+                for (int j = 0; j < ringVerts; j++)
+                {
+                    int idx = offset + j;
+                    if (idx < _workVerts.Length)
+                    {
+                        _workVerts[idx].x = _baseVerts[idx].x + dx;
+                        _workVerts[idx].y = _baseVerts[idx].y + dy;
+                        _workVerts[idx].z = _baseVerts[idx].z;
+                    }
+                }
+            }
+            _mesh.vertices = _workVerts;
+
+            if (CurrentStatus == CableStatus.Active && _mat != null)
+            {
+                float pulse = 0.25f + 0.35f * Mathf.Abs(Mathf.Sin(Time.time * 4.5f + _swaySeed));
+                _mat.EnableKeyword("_EMISSION");
+                _mat.SetColor("_EmissionColor", Palette.WireActive * pulse);
+            }
+        }
+
+        public void RebuildMesh()
+        {
+            if (_mf == null) _mf = GetComponent<MeshFilter>();
+            if (_mc == null) _mc = GetComponent<MeshCollider>();
+
+            var points = new List<Vector3>(LengthSegments + 1);
+            for (int i = 0; i <= LengthSegments; i++)
+            {
+                float u = (float)i / LengthSegments;
+                Vector3 p = Vector3.Lerp(StartLocal, EndLocal, u);
+                float arc = 4f * u * (1f - u);
+                p.y -= Sag * arc;
+
+                if (KnotLevel >= 1)
+                {
+                    float knotEnv = Mathf.Exp(-Mathf.Pow((u - 0.5f) * 4.5f, 2f));
+                    float loops = KnotLevel * Mathf.PI * 2f;
+                    p.x += Mathf.Sin(u * loops) * KnotRadius * knotEnv;
+                    p.z += Mathf.Cos(u * loops) * KnotRadius * knotEnv;
+                    p.y += Mathf.Sin(u * loops * 0.5f) * (KnotRadius * 0.45f) * knotEnv;
+                }
+                points.Add(p);
+            }
+
+            int ringVerts = RadialSegments + 1;
+            int vertCount = (LengthSegments + 1) * ringVerts;
+            var verts = new Vector3[vertCount];
+            var normals = new Vector3[vertCount];
+            var uvs = new Vector2[vertCount];
+            var tris = new List<int>(LengthSegments * RadialSegments * 6);
+
+            for (int i = 0; i <= LengthSegments; i++)
+            {
+                Vector3 center = points[i];
+                Vector3 tangent = i == 0
+                    ? (points[1] - points[0]).normalized
+                    : i == LengthSegments
+                        ? (points[i] - points[i - 1]).normalized
+                        : (points[i + 1] - points[i - 1]).normalized;
+
+                if (tangent.sqrMagnitude < 0.0001f) tangent = Vector3.right;
+                Vector3 upRef = Mathf.Abs(Vector3.Dot(tangent, Vector3.up)) < 0.9f ? Vector3.up : Vector3.forward;
+                Vector3 right = Vector3.Cross(tangent, upRef).normalized;
+                Vector3 up = Vector3.Cross(right, tangent).normalized;
+
+                float vCoord = (float)i / LengthSegments;
+                for (int j = 0; j <= RadialSegments; j++)
+                {
+                    float ang = ((float)j / RadialSegments) * Mathf.PI * 2f;
+                    Vector3 nrm = right * Mathf.Cos(ang) + up * Mathf.Sin(ang);
+                    int idx = i * ringVerts + j;
+                    verts[idx] = center + nrm * Radius;
+                    normals[idx] = nrm;
+                    uvs[idx] = new Vector2((float)j / RadialSegments, vCoord * 4f);
+                }
+            }
+
+            for (int i = 0; i < LengthSegments; i++)
+            {
+                for (int j = 0; j < RadialSegments; j++)
+                {
+                    int a = i * ringVerts + j;
+                    int b = (i + 1) * ringVerts + j;
+                    int c = (i + 1) * ringVerts + j + 1;
+                    int d = i * ringVerts + j + 1;
+                    tris.Add(a); tris.Add(b); tris.Add(d);
+                    tris.Add(b); tris.Add(c); tris.Add(d);
+                }
+            }
+
+            if (_mesh == null)
+            {
+                _mesh = new Mesh { name = $"CableMesh_{CableId}" };
+            }
+            else
+            {
+                _mesh.Clear();
+            }
+
+            _mesh.vertices = verts;
+            _mesh.normals = normals;
+            _mesh.uv = uvs;
+            _mesh.triangles = tris.ToArray();
+            _mesh.RecalculateBounds();
+
+            _baseVerts = (Vector3[])verts.Clone();
+            _workVerts = (Vector3[])verts.Clone();
+
+            _mf.sharedMesh = _mesh;
+            _mc.sharedMesh = null;
+            _mc.sharedMesh = _mesh;
+        }
+
+        private void EnsureMaterial()
+        {
+            if (_mr == null) _mr = GetComponent<MeshRenderer>();
+            if (_mat == null)
+            {
+                _mat = Palette.CreateLitMaterial($"Mat_Cable_{CableId}", Palette.WireUnknown, 0.45f, 0.1f);
+                _mr.sharedMaterial = _mat;
+            }
+        }
+
+        public void SetHighlighted(bool highlighted)
+        {
+            if (IsHighlighted == highlighted) return;
+            IsHighlighted = highlighted;
+            RefreshVisualColor();
+        }
+
+        public bool ScanReveal()
+        {
+            if (CurrentStatus != CableStatus.Unknown)
+                return false;
+
+            CurrentStatus = IsLiveHazard ? CableStatus.Active : CableStatus.Inactive;
+            RefreshVisualColor();
+            StartCoroutine(Ease.Tween(0.18f, t =>
+            {
+                float s = 1f + Mathf.Sin(t * Mathf.PI) * 0.16f;
+                transform.localScale = new Vector3(1f, s, s);
+            }, Ease.OutBack, false));
+            return true;
+        }
+
+        public void RefreshVisualColor()
+        {
+            EnsureMaterial();
+            if (_mat == null) return;
+
+            Color c = Palette.WireUnknown;
+            Color em = Color.black;
+
+            switch (CurrentStatus)
+            {
+                case CableStatus.Unknown:
+                    c = Palette.WireUnknown;
+                    break;
+                case CableStatus.Active:
+                    c = Palette.WireActive;
+                    em = Palette.WireActive * 0.35f;
+                    break;
+                case CableStatus.Inactive:
+                    c = MaterialType == CableMaterialType.Copper ? Palette.WireCopper : Palette.WirePlastic;
+                    break;
+            }
+
+            if (IsHighlighted)
+            {
+                em = (CurrentStatus == CableStatus.Active ? Palette.AccentRed : Palette.WireHighlight) * 0.45f;
+            }
+
+            _mat.SetColor("_BaseColor", c);
+            if (em.maxColorComponent > 0.01f)
+            {
+                _mat.EnableKeyword("_EMISSION");
+                _mat.SetColor("_EmissionColor", em);
+            }
+            else
+            {
+                _mat.DisableKeyword("_EMISSION");
+                _mat.SetColor("_EmissionColor", Color.black);
+            }
+        }
+
+        public Vector3 GetWorldMidpoint()
+        {
+            Vector3 localMid = Vector3.Lerp(StartLocal, EndLocal, 0.5f) - Vector3.up * Sag;
+            return transform.TransformPoint(localMid);
+        }
+
+        public void TriggerCutAndSpool(Transform spoolTarget, Action onFinished)
+        {
+            if (_isSpooling || CurrentStatus == CableStatus.Cut)
+                return;
+
+            CurrentStatus = CableStatus.Cut;
+            _isSpooling = true;
+            IsHighlighted = false;
+            if (_mc != null) _mc.enabled = false;
+            StartCoroutine(SpoolRoutine(spoolTarget, onFinished));
+        }
+
+        private IEnumerator SpoolRoutine(Transform spoolTarget, Action onFinished)
+        {
+            Vector3 startPos = transform.position;
+            Quaternion startRot = transform.rotation;
+            Vector3 startScale = transform.localScale;
+            Vector3 endWorld = spoolTarget != null ? spoolTarget.position : startPos;
+
+            yield return Ease.Tween(0.28f, t =>
+            {
+                Vector3 target = spoolTarget != null ? spoolTarget.position : endWorld;
+                transform.position = Vector3.Lerp(startPos, target, t);
+                transform.localScale = Vector3.Lerp(startScale, Vector3.one * 0.06f, t);
+                transform.rotation = startRot * Quaternion.Euler(0f, t * 540f, t * 240f);
+            }, Ease.OutCubic, false);
+
+            onFinished?.Invoke();
+            gameObject.SetActive(false);
+        }
+
+        public string GetStatusLabel()
+        {
+            return CurrentStatus switch
+            {
+                CableStatus.Unknown => "CHƯA QUÉT (Dùng Kính Quét [F] / Chuột phải)",
+                CableStatus.Active => "NGUY HIỂM: DÂY ĐANG CÓ ĐIỆN!",
+                CableStatus.Inactive => $"AN TOÀN - Cắt thu hồi ({GetMaterialName()})",
+                _ => ""
+            };
+        }
+
+        public string GetMaterialName()
+        {
+            return MaterialType == CableMaterialType.Copper ? "Đồng" : "Nhựa";
+        }
+    }
+}

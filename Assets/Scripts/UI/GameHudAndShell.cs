@@ -111,6 +111,21 @@ namespace TangleUntangler
                         _ => Palette.AccentAmber
                     };
                 }
+                else if (player != null && player.IsClimbing)
+                {
+                    _hoverPromptText.text = "ĐANG TRÊN THANG  —  [W/S] Lên/Xuống  |  [Space] Nhảy xuống";
+                    _hoverPromptText.color = Palette.AccentCyan;
+                }
+                else if (player != null && player.CarriedLadder != null)
+                {
+                    _hoverPromptText.text = "ĐANG MANG THANG  —  Nhìn xuống vị trí muốn đặt và bấm [E]";
+                    _hoverPromptText.color = Palette.AccentAmber;
+                }
+                else if (player != null && player.HoveredLadder != null)
+                {
+                    _hoverPromptText.text = "THANG CLEANWIRE  —  Đi tới bấm [W] để leo  |  [E] Nhấc mang đi";
+                    _hoverPromptText.color = Palette.AccentGreen;
+                }
                 else
                 {
                     _hoverPromptText.text = "";
@@ -235,7 +250,7 @@ namespace TangleUntangler
             var t2 = CreateText("Tool2Txt", _tool2Bg.transform, "[2] KÍNH QUÉT", 21, FontStyles.Bold, Palette.UiTextMain, TextAlignmentOptions.Center);
             SetRect(t2.rectTransform, Vector2.zero, Vector2.one);
 
-            _toolHintText = CreateText("ToolHint", bottomBar.transform, "[Chuột trái] Cắt  |  [Chuột phải / F] Quét  |  [U] Nâng cấp  |  [Esc] Tạm dừng", 15, FontStyles.Normal, Palette.UiTextMuted, TextAlignmentOptions.Center);
+            _toolHintText = CreateText("ToolHint", bottomBar.transform, "[Chuột trái] Cắt  |  [Chuột phải / F] Quét  |  [E] Thang  |  [U] Nâng cấp", 15, FontStyles.Normal, Palette.UiTextMuted, TextAlignmentOptions.Center);
             SetRect(_toolHintText.rectTransform, new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.22f));
         }
 

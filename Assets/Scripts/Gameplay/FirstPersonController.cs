@@ -12,28 +12,35 @@ namespace TangleUntangler
 
     /// <summary>
     /// First-person CleanWire technician controller using Unity Input System.
-    /// Includes procedural head-bob, idle breathing sway, held tool switching, scanning pulse, and safe/hazard cable interaction.
+    /// Supports WASD movement, mouse look, ladder climbing, carrying/placing portable ladders,
+    /// scanning pulses, and safe/hazard cable interaction.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class FirstPersonController : MonoBehaviour
     {
-        [Header("Movement")]
+        [Header("Movement & Climbing")]
         public float MoveSpeed = 5.4f;
+        public float ClimbSpeed = 3.2f;
         public float JumpHeight = 1.15f;
         public float Gravity = -18f;
         public float LookSensitivity = 0.14f;
 
         [Header("Interaction")]
-        public float BaseCutRange = 6.2f;
+        public float BaseCutRange = 3.9f;
         public float BaseScanRange = 9.0f;
-        public float BaseScanRadius = 2.2f;
+        public float BaseScanRadius = 2.4f;
 
         [Header("Runtime Refs")]
         public Transform CameraRig;
         public Transform PliersPivot;
         public Transform ScannerPivot;
         public Transform SpoolTarget;
+
         public CableStrand HoveredCable { get; private set; }
+        public LadderClimbable HoveredLadder { get; private set; }
+        public LadderClimbable ActiveLadder { get; private set; }
+        public LadderClimbable CarriedLadder { get; private set; }
+        public bool IsClimbing => ActiveLadder != null;
         public CleanTool ActiveTool { get; private set; } = CleanTool.Pliers;
 
         private CharacterController _cc;
@@ -41,6 +48,7 @@ namespace TangleUntangler
         private float _pitch;
         private float _verticalVel;
         private float _bobPhase;
+        private float _climbStepAccum;
         private float _shakeTime;
         private float _shakeAmp;
         private Vector3 _camBaseLocalPos;
@@ -68,6 +76,12 @@ namespace TangleUntangler
 
         public void ResetToSpawn(Vector3 pos, float yaw)
         {
+            ActiveLadder = null;
+            if (CarriedLadder != null)
+            {
+                CarriedLadder.SetCarriedState(false);
+                CarriedLadder = null;
+            }
             if (_cc != null) _cc.enabled = false;
             transform.position = pos;
             transform.rotation = Quaternion.Euler(0f, yaw, 0f);
@@ -88,7 +102,7 @@ namespace TangleUntangler
             }
 
             HandleLook();
-            HandleMovement();
+            HandleLadderAndMovement();
             HandleToolSelection();
             UpdateHoverRaycast();
             HandleActionInputs();
@@ -104,24 +118,52 @@ namespace TangleUntangler
             {
                 Vector2 delta = mouse.delta.ReadValue();
                 _yaw += delta.x * LookSensitivity;
-                _pitch = Mathf.Clamp(_pitch - delta.y * LookSensitivity, -78f, 78f);
+                _pitch = Mathf.Clamp(_pitch - delta.y * LookSensitivity, -80f, 80f);
                 transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
                 if (CameraRig != null)
                     CameraRig.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
             }
         }
 
-        private void HandleMovement()
+        private void HandleLadderAndMovement()
         {
             var kb = Keyboard.current;
-            Vector2 moveInput = Vector2.zero;
+            float forwardInput = 0f;
+            float strafeInput = 0f;
             if (kb != null)
             {
-                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) moveInput.y += 1f;
-                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) moveInput.y -= 1f;
-                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) moveInput.x += 1f;
-                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) moveInput.x -= 1f;
+                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) forwardInput += 1f;
+                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) forwardInput -= 1f;
+                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) strafeInput += 1f;
+                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) strafeInput -= 1f;
             }
+
+            // Check auto-latch onto nearby climbable ladder when pressing W toward it
+            if (!IsClimbing && CarriedLadder == null && forwardInput > 0.1f)
+            {
+                var ladders = FindObjectsByType<LadderClimbable>();
+                foreach (var lad in ladders)
+                {
+                    if (lad != null && lad.IsPlayerNearClimbZone(transform.position))
+                    {
+                        Vector3 toLad = (lad.transform.position - transform.position);
+                        toLad.y = 0f;
+                        if (Vector3.Dot(transform.forward, toLad.normalized) > 0.25f)
+                        {
+                            StartClimbing(lad);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (IsClimbing)
+            {
+                HandleClimbingMovement(forwardInput, strafeInput, kb);
+                return;
+            }
+
+            Vector2 moveInput = new Vector2(strafeInput, forwardInput);
             if (moveInput.sqrMagnitude > 1f) moveInput.Normalize();
 
             Vector3 move = (transform.right * moveInput.x + transform.forward * moveInput.y) * MoveSpeed;
@@ -149,14 +191,92 @@ namespace TangleUntangler
                 bobOffset = new Vector3(0f, Mathf.Sin(Time.time * 1.8f) * 0.008f, 0f);
             }
 
+            ApplyCameraShakeAndOffset(bobOffset);
+        }
+
+        private void HandleClimbingMovement(float forwardInput, float strafeInput, Keyboard kb)
+        {
+            if (ActiveLadder == null)
+                return;
+
+            // Jump off ladder
+            if (kb != null && kb.spaceKey.wasPressedThisFrame)
+            {
+                _verticalVel = Mathf.Sqrt(JumpHeight * 0.85f * -2f * Gravity);
+                StopClimbing();
+                return;
+            }
+
+            Vector3 bot = ActiveLadder.GetBottomWorldPos();
+            Vector3 top = ActiveLadder.GetTopWorldPos();
+            Vector3 axis = top - bot;
+            float ladderLen = Mathf.Max(0.5f, axis.magnitude);
+            Vector3 axisDir = axis / ladderLen;
+
+            // Climb up/down along ladder axis; allow stepping off at very bottom when pressing S
+            ActiveLadder.GetClosestClimbPoint(transform.position, out float normH);
+            if (normH <= 0.04f && forwardInput < -0.1f)
+            {
+                StopClimbing();
+                return;
+            }
+
+            Vector3 climbMove = axisDir * (forwardInput * ClimbSpeed);
+            // Allow gentle horizontal adjustment so player stays aligned with ladder rails
+            Vector3 targetPos = Vector3.Lerp(bot, top, normH);
+            Vector3 alignDelta = new Vector3(targetPos.x - transform.position.x, 0f, targetPos.z - transform.position.z);
+            Vector3 totalStep = (climbMove + alignDelta * 4f + transform.right * (strafeInput * 0.6f)) * Time.deltaTime;
+
+            // Clamp height between bottom and top stand-off platform
+            Vector3 nextPos = transform.position + totalStep;
+            float maxY = top.y + 0.35f;
+            float minY = bot.y + 0.02f;
+            if (nextPos.y > maxY) totalStep.y = maxY - transform.position.y;
+            if (nextPos.y < minY) totalStep.y = minY - transform.position.y;
+
+            _verticalVel = 0f;
+            _cc.Move(totalStep);
+
+            if (Mathf.Abs(forwardInput) > 0.1f)
+            {
+                _climbStepAccum += Mathf.Abs(forwardInput) * ClimbSpeed * Time.deltaTime;
+                if (_climbStepAccum >= 0.42f)
+                {
+                    _climbStepAccum = 0f;
+                    SynthAudio.Instance?.PlayLadderStep();
+                }
+            }
+
+            Vector3 climbBob = new Vector3(0f, Mathf.Sin(_climbStepAccum * 14f) * 0.018f, 0f);
+            ApplyCameraShakeAndOffset(climbBob);
+
+            if (!ActiveLadder.IsPlayerNearClimbZone(transform.position))
+                StopClimbing();
+        }
+
+        public void StartClimbing(LadderClimbable ladder)
+        {
+            if (ladder == null) return;
+            ActiveLadder = ladder;
+            _verticalVel = 0f;
+            _climbStepAccum = 0f;
+            SynthAudio.Instance?.PlayLadderStep();
+        }
+
+        public void StopClimbing()
+        {
+            ActiveLadder = null;
+        }
+
+        private void ApplyCameraShakeAndOffset(Vector3 baseOffset)
+        {
             if (_shakeTime > 0f)
             {
                 _shakeTime -= Time.deltaTime;
-                bobOffset += Random.insideUnitSphere * _shakeAmp;
+                baseOffset += Random.insideUnitSphere * _shakeAmp;
             }
-
             if (CameraRig != null)
-                CameraRig.localPosition = Vector3.Lerp(CameraRig.localPosition, _camBaseLocalPos + bobOffset, Time.deltaTime * 14f);
+                CameraRig.localPosition = Vector3.Lerp(CameraRig.localPosition, _camBaseLocalPos + baseOffset, Time.deltaTime * 14f);
         }
 
         private void HandleToolSelection()
@@ -200,16 +320,22 @@ namespace TangleUntangler
             float range = ActiveTool == CleanTool.Scanner ? GetEffectiveScanRange() : GetEffectiveCutRange();
 
             CableStrand hitCable = null;
-            if (Physics.Raycast(CameraRig.position, CameraRig.forward, out RaycastHit hit, range))
+            LadderClimbable hitLadder = null;
+
+            if (Physics.Raycast(CameraRig.position, CameraRig.forward, out RaycastHit hit, Mathf.Max(range, 4.5f)))
             {
-                hitCable = hit.collider.GetComponent<CableStrand>();
+                hitLadder = hit.collider.GetComponentInParent<LadderClimbable>();
+                if (hit.distance <= range)
+                    hitCable = hit.collider.GetComponent<CableStrand>();
             }
-            else
+
+            if (hitCable == null)
             {
-                // Generous spherecast assist so thin cables feel responsive on PC & mobile
                 if (Physics.SphereCast(CameraRig.position, 0.22f, CameraRig.forward, out RaycastHit sHit, range))
                     hitCable = sHit.collider.GetComponent<CableStrand>();
             }
+
+            HoveredLadder = hitLadder;
 
             if (HoveredCable != hitCable)
             {
@@ -226,6 +352,7 @@ namespace TangleUntangler
                 HoveredCable.SetHighlighted(false);
                 HoveredCable = null;
             }
+            HoveredLadder = null;
         }
 
         private void HandleActionInputs()
@@ -246,10 +373,60 @@ namespace TangleUntangler
                 }
             }
 
-            if ((mouse != null && mouse.rightButton.wasPressedThisFrame) || (kb != null && kb.eKey.wasPressedThisFrame))
+            if (mouse != null && mouse.rightButton.wasPressedThisFrame)
             {
                 TriggerScanPulse();
             }
+
+            if (kb != null && kb.eKey.wasPressedThisFrame)
+            {
+                TryPickupOrPlaceLadder();
+            }
+        }
+
+        public void TryPickupOrPlaceLadder()
+        {
+            if (IsClimbing)
+            {
+                GameLoop.Instance?.ShowToast("Hãy nhảy xuống khỏi thang ([Space]) trước khi nhấc thang!", Palette.AccentAmber);
+                return;
+            }
+
+            if (CarriedLadder == null)
+            {
+                if (HoveredLadder != null)
+                {
+                    CarriedLadder = HoveredLadder;
+                    CarriedLadder.SetCarriedState(true);
+                    CarriedLadder.transform.SetParent(CameraRig, false);
+                    CarriedLadder.transform.localPosition = new Vector3(-0.48f, -0.42f, 0.85f);
+                    CarriedLadder.transform.localRotation = Quaternion.Euler(14f, 8f, -12f);
+                    CarriedLadder.transform.localScale = Vector3.one * 0.35f;
+                    SynthAudio.Instance?.PlayLadderStep();
+                    GameLoop.Instance?.ShowToast("Đang mang thang! Nhìn xuống đất/cột điện rồi bấm [E] để đặt.", Palette.AccentCyan);
+                }
+                return;
+            }
+
+            // Place carried ladder in front of player or on aimed ground/pole surface
+            Vector3 placePos = transform.position + transform.forward * 1.9f;
+            placePos.y = 0f;
+            if (CameraRig != null && Physics.Raycast(CameraRig.position, CameraRig.forward, out RaycastHit hit, 5.5f))
+            {
+                placePos = new Vector3(hit.point.x, 0f, hit.point.z);
+            }
+
+            CarriedLadder.transform.SetParent(null, true);
+            CarriedLadder.transform.localScale = Vector3.one;
+            CarriedLadder.transform.position = placePos;
+            // Face away from player so player climbs from the front side cleanly
+            Vector3 flatFwd = new Vector3(transform.forward.x, 0f, transform.forward.z).normalized;
+            if (flatFwd.sqrMagnitude < 0.01f) flatFwd = Vector3.forward;
+            CarriedLadder.transform.rotation = Quaternion.LookRotation(flatFwd, Vector3.up) * Quaternion.Euler(CarriedLadder.LeanAngleDeg, 0f, 0f);
+            CarriedLadder.SetCarriedState(false);
+            CarriedLadder = null;
+            SynthAudio.Instance?.PlayLadderPlace();
+            GameLoop.Instance?.ShowToast("Đã đặt thang! Đi tới gần và bấm [W] để leo lên.", Palette.AccentGreen);
         }
 
         public void TryInteractPrimary()
@@ -285,17 +462,14 @@ namespace TangleUntangler
 
             if (cable.CurrentStatus == CableStatus.Active)
             {
-                // Safe cartoon zap per GDD 3.3
                 TriggerCameraShake(0.28f, 0.08f);
                 SynthAudio.Instance?.PlayZap();
                 GameLoop.Instance?.RegisterHazardMistake(cable.GetWorldMidpoint());
                 return;
             }
 
-            // Safe Inactive wire: cut & spool!
             CutSingleSafeCable(cable);
 
-            // Pliers Lv 3 (Multi-Cut) auto-snaps 1 adjacent scanned safe cable in the same cluster
             int pliersLv = GameLoop.Instance != null ? GameLoop.Instance.Profile.PliersLevel : 1;
             if (pliersLv >= 3)
             {
@@ -358,7 +532,7 @@ namespace TangleUntangler
         public float GetEffectiveCutRange()
         {
             int lv = GameLoop.Instance != null ? GameLoop.Instance.Profile.PliersLevel : 1;
-            return BaseCutRange + (lv - 1) * 1.4f;
+            return BaseCutRange + (lv - 1) * 1.0f;
         }
 
         public float GetEffectiveScanRange()

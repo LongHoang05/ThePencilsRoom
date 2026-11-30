@@ -25,6 +25,8 @@ namespace TangleUntangler
         private AudioClip _clipVictory;
         private AudioClip _clipFail;
         private AudioClip _clipClick;
+        private AudioClip _clipLadderStep;
+        private AudioClip _clipLadderPlace;
         private AudioClip _clipAmbient;
 
         private const int SampleRate = 22050;
@@ -94,6 +96,8 @@ namespace TangleUntangler
         public void PlayVictory() => PlaySfx(_clipVictory, 0.85f, 0f);
         public void PlayFail() => PlaySfx(_clipFail, 0.8f, 0f);
         public void PlayUiClick() => PlaySfx(_clipClick, 0.6f, 0.06f);
+        public void PlayLadderStep() => PlaySfx(_clipLadderStep, 0.55f, 0.09f);
+        public void PlayLadderPlace() => PlaySfx(_clipLadderPlace, 0.75f, 0.04f);
 
         private void BuildAllClips()
         {
@@ -105,6 +109,8 @@ namespace TangleUntangler
             _clipVictory = CreateTriad("VictorySting", new[] { 523.25f, 659.25f, 783.99f, 1046.5f }, 0.13f, 0.40f);
             _clipFail = CreateTriad("ShiftEndSting", new[] { 392f, 349.23f, 293.66f }, 0.16f, 0.35f);
             _clipClick = CreateClick("UiClick", 0.025f);
+            _clipLadderStep = CreateSweep("LadderStep", 0.055f, 380f, 220f, 0.28f, false);
+            _clipLadderPlace = CreateSnap("LadderPlace", 0.14f);
             _clipAmbient = CreateAmbientBed("CityBed", 4.0f);
         }
 

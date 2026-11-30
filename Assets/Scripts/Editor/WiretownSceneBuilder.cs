@@ -21,7 +21,7 @@ namespace TangleUntangler.Editor
                 scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
 
             // Clean old generated objects if rebuilding
-            foreach (var name in new[] { "Wiretown_Environment", "Wiretown_Poles", "Wiretown_CableClusters", "Player", "GameSystem", "UI_Canvas" })
+            foreach (var name in new[] { "Wiretown_Environment", "Wiretown_Poles", "Wiretown_Ladders", "Wiretown_CableClusters", "Player", "GameSystem", "UI_Canvas" })
             {
                 var existing = GameObject.Find(name);
                 if (existing != null) Object.DestroyImmediate(existing);
@@ -52,7 +52,13 @@ namespace TangleUntangler.Editor
                 BuildUtilityPole($"Pole_0{i + 1}", polesRoot.transform, polePositions[i], i % 2 == 0 ? 90f : -90f, mats);
             }
 
-            // 3. 5 Cable Clusters (12 Safe Inactive + 4 Active Live Hazard cables = 16 total)
+            // 3. Climbable & Portable CleanWire Ladders
+            var laddersRoot = new GameObject("Wiretown_Ladders");
+            BuildLadder("Ladder_01", laddersRoot.transform, new Vector3(-2.15f, 0f, -8.3f), -78f, mats);
+            BuildLadder("Ladder_02", laddersRoot.transform, new Vector3(2.15f, 0f, -3.2f), 82f, mats);
+            BuildLadder("Ladder_03", laddersRoot.transform, new Vector3(-2.20f, 0f, 3.2f), -85f, mats);
+
+            // 4. 5 Dense Cable Clusters (24 Safe Inactive + 10 Active Live Hazard cables = 34 total)
             var clustersRoot = new GameObject("Wiretown_CableClusters");
             BuildCableClusters(clustersRoot.transform);
 
@@ -80,6 +86,7 @@ namespace TangleUntangler.Editor
         {
             public Material Sky, Asphalt, AsphaltMark, Sidewalk, Curb, Cream, Coral, Teal, Mint, Window, Roof;
             public Material Wood, Steel, SteelBright, Ceramic, YellowBox, Concrete, GripBlack, GlowGreen, GlowCyan;
+            public Material LadderYellow, LadderAluminum;
         }
 
         private static MatSet CreatePaletteMaterials()
@@ -126,6 +133,8 @@ namespace TangleUntangler.Editor
                 GripBlack = SaveMat("M_GripBlack", Palette.ToolGripBlack, 0.30f),
                 GlowGreen = SaveMat("M_GlowGreen", Palette.AccentGreen, 0.8f, 0f, Palette.AccentGreen * 1.4f),
                 GlowCyan = SaveMat("M_GlowCyan", Palette.AccentCyan, 0.8f, 0f, Palette.AccentCyan * 1.6f),
+                LadderYellow = SaveMat("M_LadderYellow", Palette.LadderYellow, 0.42f, 0.1f),
+                LadderAluminum = SaveMat("M_LadderAluminum", Palette.LadderAluminum, 0.72f, 0.82f),
             };
         }
 
@@ -290,36 +299,90 @@ namespace TangleUntangler.Editor
             MakePart("StatusLed", PrimitiveType.Sphere, pole.transform, new Vector3(-0.14f, 2.08f, 0.45f), new Vector3(0.06f, 0.06f, 0.06f), mats.GlowGreen, null, false);
         }
 
+        private static void BuildLadder(string name, Transform parent, Vector3 pos, float yaw, MatSet mats)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localEulerAngles = new Vector3(12f, yaw, 0f);
+
+            var climb = go.AddComponent<LadderClimbable>();
+            climb.Height = 3.6f;
+            climb.Width = 0.64f;
+            climb.LeanAngleDeg = 12f;
+
+            // Left & right fiberglass yellow rails
+            foreach (float sx in new[] { -0.30f, 0.30f })
+            {
+                MakePart($"Rail_{sx}", PrimitiveType.Cube, go.transform, new Vector3(sx, 1.80f, 0f), new Vector3(0.065f, 3.6f, 0.085f), mats.LadderYellow);
+                MakePart($"Foot_{sx}", PrimitiveType.Cube, go.transform, new Vector3(sx, 0.05f, 0f), new Vector3(0.09f, 0.10f, 0.13f), mats.GripBlack, null, false);
+                MakePart($"Hook_{sx}", PrimitiveType.Cube, go.transform, new Vector3(sx, 3.58f, 0.10f), new Vector3(0.05f, 0.08f, 0.22f), mats.Steel, null, false);
+            }
+
+            // 11 aluminum rungs spaced every 0.31m
+            for (int r = 0; r < 11; r++)
+            {
+                float ry = 0.28f + r * 0.31f;
+                MakePart($"Rung_{r + 1:00}", PrimitiveType.Cylinder, go.transform, new Vector3(0f, ry, 0f), new Vector3(0.042f, 0.30f, 0.042f), mats.LadderAluminum, new Vector3(0f, 0f, 90f), false);
+            }
+
+            // Climb trigger zone
+            var zone = new GameObject("ClimbZone");
+            zone.transform.SetParent(go.transform, false);
+            zone.transform.localPosition = new Vector3(0f, 1.8f, -0.35f);
+            var bc = zone.AddComponent<BoxCollider>();
+            bc.isTrigger = true;
+            bc.size = new Vector3(1.35f, 4.2f, 1.35f);
+        }
+
         private static void BuildCableClusters(Transform root)
         {
-            // 5 Clusters spanning street & poles = 12 Safe Inactive + 4 Live Hazard cables
-            var specs = new List<(int cluster, Vector3 a, Vector3 b, CableMaterialType mat, bool hazard, bool scanned, float sag, int knot)>
+            // 5 Dense Wiretown Tangle Clusters: 24 Safe Inactive + 10 Active Live Hazard cables = 34 total
+            var specs = new List<(int cluster, Vector3 a, Vector3 b, CableMaterialType mat, bool hazard, bool scanned, float sag, int knot, float knotRad, float knotU, float wave)>
             {
-                // Cluster 1 (near spawn Pole 1 -> eye height, first tutorial cluster pre-scanned)
-                (1, new Vector3(-3.6f, 3.7f, -8.2f), new Vector3(-3.5f, 2.1f, -7.8f), CableMaterialType.Copper, false, true, 0.35f, 1),
-                (1, new Vector3(-3.6f, 4.4f, -8.0f), new Vector3(-3.5f, 2.1f, -8.1f), CableMaterialType.Plastic, false, true, 0.45f, 2),
-                (1, new Vector3(-3.6f, 3.7f, -7.6f), new Vector3(-5.8f, 2.9f, -8.5f), CableMaterialType.Copper, true, true, 0.28f, 1),
+                // --- CLUSTER 1: Pole 1 dense nest (eye-level + high cross-arm tangle, climb Ladder_01 to clear top!) ---
+                (1, new Vector3(-3.65f, 3.7f, -8.3f), new Vector3(-3.45f, 2.0f, -7.7f), CableMaterialType.Copper,  false, true,  0.42f, 3, 0.34f, 0.45f, 0.18f),
+                (1, new Vector3(-3.65f, 4.4f, -7.8f), new Vector3(-3.45f, 2.0f, -8.2f), CableMaterialType.Plastic, false, true,  0.55f, 3, 0.38f, 0.55f, 0.22f),
+                (1, new Vector3(-3.65f, 4.4f, -8.4f), new Vector3(-3.45f, 2.1f, -7.6f), CableMaterialType.Fiber,   false, false, 0.48f, 2, 0.32f, 0.35f, 0.20f),
+                (1, new Vector3(-4.10f, 4.4f, -8.1f), new Vector3(-5.90f, 3.0f, -8.6f), CableMaterialType.Copper,  true,  true,  0.34f, 2, 0.26f, 0.50f, 0.15f),
+                (1, new Vector3(-3.55f, 3.7f, -7.5f), new Vector3(-5.90f, 4.2f, -7.4f), CableMaterialType.Plastic, false, false, 0.62f, 4, 0.42f, 0.50f, 0.24f),
+                (1, new Vector3(-3.85f, 4.5f, -7.9f), new Vector3(-3.55f, 3.6f, -8.5f), CableMaterialType.Fiber,   false, false, 0.35f, 3, 0.40f, 0.50f, 0.16f),
+                (1, new Vector3(-3.90f, 3.8f, -8.4f), new Vector3(-5.90f, 2.2f, -7.9f), CableMaterialType.Copper,  true,  false, 0.44f, 2, 0.24f, 0.60f, 0.14f),
 
-                // Cluster 2 (across street Pole 1 -> Pole 2)
-                (2, new Vector3(-3.6f, 3.8f, -7.8f), new Vector3(3.6f, 3.8f, -3.2f), CableMaterialType.Plastic, false, false, 0.85f, 2),
-                (2, new Vector3(-3.6f, 4.4f, -7.6f), new Vector3(3.6f, 4.4f, -2.8f), CableMaterialType.Copper, false, false, 0.70f, 1),
-                (2, new Vector3(-3.6f, 4.4f, -8.2f), new Vector3(3.6f, 3.8f, -3.5f), CableMaterialType.Copper, true, false, 0.55f, 1),
+                // --- CLUSTER 2: Cross-street spiderweb Pole 1 <-> Pole 2 ---
+                (2, new Vector3(-3.6f, 3.8f, -7.8f), new Vector3(3.6f, 3.8f, -3.2f), CableMaterialType.Plastic, false, false, 1.05f, 3, 0.42f, 0.42f, 0.26f),
+                (2, new Vector3(-3.6f, 4.4f, -7.6f), new Vector3(3.6f, 4.4f, -2.8f), CableMaterialType.Copper,  false, false, 0.85f, 2, 0.35f, 0.58f, 0.22f),
+                (2, new Vector3(-3.6f, 4.4f, -8.2f), new Vector3(3.6f, 3.8f, -3.5f), CableMaterialType.Copper,  true,  false, 0.68f, 2, 0.28f, 0.50f, 0.18f),
+                (2, new Vector3(-3.6f, 3.7f, -8.3f), new Vector3(3.6f, 4.5f, -2.7f), CableMaterialType.Fiber,   false, false, 1.15f, 4, 0.48f, 0.50f, 0.28f),
+                (2, new Vector3(-3.6f, 4.3f, -7.5f), new Vector3(3.6f, 3.7f, -2.9f), CableMaterialType.Plastic, false, false, 0.95f, 3, 0.38f, 0.30f, 0.24f),
+                (2, new Vector3(-3.6f, 3.9f, -8.0f), new Vector3(3.6f, 4.4f, -3.3f), CableMaterialType.Copper,  true,  false, 0.78f, 2, 0.30f, 0.68f, 0.20f),
+                (2, new Vector3(-3.5f, 4.2f, -7.9f), new Vector3(-0.2f, 3.2f, -5.6f), CableMaterialType.Fiber,  false, false, 0.65f, 3, 0.45f, 0.70f, 0.22f),
 
-                // Cluster 3 (Pole 2 -> building & box)
-                (3, new Vector3(3.5f, 3.7f, -3.0f), new Vector3(3.5f, 2.0f, -2.8f), CableMaterialType.Copper, false, false, 0.38f, 2),
-                (3, new Vector3(3.5f, 4.4f, -3.2f), new Vector3(5.8f, 3.2f, -3.0f), CableMaterialType.Plastic, false, false, 0.45f, 1),
-                (3, new Vector3(3.5f, 3.7f, -2.6f), new Vector3(3.5f, 2.0f, -3.3f), CableMaterialType.Plastic, false, false, 0.50f, 2),
+                // --- CLUSTER 3: Pole 2 dense nest + building sag (climb Ladder_02!) ---
+                (3, new Vector3(3.55f, 3.7f, -3.0f), new Vector3(3.55f, 2.0f, -2.7f), CableMaterialType.Copper,  false, false, 0.45f, 3, 0.36f, 0.48f, 0.20f),
+                (3, new Vector3(3.55f, 4.4f, -3.2f), new Vector3(5.90f, 3.2f, -3.0f), CableMaterialType.Plastic, false, false, 0.58f, 3, 0.34f, 0.52f, 0.22f),
+                (3, new Vector3(3.55f, 3.7f, -2.5f), new Vector3(3.55f, 2.0f, -3.4f), CableMaterialType.Fiber,   false, false, 0.52f, 4, 0.42f, 0.40f, 0.24f),
+                (3, new Vector3(3.85f, 4.5f, -2.8f), new Vector3(5.90f, 4.4f, -2.3f), CableMaterialType.Copper,  true,  false, 0.46f, 2, 0.28f, 0.55f, 0.16f),
+                (3, new Vector3(3.65f, 4.4f, -3.3f), new Vector3(5.90f, 2.2f, -3.6f), CableMaterialType.Copper,  false, false, 0.60f, 3, 0.36f, 0.62f, 0.20f),
+                (3, new Vector3(3.90f, 3.8f, -3.1f), new Vector3(3.55f, 4.4f, -2.6f), CableMaterialType.Plastic, true,  false, 0.30f, 3, 0.38f, 0.50f, 0.18f),
+                (3, new Vector3(3.60f, 3.7f, -3.3f), new Vector3(5.90f, 3.7f, -3.8f), CableMaterialType.Fiber,   false, false, 0.50f, 2, 0.32f, 0.44f, 0.18f),
 
-                // Cluster 4 (across street Pole 2 -> Pole 3)
-                (4, new Vector3(3.6f, 3.8f, -2.8f), new Vector3(-3.6f, 3.8f, 2.8f), CableMaterialType.Copper, false, false, 0.90f, 2),
-                (4, new Vector3(3.6f, 4.4f, -3.0f), new Vector3(-3.6f, 4.4f, 3.2f), CableMaterialType.Plastic, false, false, 0.75f, 1),
-                (4, new Vector3(3.6f, 4.4f, -2.5f), new Vector3(-3.6f, 3.8f, 3.4f), CableMaterialType.Copper, true, false, 0.62f, 1),
+                // --- CLUSTER 4: Mid-street tangled web Pole 2 <-> Pole 3 ---
+                (4, new Vector3(3.6f, 3.8f, -2.8f), new Vector3(-3.6f, 3.8f, 2.8f), CableMaterialType.Copper,  false, false, 1.10f, 3, 0.44f, 0.48f, 0.26f),
+                (4, new Vector3(3.6f, 4.4f, -3.0f), new Vector3(-3.6f, 4.4f, 3.2f), CableMaterialType.Plastic, false, false, 0.90f, 3, 0.40f, 0.60f, 0.24f),
+                (4, new Vector3(3.6f, 4.4f, -2.5f), new Vector3(-3.6f, 3.8f, 3.4f), CableMaterialType.Copper,  true,  false, 0.72f, 2, 0.30f, 0.50f, 0.18f),
+                (4, new Vector3(3.6f, 3.7f, -3.3f), new Vector3(-3.6f, 4.5f, 2.7f), CableMaterialType.Fiber,   false, false, 1.22f, 4, 0.50f, 0.38f, 0.28f),
+                (4, new Vector3(3.6f, 4.3f, -2.9f), new Vector3(-3.6f, 3.7f, 2.9f), CableMaterialType.Plastic, false, false, 0.96f, 3, 0.42f, 0.72f, 0.22f),
+                (4, new Vector3(3.6f, 3.9f, -2.6f), new Vector3(-3.6f, 4.4f, 3.3f), CableMaterialType.Copper,  true,  false, 0.80f, 2, 0.28f, 0.44f, 0.18f),
 
-                // Cluster 5 (Pole 3 -> Pole 4 & building)
-                (5, new Vector3(-3.6f, 3.8f, 3.0f), new Vector3(3.6f, 3.8f, 8.8f), CableMaterialType.Copper, false, false, 0.85f, 2),
-                (5, new Vector3(-3.6f, 4.4f, 3.2f), new Vector3(3.6f, 4.4f, 9.2f), CableMaterialType.Plastic, false, false, 0.70f, 2),
-                (5, new Vector3(-3.6f, 3.7f, 2.7f), new Vector3(-3.5f, 2.0f, 3.1f), CableMaterialType.Plastic, false, false, 0.42f, 1),
-                (5, new Vector3(3.6f, 4.4f, 9.0f), new Vector3(5.8f, 3.1f, 9.2f), CableMaterialType.Copper, true, false, 0.35f, 1),
+                // --- CLUSTER 5: Pole 3 <-> Pole 4 monster tangle (move Ladder_03 to Pole 4!) ---
+                (5, new Vector3(-3.6f, 3.8f, 3.0f), new Vector3(3.6f, 3.8f, 8.8f),  CableMaterialType.Copper,  false, false, 1.05f, 4, 0.48f, 0.50f, 0.26f),
+                (5, new Vector3(-3.6f, 4.4f, 3.2f), new Vector3(3.6f, 4.4f, 9.2f),  CableMaterialType.Plastic, false, false, 0.85f, 3, 0.40f, 0.36f, 0.24f),
+                (5, new Vector3(-3.6f, 3.7f, 2.7f), new Vector3(-3.5f, 2.0f, 3.2f), CableMaterialType.Fiber,   false, false, 0.48f, 3, 0.36f, 0.52f, 0.20f),
+                (5, new Vector3(-3.6f, 4.4f, 2.8f), new Vector3(-5.9f, 3.1f, 3.0f), CableMaterialType.Copper,  false, false, 0.52f, 3, 0.34f, 0.45f, 0.20f),
+                (5, new Vector3(3.6f, 4.4f, 9.0f),  new Vector3(5.9f, 3.1f, 9.3f),  CableMaterialType.Copper,  true,  false, 0.40f, 2, 0.28f, 0.50f, 0.16f),
+                (5, new Vector3(3.6f, 3.7f, 8.8f),  new Vector3(3.5f, 2.0f, 9.1f),  CableMaterialType.Fiber,   false, false, 0.48f, 4, 0.42f, 0.50f, 0.22f),
+                (5, new Vector3(-3.6f, 4.1f, 3.3f), new Vector3(3.6f, 4.3f, 8.7f),  CableMaterialType.Copper,  true,  false, 0.74f, 2, 0.30f, 0.64f, 0.18f),
             };
 
             for (int i = 0; i < specs.Count; i++)
@@ -338,6 +401,9 @@ namespace TangleUntangler.Editor
                 strand.StartsScanned = s.scanned;
                 strand.Sag = s.sag;
                 strand.KnotLevel = s.knot;
+                strand.KnotRadius = s.knotRad;
+                strand.KnotCenterU = s.knotU;
+                strand.ChaoticWaveAmp = s.wave;
                 strand.StartLocal = s.a - mid;
                 strand.EndLocal = s.b - mid;
                 strand.RebuildMesh();

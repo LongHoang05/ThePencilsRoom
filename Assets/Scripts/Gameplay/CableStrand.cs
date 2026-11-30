@@ -41,9 +41,11 @@ namespace TangleUntangler
         public Vector3 StartLocal = new Vector3(-1.5f, 0f, 0f);
         public Vector3 EndLocal = new Vector3(1.5f, 0f, 0f);
         public float Sag = 0.55f;
-        public float KnotRadius = 0.16f;
+        public float KnotRadius = 0.24f;
+        public float KnotCenterU = 0.5f;
+        public float ChaoticWaveAmp = 0.10f;
         public float Radius = 0.032f;
-        public int LengthSegments = 22;
+        public int LengthSegments = 44;
         public int RadialSegments = 8;
 
         public CableStatus CurrentStatus { get; private set; } = CableStatus.Unknown;
@@ -117,6 +119,7 @@ namespace TangleUntangler
             if (_mf == null) _mf = GetComponent<MeshFilter>();
             if (_mc == null) _mc = GetComponent<MeshCollider>();
 
+            float seed = (Mathf.Abs(CableId != null ? CableId.GetHashCode() : 17) % 100) * 0.37f;
             var points = new List<Vector3>(LengthSegments + 1);
             for (int i = 0; i <= LengthSegments; i++)
             {
@@ -125,13 +128,20 @@ namespace TangleUntangler
                 float arc = 4f * u * (1f - u);
                 p.y -= Sag * arc;
 
+                if (ChaoticWaveAmp > 0.001f)
+                {
+                    p.x += Mathf.Sin(u * 11f + seed) * ChaoticWaveAmp * arc;
+                    p.z += Mathf.Cos(u * 9.5f + seed * 1.3f) * ChaoticWaveAmp * arc;
+                    p.y += Mathf.Sin(u * 14f + seed * 0.7f) * (ChaoticWaveAmp * 0.55f) * arc;
+                }
+
                 if (KnotLevel >= 1)
                 {
-                    float knotEnv = Mathf.Exp(-Mathf.Pow((u - 0.5f) * 4.5f, 2f));
-                    float loops = KnotLevel * Mathf.PI * 2f;
-                    p.x += Mathf.Sin(u * loops) * KnotRadius * knotEnv;
-                    p.z += Mathf.Cos(u * loops) * KnotRadius * knotEnv;
-                    p.y += Mathf.Sin(u * loops * 0.5f) * (KnotRadius * 0.45f) * knotEnv;
+                    float knotEnv = Mathf.Exp(-Mathf.Pow((u - KnotCenterU) * 4.2f, 2f));
+                    float loops = (KnotLevel + 0.5f) * Mathf.PI * 2f;
+                    p.x += Mathf.Sin(u * loops + seed) * KnotRadius * knotEnv;
+                    p.z += Mathf.Cos(u * loops + seed) * KnotRadius * knotEnv;
+                    p.y += Mathf.Sin(u * loops * 1.5f + seed) * (KnotRadius * 0.55f) * knotEnv;
                 }
                 points.Add(p);
             }
@@ -255,7 +265,12 @@ namespace TangleUntangler
                     em = Palette.WireActive * 0.35f;
                     break;
                 case CableStatus.Inactive:
-                    c = MaterialType == CableMaterialType.Copper ? Palette.WireCopper : Palette.WirePlastic;
+                    c = MaterialType switch
+                    {
+                        CableMaterialType.Copper => Palette.WireCopper,
+                        CableMaterialType.Fiber => Palette.WireFiber,
+                        _ => Palette.WirePlastic
+                    };
                     break;
             }
 
@@ -327,7 +342,12 @@ namespace TangleUntangler
 
         public string GetMaterialName()
         {
-            return MaterialType == CableMaterialType.Copper ? "Đồng" : "Nhựa";
+            return MaterialType switch
+            {
+                CableMaterialType.Copper => "Đồng",
+                CableMaterialType.Fiber => "Cáp quang",
+                _ => "Nhựa"
+            };
         }
     }
 }

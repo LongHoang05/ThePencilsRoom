@@ -22,7 +22,7 @@ namespace TangleUntangler
         public static GameLoop Instance { get; private set; }
 
         [Header("Shift Settings")]
-        public float ShiftDurationSeconds = 120f;
+        public float ShiftDurationSeconds = 180f;
         public Vector3 PlayerSpawnPos = new Vector3(0f, 1.1f, -16f);
         public float PlayerSpawnYaw = 0f;
         public Vector3 OrbitCenter = new Vector3(0f, 3.0f, 0f);
@@ -158,7 +158,7 @@ namespace TangleUntangler
             SynthAudio.Instance?.SetPausedDuck(false);
             SynthAudio.Instance?.PlayUiClick();
             SetState(GameState.Playing);
-            ShowToast("Quét dây bằng [Chuột phải] / [F], cắt dây an toàn bằng [Chuột trái]!", Palette.AccentCyan);
+            ShowToast("Leo thang gần cột điện ([W] leo / [E] nhấc thang), quét [Chuột phải], cắt [Chuột trái]!", Palette.AccentCyan);
         }
 
         public void PauseRun(bool openUpgrades = false)

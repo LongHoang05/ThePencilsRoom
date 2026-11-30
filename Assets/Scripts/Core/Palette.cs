@@ -33,11 +33,14 @@ namespace TangleUntangler
         public static readonly Color YellowBox = Hex("#F2AC24");
         public static readonly Color Concrete = Hex("#B5BCC7");
         public static readonly Color ToolGripBlack = Hex("#22262E");
+        public static readonly Color LadderYellow = Hex("#F5A623");
+        public static readonly Color LadderAluminum = Hex("#CFD7E3");
 
         // Cables (3 types + Unknown + Highlight)
         public static readonly Color WireUnknown = Hex("#7B8394");
         public static readonly Color WireCopper = Hex("#E86F3A");
         public static readonly Color WirePlastic = Hex("#3B8FF2");
+        public static readonly Color WireFiber = Hex("#3CD0A0");
         public static readonly Color WireActive = Hex("#FFD12E");
         public static readonly Color WireHighlight = Hex("#8FF7A7");
 

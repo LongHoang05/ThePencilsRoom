@@ -186,10 +186,11 @@ namespace TangleUntangler
         private void UpdatePlayingHud(GameLoop g)
         {
             var p = g.Profile;
+            int maxCarry = g.GetMaxCarry();
             _coinsText.text = "$ " + GameLoop.FormatCoins(p.Coins);
             _inventoryText.text =
-                $"Gỗ: {p.WoodLogs} -> Vỏ: {p.WoodSlats}   |   Chì: {p.LeadOre} -> Ruột: {p.LeadSticks}\n" +
-                $"Bút thô: {p.RawPencils}   |   Đã gọt: {p.SharpenedLoose}/12   |   Hộp bán: {p.PackedBoxes}";
+                $"Đang vác: Gỗ {p.CarriedLogs}/{maxCarry}  |  Than {p.CarriedOre}/{maxCarry}\n" +
+                $"Kho: Gỗ {p.WoodLogs}->Vỏ {p.WoodSlats} | Than {p.LeadOre}->Ruột {p.LeadSticks} | Thô:{p.RawPencils} | Gọt:{p.SharpenedLoose}/12 (Hộp:{p.PackedBoxes})";
 
             float goalPct = Mathf.Clamp01((float)p.TotalPencilsShipped / GameLoop.GoalPencils);
             _goalTitleText.text = $"GIAI ĐOẠN {g.GetCurrentPhase()}/4  —  Rìu/Xẻng Lv.{p.GatherToolLevel}  |  {g.GetSharpenerName(p.SharpenerTier)}";
@@ -206,7 +207,7 @@ namespace TangleUntangler
                 bg.a = 0.94f;
                 _shopBadgeBg.color = bg;
                 _shopBadgeText.color = canBuy ? Palette.UiPanelBg : Palette.UiTextMain;
-                _shopBadgeText.text = canBuy ? "NÂNG CẤP NHÀ MÁY! [B]" : "XƯỞNG & NÂNG CẤP [B]";
+                _shopBadgeText.text = canBuy ? "MUA MÁY TỰ ĐỘNG! [B]" : "MUA MÁY & NÂNG CẤP [B]";
             }
 
             var player = g.Player;
@@ -222,20 +223,40 @@ namespace TangleUntangler
             }
 
             var st = player.HoveredStation;
+            var drop = player.HoveredDrop;
             if (_crosshairDot != null)
-                _crosshairDot.color = st != null ? Palette.AccentCyan : new Color(1f, 1f, 1f, 0.78f);
+                _crosshairDot.color = (st != null || drop != null) ? Palette.AccentCyan : new Color(1f, 1f, 1f, 0.78f);
 
-            if (st != null)
+            if (drop != null)
+            {
+                _promptText.text = drop.Kind == ResourceKind.WoodLog
+                    ? $"[Đi qua / E] NHẶT KHÚC GỖ VÁC VỀ KHO ({p.CarriedLogs}/{maxCarry})"
+                    : $"[Đi qua / E] NHẶT CỤC THAN CHÌ ({p.CarriedOre}/{maxCarry})";
+            }
+            else if (st != null)
             {
                 _promptText.text = st.Type switch
                 {
                     StationType.CedarTree => st.IsTreeFelled
                         ? "Cây đang mọc lại... hãy chặt cây bên cạnh!"
-                        : $"[Chuột Trái / E] CHẶT CÂY TUYẾT TÙNG (+{p.GatherToolLevel} Gỗ | Còn {st.TreeHitsRemaining} nhát)",
-                    StationType.SawmillStation => $"[E / Click] BÀO 1 GỖ -> +{g.GetShellsPerLog()} VỎ GỖ (Có {p.WoodLogs} Gỗ)",
-                    StationType.LeadOrePile => $"[Chuột Trái / E] XÚC BỘT THAN CHÌ (+{p.GatherToolLevel} Chì)",
-                    StationType.LeadKilnStation => $"[E / Click] ĐÚC 1 CHÌ -> +{g.GetLeadsPerOre()} RUỘT CHÌ (Có {p.LeadOre} Chì)",
-                    StationType.SandwichPressStation => $"[E / Click] ÉP 1 VỎ + 1 RUỘT -> +{g.GetShellsPerLog()} BÚT THÔ (Vỏ:{p.WoodSlats} Ruột:{p.LeadSticks})",
+                        : $"[Chuột Trái / E] CHẶT CÂY TUYẾT TÙNG (Rơi Gỗ ra đất | Còn {st.TreeHitsRemaining} nhát)",
+                    StationType.LeadOrePile => $"[Chuột Trái / E] XÚC THAN CHÌ TRONG HANG ({p.CarriedOre}/{maxCarry})",
+                    StationType.ManualCraftBench => (p.WoodSlats > 0 && p.LeadSticks > 0)
+                        ? $"[E / Click] GHÉP THỦ CÔNG VỎ + RUỘT -> +{g.GetShellsPerLog()} BÚT THÔ"
+                        : (p.WoodLogs > 0
+                            ? $"[E / Click] BÀO GỖ THỦ CÔNG -> +{g.GetShellsPerLog()} VỎ GỖ"
+                            : (p.LeadOre > 0
+                                ? $"[E / Click] NẮN THAN CHÌ -> +{g.GetLeadsPerOre()} RUỘT CHÌ"
+                                : "[Bàn Thủ Công] Mang Gỗ & Than Chì về đây để chế tác!")),
+                    StationType.SawmillStation => p.SawmillUnlocked
+                        ? $"[E / Click] MÁY XẺ GỖ TỰ ĐỘNG -> +{g.GetShellsPerLog()} VỎ GỖ (Có {p.WoodLogs} Gỗ)"
+                        : "[Ô Trống] Mua Máy Xẻ Gỗ ($25) trong Cửa Hàng [B]!",
+                    StationType.LeadKilnStation => p.KilnUnlocked
+                        ? $"[E / Click] LÒ ĐÚC -> +{g.GetLeadsPerOre()} RUỘT CHÌ (Có {p.LeadOre} Than)"
+                        : "[Ô Trống] Mua Lò Đúc Chì ($75) trong Cửa Hàng [B]!",
+                    StationType.SandwichPressStation => p.PressUnlocked
+                        ? $"[E / Click] MÁY ÉP -> +{g.GetShellsPerLog()} BÚT THÔ (Vỏ:{p.WoodSlats} Ruột:{p.LeadSticks})"
+                        : "[Ô Trống] Mua Máy Ép Thủy Lực ($140) trong Cửa Hàng [B]!",
                     StationType.SharpeningBench => $"[Giữ Chuột Trái] GỌT BÚT CHÌ ({g.GetRecipeName(p.ActiveRecipe)} | Còn {p.RawPencils} cây)",
                     StationType.PackingTruckBay => $"[E / Click] BÁN BÚT LẤY TIỀN (Hộp:{p.PackedBoxes} Lẻ:{p.SharpenedLoose})",
                     _ => ""
@@ -245,11 +266,15 @@ namespace TangleUntangler
             {
                 _promptText.text = player.ActiveTool switch
                 {
-                    HandToolMode.WoodAxe => "Đang cầm RÌU [1] — Tới Sân Gỗ bên trái để chặt Cây Tuyết Tùng!",
-                    HandToolMode.LeadShovel => "Đang cầm XẺNG [2] — Tới Bãi Than Chì để xúc Bột Chì!",
+                    HandToolMode.WoodAxe => p.CarriedLogs > 0
+                        ? $"Đang vác {p.CarriedLogs}/{maxCarry} Gỗ — Mang về Bàn Chế Tác trong Kho!"
+                        : "Đang cầm RÌU [1] — Ra Cửa Sau chặt Cây Tuyết Tùng!",
+                    HandToolMode.LeadShovel => p.CarriedOre > 0
+                        ? $"Đang xúc {p.CarriedOre}/{maxCarry} Than Chì trên xẻng — Mang về Kho!"
+                        : "Đang cầm XẺNG [2] — Vào Hang gần rừng sau để xúc Than Chì!",
                     _ => p.RawPencils > 0
                         ? $"Đang cầm Bút Thô ({p.RawPencils}) — Giữ Chuột Trái để gọt! ({g.GetRecipeName(p.ActiveRecipe)})"
-                        : "Hết Bút Thô! Hãy chặt gỗ -> làm vỏ, xúc chì -> làm ruột rồi ghép bút!"
+                        : "Hết Bút Thô! Mang Gỗ & Than Chì về Kho chế tác rồi gọt!"
                 };
             }
 
@@ -294,9 +319,9 @@ namespace TangleUntangler
 
             long c1 = g.GetNextGatherCost();
             string d1 = c1 == 0
-                ? $"Rìu & Xẻng Đạt Tối Đa! (Mỗi nhát +{p.GatherToolLevel} Gỗ / Bột Chì)"
-                : $"Tăng sản lượng chặt gỗ & xúc chì: +{p.GatherToolLevel} -> +{p.GatherToolLevel + 1} mỗi nhát + nhanh hơn!";
-            SetCard(_cardSharpener, $"[1] RÌU CHẶT GỖ & XẺNG XÚC CHÌ (Cấp {p.GatherToolLevel}/5)", d1, c1 == 0, c1, p.Coins >= c1);
+                ? $"Rìu, Xẻng & Sức Vác Tối Đa! (Vác {g.GetMaxCarry()} | Thu +{p.GatherToolLevel})"
+                : $"Tăng sức vác ({g.GetMaxCarry()} -> {g.GetMaxCarry() + 4}) & chặt/xúc nhiều hơn!";
+            SetCard(_cardSharpener, $"[1] RÌU, XẺNG & TÚI VÁC (Cấp {p.GatherToolLevel}/5)", d1, c1 == 0, c1, p.Coins >= c1);
 
             long c2 = g.GetNextSharpenerCost();
             string d2 = c2 == 0
@@ -305,10 +330,10 @@ namespace TangleUntangler
             SetCard(_cardStability, $"[2] CÔNG CỤ GỌT BÚT CHÌ (Cấp {p.SharpenerTier}/6)", d2, c2 == 0, c2, p.Coins >= c2);
 
             long c3 = g.GetNextMachineryCost(out string machLabel);
-            SetCard(_cardMachinery, "[3] MÁY LÀM VỎ, LÒ ĐÚC RUỘT & CÔNG THỨC", machLabel, c3 == 0, c3, p.Coins >= c3);
+            SetCard(_cardMachinery, "[3] MUA MÁY XƯỞNG (DẦN TỰ ĐỘNG HÓA!)", machLabel, c3 == 0, c3, p.Coins >= c3);
 
             long c4 = g.GetNextAutomationCost(out string autoLabel);
-            SetCard(_cardAutomation, "[4] TỰ ĐỘNG HÓA (THỢ + BĂNG CHUYỀN + ROBOT)", autoLabel, c4 == 0, c4, p.Coins >= c4);
+            SetCard(_cardAutomation, "[4] DÂY CHUYỀN TỰ ĐỘNG TOÀN PHẦN", autoLabel, c4 == 0, c4, p.Coins >= c4);
 
             if (SynthAudio.Instance != null)
             {

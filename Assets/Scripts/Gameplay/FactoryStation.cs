@@ -4,23 +4,26 @@ namespace TangleUntangler
 {
     public enum StationType
     {
-        CedarTree,           // Step 1a: Chop Cedar tree with Axe -> WoodLogs
-        SawmillStation,      // Step 1b: Mill WoodLogs -> grooved WoodSlats (Vỏ gỗ)
-        LeadOrePile,         // Step 2a: Scoop Graphite ore with Shovel -> LeadOre (Bột chì)
-        LeadKilnStation,     // Step 2b: Smelt & extrude LeadOre -> LeadSticks (Ruột chì)
-        SandwichPressStation,// Step 3:  Press WoodSlats + LeadSticks -> RawPencils (Bút chì thô)
-        SharpeningBench,     // Step 4:  Hold LMB to sharpen + Tomato-Please reveal + ASMR shavings
-        PackingTruckBay      // Step 5:  Pack boxes & Dispatch Delivery Truck for Cash
+        CedarTree,           // In Back Forest: Chop -> physically drops 3D DroppedWoodLogs onto grass!
+        LeadOrePile,         // Inside Graphite Cave: Scoop with Shovel -> fills CarriedOre + knocks loose DroppedOre chunks!
+        ManualCraftBench,    // Starter rustic bench inside empty warehouse: drop carried resources & hand-craft!
+        SawmillStation,      // Bought in Shop ($35): appears in warehouse & auto-mills WoodLogs -> WoodSlats!
+        LeadKilnStation,     // Bought in Shop ($75): appears in warehouse & auto-smelts LeadOre -> LeadSticks!
+        SandwichPressStation,// Bought in Shop ($140): appears in warehouse & auto-presses WoodSlats + LeadSticks -> RawPencils!
+        SharpeningBench,     // Starter bench / sharpening station
+        PackingTruckBay      // Starter pallet / Sell counter -> upgrades visually as automation grows
     }
 
     /// <summary>
     /// Interactive 3D Factory &amp; Resource Station in the Pencil Workshop.
-    /// Animates choppable cedar trees, scoopable graphite piles, spinning saws, hydraulic presses, glowing kilns, and status beacons.
+    /// Shows empty floor pads until purchased, then activates 3D machinery, spinning saws, hydraulic presses, and glowing kilns.
     /// </summary>
     public class FactoryStation : MonoBehaviour
     {
         public StationType Type;
         public Transform AnimatedPart;
+        public GameObject PurchasedVisualRoot;
+        public GameObject UnpurchasedPadRoot;
         public GameObject TreeStandingVisual;
         public GameObject TreeStumpVisual;
         public Renderer StatusBeaconRenderer;
@@ -61,6 +64,11 @@ namespace TangleUntangler
 
             bool unlocked = IsUnlocked(g);
             UpdateBeacon(unlocked);
+
+            if (PurchasedVisualRoot != null && PurchasedVisualRoot.activeSelf != unlocked)
+                PurchasedVisualRoot.SetActive(unlocked);
+            if (UnpurchasedPadRoot != null && UnpurchasedPadRoot.activeSelf == unlocked)
+                UnpurchasedPadRoot.SetActive(!unlocked);
 
             if (Type == StationType.CedarTree && IsTreeFelled)
             {
@@ -137,7 +145,18 @@ namespace TangleUntangler
             return false;
         }
 
-        public bool IsUnlocked(GameLoop g) => true;
+        public bool IsUnlocked(GameLoop g)
+        {
+            if (g == null || g.Profile == null) return true;
+            var p = g.Profile;
+            return Type switch
+            {
+                StationType.SawmillStation => p.SawmillUnlocked,
+                StationType.LeadKilnStation => p.KilnUnlocked,
+                StationType.SandwichPressStation => p.PressUnlocked,
+                _ => true
+            };
+        }
 
         public void TriggerActionPulse(Color? particleTint = null)
         {

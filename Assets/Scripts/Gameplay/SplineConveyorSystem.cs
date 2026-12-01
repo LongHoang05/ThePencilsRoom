@@ -91,6 +91,7 @@ namespace TangleUntangler
             if (ConveyorRoot != null) ConveyorRoot.gameObject.SetActive(p.ConveyorsUnlocked);
             if (PaintBoothVisual != null) PaintBoothVisual.gameObject.SetActive(p.PaintBoothUnlocked);
             if (RobotArmPivot != null) RobotArmPivot.gameObject.SetActive(p.RobotPackerUnlocked);
+            if (TruckRoot != null) TruckRoot.gameObject.SetActive(p.PressUnlocked || p.ConveyorsUnlocked || p.AutoTruckUnlocked);
 
             if (g.State != GameState.Playing) return;
 
@@ -152,9 +153,9 @@ namespace TangleUntangler
         private void UpdateSplineFlow(GameLoop g, PencilFactoryProfile p)
         {
             // Spawn pooled pencil silhouettes gliding along the spline without physics colliders
-            float rate = p.PaintBoothUnlocked ? 0.14f : 0.28f;
+            float rate = p.PaintBoothUnlocked ? 0.32f : 0.55f;
             _spawnTimer -= Time.deltaTime;
-            if (_spawnTimer <= 0f)
+            if (_spawnTimer <= 0f && p.RawPencils > 0)
             {
                 _spawnTimer = rate;
                 for (int i = 0; i < PoolSize; i++)

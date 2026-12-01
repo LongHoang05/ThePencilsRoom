@@ -25,6 +25,8 @@ namespace TangleUntangler
         public Transform AxePivot;
         public Transform ShovelPivot;
         public GameObject ShovelOreHeap;
+        public Transform CarriedLogsGroup;
+        public GameObject[] CarriedLogSlots;
         public Transform HeldPencilPivot;
         public Renderer HeldPencilBodyRenderer;
         public Transform UnsharpenedCollarPivot;
@@ -43,6 +45,7 @@ namespace TangleUntangler
         public float MouseSensitivity = 0.16f;
 
         public FactoryStation HoveredStation { get; private set; }
+        public DroppedResource HoveredDrop { get; private set; }
         public HandToolMode ActiveTool { get; private set; } = HandToolMode.WoodAxe;
         public bool IsSharpening { get; private set; }
         public float PencilProgress { get; private set; }   // 0..1
@@ -157,9 +160,9 @@ namespace TangleUntangler
             }
             var g = GameLoop.Instance;
             if (HeldPencilPivot != null)
-                HeldPencilPivot.gameObject.SetActive(ActiveTool == HandToolMode.PencilAndSharpener && g != null && g.Profile.RawPencils > 0);
+                HeldPencilPivot.gameObject.SetActive(ActiveTool == HandToolMode.PencilAndSharpener && g != null && g.Profile.RawPencils > 0 && g.Profile.CarriedLogs == 0);
             if (ShovelOreHeap != null && g != null)
-                ShovelOreHeap.SetActive(g.Profile.LeadOre > 0);
+                ShovelOreHeap.SetActive(g.Profile.CarriedOre > 0);
         }
 
         public void TriggerToolSwing() => _swingAnim = 1f;
@@ -283,10 +286,36 @@ namespace TangleUntangler
             HandleLook(mouse);
             HandleMovement(kb);
             DetectHoveredStation();
+            CheckAutoDeposit(g);
             UpdateHandToolSelection(kb, g);
             HandleInteractionInput(kb, mouse, g);
             UpdateSharpeningLoop(mouse, g);
             AnimateHeldProps(g);
+        }
+
+        private void CheckAutoDeposit(GameLoop g)
+        {
+            if (g.Profile.CarriedLogs <= 0 && g.Profile.CarriedOre <= 0) return;
+            if (g.Stations == null) return;
+
+            Vector3 myPos = transform.position;
+            foreach (var st in g.Stations)
+            {
+                if (st == null) continue;
+                bool isDropTarget = st.Type == StationType.ManualCraftBench
+                    || (st.Type == StationType.SawmillStation && g.Profile.SawmillUnlocked)
+                    || (st.Type == StationType.LeadKilnStation && g.Profile.KilnUnlocked);
+                if (!isDropTarget) continue;
+
+                Vector3 d = st.transform.position - myPos;
+                d.y = 0f;
+                if (d.magnitude <= 2.9f)
+                {
+                    g.DepositCarriedResources();
+                    st.TriggerActionPulse(Palette.CedarShaving);
+                    break;
+                }
+            }
         }
 
         private void UpdateHandToolSelection(Keyboard kb, GameLoop g)
@@ -351,8 +380,8 @@ namespace TangleUntangler
             _cc.Move((horiz + Vector3.up * _verticalVel) * Time.deltaTime);
 
             Vector3 p = transform.position;
-            p.x = Mathf.Clamp(p.x, -16f, 16f);
-            p.z = Mathf.Clamp(p.z, -14f, 14f);
+            p.x = Mathf.Clamp(p.x, -23.5f, 23.5f);
+            p.z = Mathf.Clamp(p.z, -11.5f, 26.5f);
             if ((p - transform.position).sqrMagnitude > 0.0001f)
                 transform.position = p;
 
@@ -363,11 +392,16 @@ namespace TangleUntangler
         private void DetectHoveredStation()
         {
             HoveredStation = null;
+            HoveredDrop = null;
             if (CameraTransform == null) return;
 
             Ray ray = new Ray(CameraTransform.position, CameraTransform.forward);
             if (Physics.Raycast(ray, out RaycastHit hit, 5.2f))
-                HoveredStation = hit.collider.GetComponentInParent<FactoryStation>();
+            {
+                HoveredDrop = hit.collider.GetComponentInParent<DroppedResource>();
+                if (HoveredDrop == null)
+                    HoveredStation = hit.collider.GetComponentInParent<FactoryStation>();
+            }
         }
 
         private void HandleInteractionInput(Keyboard kb, Mouse mouse, GameLoop g)
@@ -375,11 +409,19 @@ namespace TangleUntangler
             if (_gatherCooldown > 0f)
                 _gatherCooldown = Mathf.Max(0f, _gatherCooldown - Time.deltaTime);
 
+            bool ePressed = kb != null && kb.eKey.wasPressedThisFrame;
+            bool lmbPressed = mouse != null && mouse.leftButton.wasPressedThisFrame && _cursorLocked;
+
+            if (HoveredDrop != null)
+            {
+                if (ePressed || lmbPressed)
+                    HoveredDrop.Collect(g);
+                return;
+            }
+
             if (HoveredStation == null) return;
 
             bool isGather = HoveredStation.Type == StationType.CedarTree || HoveredStation.Type == StationType.LeadOrePile;
-            bool ePressed = kb != null && kb.eKey.wasPressedThisFrame;
-            bool lmbPressed = mouse != null && mouse.leftButton.wasPressedThisFrame && _cursorLocked;
             bool lmbHeldGather = isGather && mouse != null && mouse.leftButton.isPressed && _cursorLocked && _gatherCooldown <= 0f;
 
             if (isGather)
@@ -525,9 +567,32 @@ namespace TangleUntangler
 
             if (ShovelOreHeap != null)
             {
-                bool showHeap = g.Profile.LeadOre > 0;
+                bool showHeap = g.Profile.CarriedOre > 0;
                 if (ShovelOreHeap.activeSelf != showHeap)
                     ShovelOreHeap.SetActive(showHeap);
+                if (showHeap)
+                {
+                    float s = Mathf.Lerp(0.85f, 1.45f, Mathf.Clamp01(g.Profile.CarriedOre / (float)g.GetMaxCarry()));
+                    ShovelOreHeap.transform.localScale = new Vector3(0.13f * s, 0.048f * s, 0.13f * s);
+                }
+            }
+
+            if (CarriedLogsGroup != null)
+            {
+                bool showCarryLogs = g.Profile.CarriedLogs > 0;
+                if (CarriedLogsGroup.gameObject.activeSelf != showCarryLogs)
+                    CarriedLogsGroup.gameObject.SetActive(showCarryLogs);
+
+                if (showCarryLogs && CarriedLogSlots != null)
+                {
+                    for (int i = 0; i < CarriedLogSlots.Length; i++)
+                    {
+                        if (CarriedLogSlots[i] != null)
+                            CarriedLogSlots[i].SetActive(i < g.Profile.CarriedLogs);
+                    }
+                    float walkBob = Mathf.Sin(_stepBobTimer) * 0.012f;
+                    CarriedLogsGroup.localPosition = new Vector3(-0.34f, -0.26f + walkBob, 0.44f);
+                }
             }
 
             if (ToolRigPivot != null)
@@ -568,7 +633,7 @@ namespace TangleUntangler
 
             if (HeldPencilPivot != null)
             {
-                bool showPencil = ActiveTool == HandToolMode.PencilAndSharpener && g.Profile.RawPencils > 0;
+                bool showPencil = ActiveTool == HandToolMode.PencilAndSharpener && g.Profile.RawPencils > 0 && g.Profile.CarriedLogs == 0;
                 if (HeldPencilPivot.gameObject.activeSelf != showPencil)
                     HeldPencilPivot.gameObject.SetActive(showPencil);
 

@@ -1,0 +1,14 @@
+# Stylized Low-Poly Materials for dropped_ore
+newmtl OreGraphite
+Kd 0.1600 0.1800 0.2200
+Ke 0.0000 0.0000 0.0000
+Ka 0.2000 0.2000 0.2000
+Ks 0.2500 0.2500 0.2500
+Ns 32.0
+
+newmtl OreSparkle
+Kd 0.3800 0.4400 0.5600
+Ke 0.0000 0.0000 0.0000
+Ka 0.2000 0.2000 0.2000
+Ks 0.2500 0.2500 0.2500
+Ns 32.0

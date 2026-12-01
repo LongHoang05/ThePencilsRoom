@@ -11,11 +11,24 @@ namespace TangleUntangler
         FactoryVictory
     }
 
+    public struct ContractSpec
+    {
+        public int Chapter;
+        public string ClientName;
+        public PencilRecipe RequiredRecipe;
+        public int RequiredCount;
+        public long RewardCoins;
+        public long DebtCut;
+        public float TimeLimitSeconds;
+        public string CompletionStoryTitle;
+        public string CompletionStoryBody;
+    }
+
     /// <summary>
     /// Central controller for Pencil Factory Incremental:
-    /// - Goal: Craft &amp; sharpen 1,000,000 pencils across 4 progression phases
-    /// - 5 Crafting Stages: Lead Kiln -> Sawmill Slats -> Sandwich Press -> Paint &amp; Sharpen -> Box &amp; Truck Dispatch
-    /// - 3 Upgrade Branches + 5 Lead Formulas (HB / 2B-6B / 2H / Color / 50x Diamond!)
+    /// - Full Narrative Campaign: Save Grandpa's empty workshop from MegaPen Corp debt across 4 Chapters!
+    /// - 3-Tier Underground Graphite Cave + Golden Forest + Grandpa's Lore Scrolls + Timed Client Orders!
+    /// - Goal: Beat MegaPen Corp &amp; scale to 1,000,000 automated pencils!
     /// </summary>
     public class GameLoop : MonoBehaviour
     {
@@ -40,6 +53,56 @@ namespace TangleUntangler
 
         public GameState State { get; private set; } = GameState.Title;
         public PencilFactoryProfile Profile { get; private set; } = new PencilFactoryProfile();
+
+        public bool IsStoryPopupOpen { get; private set; }
+        public string ActiveStoryTitle { get; private set; }
+        public string ActiveStoryBody { get; private set; }
+
+        private static readonly ContractSpec[] StoryContracts =
+        {
+            new ContractSpec
+            {
+                Chapter = 1, ClientName = "Nhóm Học Sinh Xóm Rừng", RequiredRecipe = PencilRecipe.HB,
+                RequiredCount = 4, RewardCoins = 40, DebtCut = 400, TimeLimitSeconds = 0f,
+                CompletionStoryTitle = "ĐƠN ĐẦU TIÊN THÀNH CÔNG!",
+                CompletionStoryBody = "Mấy đứa nhỏ rất thích những cây bút gỗ tuyết tùng thơm phức! Nhưng tay sai của tập đoàn MegaPen vừa ghé nhạo báng:\n\"Kho rỗng tuếch vậy mà đòi trả nợ $5.000 à?\"\n\nMẹo: Bấm [B] mua ngay Máy Xẻ Gỗ ($25) để xưởng bắt đầu tự động!"
+            },
+            new ContractSpec
+            {
+                Chapter = 1, ClientName = "Kỳ Thu Nợ #1 (MegaPen)", RequiredRecipe = PencilRecipe.HB,
+                RequiredCount = 8, RewardCoins = 95, DebtCut = 800, TimeLimitSeconds = 0f,
+                CompletionStoryTitle = "CHƯƠNG 2: LỜI THÁCH THỨC CỦA HỌA SĨ",
+                CompletionStoryBody = "Mày đã nộp đủ tiền giữ xưởng kỳ đầu! Tên đại diện MegaPen bắt đầu lo lắng và tung tin phá giá bút HB.\n\nMay thay, Họa Sĩ Đường Phố Minh vừa đặt lô bút 2B/6B Mỹ thuật giá cao gấp 3.5 lần! Hãy mua Lò Nung ($75), Máy Ép ($140) & mở Công Thức ($280) trong [B]!"
+            },
+            new ContractSpec
+            {
+                Chapter = 2, ClientName = "Họa Sĩ Đường Phố Minh", RequiredRecipe = PencilRecipe.Art6B,
+                RequiredCount = 12, RewardCoins = 240, DebtCut = 1000, TimeLimitSeconds = 0f,
+                CompletionStoryTitle = "TIẾNG LÀNH ĐỒN XA!",
+                CompletionStoryBody = "Những nét chì 6B siêu mịn đã chinh phục giới họa sĩ! Kiến Trúc Sư Thành Phố vừa gửi đơn đặt hàng bút kỹ thuật 2H.\n\nNhắn nhủ từ bảng tin: Sâu bên trong Hang Than Chì có tiếng vọng lạ — hãy thử mang Xẻng xuống khám phá các vách đá nứt!"
+            },
+            new ContractSpec
+            {
+                Chapter = 2, ClientName = "Kiến Trúc Sư Khó Tính", RequiredRecipe = PencilRecipe.Tech2H,
+                RequiredCount = 16, RewardCoins = 420, DebtCut = 1100, TimeLimitSeconds = 0f,
+                CompletionStoryTitle = "CHƯƠNG 3: BÍ ẨN HANG SÂU & ĐƠN GẤP!",
+                CompletionStoryBody = "MegaPen hoảng loạn thật sự! Chúng ép Trường Nghệ Thuật hủy hợp đồng với mày trừ khi mày giao kịp 24 cây Bút Màu Cầu Vồng trong 150 giây!\n\nHãy phá Vách Đá Tầng 2 trong Hang Than Chì ($90 hoặc Xẻng Lv.2) để khai thác Mạch Khoáng Màu Cầu Vồng!"
+            },
+            new ContractSpec
+            {
+                Chapter = 3, ClientName = "Trường Nghệ Thuật (ĐƠN GẤP!)", RequiredRecipe = PencilRecipe.Color,
+                RequiredCount = 24, RewardCoins = 950, DebtCut = 1200, TimeLimitSeconds = 150f,
+                CompletionStoryTitle = "CHƯƠNG 4: BÍ MẬT LÕI KIM CƯƠNG!",
+                CompletionStoryBody = "MegaPen thua đau khi đơn hàng Bút Cầu Vồng kịp giờ từng giây! Nay chỉ còn khoản nợ cuối cùng.\n\nNhà Sưu Tầm Bí Ẩn trả $5.000 cho 12 cây Bút Lõi Kim Cương. Hãy phá Vách Đá Tầng 3 ở đáy hang, mở Cổng Laser Cấp 6 để giải mã di sản cuối cùng của Ông Nội!"
+            },
+            new ContractSpec
+            {
+                Chapter = 4, ClientName = "Nhà Sưu Tầm Bí Ẩn (CHUNG KẾT)", RequiredRecipe = PencilRecipe.Diamond,
+                RequiredCount = 12, RewardCoins = 5000, DebtCut = 2000, TimeLimitSeconds = 0f,
+                CompletionStoryTitle = "ĐÁNH BẠI MEGAPEN — CỨU XƯỞNG THÀNH CÔNG!",
+                CompletionStoryBody = "12 cây Bút Chì Lõi Kim Cương rực sáng khiến cả thành phố chấn động! Khoản nợ $5.000 được xóa sạch — MegaPen Corp rút lui hoàn toàn khỏi khu rừng!\n\nBây giờ xưởng hoàn toàn thuộc về bạn. Tiếp tục tự động hóa dây chuyền để chinh phục cột mốc 1.000.000 Bút Chì!"
+            }
+        };
 
         private static readonly long[] GatherCosts = { 0, 30, 110, 360, 1100 };
         private static readonly string[] SharpenerNames =
@@ -67,6 +130,7 @@ namespace TangleUntangler
         private readonly Vector3 _spawnPos = new Vector3(-1.5f, 1.08f, -5.2f);
         private float _autoMachineTimer;
         private float _autoGatherTimer;
+        private int _deepMineCounter;
 
         private void Awake()
         {
@@ -117,6 +181,13 @@ namespace TangleUntangler
             var kb = Keyboard.current;
             if (kb == null) return;
 
+            if (State == GameState.Playing && IsStoryPopupOpen)
+            {
+                if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
+                    DismissStoryPopup();
+                return;
+            }
+
             if (State == GameState.Playing || State == GameState.ShopPaused)
             {
                 if (kb.bKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
@@ -131,6 +202,7 @@ namespace TangleUntangler
                 if (kb.qKey.wasPressedThisFrame)
                     CycleRecipe(1);
 
+                UpdateContractTimer();
                 SyncMachineAndBotVisuals();
                 StepFactoryAutomationTick();
             }
@@ -205,6 +277,83 @@ namespace TangleUntangler
             return null;
         }
 
+        private void UpdateContractTimer()
+        {
+            var c = GetCurrentContract();
+            if (c.TimeLimitSeconds <= 0f) return;
+
+            if (Profile.ContractTimer <= 0f)
+                Profile.ContractTimer = c.TimeLimitSeconds;
+
+            Profile.ContractTimer -= Time.deltaTime;
+            if (Profile.ContractTimer <= 0f)
+            {
+                Profile.ContractTimer = c.TimeLimitSeconds;
+                Profile.ContractProgress = 0;
+                SynthAudio.Instance?.PlayTipSnap();
+                Hud?.ShowToast("Hết giờ đơn gấp! MegaPen ép hủy lô hàng — Gia hạn lại 150s, cố lên!", Palette.AccentRed);
+                Hud?.RefreshAll();
+            }
+        }
+
+        public void ShowStoryPopup(string title, string body)
+        {
+            ActiveStoryTitle = title;
+            ActiveStoryBody = body;
+            IsStoryPopupOpen = true;
+            if (Player != null) Player.SetCursorLocked(false);
+            SynthAudio.Instance?.PlayStoryChime();
+            Hud?.RefreshAll();
+        }
+
+        public void DismissStoryPopup()
+        {
+            IsStoryPopupOpen = false;
+            if (State == GameState.Playing && Player != null)
+                Player.SetCursorLocked(true);
+            SynthAudio.Instance?.PlayUiClick();
+            Hud?.RefreshAll();
+        }
+
+        public void ContinueFreeplayAfterStory()
+        {
+            State = GameState.Playing;
+            IsStoryPopupOpen = false;
+            if (Player != null) Player.SetCursorLocked(true);
+            SynthAudio.Instance?.SetPausedDuck(false);
+            SynthAudio.Instance?.PlayUiClick();
+            Hud?.RefreshAll();
+        }
+
+        public bool IsLoreNoteCollected(int index) => index switch
+        {
+            0 => Profile.LoreNote0Found,
+            1 => Profile.LoreNote1Found,
+            2 => Profile.LoreNote2Found,
+            _ => false
+        };
+
+        public ContractSpec GetCurrentContract()
+        {
+            if (Profile.ContractIndex < StoryContracts.Length)
+                return StoryContracts[Profile.ContractIndex];
+
+            int tier = Profile.ContractIndex - StoryContracts.Length + 1;
+            PencilRecipe rec = (PencilRecipe)(tier % 5);
+            return new ContractSpec
+            {
+                Chapter = 5,
+                ClientName = $"Đơn Xuất Khẩu #{tier}",
+                RequiredRecipe = rec,
+                RequiredCount = 12 * (2 + tier),
+                RewardCoins = 800 * tier,
+                DebtCut = 0,
+                TimeLimitSeconds = 0f,
+                CompletionStoryTitle = $"HOÀN THÀNH ĐƠN XUẤT KHẨU #{tier}!",
+                CompletionStoryBody = "Dây chuyền Siêu Nhà Máy đang vươn tầm thế giới! Tiếp tục hướng tới mốc 1.000.000 Bút Chì!"
+            };
+        }
+
         public void StartGame()
         {
             ResolveReferences();
@@ -219,6 +368,13 @@ namespace TangleUntangler
             SyncMachineAndBotVisuals();
             SynthAudio.Instance?.SetPausedDuck(false);
             SynthAudio.Instance?.PlayUiClick();
+            if (Profile.TotalPencilsShipped == 0 && Profile.ContractIndex == 0 && Profile.Coins == 0)
+            {
+                ShowStoryPopup(
+                    "CHƯƠNG 1: DI SẢN CĂN KHO TRỐNG",
+                    "Ông nội để lại cho bạn căn kho cũ này cùng tờ giấy đòi nợ $5.000 từ tập đoàn MegaPen Corp!\n\n• Bước 1: Ra Cửa Sau chặt Cây Tuyết Tùng [1] rồi vác gỗ về.\n• Bước 2: Đi vào Hang Than Chì ở rìa rừng xúc than [2] mang về.\n• Bước 3: Chế tác trên Bàn Thủ Công -> Gọt bút [3] -> Bán lấy tiền mua Máy Tự Động và cứu lấy xưởng!"
+                );
+            }
             Hud?.RefreshAll();
         }
 
@@ -251,10 +407,15 @@ namespace TangleUntangler
         {
             Profile = new PencilFactoryProfile();
             SaveData.Save(Profile);
-            // Clear any leftover dropped pickups in the scene
+            IsStoryPopupOpen = false;
             foreach (var d in FindObjectsByType<DroppedResource>())
                 if (d != null && d.gameObject.activeInHierarchy && !d.gameObject.name.Contains("Template"))
                     Destroy(d.gameObject);
+            if (Stations != null)
+            {
+                foreach (var st in Stations)
+                    st?.ResetVisualState();
+            }
 
             Player?.SetToolTier(Profile.SharpenerTier);
             State = GameState.Playing;
@@ -360,10 +521,24 @@ namespace TangleUntangler
                 reason = "Hết Bút Chì Thô! Hãy chặt gỗ -> làm vỏ, xúc chì -> làm ruột rồi ghép bút!";
                 return false;
             }
-            if ((PencilRecipe)Profile.ActiveRecipe == PencilRecipe.Diamond && Profile.SharpenerTier < 6)
+            var rec = (PencilRecipe)Profile.ActiveRecipe;
+            if (rec == PencilRecipe.Color && !Profile.CaveTier2Unlocked)
             {
-                reason = "Lõi Kim Cương cần Cổng Laser Cấp 6 mới gọt được! Bấm [Q] để đổi công thức!";
+                reason = "Công thức Màu Cầu Vồng cần phá Vách Đá Tầng 2 trong Hang Than Chì!";
                 return false;
+            }
+            if (rec == PencilRecipe.Diamond)
+            {
+                if (!Profile.CaveTier3Unlocked)
+                {
+                    reason = "Lõi Kim Cương cần phá Vách Đá Tầng 3 ở đáy Hang Than Chì!";
+                    return false;
+                }
+                if (Profile.SharpenerTier < 6)
+                {
+                    reason = "Lõi Kim Cương cần Cổng Laser Cấp 6 mới gọt được! Bấm [Q] để đổi công thức!";
+                    return false;
+                }
             }
             reason = null;
             return true;
@@ -391,13 +566,16 @@ namespace TangleUntangler
             switch (st.Type)
             {
                 case StationType.CedarTree:
+                case StationType.GoldenCedarTree:
                     if (st.IsTreeFelled)
                     {
                         Hud?.ShowToast("Cây vừa đốn hạ đang mọc lại... hãy chặt cây bên cạnh!", Palette.AccentAmber);
                         return;
                     }
+                    bool isGoldTree = st.Type == StationType.GoldenCedarTree;
                     bool felled = st.RegisterTreeChopHit();
-                    int dropCount = felled ? (1 + Profile.GatherToolLevel) : 1;
+                    int baseDrop = isGoldTree ? 2 : 1;
+                    int dropCount = felled ? (baseDrop + Profile.GatherToolLevel * (isGoldTree ? 2 : 1)) : baseDrop;
                     SpawnDropBurst(ResourceKind.WoodLog, st.transform.position + Vector3.up * 0.4f, dropCount);
                     if (felled) SynthAudio.Instance?.PlayTreeFall();
                     else SynthAudio.Instance?.PlayWoodChop();
@@ -407,22 +585,106 @@ namespace TangleUntangler
                     break;
 
                 case StationType.LeadOrePile:
+                case StationType.ColorOrePile:
+                case StationType.DiamondOrePile:
+                    if (st.Type == StationType.ColorOrePile && !Profile.CaveTier2Unlocked)
+                    {
+                        Hud?.ShowToast("Cần phá Vách Đá Tầng 2 trước!", Palette.AccentAmber);
+                        return;
+                    }
+                    if (st.Type == StationType.DiamondOrePile && !Profile.CaveTier3Unlocked)
+                    {
+                        Hud?.ShowToast("Cần phá Vách Đá Tầng 3 trước!", Palette.AccentAmber);
+                        return;
+                    }
+                    int tierMult = st.Type == StationType.DiamondOrePile ? 4 : (st.Type == StationType.ColorOrePile ? 2 : 1);
                     int room = Mathf.Max(0, GetMaxCarry() - Profile.CarriedOre);
-                    int scoopGain = Mathf.Min(Profile.GatherToolLevel, room);
+                    int scoopGain = Mathf.Min(Profile.GatherToolLevel * tierMult, room);
                     if (scoopGain > 0)
                     {
                         Profile.CarriedOre += scoopGain;
                         SynthAudio.Instance?.PlayOreScoop();
-                        st.TriggerActionPulse(Palette.LeadGraphite);
-                        Hud?.ShowToast($"Xúc {Profile.CarriedOre}/{GetMaxCarry()} Than Chì lên Xẻng — Đem về Kho!", Palette.AccentCyan);
+                        st.TriggerActionPulse(st.Type == StationType.DiamondOrePile ? Palette.PencilDiamond : Palette.LeadGraphite);
+                        Hud?.ShowToast($"Xúc {Profile.CarriedOre}/{GetMaxCarry()} Than/Khoáng lên Xẻng — Đem về Kho!", Palette.AccentCyan);
                     }
                     else
                     {
-                        // Shovel full: knock ore chunk onto cave floor & remind to carry back
                         SpawnDropBurst(ResourceKind.LeadOre, st.transform.position + Vector3.up * 0.3f, 1);
                         SynthAudio.Instance?.PlayOreScoop();
                         st.TriggerActionPulse(Palette.LeadGraphite);
                         Hud?.ShowToast($"Xẻng đã đầy ({Profile.CarriedOre}/{GetMaxCarry()})! Hãy xúc về Kho trước!", Palette.AccentAmber);
+                    }
+                    if (tierMult >= 2)
+                    {
+                        _deepMineCounter++;
+                        if (_deepMineCounter % 5 == 0)
+                        {
+                            Player?.TriggerCameraShake(0.10f, 0.40f);
+                            SynthAudio.Instance?.PlayCaveBlast();
+                            Hud?.ShowToast("RẦM! Hang sâu đang rung chấn — mang khoáng về nhanh!", Palette.AccentAmber);
+                        }
+                    }
+                    break;
+
+                case StationType.CaveBarrierTier2:
+                    if (Profile.CaveTier2Unlocked) return;
+                    if (Profile.GatherToolLevel >= 2 || Profile.Coins >= 90)
+                    {
+                        if (Profile.GatherToolLevel < 2) Profile.Coins -= 90;
+                        Profile.CaveTier2Unlocked = true;
+                        SynthAudio.Instance?.PlayCaveBlast();
+                        Player?.TriggerCameraShake(0.20f, 0.55f);
+                        st.gameObject.SetActive(false);
+                        Hud?.ShowToast("BÙM! Đã thông vào Hang Tầng 2 — Khai thác Khoáng Màu Cầu Vồng!", Palette.AccentGreen);
+                    }
+                    else
+                    {
+                        Hud?.ShowToast("Vách đá cứng Tầng 2! Cần nâng Xẻng Lv.2 hoặc $90 thuốc nổ!", Palette.AccentAmber);
+                        return;
+                    }
+                    break;
+
+                case StationType.CaveBarrierTier3:
+                    if (Profile.CaveTier3Unlocked) return;
+                    if (!Profile.CaveTier2Unlocked)
+                    {
+                        Hud?.ShowToast("Phải mở Vách Đá Tầng 2 trước!", Palette.AccentAmber);
+                        return;
+                    }
+                    if (Profile.GatherToolLevel >= 3 || Profile.Coins >= 300)
+                    {
+                        if (Profile.GatherToolLevel < 3) Profile.Coins -= 300;
+                        Profile.CaveTier3Unlocked = true;
+                        SynthAudio.Instance?.PlayCaveBlast();
+                        Player?.TriggerCameraShake(0.25f, 0.65f);
+                        st.gameObject.SetActive(false);
+                        Hud?.ShowToast("BÙM! Đã tới Đáy Hang Tầng 3 — Mạch Lõi Kim Cương Cổ!", Palette.PencilDiamond);
+                    }
+                    else
+                    {
+                        Hud?.ShowToast("Vách đá Kim Cương Tầng 3! Cần nâng Xẻng Lv.3 hoặc $300 thuốc nổ!", Palette.AccentAmber);
+                        return;
+                    }
+                    break;
+
+                case StationType.LoreNote:
+                    CollectLoreNote(st.MetaIndex);
+                    st.gameObject.SetActive(false);
+                    break;
+
+                case StationType.OrderBoard:
+                    var c = GetCurrentContract();
+                    if (CanSelectRecipe(c.RequiredRecipe))
+                    {
+                        Profile.ActiveRecipe = (int)c.RequiredRecipe;
+                        Hud?.ShowToast($"Đã chọn đúng công thức cho đơn {c.ClientName}: {GetRecipeName((int)c.RequiredRecipe)}!", Palette.AccentCyan);
+                    }
+                    else
+                    {
+                        ShowStoryPopup(
+                            $"HỢP ĐỒNG CHƯƠNG {c.Chapter}: {c.ClientName}",
+                            $"Yêu cầu: {c.RequiredCount} cây {GetRecipeName((int)c.RequiredRecipe)}\nTiến độ hiện tại: {Profile.ContractProgress}/{c.RequiredCount}\nThưởng: +${FormatCoins(c.RewardCoins)} | Giảm nợ MegaPen: -${FormatCoins(c.DebtCut)}\n\nMẹo: Mở Lò Nung & Công Thức trong [B] (và Hang sâu cho Màu/Kim Cương), rồi bấm [Q] chọn đúng công thức trước khi bán!"
+                        );
                     }
                     break;
 
@@ -566,10 +828,61 @@ namespace TangleUntangler
             Hud?.PushFloatingCoin(earned);
             Hud?.ShowToast($"BÁN +{totalUnits} BÚT CHÌ -> +${FormatCoins(earned)}!", Palette.AccentGreen);
 
+            AdvanceContractOnDelivery(totalUnits, (PencilRecipe)Profile.ActiveRecipe);
             CheckVictory();
             SaveData.Save(Profile);
             Hud?.RefreshAll();
             return totalUnits;
+        }
+
+        private void CollectLoreNote(int idx)
+        {
+            if (IsLoreNoteCollected(idx)) return;
+            long bonus = idx switch { 0 => 50, 1 => 150, _ => 400 };
+            Profile.Coins += bonus;
+            if (idx == 0) Profile.LoreNote0Found = true;
+            else if (idx == 1) Profile.LoreNote1Found = true;
+            else Profile.LoreNote2Found = true;
+
+            string title = idx switch
+            {
+                0 => $"NHẬT KÝ ÔNG NỘI #1 (NHẶT +${bonus})",
+                1 => $"NHẬT KÝ ÔNG NỘI #2 (NHẶT +${bonus})",
+                _ => $"NHẬT KÝ CUỐI CỦA ÔNG NỘI (NHẶT +${bonus})"
+            };
+            string body = idx switch
+            {
+                0 => "\"Ngày 12: Cánh rừng Tuyết Tùng sau kho ẩn chứa vài cây Cổ Thụ Vàng ở rìa sâu. Gỗ của chúng thơm và đặc gấp bội gỗ thường — bí quyết làm nên cây Bút Chì Vàng!\"",
+                1 => "\"Ngày 28: Bên trong Hang Than Chì có 3 tầng đá cổ. MegaPen từng đòi mua đứt mỏ này để chôn vùi bí mật mạch Khoáng Màu, nhưng ta đã gài thuốc nổ chặn sâu lại...\"",
+                _ => "\"Ngày 45: Dưới đáy Tầng 3 là mạch Kim Cương Cổ! Chỉ có Cổng Laser Cấp 6 mới gọt được lõi tinh thể này. Ai làm được 12 cây bút Kim Cương sẽ vĩnh viễn đánh bại MegaPen!\""
+            };
+            ShowStoryPopup(title, body);
+        }
+
+        private void AdvanceContractOnDelivery(int shippedCount, PencilRecipe deliveredRecipe)
+        {
+            var c = GetCurrentContract();
+            if (deliveredRecipe != c.RequiredRecipe) return;
+
+            Profile.ContractProgress += shippedCount;
+            if (Profile.ContractProgress >= c.RequiredCount)
+            {
+                Profile.ContractProgress = 0;
+                Profile.ContractIndex++;
+                Profile.Coins += c.RewardCoins;
+                Profile.DebtRemaining = System.Math.Max(0L, Profile.DebtRemaining - c.DebtCut);
+                Profile.Reputation += 100;
+
+                var next = GetCurrentContract();
+                Profile.StoryChapter = next.Chapter;
+                Profile.ContractTimer = next.TimeLimitSeconds;
+
+                if (Profile.ContractIndex == StoryContracts.Length)
+                    Profile.StoryWon = true;
+
+                Hud?.PushFloatingCoin(c.RewardCoins);
+                ShowStoryPopup(c.CompletionStoryTitle, c.CompletionStoryBody + $"\n\nThưởng Hợp Đồng: +${FormatCoins(c.RewardCoins)} | Nợ MegaPen còn: ${FormatCoins(Profile.DebtRemaining)}");
+            }
         }
 
         public void OnConveyorPencilCompleted()
@@ -614,16 +927,31 @@ namespace TangleUntangler
             }
         }
 
+        public bool CanSelectRecipe(PencilRecipe r) => r switch
+        {
+            PencilRecipe.HB => true,
+            PencilRecipe.Art6B => Profile.FormulasUnlocked,
+            PencilRecipe.Tech2H => Profile.FormulasUnlocked,
+            PencilRecipe.Color => Profile.FormulasUnlocked && Profile.CaveTier2Unlocked,
+            PencilRecipe.Diamond => Profile.FormulasUnlocked && Profile.CaveTier3Unlocked,
+            _ => false
+        };
+
         public void CycleRecipe(int delta)
         {
             if (!Profile.FormulasUnlocked)
             {
-                Hud?.ShowToast("Mở Công Thức Ruột Chì ($320) trong Cửa Hàng [B] để pha 2B/2H/Màu/Kim Cương!", Palette.AccentAmber);
+                Hud?.ShowToast("Mở Công Thức Ruột Chì ($280) trong Cửa Hàng [B] để pha 2B/2H/Màu/Kim Cương!", Palette.AccentAmber);
                 return;
             }
-            int next = Profile.ActiveRecipe + delta;
-            if (next < 0) next = 4;
-            if (next > 4) next = 0;
+            int next = Profile.ActiveRecipe;
+            for (int step = 0; step < 5; step++)
+            {
+                next += delta;
+                if (next < 0) next = 4;
+                if (next > 4) next = 0;
+                if (CanSelectRecipe((PencilRecipe)next)) break;
+            }
             Profile.ActiveRecipe = next;
             SaveData.Save(Profile);
             SynthAudio.Instance?.PlayUiClick();

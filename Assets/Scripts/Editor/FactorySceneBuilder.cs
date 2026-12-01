@@ -71,6 +71,10 @@ namespace TangleUntangler.Editor
             var matCaveRock = Palette.CreateLitMaterial("M_CaveRock", Palette.RockGray, 0.20f, 0f);
             var matCaveDark = Palette.CreateLitMaterial("M_CaveDark", Palette.ToolGripBlack, 0.12f, 0f);
             var matPadOutline = Palette.CreateLitMaterial("M_PadOutline", Palette.UiPanelBorder, 0.25f, 0f);
+            var matColorPink = Palette.CreateLitMaterial("M_OrePink", Palette.SpoonPink, 0.6f, 0.1f, Palette.SpoonPink * 0.4f);
+            var matColorTeal = Palette.CreateLitMaterial("M_OreTeal", Palette.PencilTeal, 0.6f, 0.1f, Palette.PencilTeal * 0.4f);
+            var matColorGold = Palette.CreateLitMaterial("M_OreGold", Palette.CoreGold, 0.7f, 0.2f, Palette.CoreGold * 0.4f);
+            var matDiamondOre = Palette.CreateLitMaterial("M_OreDiamond", Palette.PencilDiamond, 0.85f, 0.3f, Palette.PencilDiamond * 0.85f);
 
             var objMatMap = new Dictionary<string, Material>
             {
@@ -85,7 +89,8 @@ namespace TangleUntangler.Editor
                 { "ShovelWood", matOak }, { "ShovelGrip", matGrip }, { "ShovelSteel", matSteelBright },
                 { "TreeBark", matBark }, { "TreeHeart", matCedar }, { "TreeLeafDark", matLeafDark }, { "TreeLeafBright", matLeafBright },
                 { "OreWood", matOak }, { "OreGraphite", matLead }, { "OreSparkle", matSparkle },
-                { "CaveRock", matCaveRock }, { "CaveDark", matCaveDark }
+                { "CaveRock", matCaveRock }, { "CaveDark", matCaveDark },
+                { "TntRed", matRed }, { "ColorPink", matColorPink }, { "ColorTeal", matColorTeal }, { "ColorGold", matColorGold }, { "DiamondCrystal", matDiamondOre }
             };
 
             // Sun + Fill Light
@@ -99,9 +104,9 @@ namespace TangleUntangler.Editor
 
             var room = new GameObject("FactoryWorkshop");
 
-            // Warehouse Floor (x: -10..10, z: -12..4.2) + Backyard Forest Grass (x: -26..26, z: 4.2..29) + Side Grass Borders!
+            // Warehouse Floor (x: -10..10, z: -12..4.2) + Backyard Forest Grass (x: -27..27, z: 4.2..40) + Side Grass Borders!
             CreateBox("Floor", room.transform, new Vector3(0f, -0.25f, -3.9f), new Vector3(21f, 0.5f, 16.2f), matFloor);
-            CreateBox("BackForestGround", room.transform, new Vector3(0f, -0.25f, 16.6f), new Vector3(52f, 0.5f, 24.8f), matMeadow);
+            CreateBox("BackForestGround", room.transform, new Vector3(0f, -0.25f, 22.1f), new Vector3(54f, 0.5f, 35.8f), matMeadow);
             CreateBox("SideGrassW", room.transform, new Vector3(-18.2f, -0.25f, -3.9f), new Vector3(15.4f, 0.5f, 16.2f), matMeadow);
             CreateBox("SideGrassE", room.transform, new Vector3(18.2f, -0.25f, -3.9f), new Vector3(15.4f, 0.5f, 16.2f), matMeadow);
 
@@ -158,7 +163,13 @@ namespace TangleUntangler.Editor
             var truck = SpawnStyledObj("Assets/Models/delivery_truck.obj", room.transform, new Vector3(13.8f, 0f, -3.5f), Vector3.one, Quaternion.identity, objMatMap);
             truck.name = "DeliveryTruck";
 
-            // BACKYARD FOREST (14 Stylized Cedar Trees surrounding the Back Warehouse!)
+            // STARTER STATION D: Workshop Contract Board (beside Sell Bay)
+            var boardSt = CreateStation("Station_OrderBoard", room.transform, new Vector3(4.8f, 0f, -0.6f), StationType.OrderBoard, matOak, matGreenGlow);
+            SpawnStyledObj("Assets/Models/order_board.obj", boardSt.transform, Vector3.zero, Vector3.one, Quaternion.Euler(0f, -25f, 0f), objMatMap);
+            AddStationCollider(boardSt.gameObject, new Vector3(0f, 1.1f, 0f), new Vector3(1.8f, 2.0f, 0.9f));
+            stationList.Add(boardSt);
+
+            // BACKYARD FOREST (14 Stylized Cedar Trees + 2 Giant Golden Cedar Trees!)
             Vector3[] treeSpots =
             {
                 new Vector3(-16.5f, 0f, 8.0f), new Vector3(-11.2f, 0f, 7.6f), new Vector3(-6.4f, 0f, 9.4f),
@@ -186,24 +197,95 @@ namespace TangleUntangler.Editor
                 stationList.Add(treeSt);
             }
 
-            // GRAPHITE CAVE (Near the Back Forest at x: +14.5, z: 20.5!)
-            var caveRoot = SpawnStyledObj("Assets/Models/graphite_cave.obj", room.transform, new Vector3(14.5f, 0f, 20.5f), Vector3.one * 1.15f, Quaternion.Euler(0f, -18f, 0f), objMatMap);
-            caveRoot.name = "GraphiteCave";
-            var cavePtGo = new GameObject("CaveLanternLight");
-            cavePtGo.transform.SetParent(caveRoot.transform, false);
-            cavePtGo.transform.localPosition = new Vector3(0f, 2.4f, -1.6f);
-            var caveLight = cavePtGo.AddComponent<Light>();
-            caveLight.type = LightType.Point;
-            caveLight.color = Palette.KilnOrange;
-            caveLight.range = 11f;
-            caveLight.intensity = 3.2f;
+            Vector3[] goldSpots = { new Vector3(-20.0f, 0f, 23.0f), new Vector3(1.5f, 0f, 25.0f) };
+            for (int gi = 0; gi < goldSpots.Length; gi++)
+            {
+                var goldTree = CreateStation($"Station_GoldenCedar_{gi}", room.transform, goldSpots[gi], StationType.GoldenCedarTree, matColorGold, matGreenGlow);
+                var standing = SpawnStyledObj("Assets/Models/cedar_tree.obj", goldTree.transform, Vector3.zero, Vector3.one * 1.45f, Quaternion.Euler(0f, gi * 45f, 0f), objMatMap);
+                standing.name = "StandingTree";
+                foreach (var r in standing.GetComponentsInChildren<Renderer>(true))
+                    if (r.sharedMaterial == matLeafBright || r.sharedMaterial == matLeafDark)
+                        r.sharedMaterial = matColorGold;
+                var stump = SpawnStyledObj("Assets/Models/cedar_stump.obj", goldTree.transform, Vector3.zero, Vector3.one * 1.45f, Quaternion.identity, objMatMap);
+                stump.name = "CutStump";
+                stump.SetActive(false);
+                AddStationCollider(goldTree.gameObject, new Vector3(0f, 2.0f, 0f), new Vector3(2.2f, 4.0f, 2.2f));
+                goldTree.AnimatedPart = standing.transform;
+                goldTree.TreeStandingVisual = standing;
+                goldTree.TreeStumpVisual = stump;
+                goldTree.BurstParticles = CreateShavingParticles(goldTree.transform, new Vector3(0f, 1.4f, 0f), matYellow);
+                var beaconTf = goldTree.transform.Find("StatusBeacon");
+                if (beaconTf != null) beaconTf.localPosition = new Vector3(0f, 5.4f, 0f);
+                stationList.Add(goldTree);
+            }
 
-            var orePile = CreateStation("Station_LeadOrePile", room.transform, new Vector3(14.2f, 0f, 19.6f), StationType.LeadOrePile, matSteel, matGreenGlow);
-            var oreVisual = SpawnStyledObj("Assets/Models/graphite_pile.obj", orePile.transform, Vector3.zero, Vector3.one * 1.15f, Quaternion.Euler(0f, -18f, 0f), objMatMap);
-            AddStationCollider(orePile.gameObject, new Vector3(0f, 0.7f, 0f), new Vector3(2.8f, 1.5f, 2.8f));
+            // 3-TIER DEEP GRAPHITE CAVE (Opening at z = 18.5, running back to z = 36.5!)
+            var caveRoot = SpawnStyledObj("Assets/Models/graphite_cave.obj", room.transform, new Vector3(14.5f, 0f, 21.5f), Vector3.one * 1.15f, Quaternion.identity, objMatMap);
+            caveRoot.name = "GraphiteCave";
+            for (int lz = 0; lz < 3; lz++)
+            {
+                var cavePtGo = new GameObject($"CaveLanternLight_{lz}");
+                cavePtGo.transform.SetParent(caveRoot.transform, false);
+                cavePtGo.transform.localPosition = new Vector3(0f, 2.5f, -1.5f + lz * 6.0f);
+                var caveLight = cavePtGo.AddComponent<Light>();
+                caveLight.type = LightType.Point;
+                caveLight.color = lz == 2 ? Palette.PencilDiamond : (lz == 1 ? Palette.SpoonPink : Palette.KilnOrange);
+                caveLight.range = 10f;
+                caveLight.intensity = 2.8f;
+            }
+
+            // Cave Tier 1: Graphite Ore Pile
+            var orePile = CreateStation("Station_LeadOrePile", room.transform, new Vector3(14.5f, 0f, 20.6f), StationType.LeadOrePile, matSteel, matGreenGlow);
+            var oreVisual = SpawnStyledObj("Assets/Models/graphite_pile.obj", orePile.transform, Vector3.zero, Vector3.one * 1.08f, Quaternion.identity, objMatMap);
+            AddStationCollider(orePile.gameObject, new Vector3(0f, 0.7f, 0f), new Vector3(2.4f, 1.5f, 2.2f));
             orePile.AnimatedPart = oreVisual.transform;
             orePile.BurstParticles = CreateShavingParticles(orePile.transform, new Vector3(0f, 0.9f, 0f), matLead);
             stationList.Add(orePile);
+
+            // Barrier Tier 2 (z = 23.6) + Tier 2 Color Ore Vein (z = 26.8)
+            var bar2 = CreateStation("Station_CaveBarrierTier2", room.transform, new Vector3(14.5f, 0f, 23.8f), StationType.CaveBarrierTier2, matCaveRock, matGreenGlow);
+            SpawnStyledObj("Assets/Models/cave_barrier.obj", bar2.transform, Vector3.zero, Vector3.one * 1.15f, Quaternion.identity, objMatMap);
+            AddStationCollider(bar2.gameObject, new Vector3(0f, 1.7f, 0f), new Vector3(4.2f, 3.4f, 1.3f));
+            stationList.Add(bar2);
+
+            var colorPile = CreateStation("Station_ColorOrePile", room.transform, new Vector3(14.5f, 0f, 27.0f), StationType.ColorOrePile, matColorPink, matGreenGlow);
+            var colorVis = SpawnStyledObj("Assets/Models/color_ore_pile.obj", colorPile.transform, Vector3.zero, Vector3.one * 1.15f, Quaternion.identity, objMatMap);
+            AddStationCollider(colorPile.gameObject, new Vector3(0f, 0.7f, 0f), new Vector3(2.4f, 1.6f, 2.2f));
+            colorPile.AnimatedPart = colorVis.transform;
+            colorPile.BurstParticles = CreateShavingParticles(colorPile.transform, new Vector3(0f, 0.9f, 0f), matColorPink);
+            stationList.Add(colorPile);
+
+            // Barrier Tier 3 (z = 30.2) + Tier 3 Diamond Core Vein (z = 33.4)
+            var bar3 = CreateStation("Station_CaveBarrierTier3", room.transform, new Vector3(14.5f, 0f, 30.2f), StationType.CaveBarrierTier3, matCaveRock, matGreenGlow);
+            SpawnStyledObj("Assets/Models/cave_barrier.obj", bar3.transform, Vector3.zero, Vector3.one * 1.15f, Quaternion.identity, objMatMap);
+            AddStationCollider(bar3.gameObject, new Vector3(0f, 1.7f, 0f), new Vector3(4.2f, 3.4f, 1.3f));
+            stationList.Add(bar3);
+
+            var diamondPile = CreateStation("Station_DiamondOrePile", room.transform, new Vector3(14.5f, 0f, 33.4f), StationType.DiamondOrePile, matDiamondOre, matGreenGlow);
+            var diamondVis = SpawnStyledObj("Assets/Models/diamond_ore_pile.obj", diamondPile.transform, Vector3.zero, Vector3.one * 1.25f, Quaternion.identity, objMatMap);
+            AddStationCollider(diamondPile.gameObject, new Vector3(0f, 0.8f, 0f), new Vector3(2.4f, 1.8f, 2.2f));
+            diamondPile.AnimatedPart = diamondVis.transform;
+            diamondPile.BurstParticles = CreateShavingParticles(diamondPile.transform, new Vector3(0f, 1.0f, 0f), matDiamondOre);
+            stationList.Add(diamondPile);
+
+            // 3 Grandpa Diary Lore Scrolls (Forest + Cave Tier 2 + Cave Tier 3!)
+            Vector3[] loreSpots =
+            {
+                new Vector3(-16.0f, 0.35f, 23.5f),
+                new Vector3(13.0f, 0.35f, 25.4f),
+                new Vector3(15.8f, 0.35f, 34.4f),
+            };
+            for (int li = 0; li < loreSpots.Length; li++)
+            {
+                var lore = CreateStation($"Station_LoreNote_{li}", room.transform, loreSpots[li], StationType.LoreNote, matColorGold, matGreenGlow);
+                lore.MetaIndex = li;
+                var scrollVis = SpawnStyledObj("Assets/Models/lore_scroll.obj", lore.transform, Vector3.zero, Vector3.one * 1.25f, Quaternion.identity, objMatMap);
+                AddStationCollider(lore.gameObject, new Vector3(0f, 0.45f, 0f), new Vector3(1.1f, 1.1f, 1.1f));
+                lore.AnimatedPart = scrollVis.transform;
+                var bTf = lore.transform.Find("StatusBeacon");
+                if (bTf != null) bTf.localPosition = new Vector3(0f, 1.25f, 0f);
+                stationList.Add(lore);
+            }
 
             // PURCHASABLE MACHINES (Start EMPTY as floor outlines until bought in Shop [B]!)
             var sawmill = CreateStation("Station_Sawmill", room.transform, new Vector3(-6.8f, 0f, 1.8f), StationType.SawmillStation, matBlue, matGreenGlow);
@@ -251,21 +333,13 @@ namespace TangleUntangler.Editor
             kiln.AccentLight = kilnPt;
             stationList.Add(kiln);
 
-            // Auto-Gatherer Visual Bots (hidden until AutoGatherUnlocked!)
-            var loggerBot = new GameObject("AutoLoggerBot");
-            loggerBot.transform.SetParent(room.transform, false);
-            loggerBot.transform.position = new Vector3(-6.4f, 0f, 11.4f);
-            CreateBoxNoCol("BotBase", loggerBot.transform, new Vector3(0f, 0.45f, 0f), new Vector3(0.9f, 0.9f, 0.9f), matYellow);
-            CreateBoxNoCol("BotHead", loggerBot.transform, new Vector3(0f, 1.15f, 0f), new Vector3(0.6f, 0.5f, 0.6f), matBlue);
-            CreateBoxNoCol("BotVisor", loggerBot.transform, new Vector3(0f, 1.18f, -0.32f), new Vector3(0.45f, 0.16f, 0.06f), matCyanGlow);
+            // Auto-Gatherer Visual Bots (Stylized OBJs — hidden until AutoGatherUnlocked!)
+            var loggerBot = SpawnStyledObj("Assets/Models/auto_logger_bot.obj", room.transform, new Vector3(-6.4f, 0f, 11.4f), Vector3.one * 1.1f, Quaternion.Euler(0f, 20f, 0f), objMatMap);
+            loggerBot.name = "AutoLoggerBot";
             loggerBot.SetActive(false);
 
-            var minerBot = new GameObject("AutoMinerBot");
-            minerBot.transform.SetParent(room.transform, false);
-            minerBot.transform.position = new Vector3(11.6f, 0f, 17.5f);
-            CreateBoxNoCol("CartBase", minerBot.transform, new Vector3(0f, 0.45f, 0f), new Vector3(1.0f, 0.8f, 1.2f), matSteel);
-            CreateBoxNoCol("CartOre", minerBot.transform, new Vector3(0f, 0.92f, 0f), new Vector3(0.8f, 0.35f, 0.9f), matLead);
-            CreateBoxNoCol("CartLamp", minerBot.transform, new Vector3(0f, 1.2f, -0.5f), new Vector3(0.3f, 0.2f, 0.2f), matKilnGlow);
+            var minerBot = SpawnStyledObj("Assets/Models/auto_miner_cart.obj", room.transform, new Vector3(11.6f, 0f, 17.5f), Vector3.one * 1.1f, Quaternion.Euler(0f, -15f, 0f), objMatMap);
+            minerBot.name = "AutoMinerBot";
             minerBot.SetActive(false);
 
             // Phase 4: Spline Conveyor Belt linking Sawmill -> Sandwich Press -> Truck Bay!
@@ -274,12 +348,8 @@ namespace TangleUntangler.Editor
             CreateBoxNoCol("BeltNorth", convRoot.transform, new Vector3(-0.6f, 0.95f, 1.8f), new Vector3(13.6f, 0.16f, 0.85f), matBelt);
             CreateBoxNoCol("BeltEast", convRoot.transform, new Vector3(6.6f, 0.95f, -0.8f), new Vector3(0.85f, 0.16f, 5.2f), matBelt);
 
-            var paintBooth = new GameObject("PaintBooth");
-            paintBooth.transform.SetParent(room.transform, false);
-            paintBooth.transform.position = new Vector3(1.2f, 1.05f, 1.8f);
-            CreateBoxNoCol("ArchL", paintBooth.transform, new Vector3(-0.75f, 0.55f, 0f), new Vector3(0.24f, 1.3f, 1.4f), matBlue);
-            CreateBoxNoCol("ArchR", paintBooth.transform, new Vector3(0.75f, 0.55f, 0f), new Vector3(0.24f, 1.3f, 1.4f), matBlue);
-            CreateBoxNoCol("ArchSprayTop", paintBooth.transform, new Vector3(0f, 1.25f, 0f), new Vector3(1.8f, 0.28f, 1.4f), matCyanGlow);
+            var paintBooth = SpawnStyledObj("Assets/Models/paint_booth.obj", room.transform, new Vector3(1.2f, 1.05f, 1.8f), Vector3.one, Quaternion.identity, objMatMap);
+            paintBooth.name = "PaintBooth";
 
             var robotRoot = new GameObject("PackingRobotArm");
             robotRoot.transform.SetParent(room.transform, false);
@@ -288,8 +358,7 @@ namespace TangleUntangler.Editor
             var armPivot = new GameObject("ArmPivot").transform;
             armPivot.SetParent(robotRoot.transform, false);
             armPivot.localPosition = new Vector3(0f, 0.5f, 0f);
-            CreateBoxNoCol("ArmBeam", armPivot, new Vector3(0f, 0.25f, -0.55f), new Vector3(0.22f, 0.22f, 1.25f), matYellow);
-            CreateBoxNoCol("Gripper", armPivot, new Vector3(0f, 0.05f, -1.15f), new Vector3(0.32f, 0.25f, 0.25f), matCyanGlow);
+            SpawnStyledObj("Assets/Models/packing_robot.obj", armPivot, Vector3.zero, Vector3.one, Quaternion.identity, objMatMap);
 
             Transform[] wps = new Transform[3];
             wps[0] = CreateWaypoint("WP0", convRoot.transform, new Vector3(-6.8f, 1.04f, 1.8f));
@@ -385,14 +454,18 @@ namespace TangleUntangler.Editor
             fps.ShovelOreHeap = oreHeap;
 
             fps.SharpenerTierPivots = new Transform[6];
-            fps.SharpenerTierPivots[0] = BuildTier1Knife(toolRig.transform, matYellow, matSteelBright);
-            fps.SharpenerTierPivots[1] = BuildTier2MiniSharpener(toolRig.transform, matBlue, matSteelBright);
+            fps.SharpenerTierPivots[0] = SpawnStyledObj("Assets/Models/tier1_knife.obj", toolRig.transform, Vector3.zero, Vector3.one, Quaternion.identity, objMatMap).transform;
+            fps.SharpenerTierPivots[0].name = "Tier1_UtilityKnife";
+            fps.SharpenerTierPivots[1] = SpawnStyledObj("Assets/Models/tier2_mini_sharpener.obj", toolRig.transform, Vector3.zero, Vector3.one, Quaternion.identity, objMatMap).transform;
+            fps.SharpenerTierPivots[1].name = "Tier2_MiniSharpener";
             fps.SharpenerTierPivots[2] = SpawnStyledObj("Assets/Models/sharpener_crank.obj", toolRig.transform, new Vector3(0f, -0.08f, 0.04f), Vector3.one * 0.48f, Quaternion.Euler(0f, 180f, 0f), objMatMap).transform;
             fps.SharpenerTierPivots[2].name = "Tier3_CrankSharpener";
-            fps.SharpenerTierPivots[3] = BuildTier4RotaryDrill(toolRig.transform, matYellow, matSteel, matGrip);
+            fps.SharpenerTierPivots[3] = SpawnStyledObj("Assets/Models/tier4_rotary_drill.obj", toolRig.transform, Vector3.zero, Vector3.one, Quaternion.identity, objMatMap).transform;
+            fps.SharpenerTierPivots[3].name = "Tier4_RotaryDrill";
             fps.SharpenerTierPivots[4] = SpawnStyledObj("Assets/Models/electric_sharpener_10hole.obj", toolRig.transform, Vector3.zero, Vector3.one * 0.95f, Quaternion.Euler(0f, 168f, 0f), objMatMap).transform;
             fps.SharpenerTierPivots[4].name = "Tier5_Electric10Hole";
-            fps.SharpenerTierPivots[5] = BuildTier6LaserGate(toolRig.transform, matSteel, matCyanGlow, matGrip);
+            fps.SharpenerTierPivots[5] = SpawnStyledObj("Assets/Models/tier6_laser_gate.obj", toolRig.transform, Vector3.zero, Vector3.one, Quaternion.identity, objMatMap).transform;
+            fps.SharpenerTierPivots[5].name = "Tier6_LaserGate";
 
             // Carried Wood Logs stack in player's left arm (shows 1..5 logs as you carry them back to warehouse!)
             var carryGroup = new GameObject("CarriedLogsGroup");

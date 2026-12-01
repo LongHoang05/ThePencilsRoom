@@ -15,6 +15,7 @@ namespace TangleUntangler
         private GameObject _hudRoot;
         private GameObject _titleRoot;
         private GameObject _shopRoot;
+        private GameObject _storyRoot;
         private GameObject _victoryRoot;
 
         // Top HUD
@@ -24,10 +25,16 @@ namespace TangleUntangler
         private TextMeshProUGUI _goalBarText;
         private Image _goalBarFill;
         private TextMeshProUGUI _objectiveText;
+        private TextMeshProUGUI _contractHeaderText;
+        private TextMeshProUGUI _contractBodyText;
         private Image _shopBadgeBg;
         private TextMeshProUGUI _shopBadgeText;
         private Image[] _toolSlotBgs = new Image[3];
         private TextMeshProUGUI[] _toolSlotTexts = new TextMeshProUGUI[3];
+
+        // Story Popup
+        private TextMeshProUGUI _storyTitleText;
+        private TextMeshProUGUI _storyBodyText;
 
         // Center Crosshair + Sweet-Spot Sharpening Bar
         private Image _crosshairDot;
@@ -109,9 +116,14 @@ namespace TangleUntangler
             if (_titleRoot != null) _titleRoot.SetActive(g.State == GameState.Title);
             if (_hudRoot != null) _hudRoot.SetActive(g.State == GameState.Playing);
             if (_shopRoot != null) _shopRoot.SetActive(g.State == GameState.ShopPaused);
+            if (_storyRoot != null) _storyRoot.SetActive(g.State == GameState.Playing && g.IsStoryPopupOpen);
             if (_victoryRoot != null) _victoryRoot.SetActive(g.State == GameState.FactoryVictory);
 
-            if (g.State == GameState.Playing) UpdatePlayingHud(g);
+            if (g.State == GameState.Playing)
+            {
+                UpdatePlayingHud(g);
+                if (g.IsStoryPopupOpen) UpdateStoryPopupUi(g);
+            }
             else if (g.State == GameState.ShopPaused) UpdateShopUi(g);
             else if (g.State == GameState.FactoryVictory) UpdateVictoryUi(g);
         }
@@ -199,6 +211,24 @@ namespace TangleUntangler
             if (_objectiveText != null)
                 _objectiveText.text = g.GetCurrentObjectiveText();
 
+            var contract = g.GetCurrentContract();
+            if (_contractHeaderText != null)
+            {
+                _contractHeaderText.text = p.DebtRemaining > 0
+                    ? $"CHƯƠNG {p.StoryChapter}/4  |  NỢ MEGAPEN: ${GameLoop.FormatCoins(p.DebtRemaining)}"
+                    : "ĐÃ XÓA NỢ MEGAPEN CORP!";
+                _contractHeaderText.color = p.DebtRemaining > 0 ? Palette.AccentAmber : Palette.AccentGreen;
+            }
+            if (_contractBodyText != null)
+            {
+                string timerLine = contract.TimeLimitSeconds > 0f
+                    ? $"\nGẤP: Còn {Mathf.CeilToInt(p.ContractTimer)}s!"
+                    : "";
+                _contractBodyText.text =
+                    $"Đơn: {contract.ClientName}\n" +
+                    $"Giao: {p.ContractProgress}/{contract.RequiredCount} {g.GetRecipeName((int)contract.RequiredRecipe)} (+${GameLoop.FormatCoins(contract.RewardCoins)}){timerLine}";
+            }
+
             bool canBuy = CanAffordAny(g);
             if (_shopBadgeBg != null)
             {
@@ -240,7 +270,20 @@ namespace TangleUntangler
                     StationType.CedarTree => st.IsTreeFelled
                         ? "Cây đang mọc lại... hãy chặt cây bên cạnh!"
                         : $"[Chuột Trái / E] CHẶT CÂY TUYẾT TÙNG (Rơi Gỗ ra đất | Còn {st.TreeHitsRemaining} nhát)",
-                    StationType.LeadOrePile => $"[Chuột Trái / E] XÚC THAN CHÌ TRONG HANG ({p.CarriedOre}/{maxCarry})",
+                    StationType.GoldenCedarTree => st.IsTreeFelled
+                        ? "Cổ Thụ Vàng đang mọc lại..."
+                        : $"[Chuột Trái / E] CHẶT CỔ THỤ VÀNG (Rơi x3 Gỗ! Còn {st.TreeHitsRemaining} nhát)",
+                    StationType.LeadOrePile => $"[Chuột Trái / E] XÚC THAN CHÌ TẦNG 1 ({p.CarriedOre}/{maxCarry})",
+                    StationType.ColorOrePile => $"[Chuột Trái / E] XÚC KHOÁNG MÀU TẦNG 2 (x2! {p.CarriedOre}/{maxCarry})",
+                    StationType.DiamondOrePile => $"[Chuột Trái / E] XÚC TINH THỂ KIM CƯƠNG TẦNG 3 (x4! {p.CarriedOre}/{maxCarry})",
+                    StationType.CaveBarrierTier2 => (p.GatherToolLevel >= 2 || p.Coins >= 90)
+                        ? "[E / Click] ĐẶT THUỐC NỔ PHÁ ĐÁ VÀO TẦNG 2 (Xẻng Lv.2 hoặc $90)"
+                        : "[Vách Đá Tầng 2] Cần nâng Xẻng Lv.2 [B] hoặc $90 thuốc nổ!",
+                    StationType.CaveBarrierTier3 => (p.GatherToolLevel >= 3 || p.Coins >= 300)
+                        ? "[E / Click] PHÁ ĐÁ TẦNG 3 — TỚI MẠCH KIM CƯƠNG (Xẻng Lv.3 hoặc $300)"
+                        : "[Vách Đá Tầng 3] Cần nâng Xẻng Lv.3 [B] hoặc $300 thuốc nổ!",
+                    StationType.LoreNote => "[E / Click] ĐỌC TRANG NHẬT KÝ CỦA ÔNG NỘI (+Thưởng Tiền!)",
+                    StationType.OrderBoard => $"[E / Click] XEM BẢNG HỢP ĐỒNG ({g.GetCurrentContract().ClientName})",
                     StationType.ManualCraftBench => (p.WoodSlats > 0 && p.LeadSticks > 0)
                         ? $"[E / Click] GHÉP THỦ CÔNG VỎ + RUỘT -> +{g.GetShellsPerLog()} BÚT THÔ"
                         : (p.WoodLogs > 0
@@ -307,6 +350,12 @@ namespace TangleUntangler
             long c3 = g.GetNextMachineryCost(out _);
             long c4 = g.GetNextAutomationCost(out _);
             return (c1 > 0 && p.Coins >= c1) || (c2 > 0 && p.Coins >= c2) || (c3 > 0 && p.Coins >= c3) || (c4 > 0 && p.Coins >= c4);
+        }
+
+        private void UpdateStoryPopupUi(GameLoop g)
+        {
+            if (_storyTitleText != null) _storyTitleText.text = g.ActiveStoryTitle ?? "";
+            if (_storyBodyText != null) _storyBodyText.text = g.ActiveStoryBody ?? "";
         }
 
         private void UpdateShopUi(GameLoop g)
@@ -398,6 +447,7 @@ namespace TangleUntangler
             BuildHudLayer();
             BuildTitleLayer();
             BuildShopLayer();
+            BuildStoryLayer();
             BuildVictoryLayer();
         }
 
@@ -459,13 +509,22 @@ namespace TangleUntangler
             _objectiveText = CreateText("ObjectiveText", objPill.transform, "BƯỚC 1: Chặt Cây Tuyết Tùng lấy Gỗ!", 14f, FontStyles.Bold, Palette.AccentCyan,
                 TextAlignmentOptions.Center, Vector2.zero, new Vector2(596f, 26f), new Vector2(0.5f, 0.5f));
 
-            // Top-Right Upgrade Shop Badge
-            var shopBtn = CreateButton("ShopBtn", _hudRoot.transform, "XƯỞNG & NÂNG CẤP [B]",
-                new Vector2(1f, 1f), new Vector2(-16f, -16f), new Vector2(246f, 52f),
-                Palette.UiPanelHeader, Palette.UiTextMain, 16f, () => GameLoop.Instance?.ToggleShopPause());
+            // Top-Right Upgrade Shop Badge + Contract & Debt Card
+            var shopBtn = CreateButton("ShopBtn", _hudRoot.transform, "MUA MÁY & NÂNG CẤP [B]",
+                new Vector2(1f, 1f), new Vector2(-16f, -16f), new Vector2(276f, 48f),
+                Palette.UiPanelHeader, Palette.UiTextMain, 15.5f, () => GameLoop.Instance?.ToggleShopPause());
             shopBtn.GetComponent<RectTransform>().pivot = new Vector2(1f, 1f);
             _shopBadgeBg = shopBtn.GetComponent<Image>();
             _shopBadgeText = shopBtn.GetComponentInChildren<TextMeshProUGUI>();
+
+            var contractCard = CreatePanel("ContractCard", _hudRoot.transform,
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f, -72f), new Vector2(276f, 88f),
+                new Color(0.09f, 0.13f, 0.20f, 0.90f));
+            contractCard.GetComponent<RectTransform>().pivot = new Vector2(1f, 1f);
+            _contractHeaderText = CreateText("ContractHeader", contractCard.transform, "CHƯƠNG 1/4 | NỢ: $5.000", 13f, FontStyles.Bold, Palette.AccentAmber,
+                TextAlignmentOptions.Left, new Vector2(10f, -6f), new Vector2(256f, 20f), new Vector2(0f, 1f));
+            _contractBodyText = CreateText("ContractBody", contractCard.transform, "Đơn: Học Sinh Xóm Rừng\nGiao: 0/4 HB (+$40)", 12.5f, FontStyles.Normal, Palette.UiTextMain,
+                TextAlignmentOptions.Left, new Vector2(10f, -28f), new Vector2(256f, 54f), new Vector2(0f, 1f));
 
             // Center Crosshair & Prompt Pill
             var crossGo = new GameObject("Crosshair");
@@ -541,16 +600,16 @@ namespace TangleUntangler
                 new Color(0.09f, 0.13f, 0.21f, 0.93f));
             card.GetComponent<RectTransform>().pivot = new Vector2(0f, 0.5f);
 
-            CreateText("Tagline", card.transform, "3D FIRST-PERSON PENCIL CRAFTING FACTORY", 14f, FontStyles.Bold, Palette.AccentCyan,
-                TextAlignmentOptions.Left, new Vector2(28f, -24f), new Vector2(450f, 22f), new Vector2(0f, 1f));
+            CreateText("Tagline", card.transform, "CHƯƠNG 1: DI SẢN CĂN KHO TRỐNG VS MEGAPEN CORP", 13.5f, FontStyles.Bold, Palette.AccentCyan,
+                TextAlignmentOptions.Left, new Vector2(28f, -24f), new Vector2(454f, 22f), new Vector2(0f, 1f));
             CreateText("GameTitle", card.transform, "PENCIL FACTORY\nINCREMENTAL", 38f, FontStyles.Bold, Palette.AccentAmber,
                 TextAlignmentOptions.Left, new Vector2(28f, -48f), new Vector2(450f, 96f), new Vector2(0f, 1f));
             CreateText("Desc", card.transform,
-                "Tự tay chặt gỗ tuyết tùng bào làm vỏ, vác xẻng xúc bột than chì đúc ruột, ép thành cây bút chì hoàn chỉnh rồi gọt ASMR lộ dần từng lớp và bán lấy tiền xây Siêu Nhà Máy!",
-                15.5f, FontStyles.Normal, Palette.UiTextMain,
+                "Ông nội để lại căn kho trống và khoản nợ $5.000 từ MegaPen Corp!\nRa rừng chặt gỗ vác về, tiến sâu vào Hang Than Chì 3 tầng xúc khoáng, làm bút & gọt ASMR để trả nợ và dựng Siêu Nhà Máy!",
+                15.0f, FontStyles.Normal, Palette.UiTextMain,
                 TextAlignmentOptions.Left, new Vector2(28f, -154f), new Vector2(454f, 102f), new Vector2(0f, 1f));
 
-            var playBtn = CreateButton("PlayBtn", card.transform, "BẮT ĐẦU LÀM BÚT CHÌ",
+            var playBtn = CreateButton("PlayBtn", card.transform, "BẮT ĐẦU CỨU XƯỞNG",
                 new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(450f, 56f),
                 Palette.AccentGreen, Palette.UiPanelBg, 22f, () => GameLoop.Instance?.StartGame());
             playBtn.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f);
@@ -643,6 +702,28 @@ namespace TangleUntangler
                 CostText = costText,
                 CostBg = costBox.GetComponent<Image>()
             };
+        }
+
+        private void BuildStoryLayer()
+        {
+            _storyRoot = CreateFullRect("Story_Layer", transform);
+            var bg = _storyRoot.AddComponent<Image>();
+            bg.color = new Color(0.03f, 0.06f, 0.11f, 0.72f);
+
+            var card = CreatePanel("StoryCard", _storyRoot.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(690f, 360f),
+                Palette.UiPanelBg);
+
+            _storyTitleText = CreateText("StoryTitle", card.transform, "CHƯƠNG 1", 22f, FontStyles.Bold, Palette.AccentAmber,
+                TextAlignmentOptions.Center, new Vector2(0f, -24f), new Vector2(640f, 36f), new Vector2(0.5f, 1f));
+            _storyBodyText = CreateText("StoryBody", card.transform, "...", 16.5f, FontStyles.Normal, Palette.UiTextMain,
+                TextAlignmentOptions.TopLeft, new Vector2(0f, -74f), new Vector2(620f, 196f), new Vector2(0.5f, 1f));
+
+            var okBtn = CreateButton("StoryOkBtn", card.transform, "TIẾP TỤC [SPACE / E]",
+                new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(360f, 50f),
+                Palette.AccentGreen, Palette.UiPanelBg, 19f, () => GameLoop.Instance?.DismissStoryPopup());
+            okBtn.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f);
+            _storyRoot.SetActive(false);
         }
 
         private void BuildVictoryLayer()

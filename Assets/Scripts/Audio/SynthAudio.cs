@@ -33,6 +33,8 @@ namespace TangleUntangler
         private AudioClip _clipWoodChop;
         private AudioClip _clipTreeFall;
         private AudioClip _clipOreScoop;
+        private AudioClip _clipCaveBlast;
+        private AudioClip _clipStoryChime;
 
         private const int SampleRate = 22050;
 
@@ -110,6 +112,8 @@ namespace TangleUntangler
         public void PlayWoodChop() => PlaySfx(_clipWoodChop, 0.90f, 1.0f, 0.07f);
         public void PlayTreeFall() => PlaySfx(_clipTreeFall, 0.95f, 1.0f, 0.03f);
         public void PlayOreScoop() => PlaySfx(_clipOreScoop, 0.85f, 1.0f, 0.06f);
+        public void PlayCaveBlast() => PlaySfx(_clipCaveBlast, 0.95f, 1.0f, 0.04f);
+        public void PlayStoryChime() => PlaySfx(_clipStoryChime, 0.88f, 1.0f, 0f);
 
         private void BuildAllClips()
         {
@@ -127,6 +131,8 @@ namespace TangleUntangler
             _clipWoodChop = CreateWoodChop("WoodChop", 0.14f);
             _clipTreeFall = CreateTreeFall("TreeFall", 0.34f);
             _clipOreScoop = CreateOreScoop("OreScoop", 0.18f);
+            _clipCaveBlast = CreateTreeFall("CaveBlast", 0.48f);
+            _clipStoryChime = CreateTriad("StoryChime", new[] { 392.00f, 493.88f, 587.33f, 783.99f }, 0.09f, 0.38f);
         }
 
         private static void ApplyFade(float[] samples, float fadeSec = 0.003f)

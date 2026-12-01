@@ -69,6 +69,9 @@ namespace TangleUntangler
         private Vector3 _rigBaseLocalPos;
         private Vector3 _pencilBaseLocalPos;
         private float _particleEmitAccum;
+        private float _shakeTimer;
+        private float _shakeIntensity;
+        private readonly Vector3 _camBaseLocalPos = new Vector3(0f, 0.68f, 0f);
 
         private Material _matYellow;
         private Material _matRed;
@@ -166,6 +169,12 @@ namespace TangleUntangler
         }
 
         public void TriggerToolSwing() => _swingAnim = 1f;
+
+        public void TriggerCameraShake(float intensity, float duration)
+        {
+            _shakeIntensity = Mathf.Max(_shakeIntensity, intensity);
+            _shakeTimer = Mathf.Max(_shakeTimer, duration);
+        }
 
         public void InitializeAtSpawn(Vector3 pos, float yaw, float pitch)
         {
@@ -265,7 +274,7 @@ namespace TangleUntangler
             var g = GameLoop.Instance;
             if (g == null) return;
 
-            if (g.State != GameState.Playing)
+            if (g.State != GameState.Playing || g.IsStoryPopupOpen)
             {
                 IsSharpening = false;
                 return;
@@ -330,9 +339,9 @@ namespace TangleUntangler
             // Smart contextual auto-switch when looking directly at a gather or sharpening station!
             if (HoveredStation != null)
             {
-                if (HoveredStation.Type == StationType.CedarTree)
+                if (HoveredStation.Type == StationType.CedarTree || HoveredStation.Type == StationType.GoldenCedarTree)
                     SetHandToolMode(HandToolMode.WoodAxe);
-                else if (HoveredStation.Type == StationType.LeadOrePile)
+                else if (HoveredStation.Type == StationType.LeadOrePile || HoveredStation.Type == StationType.ColorOrePile || HoveredStation.Type == StationType.DiamondOrePile)
                     SetHandToolMode(HandToolMode.LeadShovel);
                 else if (HoveredStation.Type == StationType.SharpeningBench)
                     SetHandToolMode(HandToolMode.PencilAndSharpener);
@@ -341,6 +350,19 @@ namespace TangleUntangler
 
         private void HandleLook(Mouse mouse)
         {
+            if (CameraTransform != null)
+            {
+                if (_shakeTimer > 0f)
+                {
+                    _shakeTimer -= Time.deltaTime;
+                    CameraTransform.localPosition = _camBaseLocalPos + Random.insideUnitSphere * _shakeIntensity;
+                }
+                else
+                {
+                    CameraTransform.localPosition = _camBaseLocalPos;
+                    _shakeIntensity = 0f;
+                }
+            }
             if (mouse == null || !_cursorLocked) return;
             Vector2 delta = mouse.delta.ReadValue();
             if (delta.sqrMagnitude > 0.0001f)
@@ -380,8 +402,8 @@ namespace TangleUntangler
             _cc.Move((horiz + Vector3.up * _verticalVel) * Time.deltaTime);
 
             Vector3 p = transform.position;
-            p.x = Mathf.Clamp(p.x, -23.5f, 23.5f);
-            p.z = Mathf.Clamp(p.z, -11.5f, 26.5f);
+            p.x = Mathf.Clamp(p.x, -24.5f, 24.5f);
+            p.z = Mathf.Clamp(p.z, -11.5f, 38.5f);
             if ((p - transform.position).sqrMagnitude > 0.0001f)
                 transform.position = p;
 
@@ -421,7 +443,11 @@ namespace TangleUntangler
 
             if (HoveredStation == null) return;
 
-            bool isGather = HoveredStation.Type == StationType.CedarTree || HoveredStation.Type == StationType.LeadOrePile;
+            bool isGather = HoveredStation.Type == StationType.CedarTree
+                || HoveredStation.Type == StationType.GoldenCedarTree
+                || HoveredStation.Type == StationType.LeadOrePile
+                || HoveredStation.Type == StationType.ColorOrePile
+                || HoveredStation.Type == StationType.DiamondOrePile;
             bool lmbHeldGather = isGather && mouse != null && mouse.leftButton.isPressed && _cursorLocked && _gatherCooldown <= 0f;
 
             if (isGather)

@@ -5,9 +5,16 @@ namespace TangleUntangler
     public enum StationType
     {
         CedarTree,           // In Back Forest: Chop -> physically drops 3D DroppedWoodLogs onto grass!
-        LeadOrePile,         // Inside Graphite Cave: Scoop with Shovel -> fills CarriedOre + knocks loose DroppedOre chunks!
+        GoldenCedarTree,     // Deep Forest edge: Giant Golden Cedar (5 hits, x3 wood drops!)
+        LeadOrePile,         // Cave Tier 1: Scoop Graphite Ore with Shovel -> CarriedOre
+        ColorOrePile,        // Cave Tier 2: Rainbow Mineral Vein (+2 Ore per scoop!)
+        DiamondOrePile,      // Cave Tier 3: Ancient Diamond Core Vein (+4 Ore + Cave Tremor!)
+        CaveBarrierTier2,    // Cracked Rock Wall blocking Tier 2 (open with Shovel Lv.2 or $90 blast)
+        CaveBarrierTier3,    // Cracked Rock Wall blocking Tier 3 (open with Shovel Lv.3 or $300 blast)
+        LoreNote,            // Grandpa's Diary Scroll in Forest & Deep Cave!
+        OrderBoard,          // Workshop Contract Board showing current client & debt
         ManualCraftBench,    // Starter rustic bench inside empty warehouse: drop carried resources & hand-craft!
-        SawmillStation,      // Bought in Shop ($35): appears in warehouse & auto-mills WoodLogs -> WoodSlats!
+        SawmillStation,      // Bought in Shop ($25): appears in warehouse & auto-mills WoodLogs -> WoodSlats!
         LeadKilnStation,     // Bought in Shop ($75): appears in warehouse & auto-smelts LeadOre -> LeadSticks!
         SandwichPressStation,// Bought in Shop ($140): appears in warehouse & auto-presses WoodSlats + LeadSticks -> RawPencils!
         SharpeningBench,     // Starter bench / sharpening station
@@ -16,11 +23,12 @@ namespace TangleUntangler
 
     /// <summary>
     /// Interactive 3D Factory &amp; Resource Station in the Pencil Workshop.
-    /// Shows empty floor pads until purchased, then activates 3D machinery, spinning saws, hydraulic presses, and glowing kilns.
+    /// Shows empty floor pads until purchased, plus multi-tier cave barriers, lore scrolls, and order board.
     /// </summary>
     public class FactoryStation : MonoBehaviour
     {
         public StationType Type;
+        public int MetaIndex; // e.g., LoreNote 0/1/2
         public Transform AnimatedPart;
         public GameObject PurchasedVisualRoot;
         public GameObject UnpurchasedPadRoot;
@@ -70,18 +78,28 @@ namespace TangleUntangler
             if (UnpurchasedPadRoot != null && UnpurchasedPadRoot.activeSelf == unlocked)
                 UnpurchasedPadRoot.SetActive(!unlocked);
 
-            if (Type == StationType.CedarTree && IsTreeFelled)
+            if (Type == StationType.CedarTree || Type == StationType.GoldenCedarTree)
             {
-                _respawnTimer -= Time.deltaTime;
-                if (_respawnTimer <= 0f)
+                if (IsTreeFelled)
                 {
-                    IsTreeFelled = false;
-                    TreeHitsRemaining = 3;
-                    if (TreeStandingVisual != null) TreeStandingVisual.SetActive(true);
-                    if (TreeStumpVisual != null) TreeStumpVisual.SetActive(false);
-                    _animPulse = 0.8f;
+                    _respawnTimer -= Time.deltaTime;
+                    if (_respawnTimer <= 0f)
+                    {
+                        IsTreeFelled = false;
+                        TreeHitsRemaining = Type == StationType.GoldenCedarTree ? 5 : 3;
+                        if (TreeStandingVisual != null) TreeStandingVisual.SetActive(true);
+                        if (TreeStumpVisual != null) TreeStumpVisual.SetActive(false);
+                        _animPulse = 0.8f;
+                    }
                 }
             }
+
+            if (Type == StationType.CaveBarrierTier2 && g.Profile.CaveTier2Unlocked)
+                gameObject.SetActive(false);
+            else if (Type == StationType.CaveBarrierTier3 && g.Profile.CaveTier3Unlocked)
+                gameObject.SetActive(false);
+            else if (Type == StationType.LoreNote && g.IsLoreNoteCollected(MetaIndex))
+                gameObject.SetActive(false);
 
             if (AnimatedPart == null) return;
             RecordBaseXform();
@@ -92,6 +110,7 @@ namespace TangleUntangler
             switch (Type)
             {
                 case StationType.CedarTree:
+                case StationType.GoldenCedarTree:
                     if (!IsTreeFelled)
                     {
                         float sway = Mathf.Sin(_animPulse * Mathf.PI * 3f) * _animPulse * 9f;
@@ -101,10 +120,16 @@ namespace TangleUntangler
                     }
                     break;
                 case StationType.LeadOrePile:
+                case StationType.ColorOrePile:
+                case StationType.DiamondOrePile:
                     float squish = Mathf.Sin(_animPulse * Mathf.PI) * 0.14f;
                     AnimatedPart.localScale = new Vector3(_partBaseLocalScale.x * (1f + squish * 0.4f),
                         _partBaseLocalScale.y * (1f - squish),
                         _partBaseLocalScale.z * (1f + squish * 0.4f));
+                    break;
+                case StationType.LoreNote:
+                    AnimatedPart.Rotate(0f, 75f * Time.deltaTime, 0f, Space.World);
+                    AnimatedPart.localPosition = _partBaseLocalPos + Vector3.up * (Mathf.Sin(Time.time * 2.5f) * 0.10f);
                     break;
                 case StationType.SawmillStation:
                     if (unlocked)
@@ -131,18 +156,27 @@ namespace TangleUntangler
 
         public bool RegisterTreeChopHit()
         {
-            if (Type != StationType.CedarTree || IsTreeFelled) return false;
+            if ((Type != StationType.CedarTree && Type != StationType.GoldenCedarTree) || IsTreeFelled) return false;
             TreeHitsRemaining--;
             TriggerActionPulse(Palette.CedarShaving);
             if (TreeHitsRemaining <= 0)
             {
                 IsTreeFelled = true;
-                _respawnTimer = 4.2f;
+                _respawnTimer = Type == StationType.GoldenCedarTree ? 7.0f : 4.2f;
                 if (TreeStandingVisual != null) TreeStandingVisual.SetActive(false);
                 if (TreeStumpVisual != null) TreeStumpVisual.SetActive(true);
                 return true; // Felled!
             }
             return false;
+        }
+
+        public void ResetVisualState()
+        {
+            IsTreeFelled = false;
+            TreeHitsRemaining = Type == StationType.GoldenCedarTree ? 5 : 3;
+            if (TreeStandingVisual != null) TreeStandingVisual.SetActive(true);
+            if (TreeStumpVisual != null) TreeStumpVisual.SetActive(false);
+            gameObject.SetActive(true);
         }
 
         public bool IsUnlocked(GameLoop g)
@@ -154,6 +188,8 @@ namespace TangleUntangler
                 StationType.SawmillStation => p.SawmillUnlocked,
                 StationType.LeadKilnStation => p.KilnUnlocked,
                 StationType.SandwichPressStation => p.PressUnlocked,
+                StationType.ColorOrePile => p.CaveTier2Unlocked,
+                StationType.DiamondOrePile => p.CaveTier3Unlocked,
                 _ => true
             };
         }

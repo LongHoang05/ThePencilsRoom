@@ -16,9 +16,25 @@ namespace TangleUntangler
     [Serializable]
     public class PencilFactoryProfile
     {
-        public int SaveVersion = 3;
+        public int SaveVersion = 4;
         public long Coins = 0;
         public long TotalPencilsShipped = 0;
+
+        // Story, Debt & Contracts (Chapters 1..4 vs MegaPen Corp)
+        public int StoryChapter = 1;      // 1..4, 5 = Story Won / Freeplay
+        public int ContractIndex = 0;     // 0..5 story contracts, >=6 endless
+        public int ContractProgress = 0;
+        public float ContractTimer = 0f;
+        public long DebtRemaining = 5000;
+        public int Reputation = 0;
+        public bool StoryWon = false;
+
+        // 3-Tier Cave & Grandpa's Lore Secrets
+        public bool CaveTier2Unlocked = false;
+        public bool CaveTier3Unlocked = false;
+        public bool LoreNote0Found = false;
+        public bool LoreNote1Found = false;
+        public bool LoreNote2Found = false;
 
         // Carried in player's arms / shovel (must carry back from Forest & Cave to Warehouse!)
         public int CarriedLogs = 0;
@@ -75,8 +91,9 @@ namespace TangleUntangler
                 {
                     string json = File.ReadAllText(FilePath);
                     var data = JsonUtility.FromJson<PencilFactoryProfile>(json);
-                    if (data != null && data.SaveVersion >= 3)
+                    if (data != null && data.SaveVersion >= 4)
                     {
+                        data.StoryChapter = Mathf.Clamp(data.StoryChapter, 1, 5);
                         data.CarryCapacityLevel = Mathf.Clamp(data.CarryCapacityLevel, 1, 5);
                         data.GatherToolLevel = Mathf.Clamp(data.GatherToolLevel, 1, 5);
                         data.SharpenerTier = Mathf.Clamp(data.SharpenerTier, 1, 6);

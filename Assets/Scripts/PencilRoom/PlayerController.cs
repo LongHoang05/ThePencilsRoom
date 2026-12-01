@@ -142,13 +142,35 @@ namespace ThePencilRoom
             if (CameraTransform == null) return;
 
             Ray ray = new Ray(CameraTransform.position, CameraTransform.forward);
-            if (Physics.Raycast(ray, out RaycastHit hit, 3.2f))
-            {
-                var item = hit.collider.GetComponentInParent<PencilItem>();
-                if (item != null && item != HeldItem)
-                    HoveredItem = item;
+            RaycastHit[] hits = Physics.RaycastAll(ray, 3.8f);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
-                HoveredStation = hit.collider.GetComponentInParent<WorkStation>();
+            foreach (var hit in hits)
+            {
+                if (hit.collider == null) continue;
+                var item = hit.collider.GetComponentInParent<PencilItem>();
+                if (item != null)
+                {
+                    if (item == HeldItem) continue;
+                    if (HoveredItem == null) HoveredItem = item;
+                }
+
+                var st = hit.collider.GetComponentInParent<WorkStation>();
+                if (st != null && HoveredStation == null)
+                    HoveredStation = st;
+
+                // Stop raycast only at solid room walls/floor/door, not held items or workbench surface
+                string n = hit.collider.name;
+                if (n.StartsWith("Wall_") || n.StartsWith("Floor_") || n == "DoorLeaf")
+                    break;
+            }
+
+            // Assistive spherecast fallback if crosshair slightly misses small loose parts on floor/desk
+            if (HoveredItem == null && HoveredStation == null && Physics.SphereCast(ray, 0.14f, out RaycastHit sHit, 3.6f))
+            {
+                var item = sHit.collider.GetComponentInParent<PencilItem>();
+                if (item != null && item != HeldItem) HoveredItem = item;
+                HoveredStation = sHit.collider.GetComponentInParent<WorkStation>();
             }
         }
 
@@ -192,6 +214,11 @@ namespace ThePencilRoom
                     }
                     else if (HoveredStation != null)
                     {
+                        if (HoveredStation.Kind == StationKind.LoreClueProp)
+                        {
+                            gm.InteractLoreClue(HoveredStation.LoreIndex);
+                            return;
+                        }
                         var spawned = HoveredStation.TryTakeItem(gm);
                         if (spawned != null) GrabItem(spawned);
                     }
@@ -279,6 +306,8 @@ namespace ThePencilRoom
             item.transform.SetParent(null, true);
             item.Rb.isKinematic = true;
             item.Rb.useGravity = false;
+            var col = item.GetComponent<Collider>();
+            if (col != null) col.enabled = false;
             _inspectRotOffset = Quaternion.identity;
             PencilRoomAudio.Instance?.PlayWoodBump(0.25f);
         }
@@ -295,6 +324,8 @@ namespace ThePencilRoom
             HeldItem = null;
             item.IsClamped = false;
             item.transform.SetParent(null, true);
+            var col = item.GetComponent<Collider>();
+            if (col != null) col.enabled = true;
             item.Rb.isKinematic = false;
             item.Rb.useGravity = true;
             item.Rb.AddForce(CameraTransform.forward * 1.4f, ForceMode.Impulse);

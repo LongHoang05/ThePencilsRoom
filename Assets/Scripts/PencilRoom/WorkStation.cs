@@ -240,7 +240,7 @@ namespace ThePencilRoom
                     SlottedItem.RefreshVisuals();
                     Destroy(item.gameObject);
                     PencilRoomAudio.Instance?.PlayPressClank();
-                    gm.NotifyToast("Đã đặt nắp gỗ lên! Kéo/Giữ Chuột Trái để ép chặt.", new Color(0.30f, 0.92f, 0.55f));
+                    gm.NotifyToast("Đã ghép nắp gỗ xong! Bấm [E] lấy phôi qua Trạm 4 (Cắt & Mài).", new Color(0.30f, 0.92f, 0.55f));
                     return true;
                 }
                 if (item.PartKind == RawPartKind.FerruleKit && SlottedItem.Stage == PencilStage.Painted)
@@ -261,10 +261,16 @@ namespace ThePencilRoom
                 return false;
             }
 
-            if (!IsValidPartForStation(item, gm)) return false;
+            if (!IsValidPartForStation(item, gm))
+            {
+                NotifyWrongStation(item, gm);
+                return false;
+            }
 
             SlottedItem = item;
             item.IsClamped = true;
+            var col = item.GetComponent<Collider>();
+            if (col != null) col.enabled = true;
             item.Rb.isKinematic = true;
             item.Rb.useGravity = false;
             item.transform.SetParent(SlotAnchor, false);
@@ -295,6 +301,32 @@ namespace ThePencilRoom
                 StationKind.GraphiteMachine => gm.Profile.HasGraphiteMachine && item.PartKind == RawPartKind.GraphiteRod,
                 _ => false
             };
+        }
+
+        private void NotifyWrongStation(PencilItem item, PencilRoomGameManager gm)
+        {
+            string msg;
+            if (item.PartKind == RawPartKind.GraphiteRod)
+                msg = "Thanh Graphite: Hãy đặt vào Trạm 2 (Cắt Graphite) hoặc lắp lên gỗ đã cắt rãnh ở Trạm 1!";
+            else if (item.PartKind == RawPartKind.CedarTopHalf)
+                msg = "Nửa Gỗ Nắp Trên: Hãy bôi keo xong ở Trạm 3 rồi mới úp lên thân bút!";
+            else if (item.PartKind == RawPartKind.FerruleKit)
+                msg = "Bộ Tẩy & Ferrule: Hãy sơn xong ở Trạm 5 rồi mới gắn vào đuôi bút!";
+            else
+            {
+                msg = item.Stage switch
+                {
+                    PencilStage.RawBlock => "Thanh gỗ thô: Cần cắt rãnh ở Trạm 1 (Kẹp & Dao Rãnh) trước!",
+                    PencilStage.Grooved => "Gỗ đã cắt rãnh: Hãy lấy Thanh Graphite lắp vào ở Trạm 1!",
+                    PencilStage.LeadFitted => "Đã lắp lõi chì: Hãy mang qua Trạm 3 (Keo & Ép Nắp)!",
+                    PencilStage.Glued => "Đã bôi keo: Hãy lấy Nửa Gỗ Cedar úp lên ở Trạm 3!",
+                    PencilStage.Assembled or PencilStage.Trimmed => "Thân bút mới ghép: Hãy mang qua Trạm 4 (Cắt & Mài)!",
+                    PencilStage.Sanded => "Thân bút đã mài nhẵn: Hãy mang qua Trạm 5 (Sơn & Gắn Tẩy)!",
+                    PencilStage.Painted => "Đã sơn xong: Hãy lấy Bộ Tẩy & Vòng Kim Loại gắn vào Trạm 5!",
+                    _ => "Không thể đặt vật phẩm này vào trạm hiện tại."
+                };
+            }
+            gm.NotifyToast(msg, new Color(0.96f, 0.72f, 0.28f));
         }
 
         private void PlaceOnDeliveryTray(PencilItem item)
@@ -331,9 +363,9 @@ namespace ThePencilRoom
                 case StationKind.ViseAndGroove:
                     if (SlottedItem.Stage == PencilStage.RawBlock)
                     {
-                        float speedFactor = gm.Profile.HasSharpKnife ? 0.55f : 0.42f;
-                        float inputDrive = Mathf.Max(0.25f, Mathf.Clamp(strokeMag / 10f, 0.2f, 2.0f));
-                        if (!gm.Profile.AssistMode && strokeMag > 28f) _knifeShakeScore += dt;
+                        float speedFactor = gm.Profile.HasSharpKnife ? 0.72f : 0.56f;
+                        float inputDrive = Mathf.Max(0.75f, Mathf.Clamp(strokeMag / 8f, 0.75f, 2.2f));
+                        if (!gm.Profile.AssistMode && strokeMag > 32f) _knifeShakeScore += dt;
                         _workProgress += speedFactor * inputDrive * dt;
                         PencilRoomAudio.Instance?.PlayKnifeCarve();
                         if (DustParticles != null) DustParticles.Emit(2);
@@ -341,7 +373,7 @@ namespace ThePencilRoom
                         if (_workProgress >= 1f)
                         {
                             _workProgress = 0f;
-                            bool cracked = _knifeShakeScore > 0.25f && !gm.Profile.HasSharpKnife;
+                            bool cracked = _knifeShakeScore > 0.30f && !gm.Profile.HasSharpKnife;
                             SlottedItem.Quality.WoodCracked = cracked;
                             if (cracked) SlottedItem.Quality.Intactness = Mathf.Max(4, SlottedItem.Quality.Intactness - 3);
                             int straightPts = Mathf.Clamp(Mathf.RoundToInt(20f - Mathf.Abs(_alignError) * 70f), 10, 20);
@@ -350,27 +382,39 @@ namespace ThePencilRoom
                             SlottedItem.Stage = PencilStage.Grooved;
                             SlottedItem.RefreshVisuals();
                             PencilRoomAudio.Instance?.PlayPressClank();
-                            gm.NotifyToast(cracked ? "Xong rãnh (Hơi run tay -> Gỗ nứt nhẹ!)" : "Cắt rãnh chuẩn xác! Bây giờ cắt & lắp lõi Graphite.",
+                            gm.NotifyToast(cracked ? "Xong rãnh (Hơi run tay -> Gỗ nứt nhẹ!)" : "Cắt rãnh xong! Giờ lấy Thanh Graphite lắp thẳng vào đây [E].",
                                 cracked ? new Color(0.95f, 0.55f, 0.25f) : new Color(0.32f, 0.90f, 0.55f));
                         }
+                    }
+                    else if (justPressed)
+                    {
+                        gm.NotifyToast(SlottedItem.Stage == PencilStage.Grooved
+                            ? "Đã cắt rãnh! Hãy lấy Thanh Graphite [E] lắp vào, hoặc bấm [E] nhấc gỗ ra."
+                            : "Phôi này xong bước Trạm 1 rồi! Bấm [E] lấy sang Trạm 3.", new Color(0.95f, 0.78f, 0.30f));
                     }
                     break;
 
                 case StationKind.GraphiteCutter:
                     if (SlottedItem.PartKind == RawPartKind.GraphiteRod)
                     {
-                        // Hold LMB cleanly until pointer reaches 0.80 (Ruler upgrade snaps/glows cleanly!)
-                        _workProgress += (gm.Profile.HasGraphiteRuler ? 0.52f : 0.65f) * dt;
-                        float cutRatio = Mathf.PingPong(_workProgress, 0.6f) + 0.45f; // oscillates 0.45..1.05
-                        if (gm.Profile.HasGraphiteRuler && Mathf.Abs(cutRatio - 0.80f) < 0.08f) cutRatio = 0.80f;
+                        float speed = (gm.Profile.HasGraphiteRuler || gm.Profile.AssistMode) ? 0.36f : 0.48f;
+                        _workProgress += speed * dt;
+                        float cutRatio = Mathf.PingPong(_workProgress, 0.50f) + 0.55f; // 0.55..1.05
+                        if ((gm.Profile.HasGraphiteRuler || gm.Profile.AssistMode) && Mathf.Abs(cutRatio - 0.80f) < 0.05f)
+                        {
+                            cutRatio = 0.80f;
+                            if (justPressed || _workProgress > 0.22f)
+                            {
+                                SlottedItem.CutLengthRatio = 0.80f;
+                                SlottedItem.RefreshVisuals();
+                                PencilRoomAudio.Instance?.PlayGraphiteSnap();
+                                gm.NotifyToast("Đã cắt Graphite chuẩn 80%! Bấm [E] lấy lắp vào gỗ ở Trạm 1.", new Color(0.32f, 0.92f, 0.62f));
+                                _workProgress = 0f;
+                                return;
+                            }
+                        }
                         SlottedItem.CutLengthRatio = cutRatio;
                         SlottedItem.RefreshVisuals();
-                        if (justPressed && _workProgress > 0.1f || _workProgress >= 0.6f)
-                        {
-                            PencilRoomAudio.Instance?.PlayGraphiteSnap();
-                            gm.NotifyToast($"Đã cắt Graphite dài {Mathf.RoundToInt(SlottedItem.CutLengthRatio * 100)}% (Chuẩn ~80%). Bấm [E] lấy lắp vào rãnh!", new Color(0.45f, 0.88f, 0.98f));
-                            _workProgress = 0f;
-                        }
                     }
                     break;
 
@@ -382,7 +426,7 @@ namespace ThePencilRoom
                             gm.NotifyToast("Hết keo! Mua thêm Keo trong [Tab]!", new Color(0.95f, 0.35f, 0.25f));
                             return;
                         }
-                        _workProgress += (0.55f + Mathf.Clamp(strokeMag / 16f, 0f, 0.6f)) * dt;
+                        _workProgress += (0.72f + Mathf.Clamp(strokeMag / 16f, 0f, 0.6f)) * dt;
                         if (_workProgress >= 1f)
                         {
                             _workProgress = 0f;
@@ -393,12 +437,18 @@ namespace ThePencilRoom
                             gm.NotifyToast("Đã bôi keo! Lấy Nửa Gỗ Cedar úp lên [E]!", new Color(0.35f, 0.92f, 0.60f));
                         }
                     }
+                    else if (justPressed)
+                    {
+                        gm.NotifyToast(SlottedItem.Stage == PencilStage.Glued
+                            ? "Đã bôi keo rồi! Lấy Nửa Gỗ Nắp Trên [E] đặt đè lên."
+                            : "Phôi đã ghép xong! Bấm [E] nhấc sang Trạm 4 (Cắt & Mài).", new Color(0.95f, 0.78f, 0.30f));
+                    }
                     break;
 
                 case StationKind.TrimAndSand:
                     if (SlottedItem.Stage == PencilStage.Assembled || SlottedItem.Stage == PencilStage.Trimmed)
                     {
-                        float sandSpeed = 0.48f + Mathf.Clamp(strokeMag / 12f, 0.1f, 1.3f);
+                        float sandSpeed = 0.65f + Mathf.Clamp(strokeMag / 12f, 0.1f, 1.3f);
                         _workProgress += sandSpeed * dt;
                         PencilRoomAudio.Instance?.PlaySandRasp();
                         if (DustParticles != null) DustParticles.Emit(3);
@@ -415,8 +465,12 @@ namespace ThePencilRoom
                             SlottedItem.Quality.SurfaceSmoothness = 14;
                             SlottedItem.RefreshVisuals();
                             PencilRoomAudio.Instance?.PlayPressClank();
-                            gm.NotifyToast("Đã cắt chuẩn & mài nhẵn thân bút! Mang qua Trạm Sơn.", new Color(0.32f, 0.92f, 0.58f));
+                            gm.NotifyToast("Đã cắt chuẩn & mài nhẵn thân bút! Bấm [E] mang qua Trạm 5 (Sơn).", new Color(0.32f, 0.92f, 0.58f));
                         }
+                    }
+                    else if (justPressed)
+                    {
+                        gm.NotifyToast("Đã mài nhẵn xong! Bấm [E] lấy mang sang Trạm 5 (Sơn & Gắn Tẩy).", new Color(0.95f, 0.78f, 0.30f));
                     }
                     break;
 
@@ -428,7 +482,7 @@ namespace ThePencilRoom
                             gm.NotifyToast("Cạn sơn! Mua thêm Sơn trong [Tab]!", new Color(0.95f, 0.35f, 0.25f));
                             return;
                         }
-                        _workProgress += 0.68f * dt;
+                        _workProgress += 0.75f * dt;
                         if (_workProgress >= 0.85f && SlottedItem.Stage == PencilStage.Sanded)
                         {
                             gm.Profile.PaintStock--;
@@ -438,15 +492,19 @@ namespace ThePencilRoom
                             SlottedItem.Quality.PaintSmudged = false;
                             SlottedItem.RefreshVisuals();
                             PencilRoomAudio.Instance?.PlayWoodBump(0.4f);
-                            gm.NotifyToast($"Đã sơn {PencilItem.GetColorName(_selectedPaint)} đều! Nhả chuột & gắn Tẩy/Ferrule.", new Color(0.98f, 0.82f, 0.28f));
+                            gm.NotifyToast($"Đã sơn {PencilItem.GetColorName(_selectedPaint)} đều! Lấy Tẩy & Ferrule gắn lên [E].", new Color(0.98f, 0.82f, 0.28f));
                         }
-                        else if (_workProgress > 1.35f && !SlottedItem.Quality.PaintSmudged)
+                        else if (_workProgress > 1.45f && !SlottedItem.Quality.PaintSmudged)
                         {
                             SlottedItem.Quality.PaintSmudged = true;
                             SlottedItem.Quality.PaintCoverage = 7;
                             SlottedItem.RefreshVisuals();
                             gm.NotifyToast("SƠN LEM! Giữ quá tay làm nhòe lớp sơn (-8 điểm)!", new Color(0.95f, 0.35f, 0.25f));
                         }
+                    }
+                    else if (justPressed)
+                    {
+                        gm.NotifyToast("Cây bút đã hoàn thiện! Bấm [E] lấy đặt lên Khay Kiểm Tra (Trạm 6).", new Color(0.32f, 0.92f, 0.58f));
                     }
                     break;
             }

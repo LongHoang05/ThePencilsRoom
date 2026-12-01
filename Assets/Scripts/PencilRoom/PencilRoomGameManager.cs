@@ -181,6 +181,11 @@ namespace ThePencilRoom
             var kb = Keyboard.current;
             if (kb != null)
             {
+                if (ScreenState == RoomScreenState.Title && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
+                {
+                    StartDemo();
+                    return;
+                }
                 if (ScreenState == RoomScreenState.Playing && kb.tabKey.wasPressedThisFrame)
                 {
                     OpenClipboard();
@@ -191,7 +196,7 @@ namespace ThePencilRoom
                     CloseClipboard();
                     return;
                 }
-                if (ScreenState == RoomScreenState.LorePopup && (kb.escapeKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
+                if (ScreenState == RoomScreenState.LorePopup && (kb.escapeKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame))
                 {
                     CloseLorePopup();
                     return;

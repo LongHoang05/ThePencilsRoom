@@ -58,6 +58,7 @@ namespace ThePencilRoom
                 {
                     _vnFont.atlasPopulationMode = AtlasPopulationMode.Dynamic;
                     _vnFont.isMultiAtlasTexturesEnabled = true;
+                    _vnFont.hideFlags = HideFlags.DontUnloadUnusedAsset;
                 }
             }
         }
@@ -330,6 +331,7 @@ namespace ThePencilRoom
             tmp.text = text; tmp.fontSize = size; tmp.fontStyle = style;
             tmp.color = col; tmp.alignment = align;
             tmp.textWrappingMode = TextWrappingModes.Normal;
+            tmp.raycastTarget = false;
             return tmp;
         }
 

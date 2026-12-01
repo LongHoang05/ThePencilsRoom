@@ -162,7 +162,7 @@ namespace ThePencilRoom.Editor
 
             // 6 Physical Lore Clues (Locker Note, Wall Blueprint, Radio, Employee File, Returned Crate, Basement Note)
             SpawnLoreProp("Lore_0_Locker", room.transform, new Vector3(-7.0f, 1.15f, -1.6f), 0, "GIẤY GHI CHÚ #1");
-            SpawnLoreProp("Lore_1_Bench", room.transform, new Vector3(-4.45f, 0.96f, -1.65f), 1, "BÚT LỖI CŨ");
+            SpawnLoreProp("Lore_1_Bench", room.transform, new Vector3(-4.85f, 0.96f, -2.0f), 1, "BÚT LỖI CŨ");
             SpawnLoreProp("Lore_2_Blueprint", room.transform, new Vector3(6.2f, 0.96f, -4.6f), 2, "SƠ ĐỒ ỐNG NGẦM");
             SpawnLoreProp("Lore_3_CorridorFile", room.transform, new Vector3(-2.5f, 0.85f, 8.8f), 3, "HỒ SƠ #04 (BÔI ĐEN)");
             SpawnLoreProp("Lore_4_Radio", room.transform, new Vector3(-1.4f, 0.85f, 7.5f), 4, "MÁY RADIO CŨ");
@@ -237,8 +237,8 @@ namespace ThePencilRoom.Editor
             go.transform.SetParent(parent, false);
             go.transform.position = pos;
             var bc = go.AddComponent<BoxCollider>();
-            bc.center = new Vector3(0f, 0.12f, 0f);
-            bc.size = new Vector3(1.45f, 0.35f, 1.1f);
+            bc.center = new Vector3(0f, 0.22f, 0f);
+            bc.size = new Vector3(1.65f, 0.65f, 1.35f);
 
             var slot = new GameObject("SlotAnchor").transform;
             slot.SetParent(go.transform, false);

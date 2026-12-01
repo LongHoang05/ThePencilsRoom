@@ -30,6 +30,9 @@ namespace TangleUntangler
         private AudioClip _clipVictory;
         private AudioClip _clipClick;
         private AudioClip _clipGroove;
+        private AudioClip _clipWoodChop;
+        private AudioClip _clipTreeFall;
+        private AudioClip _clipOreScoop;
 
         private const int SampleRate = 22050;
 
@@ -104,6 +107,9 @@ namespace TangleUntangler
         public void PlayUpgradeFanfare() => PlaySfx(_clipUpgrade, 0.85f, 1f, 0f);
         public void PlayVictory() => PlaySfx(_clipVictory, 0.92f, 1f, 0f);
         public void PlayUiClick() => PlaySfx(_clipClick, 0.55f, 1f, 0.05f);
+        public void PlayWoodChop() => PlaySfx(_clipWoodChop, 0.90f, 1.0f, 0.07f);
+        public void PlayTreeFall() => PlaySfx(_clipTreeFall, 0.95f, 1.0f, 0.03f);
+        public void PlayOreScoop() => PlaySfx(_clipOreScoop, 0.85f, 1.0f, 0.06f);
 
         private void BuildAllClips()
         {
@@ -118,6 +124,9 @@ namespace TangleUntangler
             _clipVictory = CreateTriad("MillionPencils", new[] { 523.25f, 659.25f, 783.99f, 1046.5f, 1318.51f }, 0.11f, 0.42f);
             _clipClick = CreateHiss("UiClick", 0.025f);
             _clipGroove = CreateLoFiGroove("WorkshopLoFi", 8.0f);
+            _clipWoodChop = CreateWoodChop("WoodChop", 0.14f);
+            _clipTreeFall = CreateTreeFall("TreeFall", 0.34f);
+            _clipOreScoop = CreateOreScoop("OreScoop", 0.18f);
         }
 
         private static void ApplyFade(float[] samples, float fadeSec = 0.003f)
@@ -322,6 +331,66 @@ namespace TangleUntangler
             }
 
             ApplyFade(data, 0.01f);
+            var clip = AudioClip.Create(name, len, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private static AudioClip CreateWoodChop(string name, float dur)
+        {
+            int len = Mathf.RoundToInt(dur * SampleRate);
+            float[] data = new float[len];
+            var rng = new System.Random(91);
+            float phase = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float t = (float)i / len;
+                float freq = Mathf.Lerp(260f, 85f, t);
+                phase += 2f * Mathf.PI * freq / SampleRate;
+                float thud = Mathf.Sin(phase) * Mathf.Exp(-t * 18f);
+                float crack = ((float)rng.NextDouble() * 2f - 1f) * Mathf.Exp(-t * 32f) * 0.55f;
+                data[i] = Mathf.Clamp((thud * 0.75f + crack) * 0.85f, -1f, 1f);
+            }
+            ApplyFade(data, 0.002f);
+            var clip = AudioClip.Create(name, len, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private static AudioClip CreateTreeFall(string name, float dur)
+        {
+            int len = Mathf.RoundToInt(dur * SampleRate);
+            float[] data = new float[len];
+            var rng = new System.Random(103);
+            for (int i = 0; i < len; i++)
+            {
+                float t = (float)i / len;
+                float thump = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(110f, 48f, t) * i / SampleRate) * Mathf.Exp(-t * 8f);
+                float rustle = ((float)rng.NextDouble() * 2f - 1f) * Mathf.Sin(t * Mathf.PI) * 0.35f;
+                data[i] = Mathf.Clamp((thump * 0.7f + rustle) * 0.85f, -1f, 1f);
+            }
+            ApplyFade(data, 0.004f);
+            var clip = AudioClip.Create(name, len, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private static AudioClip CreateOreScoop(string name, float dur)
+        {
+            int len = Mathf.RoundToInt(dur * SampleRate);
+            float[] data = new float[len];
+            var rng = new System.Random(117);
+            float prev = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float t = (float)i / len;
+                float n = (float)rng.NextDouble() * 2f - 1f;
+                float grit = (n - prev * 0.45f) * (0.7f + 0.3f * Mathf.Sin(t * 70f));
+                prev = n;
+                float clang = Mathf.Sin(2f * Mathf.PI * 520f * i / SampleRate) * Mathf.Exp(-t * 24f) * 0.28f;
+                data[i] = Mathf.Clamp((grit * Mathf.Sin(t * Mathf.PI) * 0.55f + clang), -1f, 1f);
+            }
+            ApplyFade(data, 0.002f);
             var clip = AudioClip.Create(name, len, 1, SampleRate, false);
             clip.SetData(data, 0);
             return clip;

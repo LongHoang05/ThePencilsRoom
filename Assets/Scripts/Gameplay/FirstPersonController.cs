@@ -3,12 +3,18 @@ using UnityEngine.InputSystem;
 
 namespace TangleUntangler
 {
+    public enum HandToolMode
+    {
+        WoodAxe = 1,            // [1] Chop Cedar Trees
+        LeadShovel = 2,         // [2] Scoop Graphite Ore
+        PencilAndSharpener = 3  // [3] Sharpen Raw Pencils (Tomato-Please reveal)
+    }
+
     /// <summary>
     /// First-Person tactile workshop controller for Pencil Factory Incremental:
-    /// - Left hand holds the 3D Hexagonal Pencil (spins &amp; shortens slightly while sharpening)
-    /// - Right hand holds 6 visibly evolving sharpening tools (Utility Knife -> Mini -> Crank -> Drill -> 10-Hole -> Laser)
-    /// - Sweet-spot force/heat bar: Green Zone = x2.5 speed ASMR shavings, Red Zone > 0.5s = Tip Snap (-15%)!
-    /// - Raycasts FactoryStations for [E] / Left-Click crafting &amp; truck dispatch.
+    /// - 3 contextual/hotkey Hand Tools: [1] Wood Axe, [2] Lead Scoop Shovel, [3] Hex Pencil + 6 Sharpener Tiers
+    /// - Left hand holds 3D Hexagonal Pencil (flat blunt -> peels sleeve -> reveals cedar cone -> sharp lead)
+    /// - Raycasts FactoryStations for chopping wood, scooping lead, milling shells, pressing pencils, &amp; selling!
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class FirstPersonController : MonoBehaviour
@@ -16,6 +22,9 @@ namespace TangleUntangler
         [Header("Core References")]
         public Transform CameraTransform;
         public Transform ToolRigPivot;
+        public Transform AxePivot;
+        public Transform ShovelPivot;
+        public GameObject ShovelOreHeap;
         public Transform HeldPencilPivot;
         public Renderer HeldPencilBodyRenderer;
         public Transform UnsharpenedCollarPivot;
@@ -34,6 +43,7 @@ namespace TangleUntangler
         public float MouseSensitivity = 0.16f;
 
         public FactoryStation HoveredStation { get; private set; }
+        public HandToolMode ActiveTool { get; private set; } = HandToolMode.WoodAxe;
         public bool IsSharpening { get; private set; }
         public float PencilProgress { get; private set; }   // 0..1
         public float SharpenHeat { get; private set; }      // 0..1 force/speed bar
@@ -50,6 +60,8 @@ namespace TangleUntangler
 
         private int _activeTier = 1;
         private float _toolPopScale = 1f;
+        private float _swingAnim;
+        private float _gatherCooldown;
         private float _stepBobTimer;
         private Vector3 _rigBaseLocalPos;
         private Vector3 _pencilBaseLocalPos;
@@ -105,6 +117,13 @@ namespace TangleUntangler
         private void BindTierPivotsIfMissing()
         {
             if (ToolRigPivot == null) return;
+            if (AxePivot == null) AxePivot = ToolRigPivot.Find("Hand_WoodAxe");
+            if (ShovelPivot == null) ShovelPivot = ToolRigPivot.Find("Hand_LeadShovel");
+            if (ShovelPivot != null && ShovelOreHeap == null)
+            {
+                var heap = ShovelPivot.Find("ShovelOreHeap");
+                if (heap != null) ShovelOreHeap = heap.gameObject;
+            }
             string[] names =
             {
                 "Tier1_UtilityKnife",
@@ -120,6 +139,30 @@ namespace TangleUntangler
                     SharpenerTierPivots[i] = ToolRigPivot.Find(names[i]);
             }
         }
+
+        public void SetHandToolMode(HandToolMode mode)
+        {
+            if (ActiveTool != mode)
+            {
+                ActiveTool = mode;
+                _toolPopScale = 1.24f;
+            }
+            BindTierPivotsIfMissing();
+            if (AxePivot != null) AxePivot.gameObject.SetActive(ActiveTool == HandToolMode.WoodAxe);
+            if (ShovelPivot != null) ShovelPivot.gameObject.SetActive(ActiveTool == HandToolMode.LeadShovel);
+            for (int i = 0; i < SharpenerTierPivots.Length; i++)
+            {
+                if (SharpenerTierPivots[i] != null)
+                    SharpenerTierPivots[i].gameObject.SetActive(ActiveTool == HandToolMode.PencilAndSharpener && i == _activeTier - 1);
+            }
+            var g = GameLoop.Instance;
+            if (HeldPencilPivot != null)
+                HeldPencilPivot.gameObject.SetActive(ActiveTool == HandToolMode.PencilAndSharpener && g != null && g.Profile.RawPencils > 0);
+            if (ShovelOreHeap != null && g != null)
+                ShovelOreHeap.SetActive(g.Profile.LeadOre > 0);
+        }
+
+        public void TriggerToolSwing() => _swingAnim = 1f;
 
         public void InitializeAtSpawn(Vector3 pos, float yaw, float pitch)
         {
@@ -150,12 +193,7 @@ namespace TangleUntangler
         public void SetToolTier(int tier)
         {
             _activeTier = Mathf.Clamp(tier, 1, 6);
-            BindTierPivotsIfMissing();
-            for (int i = 0; i < SharpenerTierPivots.Length; i++)
-            {
-                if (SharpenerTierPivots[i] != null)
-                    SharpenerTierPivots[i].gameObject.SetActive(i == _activeTier - 1);
-            }
+            SetHandToolMode(ActiveTool);
             _toolPopScale = 1.38f;
             RefreshSweetSpotZones();
         }
@@ -245,9 +283,31 @@ namespace TangleUntangler
             HandleLook(mouse);
             HandleMovement(kb);
             DetectHoveredStation();
+            UpdateHandToolSelection(kb, g);
             HandleInteractionInput(kb, mouse, g);
             UpdateSharpeningLoop(mouse, g);
             AnimateHeldProps(g);
+        }
+
+        private void UpdateHandToolSelection(Keyboard kb, GameLoop g)
+        {
+            if (kb != null)
+            {
+                if (kb.digit1Key.wasPressedThisFrame) SetHandToolMode(HandToolMode.WoodAxe);
+                else if (kb.digit2Key.wasPressedThisFrame) SetHandToolMode(HandToolMode.LeadShovel);
+                else if (kb.digit3Key.wasPressedThisFrame) SetHandToolMode(HandToolMode.PencilAndSharpener);
+            }
+
+            // Smart contextual auto-switch when looking directly at a gather or sharpening station!
+            if (HoveredStation != null)
+            {
+                if (HoveredStation.Type == StationType.CedarTree)
+                    SetHandToolMode(HandToolMode.WoodAxe);
+                else if (HoveredStation.Type == StationType.LeadOrePile)
+                    SetHandToolMode(HandToolMode.LeadShovel);
+                else if (HoveredStation.Type == StationType.SharpeningBench)
+                    SetHandToolMode(HandToolMode.PencilAndSharpener);
+            }
         }
 
         private void HandleLook(Mouse mouse)
@@ -312,14 +372,30 @@ namespace TangleUntangler
 
         private void HandleInteractionInput(Keyboard kb, Mouse mouse, GameLoop g)
         {
+            if (_gatherCooldown > 0f)
+                _gatherCooldown = Mathf.Max(0f, _gatherCooldown - Time.deltaTime);
+
             if (HoveredStation == null) return;
 
+            bool isGather = HoveredStation.Type == StationType.CedarTree || HoveredStation.Type == StationType.LeadOrePile;
             bool ePressed = kb != null && kb.eKey.wasPressedThisFrame;
-            bool clickNonBench = HoveredStation.Type != StationType.SharpeningBench
-                && mouse != null && mouse.leftButton.wasPressedThisFrame && _cursorLocked;
+            bool lmbPressed = mouse != null && mouse.leftButton.wasPressedThisFrame && _cursorLocked;
+            bool lmbHeldGather = isGather && mouse != null && mouse.leftButton.isPressed && _cursorLocked && _gatherCooldown <= 0f;
 
-            if (ePressed || clickNonBench)
-                g.InteractWithStation(HoveredStation);
+            if (isGather)
+            {
+                if (ePressed || lmbPressed || lmbHeldGather)
+                {
+                    TriggerToolSwing();
+                    _gatherCooldown = Mathf.Max(0.16f, 0.32f - (g.Profile.GatherToolLevel - 1) * 0.035f);
+                    g.InteractWithStation(HoveredStation);
+                }
+            }
+            else if (HoveredStation.Type != StationType.SharpeningBench)
+            {
+                if (ePressed || lmbPressed)
+                    g.InteractWithStation(HoveredStation);
+            }
         }
 
         private void UpdateSharpeningLoop(Mouse mouse, GameLoop g)
@@ -331,6 +407,7 @@ namespace TangleUntangler
 
             if (holdingTrigger && g.CanSharpenCurrentRecipe(out blockReason))
             {
+                SetHandToolMode(HandToolMode.PencilAndSharpener);
                 StepManualSharpening(Time.deltaTime, g);
             }
             else
@@ -443,27 +520,59 @@ namespace TangleUntangler
         private void AnimateHeldProps(GameLoop g)
         {
             _toolPopScale = Mathf.MoveTowards(_toolPopScale, 1f, Time.deltaTime * 3.5f);
+            if (_swingAnim > 0f)
+                _swingAnim = Mathf.MoveTowards(_swingAnim, 0f, Time.deltaTime * 4.2f);
+
+            if (ShovelOreHeap != null)
+            {
+                bool showHeap = g.Profile.LeadOre > 0;
+                if (ShovelOreHeap.activeSelf != showHeap)
+                    ShovelOreHeap.SetActive(showHeap);
+            }
 
             if (ToolRigPivot != null)
             {
                 float bobY = Mathf.Sin(_stepBobTimer) * 0.014f;
                 float bobX = Mathf.Cos(_stepBobTimer * 0.5f) * 0.010f;
                 float workShake = IsSharpening ? Mathf.Sin(Time.time * 42f) * 0.014f : 0f;
-                Vector3 targetToolPos = IsSharpening
-                    ? new Vector3(0.06f + workShake, -0.17f, 0.46f)
-                    : _rigBaseLocalPos + new Vector3(bobX, bobY, 0f);
-                ToolRigPivot.localPosition = Vector3.Lerp(ToolRigPivot.localPosition, targetToolPos, Time.deltaTime * 16f);
-                ToolRigPivot.localRotation = Quaternion.Euler(-4f + (IsSharpening ? Mathf.Sin(Time.time * 30f) * 8f : 0f), IsSharpening ? -28f : -10f, 0f);
+                float swingArc = Mathf.Sin(_swingAnim * Mathf.PI);
+
+                Vector3 targetToolPos;
+                Quaternion targetRot;
+
+                if (IsSharpening && ActiveTool == HandToolMode.PencilAndSharpener)
+                {
+                    targetToolPos = new Vector3(0.06f + workShake, -0.17f, 0.46f);
+                    targetRot = Quaternion.Euler(-4f + Mathf.Sin(Time.time * 30f) * 8f, -28f, 0f);
+                }
+                else if (ActiveTool == HandToolMode.WoodAxe)
+                {
+                    targetToolPos = _rigBaseLocalPos + new Vector3(bobX - swingArc * 0.14f, bobY - swingArc * 0.08f, swingArc * 0.16f);
+                    targetRot = Quaternion.Euler(14f + swingArc * 56f, -14f + swingArc * 18f, swingArc * 24f);
+                }
+                else if (ActiveTool == HandToolMode.LeadShovel)
+                {
+                    targetToolPos = _rigBaseLocalPos + new Vector3(bobX - 0.06f - swingArc * 0.08f, bobY + 0.04f - swingArc * 0.10f, swingArc * 0.18f);
+                    targetRot = Quaternion.Euler(-10f - swingArc * 38f, -24f, 16f);
+                }
+                else
+                {
+                    targetToolPos = _rigBaseLocalPos + new Vector3(bobX, bobY, 0f);
+                    targetRot = Quaternion.Euler(-4f, -10f, 0f);
+                }
+
+                ToolRigPivot.localPosition = Vector3.Lerp(ToolRigPivot.localPosition, targetToolPos, Time.deltaTime * 18f);
+                ToolRigPivot.localRotation = Quaternion.Slerp(ToolRigPivot.localRotation, targetRot, Time.deltaTime * 18f);
                 ToolRigPivot.localScale = Vector3.one * _toolPopScale;
             }
 
             if (HeldPencilPivot != null)
             {
-                bool hasRaw = g.Profile.RawPencils > 0;
-                if (HeldPencilPivot.gameObject.activeSelf != hasRaw)
-                    HeldPencilPivot.gameObject.SetActive(hasRaw);
+                bool showPencil = ActiveTool == HandToolMode.PencilAndSharpener && g.Profile.RawPencils > 0;
+                if (HeldPencilPivot.gameObject.activeSelf != showPencil)
+                    HeldPencilPivot.gameObject.SetActive(showPencil);
 
-                if (hasRaw)
+                if (showPencil)
                 {
                     SyncHeldPencilAppearance((PencilRecipe)g.Profile.ActiveRecipe);
                     ApplyTomatoPleaseReveal(PencilProgress);

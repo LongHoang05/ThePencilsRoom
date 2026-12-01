@@ -63,6 +63,11 @@ namespace TangleUntangler.Editor
             var matGlass = Palette.CreateLitMaterial("M_TruckGlass", Palette.WindowGlass, 0.85f, 0.15f);
             var matHeadlight = Palette.CreateLitMaterial("M_Headlight", Palette.WireActive, 0.70f, 0f, Palette.WireActive * 1.2f);
             var matBtnGreen = Palette.CreateLitMaterial("M_BtnGreen", Palette.AccentGreen, 0.50f, 0f, Palette.AccentGreen * 0.6f);
+            var matMeadow = Palette.CreateLitMaterial("M_TimberGrass", Palette.MeadowPlain, 0.25f, 0f);
+            var matBark = Palette.CreateLitMaterial("M_TreeBark", Palette.PoleWood, 0.22f, 0f);
+            var matLeafDark = Palette.CreateLitMaterial("M_TreeLeafDark", Palette.Hex("#357A45"), 0.28f, 0f);
+            var matLeafBright = Palette.CreateLitMaterial("M_TreeLeafBright", Palette.Hex("#4FA358"), 0.30f, 0f);
+            var matSparkle = Palette.CreateLitMaterial("M_OreSparkle", Palette.Hex("#58657A"), 0.72f, 0.55f);
 
             var objMatMap = new Dictionary<string, Material>
             {
@@ -72,7 +77,11 @@ namespace TangleUntangler.Editor
                 { "PressSteel", matSteel }, { "PressChrome", matSteelBright }, { "PressBlue", matBlue }, { "PressCedar", matCedar }, { "PressLead", matLead }, { "PressLeverRed", matRed },
                 { "TruckGreen", matTruck }, { "TruckYellow", matYellow }, { "TruckGlass", matGlass }, { "TruckTire", matGrip }, { "TruckRim", matSteelBright }, { "TruckHeadlight", matHeadlight },
                 { "ElecBlue", matBlue }, { "ElecSilver", matSteelBright }, { "ElecDark", matGrip }, { "ElecCyan", matCyanGlow },
-                { "PencilHexBody", matYellow }, { "PencilWoodCone", matCedar }, { "PencilLeadTip", matLead }, { "ShavingCurl", matShaving }
+                { "PencilHexBody", matYellow }, { "PencilWoodCone", matCedar }, { "PencilLeadTip", matLead }, { "ShavingCurl", matShaving },
+                { "AxeWood", matOak }, { "AxeGrip", matGrip }, { "AxeSteel", matSteel }, { "AxeEdge", matSteelBright },
+                { "ShovelWood", matOak }, { "ShovelGrip", matGrip }, { "ShovelSteel", matSteelBright },
+                { "TreeBark", matBark }, { "TreeHeart", matCedar }, { "TreeLeafDark", matLeafDark }, { "TreeLeafBright", matLeafBright },
+                { "OreWood", matOak }, { "OreGraphite", matLead }, { "OreSparkle", matSparkle }
             };
 
             // Sun + Fill Light
@@ -99,30 +108,61 @@ namespace TangleUntangler.Editor
             for (float rz = -10f; rz <= 10f; rz += 5f)
                 CreateBoxNoCol($"RoofBeam_{rz}", room.transform, new Vector3(0f, 7.3f, rz), new Vector3(35f, 0.35f, 0.55f), matSteel);
 
-            // Centerpiece Workstation 1: Main Sharpening Bench (with Stylized Crank Sharpener OBJ!)
+            // Centerpiece Workstation 1: Main Sharpening Bench (with Crank Sharpener + Open 12-Pack Tray of Flat Unsharpened Pencils!)
             var bench = CreateStation("Station_SharpeningBench", room.transform, new Vector3(0f, 0f, 1.8f), StationType.SharpeningBench, matOak, matGreenGlow);
             CreateBox("TableTop", bench.transform, new Vector3(0f, 0.95f, 0f), new Vector3(3.2f, 0.16f, 1.5f), matOak);
             CreateBox("LegL", bench.transform, new Vector3(-1.35f, 0.45f, 0f), new Vector3(0.18f, 0.9f, 1.2f), matSteel);
             CreateBox("LegR", bench.transform, new Vector3(1.35f, 0.45f, 0f), new Vector3(0.18f, 0.9f, 1.2f), matSteel);
-            var benchSharpener = SpawnStyledObj("Assets/Models/sharpener_crank.obj", bench.transform, new Vector3(0f, 1.03f, 0f), Vector3.one * 1.15f, Quaternion.Euler(0f, 180f, 0f), objMatMap);
-            CreateBoxNoCol("PencilsPile", bench.transform, new Vector3(-0.95f, 1.12f, 0.1f), new Vector3(0.55f, 0.18f, 0.45f), matYellow);
-            bench.AnimatedPart = benchSharpener.transform;
-            bench.BurstParticles = CreateShavingParticles(bench.transform, new Vector3(0f, 1.28f, 0f), matShaving);
-
-            // Station 2: Raw Pencil Import Crate + Staedtler-style open 12-pack tray of flat unsharpened pencils!
-            var crate = CreateStation("Station_RawImportCrate", room.transform, new Vector3(-4.2f, 0f, 1.8f), StationType.RawImportCrate, matCardboard, matGreenGlow);
-            CreateBox("CrateBody", crate.transform, new Vector3(0f, 0.6f, 0f), new Vector3(1.5f, 1.2f, 1.5f), matCardboard);
-            CreateBoxNoCol("TopRim", crate.transform, new Vector3(0f, 1.25f, 0f), new Vector3(1.6f, 0.12f, 1.6f), matCedar);
-            CreateBoxNoCol("StaedtlerTray", crate.transform, new Vector3(0f, 1.36f, 0f), new Vector3(1.25f, 0.10f, 0.72f), matWhite);
+            var benchSharpener = SpawnStyledObj("Assets/Models/sharpener_crank.obj", bench.transform, new Vector3(0.45f, 1.03f, 0f), Vector3.one * 1.15f, Quaternion.Euler(0f, 180f, 0f), objMatMap);
+            CreateBoxNoCol("StaedtlerTray", bench.transform, new Vector3(-0.78f, 1.07f, 0f), new Vector3(1.22f, 0.08f, 0.68f), matWhite);
             for (int rp = 0; rp < 12; rp++)
             {
-                float px = -0.49f + rp * 0.088f;
-                var rawGo = SpawnStyledObj("Assets/Models/pencil_hex_body.obj", crate.transform, new Vector3(px, 1.54f, 0f), new Vector3(0.76f, 1.05f, 0.76f), Quaternion.identity, objMatMap);
+                float px = -1.26f + rp * 0.086f;
+                var rawGo = SpawnStyledObj("Assets/Models/pencil_hex_body.obj", bench.transform, new Vector3(px, 1.24f, 0f), new Vector3(0.72f, 1.00f, 0.72f), Quaternion.identity, objMatMap);
                 rawGo.name = $"FlatPencil_{rp}";
-                CreateCylinderNoCol($"FlatCap_{rp}", rawGo.transform, new Vector3(0f, -0.18f, 0f), new Vector3(0.105f, 0.03f, 0.105f), matGrip);
-                CreateCylinderNoCol($"FlatEraser_{rp}", rawGo.transform, new Vector3(0f, -0.21f, 0f), new Vector3(0.098f, 0.025f, 0.098f), matEraser);
-                CreateCylinderNoCol($"FlatBluntDot_{rp}", rawGo.transform, new Vector3(0f, 0.172f, 0f), new Vector3(0.035f, 0.004f, 0.035f), matLead);
+                CreateCylinderNoCol($"FlatCap_{rp}", rawGo.transform, new Vector3(0f, -0.18f, 0f), new Vector3(0.10f, 0.03f, 0.10f), matGrip);
+                CreateCylinderNoCol($"FlatEraser_{rp}", rawGo.transform, new Vector3(0f, -0.21f, 0f), new Vector3(0.092f, 0.024f, 0.092f), matEraser);
+                CreateCylinderNoCol($"FlatBluntDot_{rp}", rawGo.transform, new Vector3(0f, 0.172f, 0f), new Vector3(0.034f, 0.004f, 0.034f), matLead);
             }
+            bench.AnimatedPart = benchSharpener.transform;
+            bench.BurstParticles = CreateShavingParticles(bench.transform, new Vector3(0.45f, 1.28f, 0f), matShaving);
+
+            // Step 1a Resource Yard (South-West): Lush Cedar Grove with 4 Choppable Trees!
+            CreateBoxNoCol("TimberYardTurf", room.transform, new Vector3(-11.8f, 0.03f, -5.8f), new Vector3(8.6f, 0.08f, 9.6f), matMeadow);
+            CreateBoxNoCol("TimberYardCurb", room.transform, new Vector3(-11.8f, 0.08f, -0.95f), new Vector3(8.8f, 0.14f, 0.25f), matBark);
+            Vector3[] treeSpots =
+            {
+                new Vector3(-14.0f, 0f, -3.2f),
+                new Vector3(-9.6f, 0f, -3.6f),
+                new Vector3(-13.8f, 0f, -8.2f),
+                new Vector3(-9.4f, 0f, -8.0f),
+            };
+            var stationList = new List<FactoryStation> { bench };
+            for (int ti = 0; ti < treeSpots.Length; ti++)
+            {
+                var treeSt = CreateStation($"Station_CedarTree_{ti}", room.transform, treeSpots[ti], StationType.CedarTree, matMeadow, matGreenGlow);
+                var standing = SpawnStyledObj("Assets/Models/cedar_tree.obj", treeSt.transform, Vector3.zero, Vector3.one * 1.15f, Quaternion.Euler(0f, ti * 38f, 0f), objMatMap);
+                standing.name = "StandingTree";
+                var stump = SpawnStyledObj("Assets/Models/cedar_stump.obj", treeSt.transform, Vector3.zero, Vector3.one * 1.15f, Quaternion.identity, objMatMap);
+                stump.name = "CutStump";
+                stump.SetActive(false);
+                AddStationCollider(treeSt.gameObject, new Vector3(0f, 1.6f, 0f), new Vector3(1.8f, 3.2f, 1.8f));
+                treeSt.AnimatedPart = standing.transform;
+                treeSt.TreeStandingVisual = standing;
+                treeSt.TreeStumpVisual = stump;
+                treeSt.BurstParticles = CreateShavingParticles(treeSt.transform, new Vector3(0f, 1.2f, 0f), matShaving);
+                var beaconTf = treeSt.transform.Find("StatusBeacon");
+                if (beaconTf != null) beaconTf.localPosition = new Vector3(0f, 4.35f, 0f);
+                stationList.Add(treeSt);
+            }
+
+            // Step 2a Resource Bunker (West-Center): Shimmering Graphite Ore Pile for Scooping!
+            var orePile = CreateStation("Station_LeadOrePile", room.transform, new Vector3(-12.2f, 0f, 2.2f), StationType.LeadOrePile, matSteel, matGreenGlow);
+            var oreVisual = SpawnStyledObj("Assets/Models/graphite_pile.obj", orePile.transform, Vector3.zero, Vector3.one * 1.18f, Quaternion.Euler(0f, 90f, 0f), objMatMap);
+            AddStationCollider(orePile.gameObject, new Vector3(0f, 0.7f, 0f), new Vector3(2.6f, 1.4f, 2.6f));
+            orePile.AnimatedPart = oreVisual.transform;
+            orePile.BurstParticles = CreateShavingParticles(orePile.transform, new Vector3(0f, 0.9f, 0f), matLead);
+            stationList.Add(orePile);
 
             // Station 3: Packing & Delivery Truck Bay (East side)
             var truckBay = CreateStation("Station_PackingTruckBay", room.transform, new Vector3(6.8f, 0f, 1.8f), StationType.PackingTruckBay, matCardboard, matGreenGlow);
@@ -264,11 +304,22 @@ namespace TangleUntangler.Editor
             Mesh curlMesh = curlPrefab != null ? curlPrefab.GetComponentInChildren<MeshFilter>()?.sharedMesh : null;
             fps.ShavingParticles = CreateShavingParticles(camGo.transform, new Vector3(-0.02f, -0.10f, 0.48f), matShaving, curlMesh);
 
-            // Right Hand: 6 Evolving Sharpening Tools
+            // Right Hand: Wood Axe, Lead Scoop Shovel, + 6 Evolving Sharpening Tools
             var toolRig = new GameObject("ToolRig");
             toolRig.transform.SetParent(camGo.transform, false);
             toolRig.transform.localPosition = new Vector3(0.28f, -0.22f, 0.48f);
             fps.ToolRigPivot = toolRig.transform;
+
+            var axeGo = SpawnStyledObj("Assets/Models/wood_axe.obj", toolRig.transform, new Vector3(0.02f, -0.14f, 0.04f), Vector3.one * 0.92f, Quaternion.Euler(8f, -12f, 8f), objMatMap);
+            axeGo.name = "Hand_WoodAxe";
+            fps.AxePivot = axeGo.transform;
+
+            var shovelGo = SpawnStyledObj("Assets/Models/lead_shovel.obj", toolRig.transform, new Vector3(0.02f, -0.20f, 0.02f), Vector3.one * 0.85f, Quaternion.Euler(14f, -8f, 0f), objMatMap);
+            shovelGo.name = "Hand_LeadShovel";
+            var oreHeap = CreateCylinderNoCol("ShovelOreHeap", shovelGo.transform, new Vector3(0f, 0.56f, 0.18f), new Vector3(0.13f, 0.045f, 0.13f), matLead, Quaternion.Euler(26f, 0f, 0f));
+            oreHeap.SetActive(false);
+            fps.ShovelPivot = shovelGo.transform;
+            fps.ShovelOreHeap = oreHeap;
 
             fps.SharpenerTierPivots = new Transform[6];
             fps.SharpenerTierPivots[0] = BuildTier1Knife(toolRig.transform, matYellow, matSteelBright);
@@ -299,11 +350,16 @@ namespace TangleUntangler.Editor
             convSys.TruckRoot = truck.transform;
             convSys.Waypoints = wps;
 
+            stationList.Add(truckBay);
+            stationList.Add(sawmill);
+            stationList.Add(press);
+            stationList.Add(kiln);
+
             var loop = sysGo.AddComponent<GameLoop>();
             loop.Player = fps;
             loop.Hud = hud;
             loop.Conveyor = convSys;
-            loop.Stations = new[] { bench, crate, truckBay, sawmill, press, kiln };
+            loop.Stations = stationList.ToArray();
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);

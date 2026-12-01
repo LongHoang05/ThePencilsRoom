@@ -127,46 +127,47 @@ namespace TangleUntangler.Editor
 
             // STARTER STATION A: Rustic Manual Workbench (Always present in empty starter warehouse!)
             var manualBench = CreateStation("Station_ManualCraftBench", room.transform, new Vector3(-2.6f, 0f, -0.4f), StationType.ManualCraftBench, matOak, matGreenGlow);
-            var manualVisual = SpawnStyledObj("Assets/Models/manual_bench.obj", manualBench.transform, Vector3.zero, Vector3.one, Quaternion.identity, objMatMap);
-            AddStationCollider(manualBench.gameObject, new Vector3(0f, 0.55f, 0f), new Vector3(2.8f, 1.1f, 1.4f));
+            var manualVisual = SpawnTrellisGlb("Assets/Models/CC0/manual_bench.glb", manualBench.transform, Vector3.zero, 1.05f, Quaternion.Euler(0f, 180f, 0f), true);
+            AddStationCollider(manualBench.gameObject, new Vector3(0f, 0.55f, 0f), new Vector3(2.2f, 1.1f, 1.4f));
             manualBench.AnimatedPart = manualVisual.transform;
-            manualBench.BurstParticles = CreateShavingParticles(manualBench.transform, new Vector3(0f, 1.15f, 0f), matShaving);
+            manualBench.BurstParticles = CreateShavingParticles(manualBench.transform, new Vector3(0f, 1.10f, 0f), matShaving);
             stationList.Add(manualBench);
 
             // STARTER STATION B: Sharpening Bench (with Open 12-Pack Tray of Flat Unsharpened Pencils!)
             var bench = CreateStation("Station_SharpeningBench", room.transform, new Vector3(2.0f, 0f, -0.4f), StationType.SharpeningBench, matOak, matGreenGlow);
-            CreateBox("TableTop", bench.transform, new Vector3(0f, 0.95f, 0f), new Vector3(2.8f, 0.16f, 1.3f), matOak);
-            CreateBox("LegL", bench.transform, new Vector3(-1.15f, 0.45f, 0f), new Vector3(0.16f, 0.9f, 1.0f), matSteel);
-            CreateBox("LegR", bench.transform, new Vector3(1.15f, 0.45f, 0f), new Vector3(0.16f, 0.9f, 1.0f), matSteel);
-            var benchSharpener = SpawnStyledObj("Assets/Models/sharpener_crank.obj", bench.transform, new Vector3(0.55f, 1.03f, 0f), Vector3.one * 1.10f, Quaternion.Euler(0f, 180f, 0f), objMatMap);
-            CreateBoxNoCol("StaedtlerTray", bench.transform, new Vector3(-0.62f, 1.07f, 0f), new Vector3(1.15f, 0.08f, 0.65f), matWhite);
+            SpawnTrellisGlb("Assets/Models/CC0/bench_table.glb", bench.transform, Vector3.zero, 0.98f, Quaternion.identity, true);
+            AddStationCollider(bench.gameObject, new Vector3(0f, 0.52f, 0f), new Vector3(2.0f, 1.05f, 1.15f));
+            var benchSharpener = SpawnTrellisGlb("Assets/Models/Trellis/sharpener_crank.glb", bench.transform, new Vector3(0.48f, 0.98f, 0f), 0.44f, Quaternion.Euler(0f, 130f, 0f), groundAtBottom: true);
+            CreateBoxNoCol("StaedtlerTray", bench.transform, new Vector3(-0.38f, 1.02f, 0f), new Vector3(0.96f, 0.08f, 0.58f), matWhite);
             for (int rp = 0; rp < 12; rp++)
             {
-                float px = -1.08f + rp * 0.082f;
-                var rawGo = SpawnStyledObj("Assets/Models/pencil_hex_body.obj", bench.transform, new Vector3(px, 1.24f, 0f), new Vector3(0.70f, 0.98f, 0.70f), Quaternion.identity, objMatMap);
+                float px = -0.80f + rp * 0.076f;
+                var rawGo = SpawnStyledObj("Assets/Models/pencil_hex_body.obj", bench.transform, new Vector3(px, 1.19f, 0f), new Vector3(0.68f, 0.96f, 0.68f), Quaternion.identity, objMatMap);
                 rawGo.name = $"FlatPencil_{rp}";
                 CreateCylinderNoCol($"FlatCap_{rp}", rawGo.transform, new Vector3(0f, -0.18f, 0f), new Vector3(0.098f, 0.03f, 0.098f), matGrip);
                 CreateCylinderNoCol($"FlatEraser_{rp}", rawGo.transform, new Vector3(0f, -0.21f, 0f), new Vector3(0.090f, 0.024f, 0.090f), matEraser);
                 CreateCylinderNoCol($"FlatBluntDot_{rp}", rawGo.transform, new Vector3(0f, 0.172f, 0f), new Vector3(0.032f, 0.004f, 0.032f), matLead);
             }
             bench.AnimatedPart = benchSharpener.transform;
-            bench.BurstParticles = CreateShavingParticles(bench.transform, new Vector3(0.55f, 1.28f, 0f), matShaving);
+            bench.BurstParticles = CreateShavingParticles(bench.transform, new Vector3(0.48f, 1.24f, 0f), matShaving);
             stationList.Add(bench);
 
             // STARTER STATION C: Packing & Sell Bay (Simple Pallet at start; Delivery Truck appears outside after buying machines!)
             var truckBay = CreateStation("Station_PackingTruckBay", room.transform, new Vector3(6.6f, 0f, -3.5f), StationType.PackingTruckBay, matCardboard, matGreenGlow);
-            CreateBox("Pallet", truckBay.transform, new Vector3(0f, 0.20f, 0f), new Vector3(2.2f, 0.4f, 2.2f), matOak);
-            var boxStack = CreateBoxNoCol("CartonStack", truckBay.transform, new Vector3(0f, 0.85f, 0f), new Vector3(1.2f, 0.9f, 1.2f), matCardboard);
+            SpawnTrellisGlb("Assets/Models/CC0/wooden_crate.glb", truckBay.transform, new Vector3(0f, 0f, 0f), 0.72f, Quaternion.identity, true);
+            AddStationCollider(truckBay.gameObject, new Vector3(0f, 0.65f, 0f), new Vector3(1.6f, 1.3f, 1.6f));
+            var boxStack = SpawnTrellisGlb("Assets/Models/CC0/cardboard_box.glb", truckBay.transform, new Vector3(0f, 0.72f, 0f), 0.62f, Quaternion.Euler(0f, 15f, 0f), true);
+            boxStack.name = "CartonStack";
             truckBay.AnimatedPart = boxStack.transform;
             stationList.Add(truckBay);
 
-            var truck = SpawnStyledObj("Assets/Models/delivery_truck.obj", room.transform, new Vector3(13.8f, 0f, -3.5f), Vector3.one, Quaternion.identity, objMatMap);
+            var truck = SpawnTrellisGlb("Assets/Models/CC0/delivery_truck.glb", room.transform, new Vector3(13.8f, 0f, -3.5f), 2.35f, Quaternion.Euler(0f, 180f, 0f), true);
             truck.name = "DeliveryTruck";
 
             // STARTER STATION D: Workshop Contract Board (beside Sell Bay)
             var boardSt = CreateStation("Station_OrderBoard", room.transform, new Vector3(4.8f, 0f, -0.6f), StationType.OrderBoard, matOak, matGreenGlow);
-            SpawnStyledObj("Assets/Models/order_board.obj", boardSt.transform, Vector3.zero, Vector3.one, Quaternion.Euler(0f, -25f, 0f), objMatMap);
-            AddStationCollider(boardSt.gameObject, new Vector3(0f, 1.1f, 0f), new Vector3(1.8f, 2.0f, 0.9f));
+            SpawnTrellisGlb("Assets/Models/CC0/order_board.glb", boardSt.transform, Vector3.zero, 2.0f, Quaternion.Euler(0f, -25f, 0f), true);
+            AddStationCollider(boardSt.gameObject, new Vector3(0f, 1.0f, 0f), new Vector3(1.4f, 2.0f, 0.9f));
             stationList.Add(boardSt);
 
             // BACKYARD FOREST (14 Stylized Cedar Trees + 2 Giant Golden Cedar Trees!)
@@ -181,10 +182,10 @@ namespace TangleUntangler.Editor
             for (int ti = 0; ti < treeSpots.Length; ti++)
             {
                 var treeSt = CreateStation($"Station_CedarTree_{ti}", room.transform, treeSpots[ti], StationType.CedarTree, matMeadow, matGreenGlow);
-                float treeScale = 1.05f + (ti % 3) * 0.14f;
-                var standing = SpawnStyledObj("Assets/Models/cedar_tree.obj", treeSt.transform, Vector3.zero, Vector3.one * treeScale, Quaternion.Euler(0f, ti * 37f, 0f), objMatMap);
+                float treeH = 4.2f + (ti % 3) * 0.6f;
+                var standing = SpawnTrellisGlb("Assets/Models/CC0/cedar_tree.glb", treeSt.transform, Vector3.zero, treeH, Quaternion.Euler(0f, ti * 37f, 0f), true);
                 standing.name = "StandingTree";
-                var stump = SpawnStyledObj("Assets/Models/cedar_stump.obj", treeSt.transform, Vector3.zero, Vector3.one * treeScale, Quaternion.identity, objMatMap);
+                var stump = SpawnTrellisGlb("Assets/Models/CC0/cedar_stump.glb", treeSt.transform, Vector3.zero, 0.55f, Quaternion.identity, true);
                 stump.name = "CutStump";
                 stump.SetActive(false);
                 AddStationCollider(treeSt.gameObject, new Vector3(0f, 1.6f, 0f), new Vector3(1.8f, 3.2f, 1.8f));
@@ -193,7 +194,7 @@ namespace TangleUntangler.Editor
                 treeSt.TreeStumpVisual = stump;
                 treeSt.BurstParticles = CreateShavingParticles(treeSt.transform, new Vector3(0f, 1.2f, 0f), matShaving);
                 var beaconTf = treeSt.transform.Find("StatusBeacon");
-                if (beaconTf != null) beaconTf.localPosition = new Vector3(0f, 4.35f, 0f);
+                if (beaconTf != null) beaconTf.localPosition = new Vector3(0f, treeH + 0.45f, 0f);
                 stationList.Add(treeSt);
             }
 
@@ -201,12 +202,9 @@ namespace TangleUntangler.Editor
             for (int gi = 0; gi < goldSpots.Length; gi++)
             {
                 var goldTree = CreateStation($"Station_GoldenCedar_{gi}", room.transform, goldSpots[gi], StationType.GoldenCedarTree, matColorGold, matGreenGlow);
-                var standing = SpawnStyledObj("Assets/Models/cedar_tree.obj", goldTree.transform, Vector3.zero, Vector3.one * 1.45f, Quaternion.Euler(0f, gi * 45f, 0f), objMatMap);
+                var standing = SpawnTrellisGlb("Assets/Models/CC0/golden_tree.glb", goldTree.transform, Vector3.zero, 5.4f, Quaternion.Euler(0f, gi * 45f, 0f), true);
                 standing.name = "StandingTree";
-                foreach (var r in standing.GetComponentsInChildren<Renderer>(true))
-                    if (r.sharedMaterial == matLeafBright || r.sharedMaterial == matLeafDark)
-                        r.sharedMaterial = matColorGold;
-                var stump = SpawnStyledObj("Assets/Models/cedar_stump.obj", goldTree.transform, Vector3.zero, Vector3.one * 1.45f, Quaternion.identity, objMatMap);
+                var stump = SpawnTrellisGlb("Assets/Models/CC0/cedar_stump.glb", goldTree.transform, Vector3.zero, 0.72f, Quaternion.identity, true);
                 stump.name = "CutStump";
                 stump.SetActive(false);
                 AddStationCollider(goldTree.gameObject, new Vector3(0f, 2.0f, 0f), new Vector3(2.2f, 4.0f, 2.2f));
@@ -215,13 +213,19 @@ namespace TangleUntangler.Editor
                 goldTree.TreeStumpVisual = stump;
                 goldTree.BurstParticles = CreateShavingParticles(goldTree.transform, new Vector3(0f, 1.4f, 0f), matYellow);
                 var beaconTf = goldTree.transform.Find("StatusBeacon");
-                if (beaconTf != null) beaconTf.localPosition = new Vector3(0f, 5.4f, 0f);
+                if (beaconTf != null) beaconTf.localPosition = new Vector3(0f, 5.85f, 0f);
                 stationList.Add(goldTree);
             }
 
-            // 3-TIER DEEP GRAPHITE CAVE (Opening at z = 18.5, running back to z = 36.5!)
-            var caveRoot = SpawnStyledObj("Assets/Models/graphite_cave.obj", room.transform, new Vector3(14.5f, 0f, 21.5f), Vector3.one * 1.15f, Quaternion.identity, objMatMap);
-            caveRoot.name = "GraphiteCave";
+            // 3-TIER DEEP GRAPHITE CAVE (Opening at z = 18.0, running back to z = 35.5!)
+            var caveRoot = new GameObject("GraphiteCave");
+            caveRoot.transform.SetParent(room.transform, false);
+            caveRoot.transform.position = new Vector3(14.5f, 0f, 21.5f);
+            SpawnTrellisGlb("Assets/Models/CC0/cave_barrier.glb", caveRoot.transform, new Vector3(0f, 0f, -3.8f), 4.6f, Quaternion.identity, true);
+            SpawnTrellisGlb("Assets/Models/CC0/cave_corridor.glb", caveRoot.transform, new Vector3(0f, 0f, 1.8f), 4.6f, Quaternion.identity, true);
+            SpawnTrellisGlb("Assets/Models/CC0/cave_corridor.glb", caveRoot.transform, new Vector3(0f, 0f, 10.0f), 4.6f, Quaternion.identity, true);
+            var matCaveBrown = Palette.CreateLitMaterial("M_CaveRoofBrown", new Color(0.58f, 0.39f, 0.31f), 0.92f, 0f);
+            CreateBox("CaveRoof", caveRoot.transform, new Vector3(0f, 4.46f, 5.8f), new Vector3(7.4f, 0.55f, 16.4f), matCaveBrown);
             for (int lz = 0; lz < 3; lz++)
             {
                 var cavePtGo = new GameObject($"CaveLanternLight_{lz}");
@@ -236,20 +240,20 @@ namespace TangleUntangler.Editor
 
             // Cave Tier 1: Graphite Ore Pile
             var orePile = CreateStation("Station_LeadOrePile", room.transform, new Vector3(14.5f, 0f, 20.6f), StationType.LeadOrePile, matSteel, matGreenGlow);
-            var oreVisual = SpawnStyledObj("Assets/Models/graphite_pile.obj", orePile.transform, Vector3.zero, Vector3.one * 1.08f, Quaternion.identity, objMatMap);
+            var oreVisual = SpawnTrellisGlb("Assets/Models/CC0/ore_lead.glb", orePile.transform, Vector3.zero, 1.25f, Quaternion.identity, true);
             AddStationCollider(orePile.gameObject, new Vector3(0f, 0.7f, 0f), new Vector3(2.4f, 1.5f, 2.2f));
             orePile.AnimatedPart = oreVisual.transform;
             orePile.BurstParticles = CreateShavingParticles(orePile.transform, new Vector3(0f, 0.9f, 0f), matLead);
             stationList.Add(orePile);
 
-            // Barrier Tier 2 (z = 23.6) + Tier 2 Color Ore Vein (z = 26.8)
+            // Barrier Tier 2 (z = 23.8) + Tier 2 Color Ore Vein (z = 27.0)
             var bar2 = CreateStation("Station_CaveBarrierTier2", room.transform, new Vector3(14.5f, 0f, 23.8f), StationType.CaveBarrierTier2, matCaveRock, matGreenGlow);
-            SpawnStyledObj("Assets/Models/cave_barrier.obj", bar2.transform, Vector3.zero, Vector3.one * 1.15f, Quaternion.identity, objMatMap);
+            SpawnTrellisGlb("Assets/Models/CC0/cave_barrier.glb", bar2.transform, Vector3.zero, 3.6f, Quaternion.identity, true);
             AddStationCollider(bar2.gameObject, new Vector3(0f, 1.7f, 0f), new Vector3(4.2f, 3.4f, 1.3f));
             stationList.Add(bar2);
 
             var colorPile = CreateStation("Station_ColorOrePile", room.transform, new Vector3(14.5f, 0f, 27.0f), StationType.ColorOrePile, matColorPink, matGreenGlow);
-            var colorVis = SpawnStyledObj("Assets/Models/color_ore_pile.obj", colorPile.transform, Vector3.zero, Vector3.one * 1.15f, Quaternion.identity, objMatMap);
+            var colorVis = SpawnTrellisGlb("Assets/Models/CC0/ore_color.glb", colorPile.transform, Vector3.zero, 1.55f, Quaternion.identity, true);
             AddStationCollider(colorPile.gameObject, new Vector3(0f, 0.7f, 0f), new Vector3(2.4f, 1.6f, 2.2f));
             colorPile.AnimatedPart = colorVis.transform;
             colorPile.BurstParticles = CreateShavingParticles(colorPile.transform, new Vector3(0f, 0.9f, 0f), matColorPink);
@@ -257,12 +261,12 @@ namespace TangleUntangler.Editor
 
             // Barrier Tier 3 (z = 30.2) + Tier 3 Diamond Core Vein (z = 33.4)
             var bar3 = CreateStation("Station_CaveBarrierTier3", room.transform, new Vector3(14.5f, 0f, 30.2f), StationType.CaveBarrierTier3, matCaveRock, matGreenGlow);
-            SpawnStyledObj("Assets/Models/cave_barrier.obj", bar3.transform, Vector3.zero, Vector3.one * 1.15f, Quaternion.identity, objMatMap);
+            SpawnTrellisGlb("Assets/Models/CC0/cave_barrier.glb", bar3.transform, Vector3.zero, 3.6f, Quaternion.identity, true);
             AddStationCollider(bar3.gameObject, new Vector3(0f, 1.7f, 0f), new Vector3(4.2f, 3.4f, 1.3f));
             stationList.Add(bar3);
 
             var diamondPile = CreateStation("Station_DiamondOrePile", room.transform, new Vector3(14.5f, 0f, 33.4f), StationType.DiamondOrePile, matDiamondOre, matGreenGlow);
-            var diamondVis = SpawnStyledObj("Assets/Models/diamond_ore_pile.obj", diamondPile.transform, Vector3.zero, Vector3.one * 1.25f, Quaternion.identity, objMatMap);
+            var diamondVis = SpawnTrellisGlb("Assets/Models/CC0/ore_diamond.glb", diamondPile.transform, Vector3.zero, 1.75f, Quaternion.identity, true);
             AddStationCollider(diamondPile.gameObject, new Vector3(0f, 0.8f, 0f), new Vector3(2.4f, 1.8f, 2.2f));
             diamondPile.AnimatedPart = diamondVis.transform;
             diamondPile.BurstParticles = CreateShavingParticles(diamondPile.transform, new Vector3(0f, 1.0f, 0f), matDiamondOre);
@@ -279,7 +283,7 @@ namespace TangleUntangler.Editor
             {
                 var lore = CreateStation($"Station_LoreNote_{li}", room.transform, loreSpots[li], StationType.LoreNote, matColorGold, matGreenGlow);
                 lore.MetaIndex = li;
-                var scrollVis = SpawnStyledObj("Assets/Models/lore_scroll.obj", lore.transform, Vector3.zero, Vector3.one * 1.25f, Quaternion.identity, objMatMap);
+                var scrollVis = SpawnTrellisGlb("Assets/Models/CC0/lore_scroll.glb", lore.transform, new Vector3(0f, 0.05f, 0f), 0.35f, Quaternion.Euler(0f, li * 40f, 0f), true);
                 AddStationCollider(lore.gameObject, new Vector3(0f, 0.45f, 0f), new Vector3(1.1f, 1.1f, 1.1f));
                 lore.AnimatedPart = scrollVis.transform;
                 var bTf = lore.transform.Find("StatusBeacon");
@@ -292,8 +296,9 @@ namespace TangleUntangler.Editor
             var sawPad = CreateBoxNoCol("UnpurchasedPad", sawmill.transform, new Vector3(0f, 0.03f, 0f), new Vector3(2.4f, 0.05f, 1.6f), matPadOutline);
             var sawVis = new GameObject("PurchasedVisual");
             sawVis.transform.SetParent(sawmill.transform, false);
-            SpawnStyledObj("Assets/Models/sawmill_groover.obj", sawVis.transform, Vector3.zero, Vector3.one, Quaternion.identity, objMatMap);
-            var sawBlade = CreateCylinderNoCol("SpinningSawBlade", sawVis.transform, new Vector3(-0.15f, 1.30f, 0.02f), new Vector3(0.76f, 0.04f, 0.76f), matSteelBright, Quaternion.Euler(90f, 0f, 0f));
+            SpawnTrellisGlb("Assets/Models/CC0/sawmill_base.glb", sawVis.transform, Vector3.zero, 1.55f, Quaternion.identity, true);
+            var sawBlade = SpawnTrellisGlb("Assets/Models/CC0/saw_cog.glb", sawVis.transform, new Vector3(0f, 1.38f, 0f), 0.72f, Quaternion.Euler(90f, 0f, 0f), false);
+            sawBlade.name = "SpinningSawBlade";
             AddStationCollider(sawmill.gameObject, new Vector3(0f, 0.75f, 0f), new Vector3(2.6f, 1.5f, 1.8f));
             sawmill.PurchasedVisualRoot = sawVis;
             sawmill.UnpurchasedPadRoot = sawPad;
@@ -305,8 +310,8 @@ namespace TangleUntangler.Editor
             var pressPad = CreateBoxNoCol("UnpurchasedPad", press.transform, new Vector3(0f, 0.03f, 0f), new Vector3(2.2f, 0.05f, 1.5f), matPadOutline);
             var pressVis = new GameObject("PurchasedVisual");
             pressVis.transform.SetParent(press.transform, false);
-            SpawnStyledObj("Assets/Models/sandwich_press.obj", pressVis.transform, Vector3.zero, Vector3.one, Quaternion.identity, objMatMap);
-            var platen = CreateBoxNoCol("MovingPressPlate", pressVis.transform, new Vector3(0f, 1.56f, 0f), new Vector3(1.56f, 0.14f, 0.94f), matYellow);
+            SpawnTrellisGlb("Assets/Models/CC0/sandwich_press.glb", pressVis.transform, Vector3.zero, 2.05f, Quaternion.identity, true);
+            var platen = CreateBoxNoCol("MovingPressPlate", pressVis.transform, new Vector3(0f, 1.48f, 0f), new Vector3(1.25f, 0.14f, 0.88f), matYellow);
             AddStationCollider(press.gameObject, new Vector3(0f, 1.1f, 0f), new Vector3(2.4f, 2.2f, 1.6f));
             press.PurchasedVisualRoot = pressVis;
             press.UnpurchasedPadRoot = pressPad;
@@ -318,7 +323,8 @@ namespace TangleUntangler.Editor
             var kilnPad = CreateBoxNoCol("UnpurchasedPad", kiln.transform, new Vector3(0f, 0.03f, 0f), new Vector3(2.2f, 0.05f, 2.0f), matPadOutline);
             var kilnVis = new GameObject("PurchasedVisual");
             kilnVis.transform.SetParent(kiln.transform, false);
-            SpawnStyledObj("Assets/Models/lead_kiln.obj", kilnVis.transform, Vector3.zero, Vector3.one, Quaternion.Euler(0f, 90f, 0f), objMatMap);
+            SpawnTrellisGlb("Assets/Models/CC0/lead_kiln.glb", kilnVis.transform, Vector3.zero, 1.80f, Quaternion.Euler(0f, 90f, 0f), true);
+            SpawnTrellisGlb("Assets/Models/CC0/kiln_chimney.glb", kilnVis.transform, new Vector3(0f, 1.75f, 0f), 1.45f, Quaternion.identity, true);
             var kilnPtGo = new GameObject("KilnLight");
             kilnPtGo.transform.SetParent(kilnVis.transform, false);
             kilnPtGo.transform.localPosition = new Vector3(1.8f, 1.1f, 0f);
@@ -333,32 +339,32 @@ namespace TangleUntangler.Editor
             kiln.AccentLight = kilnPt;
             stationList.Add(kiln);
 
-            // Auto-Gatherer Visual Bots (Stylized OBJs — hidden until AutoGatherUnlocked!)
-            var loggerBot = SpawnStyledObj("Assets/Models/auto_logger_bot.obj", room.transform, new Vector3(-6.4f, 0f, 11.4f), Vector3.one * 1.1f, Quaternion.Euler(0f, 20f, 0f), objMatMap);
+            // Auto-Gatherer Visual Bots (CC0 Robot & Loader — hidden until AutoGatherUnlocked!)
+            var loggerBot = SpawnTrellisGlb("Assets/Models/CC0/auto_logger_bot.glb", room.transform, new Vector3(-6.4f, 0f, 11.4f), 1.45f, Quaternion.Euler(0f, 20f, 0f), true);
             loggerBot.name = "AutoLoggerBot";
             loggerBot.SetActive(false);
 
-            var minerBot = SpawnStyledObj("Assets/Models/auto_miner_cart.obj", room.transform, new Vector3(11.6f, 0f, 17.5f), Vector3.one * 1.1f, Quaternion.Euler(0f, -15f, 0f), objMatMap);
+            var minerBot = SpawnTrellisGlb("Assets/Models/CC0/auto_miner_cart.glb", room.transform, new Vector3(11.6f, 0f, 17.5f), 1.65f, Quaternion.Euler(0f, -15f, 0f), true);
             minerBot.name = "AutoMinerBot";
             minerBot.SetActive(false);
 
             // Phase 4: Spline Conveyor Belt linking Sawmill -> Sandwich Press -> Truck Bay!
             var convRoot = new GameObject("SplineConveyorRoot");
             convRoot.transform.SetParent(room.transform, false);
-            CreateBoxNoCol("BeltNorth", convRoot.transform, new Vector3(-0.6f, 0.95f, 1.8f), new Vector3(13.6f, 0.16f, 0.85f), matBelt);
-            CreateBoxNoCol("BeltEast", convRoot.transform, new Vector3(6.6f, 0.95f, -0.8f), new Vector3(0.85f, 0.16f, 5.2f), matBelt);
+            for (float cx = -6.0f; cx <= 6.2f; cx += 1.0f)
+                SpawnTrellisGlb("Assets/Models/CC0/conveyor_seg.glb", convRoot.transform, new Vector3(cx, 0.64f, 1.8f), 0.40f, Quaternion.Euler(0f, 90f, 0f), true);
+            for (float cz = 1.0f; cz >= -3.0f; cz -= 1.0f)
+                SpawnTrellisGlb("Assets/Models/CC0/conveyor_seg.glb", convRoot.transform, new Vector3(6.6f, 0.64f, cz), 0.40f, Quaternion.Euler(0f, 180f, 0f), true);
 
-            var paintBooth = SpawnStyledObj("Assets/Models/paint_booth.obj", room.transform, new Vector3(1.2f, 1.05f, 1.8f), Vector3.one, Quaternion.identity, objMatMap);
+            var paintBooth = SpawnTrellisGlb("Assets/Models/CC0/paint_booth.glb", room.transform, new Vector3(1.2f, 0.64f, 1.8f), 1.45f, Quaternion.Euler(0f, 90f, 0f), true);
             paintBooth.name = "PaintBooth";
 
             var robotRoot = new GameObject("PackingRobotArm");
             robotRoot.transform.SetParent(room.transform, false);
-            robotRoot.transform.position = new Vector3(6.6f, 1.15f, -2.0f);
-            CreateCylinderNoCol("Pedestal", robotRoot.transform, Vector3.zero, new Vector3(0.45f, 0.5f, 0.45f), matSteel);
+            robotRoot.transform.position = new Vector3(5.55f, 0f, -2.0f);
             var armPivot = new GameObject("ArmPivot").transform;
             armPivot.SetParent(robotRoot.transform, false);
-            armPivot.localPosition = new Vector3(0f, 0.5f, 0f);
-            SpawnStyledObj("Assets/Models/packing_robot.obj", armPivot, Vector3.zero, Vector3.one, Quaternion.identity, objMatMap);
+            SpawnTrellisGlb("Assets/Models/CC0/robot_arm.glb", armPivot, Vector3.zero, 1.95f, Quaternion.Euler(0f, 90f, 0f), true);
 
             Transform[] wps = new Transform[3];
             wps[0] = CreateWaypoint("WP0", convRoot.transform, new Vector3(-6.8f, 1.04f, 1.8f));
@@ -442,23 +448,23 @@ namespace TangleUntangler.Editor
             toolRig.transform.localPosition = new Vector3(0.28f, -0.22f, 0.48f);
             fps.ToolRigPivot = toolRig.transform;
 
-            var axeGo = SpawnStyledObj("Assets/Models/wood_axe.obj", toolRig.transform, new Vector3(0.02f, -0.14f, 0.04f), Vector3.one * 0.92f, Quaternion.Euler(8f, -12f, 8f), objMatMap);
+            var axeGo = SpawnTrellisGlb("Assets/Models/CC0/tool_axe.glb", toolRig.transform, new Vector3(0.04f, -0.10f, 0.06f), 0.42f, Quaternion.Euler(14f, -105f, 10f), false);
             axeGo.name = "Hand_WoodAxe";
             fps.AxePivot = axeGo.transform;
 
-            var shovelGo = SpawnStyledObj("Assets/Models/lead_shovel.obj", toolRig.transform, new Vector3(0.02f, -0.20f, 0.02f), Vector3.one * 0.85f, Quaternion.Euler(14f, -8f, 0f), objMatMap);
+            var shovelGo = SpawnTrellisGlb("Assets/Models/CC0/tool_shovel.glb", toolRig.transform, new Vector3(0.04f, -0.12f, 0.05f), 0.48f, Quaternion.Euler(16f, -10f, 0f), false);
             shovelGo.name = "Hand_LeadShovel";
-            var oreHeap = CreateCylinderNoCol("ShovelOreHeap", shovelGo.transform, new Vector3(0f, 0.56f, 0.18f), new Vector3(0.13f, 0.045f, 0.13f), matLead, Quaternion.Euler(26f, 0f, 0f));
+            var oreHeap = CreateCylinderNoCol("ShovelOreHeap", shovelGo.transform, new Vector3(0f, 0.12f, 0.06f), new Vector3(0.09f, 0.035f, 0.09f), matLead, Quaternion.Euler(26f, 0f, 0f));
             oreHeap.SetActive(false);
             fps.ShovelPivot = shovelGo.transform;
             fps.ShovelOreHeap = oreHeap;
 
             fps.SharpenerTierPivots = new Transform[6];
-            fps.SharpenerTierPivots[0] = SpawnStyledObj("Assets/Models/tier1_knife.obj", toolRig.transform, Vector3.zero, Vector3.one, Quaternion.identity, objMatMap).transform;
+            fps.SharpenerTierPivots[0] = SpawnTrellisGlb("Assets/Models/CC0/tool_knife.glb", toolRig.transform, Vector3.zero, 0.34f, Quaternion.Euler(-75f, 0f, 0f), false).transform;
             fps.SharpenerTierPivots[0].name = "Tier1_UtilityKnife";
             fps.SharpenerTierPivots[1] = SpawnStyledObj("Assets/Models/tier2_mini_sharpener.obj", toolRig.transform, Vector3.zero, Vector3.one, Quaternion.identity, objMatMap).transform;
             fps.SharpenerTierPivots[1].name = "Tier2_MiniSharpener";
-            fps.SharpenerTierPivots[2] = SpawnStyledObj("Assets/Models/sharpener_crank.obj", toolRig.transform, new Vector3(0f, -0.08f, 0.04f), Vector3.one * 0.48f, Quaternion.Euler(0f, 180f, 0f), objMatMap).transform;
+            fps.SharpenerTierPivots[2] = SpawnTrellisGlb("Assets/Models/Trellis/sharpener_crank.glb", toolRig.transform, new Vector3(0f, -0.02f, 0.04f), 0.24f, Quaternion.Euler(0f, 180f, 0f), groundAtBottom: false).transform;
             fps.SharpenerTierPivots[2].name = "Tier3_CrankSharpener";
             fps.SharpenerTierPivots[3] = SpawnStyledObj("Assets/Models/tier4_rotary_drill.obj", toolRig.transform, Vector3.zero, Vector3.one, Quaternion.identity, objMatMap).transform;
             fps.SharpenerTierPivots[3].name = "Tier4_RotaryDrill";
@@ -476,7 +482,7 @@ namespace TangleUntangler.Editor
             for (int ci = 0; ci < 5; ci++)
             {
                 Vector3 off = new Vector3((ci % 2) * 0.14f, (ci / 2) * 0.12f, 0f);
-                var clog = SpawnStyledObj("Assets/Models/dropped_log.obj", carryGroup.transform, off, Vector3.one * 0.52f, Quaternion.Euler(0f, 90f, 0f), objMatMap);
+                var clog = SpawnTrellisGlb("Assets/Models/CC0/dropped_log.glb", carryGroup.transform, off, 0.14f, Quaternion.Euler(0f, 90f, 0f), false);
                 clog.name = $"CarriedLog_{ci}";
                 clog.SetActive(false);
                 carrySlots[ci] = clog;
@@ -489,11 +495,11 @@ namespace TangleUntangler.Editor
             var sysGo = new GameObject("GameSystem");
             sysGo.AddComponent<SynthAudio>();
 
-            var dropLogTpl = SpawnStyledObj("Assets/Models/dropped_log.obj", sysGo.transform, Vector3.zero, Vector3.one * 1.1f, Quaternion.identity, objMatMap);
+            var dropLogTpl = SpawnTrellisGlb("Assets/Models/CC0/dropped_log.glb", sysGo.transform, Vector3.zero, 0.34f, Quaternion.identity, true);
             dropLogTpl.name = "DroppedLogTemplate";
             dropLogTpl.SetActive(false);
 
-            var dropOreTpl = SpawnStyledObj("Assets/Models/dropped_ore.obj", sysGo.transform, Vector3.zero, Vector3.one * 1.25f, Quaternion.identity, objMatMap);
+            var dropOreTpl = SpawnTrellisGlb("Assets/Models/CC0/dropped_ore.glb", sysGo.transform, Vector3.zero, 0.38f, Quaternion.identity, true);
             dropOreTpl.name = "DroppedOreTemplate";
             dropOreTpl.SetActive(false);
 
@@ -562,6 +568,53 @@ namespace TangleUntangler.Editor
                 r.sharedMaterials = urpMats;
             }
             return inst;
+        }
+
+        private static GameObject SpawnTrellisGlb(string assetPath, Transform parent, Vector3 localPos, float targetHeight, Quaternion localRot, bool groundAtBottom)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
+            if (prefab == null)
+            {
+                Debug.LogWarning($"[FactorySceneBuilder] GLB not found at '{assetPath}', using fallback cube.");
+                var fb = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                fb.transform.SetParent(parent, false);
+                fb.transform.localPosition = localPos;
+                fb.transform.localScale = Vector3.one * targetHeight;
+                Object.DestroyImmediate(fb.GetComponent<Collider>());
+                return fb;
+            }
+
+            var holder = new GameObject(System.IO.Path.GetFileNameWithoutExtension(assetPath));
+            holder.transform.SetParent(parent, false);
+            holder.transform.localPosition = localPos;
+            holder.transform.localRotation = localRot;
+
+            var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, holder.transform);
+            inst.transform.localPosition = Vector3.zero;
+            inst.transform.localRotation = Quaternion.identity;
+            inst.transform.localScale = Vector3.one;
+
+            var renderers = inst.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length > 0)
+            {
+                Bounds b = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
+
+                float h = Mathf.Max(0.001f, b.size.y);
+                float uniformScale = targetHeight / h;
+                inst.transform.localScale = Vector3.one * uniformScale;
+
+                Bounds sb = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) sb.Encapsulate(renderers[i].bounds);
+
+                Vector3 worldCenter = sb.center;
+                Vector3 localCenter = holder.transform.InverseTransformPoint(worldCenter);
+                float localBottomY = holder.transform.InverseTransformPoint(new Vector3(sb.center.x, sb.min.y, sb.center.z)).y;
+
+                Vector3 offset = new Vector3(-localCenter.x, groundAtBottom ? -localBottomY : -localCenter.y, -localCenter.z);
+                inst.transform.localPosition += offset;
+            }
+            return holder;
         }
 
         private static void AddStationCollider(GameObject go, Vector3 center, Vector3 size)

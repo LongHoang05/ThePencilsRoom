@@ -15,6 +15,7 @@ namespace TangleUntangler
         public int ScannerLevel = 1;
         public int PliersLevel = 1;
         public int RecyclerLevel = 1;
+        public int BagLevel = 1;
         public int BestStars = 0;
         public int ShiftsCompleted = 0;
     }
@@ -40,6 +41,7 @@ namespace TangleUntangler
                         data.ScannerLevel = Mathf.Clamp(data.ScannerLevel, 1, 3);
                         data.PliersLevel = Mathf.Clamp(data.PliersLevel, 1, 3);
                         data.RecyclerLevel = Mathf.Clamp(data.RecyclerLevel, 1, 3);
+                        data.BagLevel = Mathf.Clamp(data.BagLevel, 1, 3);
                         return data;
                     }
                 }

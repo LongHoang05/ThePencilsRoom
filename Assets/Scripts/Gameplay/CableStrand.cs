@@ -21,8 +21,8 @@ namespace TangleUntangler
     }
 
     /// <summary>
-    /// Procedural 3D cable mesh built from spline control points + optional knot loop.
-    /// Supports scanning reveal, hover highlight, wind sway, and spooling-to-coil collection animation.
+    /// Procedural 3D cable mesh built from spline control points + multi-loop knots.
+    /// Supports layered puzzle locks (BlockingCables), breaker power-down, pull-tension vibration, and spool collection.
     /// </summary>
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider))]
     public class CableStrand : MonoBehaviour
@@ -32,10 +32,14 @@ namespace TangleUntangler
         public int ClusterId = 1;
         public CableMaterialType MaterialType = CableMaterialType.Copper;
         public bool IsLiveHazard = false;
+        public bool CanDisableViaBreaker = false;
         public bool StartsScanned = false;
         public int KnotLevel = 1;
         public int CoinValue = 25;
         public int MaterialAmount = 3;
+
+        [Header("Puzzle Links")]
+        public List<CableStrand> BlockingCables = new List<CableStrand>();
 
         [Header("Geometry")]
         public Vector3 StartLocal = new Vector3(-1.5f, 0f, 0f);
@@ -50,6 +54,7 @@ namespace TangleUntangler
 
         public CableStatus CurrentStatus { get; private set; } = CableStatus.Unknown;
         public bool IsHighlighted { get; private set; }
+        public bool IsPermanentHazard => IsLiveHazard && !CanDisableViaBreaker;
 
         private MeshFilter _mf;
         private MeshRenderer _mr;
@@ -59,6 +64,7 @@ namespace TangleUntangler
         private Vector3[] _baseVerts;
         private Vector3[] _workVerts;
         private float _swaySeed;
+        private float _pullTension;
         private bool _isSpooling;
 
         private void Awake()
@@ -82,16 +88,18 @@ namespace TangleUntangler
             if (_isSpooling || CurrentStatus == CableStatus.Cut || _baseVerts == null)
                 return;
 
-            // Gentle wind sway on middle vertices so wires feel alive without full physics overhead
-            float t = Time.time * 1.9f + _swaySeed;
+            float speed = _pullTension > 0.01f ? 28f : 1.9f;
+            float amp = _pullTension > 0.01f ? Mathf.Lerp(0.02f, 0.055f, _pullTension) : 0.018f;
+            float t = Time.time * speed + _swaySeed;
+
             int ringVerts = RadialSegments + 1;
             int totalRings = LengthSegments + 1;
             for (int i = 0; i < totalRings; i++)
             {
                 float u = (float)i / LengthSegments;
                 float weight = Mathf.Sin(u * Mathf.PI);
-                float dx = Mathf.Sin(t + u * 3.2f) * 0.018f * weight;
-                float dy = Mathf.Cos(t * 0.8f + u * 2.5f) * 0.010f * weight;
+                float dx = Mathf.Sin(t + u * 3.2f) * amp * weight;
+                float dy = Mathf.Cos(t * 0.8f + u * 2.5f) * (amp * 0.65f) * weight;
                 int offset = i * ringVerts;
                 for (int j = 0; j < ringVerts; j++)
                 {
@@ -112,6 +120,46 @@ namespace TangleUntangler
                 _mat.EnableKeyword("_EMISSION");
                 _mat.SetColor("_EmissionColor", Palette.WireActive * pulse);
             }
+        }
+
+        public bool IsBlocked()
+        {
+            return GetFirstBlocker() != null;
+        }
+
+        public CableStrand GetFirstBlocker()
+        {
+            if (BlockingCables == null) return null;
+            for (int i = 0; i < BlockingCables.Count; i++)
+            {
+                var b = BlockingCables[i];
+                if (b != null && b.CurrentStatus != CableStatus.Cut)
+                    return b;
+            }
+            return null;
+        }
+
+        public void SetPullTension(float tension)
+        {
+            _pullTension = Mathf.Clamp01(tension);
+        }
+
+        public bool PowerDownFromBreaker()
+        {
+            if (!IsLiveHazard || !CanDisableViaBreaker || CurrentStatus == CableStatus.Cut)
+                return false;
+
+            IsLiveHazard = false;
+            if (CurrentStatus == CableStatus.Active)
+                CurrentStatus = CableStatus.Inactive;
+
+            RefreshVisualColor();
+            StartCoroutine(Ease.Tween(0.22f, t =>
+            {
+                float s = 1f + Mathf.Sin(t * Mathf.PI) * 0.2f;
+                transform.localScale = new Vector3(1f, s, s);
+            }, Ease.OutBack, false));
+            return true;
         }
 
         public void RebuildMesh()
@@ -193,13 +241,9 @@ namespace TangleUntangler
             }
 
             if (_mesh == null)
-            {
                 _mesh = new Mesh { name = $"CableMesh_{CableId}" };
-            }
             else
-            {
                 _mesh.Clear();
-            }
 
             _mesh.vertices = verts;
             _mesh.normals = normals;
@@ -276,7 +320,8 @@ namespace TangleUntangler
 
             if (IsHighlighted)
             {
-                em = (CurrentStatus == CableStatus.Active ? Palette.AccentRed : Palette.WireHighlight) * 0.45f;
+                Color hl = IsBlocked() ? Palette.AccentAmber : (CurrentStatus == CableStatus.Active ? Palette.AccentRed : Palette.WireHighlight);
+                em = hl * 0.55f;
             }
 
             _mat.SetColor("_BaseColor", c);
@@ -304,6 +349,7 @@ namespace TangleUntangler
                 return;
 
             CurrentStatus = CableStatus.Cut;
+            _pullTension = 0f;
             _isSpooling = true;
             IsHighlighted = false;
             if (_mc != null) _mc.enabled = false;
@@ -331,13 +377,21 @@ namespace TangleUntangler
 
         public string GetStatusLabel()
         {
-            return CurrentStatus switch
+            if (CurrentStatus == CableStatus.Unknown)
+                return "CHƯA QUÉT — Bấm [Chuột phải] hoặc [F] để quét";
+
+            if (CurrentStatus == CableStatus.Active)
             {
-                CableStatus.Unknown => "CHƯA QUÉT (Dùng Kính Quét [F] / Chuột phải)",
-                CableStatus.Active => "NGUY HIỂM: DÂY ĐANG CÓ ĐIỆN!",
-                CableStatus.Inactive => $"AN TOÀN - Cắt thu hồi ({GetMaterialName()})",
-                _ => ""
-            };
+                return CanDisableViaBreaker
+                    ? $"ĐANG CÓ ĐIỆN! Gạt Cầu Dao Cụm {ClusterId} ([E]) để ngắt điện!"
+                    : "ĐIỆN CAO THẾ NGUY HIỂM — Tuyệt đối không cắt!";
+            }
+
+            var blocker = GetFirstBlocker();
+            if (blocker != null)
+                return $"BỊ CHÈN BỞI {blocker.CableId} — Gỡ dây ngoài trước!";
+
+            return $"[GIỮ CHUỘT TRÁI] Kéo cắt dây {GetMaterialName()} ({CableId})";
         }
 
         public string GetMaterialName()

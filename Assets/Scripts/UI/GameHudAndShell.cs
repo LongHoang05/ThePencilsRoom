@@ -8,22 +8,20 @@ using UnityEngine.UI;
 namespace TangleUntangler
 {
     /// <summary>
-    /// Builds and drives the palette-styled uGUI + TextMeshPro HUD, Title, Pause/Upgrades, and Mission Result screens.
-    /// Uses ScreenSpaceCamera canvas and a generated white sprite so Filled bars render cleanly across all capture paths.
+    /// Builds and drives the palette-styled uGUI + TextMeshPro HUD, pull-tension gauge, combo badge,
+    /// bag counter, Title, Pause/4-way Upgrades, and Mission Result screens.
     /// </summary>
     public class GameHudAndShell : MonoBehaviour
     {
         private Canvas _canvas;
         private Sprite _whiteSprite;
 
-        // Groups
         private GameObject _titlePanel;
         private GameObject _hudPanel;
         private GameObject _pausePanel;
         private GameObject _endPanel;
         private Image _fadeOverlay;
 
-        // Title
         private TextMeshProUGUI _titlePromptText;
 
         // HUD
@@ -31,6 +29,9 @@ namespace TangleUntangler
         private Image _progressFill;
         private TextMeshProUGUI _timerText;
         private TextMeshProUGUI _resourcesText;
+        private TextMeshProUGUI _comboText;
+        private GameObject _pullBarBg;
+        private Image _pullBarFill;
         private TextMeshProUGUI _hoverPromptText;
         private TextMeshProUGUI _toolHintText;
         private Image _tool1Bg;
@@ -44,6 +45,7 @@ namespace TangleUntangler
         private TextMeshProUGUI _upScannerText;
         private TextMeshProUGUI _upPliersText;
         private TextMeshProUGUI _upRecyclerText;
+        private TextMeshProUGUI _upBagText;
         private Slider _musicSlider;
         private Slider _sfxSlider;
 
@@ -98,39 +100,67 @@ namespace TangleUntangler
                 _titlePromptText.color = c;
             }
 
-            if (GameLoop.Instance != null && GameLoop.Instance.State == GameState.Playing && _hoverPromptText != null)
+            if (GameLoop.Instance != null && GameLoop.Instance.State == GameState.Playing)
             {
                 var player = GameLoop.Instance.Player;
-                if (player != null && player.HoveredCable != null)
-                {
-                    _hoverPromptText.text = player.HoveredCable.GetStatusLabel();
-                    _hoverPromptText.color = player.HoveredCable.CurrentStatus switch
-                    {
-                        CableStatus.Active => Palette.AccentRed,
-                        CableStatus.Inactive => Palette.AccentGreen,
-                        _ => Palette.AccentAmber
-                    };
-                }
-                else if (player != null && player.IsClimbing)
-                {
-                    _hoverPromptText.text = "ĐANG TRÊN THANG  —  [W/S] Lên/Xuống  |  [Space] Nhảy xuống";
-                    _hoverPromptText.color = Palette.AccentCyan;
-                }
-                else if (player != null && player.CarriedLadder != null)
-                {
-                    _hoverPromptText.text = "ĐANG MANG THANG  —  Nhìn xuống vị trí muốn đặt và bấm [E]";
-                    _hoverPromptText.color = Palette.AccentAmber;
-                }
-                else if (player != null && player.HoveredLadder != null)
-                {
-                    _hoverPromptText.text = "THANG CLEANWIRE  —  Đi tới bấm [W] để leo  |  [E] Nhấc mang đi";
-                    _hoverPromptText.color = Palette.AccentGreen;
-                }
-                else
-                {
-                    _hoverPromptText.text = "";
-                }
+                UpdateHoverPrompt(player);
+                UpdatePullGauge(player);
             }
+        }
+
+        private void UpdateHoverPrompt(FirstPersonController player)
+        {
+            if (_hoverPromptText == null || player == null) return;
+
+            if (player.HoveredBreaker != null)
+            {
+                _hoverPromptText.text = player.HoveredBreaker.GetPromptText();
+                _hoverPromptText.color = player.HoveredBreaker.IsPowerOff ? Palette.AccentGreen : Palette.AccentAmber;
+            }
+            else if (player.HoveredRecycler != null)
+            {
+                _hoverPromptText.text = player.HoveredRecycler.GetPromptText();
+                _hoverPromptText.color = Palette.AccentCyan;
+            }
+            else if (player.HoveredCable != null)
+            {
+                var c = player.HoveredCable;
+                _hoverPromptText.text = c.GetStatusLabel();
+                if (c.CurrentStatus == CableStatus.Active)
+                    _hoverPromptText.color = Palette.AccentRed;
+                else if (c.IsBlocked() || c.CurrentStatus == CableStatus.Unknown)
+                    _hoverPromptText.color = Palette.AccentAmber;
+                else
+                    _hoverPromptText.color = Palette.AccentGreen;
+            }
+            else if (player.IsClimbing)
+            {
+                _hoverPromptText.text = "ĐANG TRÊN THANG  —  [W/S] Lên/Xuống  |  [Space] Nhảy xuống";
+                _hoverPromptText.color = Palette.AccentCyan;
+            }
+            else if (player.CarriedLadder != null)
+            {
+                _hoverPromptText.text = "ĐANG MANG THANG  —  Nhìn xuống vị trí muốn đặt và bấm [E]";
+                _hoverPromptText.color = Palette.AccentAmber;
+            }
+            else if (player.HoveredLadder != null)
+            {
+                _hoverPromptText.text = "THANG CLEANWIRE  —  Đi tới bấm [W] để leo  |  [E] Nhấc mang đi";
+                _hoverPromptText.color = Palette.AccentGreen;
+            }
+            else
+            {
+                _hoverPromptText.text = "";
+            }
+        }
+
+        private void UpdatePullGauge(FirstPersonController player)
+        {
+            if (_pullBarBg == null || _pullBarFill == null || player == null) return;
+            bool pulling = player.PullProgress > 0.01f;
+            _pullBarBg.SetActive(pulling);
+            if (pulling)
+                _pullBarFill.fillAmount = player.PullProgress;
         }
 
         private void CreateWhiteSprite()
@@ -158,7 +188,8 @@ namespace TangleUntangler
             _canvas.planeDistance = 0.45f;
             _canvas.sortingOrder = 100;
 
-            var scaler = gameObject.GetComponent<CanvasScaler>() ?? gameObject.AddComponent<CanvasScaler>();
+            var scaler = gameObject.GetComponent<CanvasScaler>();
+            if (scaler == null) scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
@@ -175,9 +206,9 @@ namespace TangleUntangler
 
         private void BuildTitlePanel()
         {
-            _titlePanel = CreatePanel("TitlePanel", transform, new Vector2(0, 0), new Vector2(1, 1), Color.clear);
+            _titlePanel = CreatePanel("TitlePanel", transform, Vector2.zero, Vector2.one, Color.clear);
 
-            var titlePill = CreatePanel("TitlePill", _titlePanel.transform, new Vector2(0.16f, 0.45f), new Vector2(0.84f, 0.76f), WithAlpha(Palette.UiPanelBg, 0.62f));
+            var titlePill = CreatePanel("TitlePill", _titlePanel.transform, new Vector2(0.16f, 0.45f), new Vector2(0.84f, 0.76f), WithAlpha(Palette.UiPanelBg, 0.64f));
             AddOutline(titlePill, Palette.UiPanelBorder, 2f);
 
             var titleTmp = CreateText("TitleText", titlePill.transform, "TANGLE UNTANGLER", 78, FontStyles.Bold, Palette.AccentAmber, TextAlignmentOptions.Center);
@@ -190,7 +221,7 @@ namespace TangleUntangler
             subTmp.characterSpacing = 4f;
             subTmp.outlineWidth = 0.20f;
 
-            var promptPill = CreatePanel("PromptPill", _titlePanel.transform, new Vector2(0.24f, 0.14f), new Vector2(0.76f, 0.23f), WithAlpha(Palette.UiPanelBg, 0.80f));
+            var promptPill = CreatePanel("PromptPill", _titlePanel.transform, new Vector2(0.24f, 0.14f), new Vector2(0.76f, 0.23f), WithAlpha(Palette.UiPanelBg, 0.82f));
             AddOutline(promptPill, Palette.UiPanelBorder, 2f);
             _titlePromptText = CreateText("PromptText", promptPill.transform, "NHẤN PHÍM BẤT KỲ HOẶC CLICK ĐỂ BẮT ĐẦU", 24, FontStyles.Bold, Palette.UiTextMain, TextAlignmentOptions.Center);
             SetRect(_titlePromptText.rectTransform, new Vector2(0.04f, 0.1f), new Vector2(0.96f, 0.9f));
@@ -201,11 +232,11 @@ namespace TangleUntangler
         {
             _hudPanel = CreatePanel("HudPanel", transform, Vector2.zero, Vector2.one, Color.clear);
 
-            // Top-left: Objective & Timer
-            var topLeft = CreatePanel("ObjectiveBox", _hudPanel.transform, new Vector2(0.02f, 0.80f), new Vector2(0.32f, 0.96f), WithAlpha(Palette.UiPanelBg, 0.85f));
+            // Top-left: Objective, Cluster Progress & Timer
+            var topLeft = CreatePanel("ObjectiveBox", _hudPanel.transform, new Vector2(0.02f, 0.79f), new Vector2(0.35f, 0.96f), WithAlpha(Palette.UiPanelBg, 0.86f));
             AddOutline(topLeft, Palette.UiPanelBorder, 2f);
 
-            _objectiveText = CreateText("ObjectiveText", topLeft.transform, "Dây đã gỡ: 0 / 12", 26, FontStyles.Bold, Palette.UiTextMain, TextAlignmentOptions.Left);
+            _objectiveText = CreateText("ObjectiveText", topLeft.transform, "Dây đã gỡ: 0 / 24  |  Cụm: 0/5", 24, FontStyles.Bold, Palette.UiTextMain, TextAlignmentOptions.Left);
             SetRect(_objectiveText.rectTransform, new Vector2(0.06f, 0.52f), new Vector2(0.94f, 0.90f));
 
             var barBg = CreatePanel("ProgressBg", topLeft.transform, new Vector2(0.06f, 0.33f), new Vector2(0.94f, 0.48f), Palette.UiPanelHeader);
@@ -215,91 +246,107 @@ namespace TangleUntangler
             _progressFill.fillMethod = Image.FillMethod.Horizontal;
             _progressFill.fillAmount = 0f;
 
-            _timerText = CreateText("TimerText", topLeft.transform, "Thời gian: 02:00", 22, FontStyles.Bold, Palette.AccentAmber, TextAlignmentOptions.Left);
+            _timerText = CreateText("TimerText", topLeft.transform, "Thời gian: 03:00", 21, FontStyles.Bold, Palette.AccentAmber, TextAlignmentOptions.Left);
             SetRect(_timerText.rectTransform, new Vector2(0.06f, 0.05f), new Vector2(0.94f, 0.30f));
 
-            // Top-right: Coins & Materials
-            var topRight = CreatePanel("ResourcesBox", _hudPanel.transform, new Vector2(0.68f, 0.82f), new Vector2(0.98f, 0.96f), WithAlpha(Palette.UiPanelBg, 0.85f));
+            // Top-right: Coins, Bag Spools, Combo
+            var topRight = CreatePanel("ResourcesBox", _hudPanel.transform, new Vector2(0.64f, 0.79f), new Vector2(0.98f, 0.96f), WithAlpha(Palette.UiPanelBg, 0.86f));
             AddOutline(topRight, Palette.UiPanelBorder, 2f);
-            _resourcesText = CreateText("ResourcesText", topRight.transform, "", 22, FontStyles.Bold, Palette.UiTextMain, TextAlignmentOptions.Right);
+            _resourcesText = CreateText("ResourcesText", topRight.transform, "", 21, FontStyles.Bold, Palette.UiTextMain, TextAlignmentOptions.Right);
             SetRect(_resourcesText.rectTransform, new Vector2(0.05f, 0.10f), new Vector2(0.95f, 0.90f));
 
-            // Center Crosshair & Prompt
+            _comboText = CreateText("ComboText", _hudPanel.transform, "", 30, FontStyles.Bold, Palette.AccentAmber, TextAlignmentOptions.Right);
+            SetRect(_comboText.rectTransform, new Vector2(0.68f, 0.71f), new Vector2(0.98f, 0.78f));
+
+            // Center Crosshair + Pull Tension Bar + Prompt
             var cross = CreatePanel("Crosshair", _hudPanel.transform, new Vector2(0.496f, 0.494f), new Vector2(0.504f, 0.506f), Palette.UiTextMain);
             AddOutline(cross, Palette.UiPanelBg, 1.5f);
 
-            _hoverPromptText = CreateText("HoverPrompt", _hudPanel.transform, "", 24, FontStyles.Bold, Palette.AccentGreen, TextAlignmentOptions.Center);
-            SetRect(_hoverPromptText.rectTransform, new Vector2(0.25f, 0.41f), new Vector2(0.75f, 0.48f));
+            _pullBarBg = CreatePanel("PullBarBg", _hudPanel.transform, new Vector2(0.43f, 0.46f), new Vector2(0.57f, 0.478f), Palette.UiPanelBg);
+            AddOutline(_pullBarBg, Palette.AccentAmber, 1.5f);
+            var pFill = CreatePanel("PullBarFill", _pullBarBg.transform, Vector2.zero, Vector2.one, Palette.AccentGreen);
+            _pullBarFill = pFill.GetComponent<Image>();
+            _pullBarFill.type = Image.Type.Filled;
+            _pullBarFill.fillMethod = Image.FillMethod.Horizontal;
+            _pullBarFill.fillAmount = 0f;
+            _pullBarBg.SetActive(false);
+
+            _hoverPromptText = CreateText("HoverPrompt", _hudPanel.transform, "", 23, FontStyles.Bold, Palette.AccentGreen, TextAlignmentOptions.Center);
+            SetRect(_hoverPromptText.rectTransform, new Vector2(0.20f, 0.37f), new Vector2(0.80f, 0.45f));
 
             // Toast notification
-            _toastBg = CreatePanel("ToastBg", _hudPanel.transform, new Vector2(0.28f, 0.72f), new Vector2(0.72f, 0.79f), WithAlpha(Palette.UiPanelBg, 0.9f)).GetComponent<Image>();
+            _toastBg = CreatePanel("ToastBg", _hudPanel.transform, new Vector2(0.23f, 0.71f), new Vector2(0.77f, 0.78f), WithAlpha(Palette.UiPanelBg, 0.92f)).GetComponent<Image>();
             AddOutline(_toastBg.gameObject, Palette.AccentCyan, 2f);
-            _toastText = CreateText("ToastText", _toastBg.transform, "", 22, FontStyles.Bold, Palette.UiTextMain, TextAlignmentOptions.Center);
-            SetRect(_toastText.rectTransform, new Vector2(0.04f, 0.1f), new Vector2(0.96f, 0.9f));
+            _toastText = CreateText("ToastText", _toastBg.transform, "", 20, FontStyles.Bold, Palette.UiTextMain, TextAlignmentOptions.Center);
+            SetRect(_toastText.rectTransform, new Vector2(0.03f, 0.1f), new Vector2(0.97f, 0.9f));
             _toastBg.gameObject.SetActive(false);
 
             // Bottom Tool Selector
-            var bottomBar = CreatePanel("ToolBar", _hudPanel.transform, new Vector2(0.30f, 0.03f), new Vector2(0.70f, 0.14f), WithAlpha(Palette.UiPanelBg, 0.86f));
+            var bottomBar = CreatePanel("ToolBar", _hudPanel.transform, new Vector2(0.26f, 0.03f), new Vector2(0.74f, 0.14f), WithAlpha(Palette.UiPanelBg, 0.88f));
             AddOutline(bottomBar, Palette.UiPanelBorder, 2f);
 
-            _tool1Bg = CreatePanel("Tool1", bottomBar.transform, new Vector2(0.03f, 0.22f), new Vector2(0.48f, 0.88f), Palette.UiPanelHeader).GetComponent<Image>();
-            var t1 = CreateText("Tool1Txt", _tool1Bg.transform, "[1] KÌM CẮT", 21, FontStyles.Bold, Palette.UiTextMain, TextAlignmentOptions.Center);
+            _tool1Bg = CreatePanel("Tool1", bottomBar.transform, new Vector2(0.03f, 0.24f), new Vector2(0.48f, 0.88f), Palette.UiPanelHeader).GetComponent<Image>();
+            var t1 = CreateText("Tool1Txt", _tool1Bg.transform, "[1] KÌM CẮT (GIỮ TRÁI)", 20, FontStyles.Bold, Palette.UiTextMain, TextAlignmentOptions.Center);
             SetRect(t1.rectTransform, Vector2.zero, Vector2.one);
 
-            _tool2Bg = CreatePanel("Tool2", bottomBar.transform, new Vector2(0.52f, 0.22f), new Vector2(0.97f, 0.88f), Palette.UiPanelHeader).GetComponent<Image>();
-            var t2 = CreateText("Tool2Txt", _tool2Bg.transform, "[2] KÍNH QUÉT", 21, FontStyles.Bold, Palette.UiTextMain, TextAlignmentOptions.Center);
+            _tool2Bg = CreatePanel("Tool2", bottomBar.transform, new Vector2(0.52f, 0.24f), new Vector2(0.97f, 0.88f), Palette.UiPanelHeader).GetComponent<Image>();
+            var t2 = CreateText("Tool2Txt", _tool2Bg.transform, "[2] KÍNH QUÉT", 20, FontStyles.Bold, Palette.UiTextMain, TextAlignmentOptions.Center);
             SetRect(t2.rectTransform, Vector2.zero, Vector2.one);
 
-            _toolHintText = CreateText("ToolHint", bottomBar.transform, "[Chuột trái] Cắt  |  [Chuột phải / F] Quét  |  [E] Thang  |  [U] Nâng cấp", 15, FontStyles.Normal, Palette.UiTextMuted, TextAlignmentOptions.Center);
+            _toolHintText = CreateText("ToolHint", bottomBar.transform, "[Giữ Trái] Rút cắt  |  [Phải/F] Quét  |  [E] Cầu dao / Tái chế / Thang  |  [U] Nâng cấp", 14, FontStyles.Normal, Palette.UiTextMuted, TextAlignmentOptions.Center);
             SetRect(_toolHintText.rectTransform, new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.22f));
         }
 
         private void BuildPausePanel()
         {
             _pausePanel = CreatePanel("PausePanel", transform, Vector2.zero, Vector2.one, WithAlpha(Palette.UiPanelBg, 0.78f));
-            var box = CreatePanel("PauseCard", _pausePanel.transform, new Vector2(0.24f, 0.14f), new Vector2(0.76f, 0.86f), Palette.UiPanelBg);
+            var box = CreatePanel("PauseCard", _pausePanel.transform, new Vector2(0.22f, 0.10f), new Vector2(0.78f, 0.90f), Palette.UiPanelBg);
             AddOutline(box, Palette.UiPanelBorder, 3f);
 
-            var hdr = CreateText("PauseHdr", box.transform, "XƯỞNG & CÀI ĐẶT CLEANWIRE", 34, FontStyles.Bold, Palette.AccentAmber, TextAlignmentOptions.Center);
-            SetRect(hdr.rectTransform, new Vector2(0.05f, 0.84f), new Vector2(0.95f, 0.96f));
+            var hdr = CreateText("PauseHdr", box.transform, "XƯỞNG & NÂNG CẤP CLEANWIRE", 32, FontStyles.Bold, Palette.AccentAmber, TextAlignmentOptions.Center);
+            SetRect(hdr.rectTransform, new Vector2(0.05f, 0.86f), new Vector2(0.95f, 0.96f));
 
-            _pauseCoinsText = CreateText("PauseCoins", box.transform, "Coins: 0", 24, FontStyles.Bold, Palette.AccentGreen, TextAlignmentOptions.Center);
-            SetRect(_pauseCoinsText.rectTransform, new Vector2(0.05f, 0.75f), new Vector2(0.95f, 0.83f));
+            _pauseCoinsText = CreateText("PauseCoins", box.transform, "Coins: 0", 22, FontStyles.Bold, Palette.AccentGreen, TextAlignmentOptions.Center);
+            SetRect(_pauseCoinsText.rectTransform, new Vector2(0.05f, 0.78f), new Vector2(0.95f, 0.85f));
 
-            _upScannerText = CreateActionButton(box.transform, "BtnUpScanner", new Vector2(0.08f, 0.60f), new Vector2(0.92f, 0.71f), Palette.UiPanelHeader, () =>
+            _upScannerText = CreateActionButton(box.transform, "BtnUpScanner", new Vector2(0.08f, 0.66f), new Vector2(0.92f, 0.75f), Palette.UiPanelHeader, () =>
             {
                 if (GameLoop.Instance != null && GameLoop.Instance.TryUpgradeScanner()) RefreshHud();
             });
-            _upPliersText = CreateActionButton(box.transform, "BtnUpPliers", new Vector2(0.08f, 0.47f), new Vector2(0.92f, 0.58f), Palette.UiPanelHeader, () =>
+            _upPliersText = CreateActionButton(box.transform, "BtnUpPliers", new Vector2(0.08f, 0.55f), new Vector2(0.92f, 0.64f), Palette.UiPanelHeader, () =>
             {
                 if (GameLoop.Instance != null && GameLoop.Instance.TryUpgradePliers()) RefreshHud();
             });
-            _upRecyclerText = CreateActionButton(box.transform, "BtnUpRecycler", new Vector2(0.08f, 0.34f), new Vector2(0.92f, 0.45f), Palette.UiPanelHeader, () =>
+            _upRecyclerText = CreateActionButton(box.transform, "BtnUpRecycler", new Vector2(0.08f, 0.44f), new Vector2(0.92f, 0.53f), Palette.UiPanelHeader, () =>
             {
                 if (GameLoop.Instance != null && GameLoop.Instance.TryUpgradeRecycler()) RefreshHud();
             });
+            _upBagText = CreateActionButton(box.transform, "BtnUpBag", new Vector2(0.08f, 0.33f), new Vector2(0.92f, 0.42f), Palette.UiPanelHeader, () =>
+            {
+                if (GameLoop.Instance != null && GameLoop.Instance.TryUpgradeBag()) RefreshHud();
+            });
 
-            _musicSlider = CreateLabeledSlider(box.transform, "Nhạc nền", new Vector2(0.08f, 0.23f), new Vector2(0.48f, 0.31f),
+            _musicSlider = CreateLabeledSlider(box.transform, "Nhạc nền", new Vector2(0.08f, 0.21f), new Vector2(0.48f, 0.29f),
                 SynthAudio.Instance != null ? SynthAudio.Instance.MusicVolume : 0.55f,
                 v => SynthAudio.Instance?.SetMusicVolume(v));
-            _sfxSlider = CreateLabeledSlider(box.transform, "Hiệu ứng SFX", new Vector2(0.52f, 0.23f), new Vector2(0.92f, 0.31f),
+            _sfxSlider = CreateLabeledSlider(box.transform, "Hiệu ứng SFX", new Vector2(0.52f, 0.21f), new Vector2(0.92f, 0.29f),
                 SynthAudio.Instance != null ? SynthAudio.Instance.SFXVolume : 0.80f,
                 v => SynthAudio.Instance?.SetSFXVolume(v));
 
-            CreateActionButton(box.transform, "BtnResume", new Vector2(0.08f, 0.06f), new Vector2(0.48f, 0.17f), Palette.AccentGreen, () => GameLoop.Instance?.ResumeRun(), "TIẾP TỤC", Palette.UiPanelBg);
-            CreateActionButton(box.transform, "BtnRestartPause", new Vector2(0.52f, 0.06f), new Vector2(0.92f, 0.17f), Palette.AccentAmber, () => GameLoop.Instance?.RestartRun(), "CHƠI LẠI", Palette.UiPanelBg);
+            CreateActionButton(box.transform, "BtnResume", new Vector2(0.08f, 0.06f), new Vector2(0.48f, 0.16f), Palette.AccentGreen, () => GameLoop.Instance?.ResumeRun(), "TIẾP TỤC", Palette.UiPanelBg);
+            CreateActionButton(box.transform, "BtnRestartPause", new Vector2(0.52f, 0.06f), new Vector2(0.92f, 0.16f), Palette.AccentAmber, () => GameLoop.Instance?.RestartRun(), "CHƠI LẠI", Palette.UiPanelBg);
         }
 
         private void BuildEndPanel()
         {
             _endPanel = CreatePanel("EndPanel", transform, Vector2.zero, Vector2.one, WithAlpha(Palette.UiPanelBg, 0.82f));
-            var box = CreatePanel("EndCard", _endPanel.transform, new Vector2(0.26f, 0.24f), new Vector2(0.74f, 0.78f), Palette.UiPanelBg);
+            var box = CreatePanel("EndCard", _endPanel.transform, new Vector2(0.25f, 0.22f), new Vector2(0.75f, 0.80f), Palette.UiPanelBg);
             AddOutline(box, Palette.UiPanelBorder, 3f);
 
-            _endTitleText = CreateText("EndTitle", box.transform, "HOÀN THÀNH CA LÀM!", 44, FontStyles.Bold, Palette.AccentGreen, TextAlignmentOptions.Center);
+            _endTitleText = CreateText("EndTitle", box.transform, "HOÀN THÀNH CA LÀM!", 42, FontStyles.Bold, Palette.AccentGreen, TextAlignmentOptions.Center);
             SetRect(_endTitleText.rectTransform, new Vector2(0.06f, 0.68f), new Vector2(0.94f, 0.90f));
 
-            _endSummaryText = CreateText("EndSummary", box.transform, "", 26, FontStyles.Normal, Palette.UiTextMain, TextAlignmentOptions.Center);
+            _endSummaryText = CreateText("EndSummary", box.transform, "", 25, FontStyles.Normal, Palette.UiTextMain, TextAlignmentOptions.Center);
             SetRect(_endSummaryText.rectTransform, new Vector2(0.08f, 0.28f), new Vector2(0.92f, 0.66f));
 
             CreateActionButton(box.transform, "BtnRestartEnd", new Vector2(0.22f, 0.08f), new Vector2(0.78f, 0.22f), Palette.AccentGreen, () => GameLoop.Instance?.RestartRun(), "CHƠI LẠI CA MỚI", Palette.UiPanelBg);
@@ -312,10 +359,7 @@ namespace TangleUntangler
             _fadeOverlay.raycastTarget = false;
         }
 
-        public void ShowPauseUpgrades(bool highlight)
-        {
-            RefreshHud();
-        }
+        public void ShowPauseUpgrades(bool highlight) => RefreshHud();
 
         public void ShowToast(string msg, Color borderColor)
         {
@@ -325,7 +369,7 @@ namespace TangleUntangler
             if (ol != null) ol.effectColor = borderColor;
             _toastBg.gameObject.SetActive(true);
             if (_toastRoutine != null) StopCoroutine(_toastRoutine);
-            _toastRoutine = StartCoroutine(HideToastAfter(2.4f));
+            _toastRoutine = StartCoroutine(HideToastAfter(2.6f));
         }
 
         private IEnumerator HideToastAfter(float seconds)
@@ -347,10 +391,9 @@ namespace TangleUntangler
                 bool won = state == GameState.Won;
                 _endTitleText.text = won ? "HOÀN THÀNH KHU PHỐ!" : "HẾT GIỜ CA LÀM!";
                 _endTitleText.color = won ? Palette.AccentGreen : Palette.AccentRed;
-                string stars = $"{g.EarnedStars} / 3 SAO";
                 _endSummaryText.text =
-                    $"Đánh giá: {stars}\n" +
-                    $"Dây đã gỡ: {g.ClearedSafeCables} / {g.TotalSafeCables}\n" +
+                    $"Đánh giá: {g.EarnedStars} / 3 SAO\n" +
+                    $"Dây đã gỡ: {g.ClearedSafeCables} / {g.TotalSafeCables}  ({g.ClearedClusters}/{g.TotalClusters} cụm sáng đèn)\n" +
                     $"Coins kiếm được: +{g.ShiftCoinsEarned}  (Tổng: {g.Profile.Coins})\n" +
                     $"Sự cố dây điện: {g.ShiftMistakes}";
             }
@@ -376,7 +419,7 @@ namespace TangleUntangler
             if (g == null) return;
 
             if (_objectiveText != null)
-                _objectiveText.text = $"Dây đã gỡ: {g.ClearedSafeCables} / {g.TotalSafeCables}";
+                _objectiveText.text = $"Dây đã gỡ: {g.ClearedSafeCables} / {g.TotalSafeCables}  |  Cụm: {g.ClearedClusters}/{g.TotalClusters}";
 
             if (_progressFill != null)
                 _progressFill.fillAmount = g.TotalSafeCables > 0 ? (float)g.ClearedSafeCables / g.TotalSafeCables : 0f;
@@ -385,14 +428,20 @@ namespace TangleUntangler
             {
                 int secs = Mathf.CeilToInt(g.TimeRemaining);
                 _timerText.text = $"Thời gian: {secs / 60:00}:{secs % 60:00}";
-                _timerText.color = secs <= 20 ? Palette.AccentRed : Palette.AccentAmber;
+                _timerText.color = secs <= 25 ? Palette.AccentRed : Palette.AccentAmber;
             }
 
             if (_resourcesText != null && g.Profile != null)
             {
+                string bagStr = g.IsBagFull() ? $"Túi ĐẦY ({g.BagSpoolCount}/{g.GetBagCapacity()})" : $"Túi: {g.BagSpoolCount}/{g.GetBagCapacity()} cuộn";
                 _resourcesText.text =
                     $"Lv.{g.Profile.PlayerLevel}  |  Coins: {g.Profile.Coins}\n" +
-                    $"Đồng: {g.Profile.Copper}  |  Nhựa: {g.Profile.Plastic}";
+                    $"{bagStr}  |  Đồng:{g.Profile.Copper} Nhựa:{g.Profile.Plastic}";
+            }
+
+            if (_comboText != null)
+            {
+                _comboText.text = g.ComboCount >= 2 ? $"COMBO x{g.ComboCount}!" : "";
             }
 
             if (g.Player != null && _tool1Bg != null && _tool2Bg != null)
@@ -408,10 +457,11 @@ namespace TangleUntangler
 
             if (g.Profile != null && _pauseCoinsText != null)
             {
-                _pauseCoinsText.text = $"Coins hiện có: {g.Profile.Coins}  |  Đồng: {g.Profile.Copper}  |  Nhựa: {g.Profile.Plastic}";
+                _pauseCoinsText.text = $"Coins hiện có: {g.Profile.Coins}  |  Túi đang giữ: {g.BagSpoolCount}/{g.GetBagCapacity()} cuộn";
                 _upScannerText.text = FormatUpgradeLabel("Kính quét (tăng tầm quét)", g.Profile.ScannerLevel, g.GetUpgradeCost(g.Profile.ScannerLevel));
-                _upPliersText.text = FormatUpgradeLabel("Kìm cắt (tầm xa & cắt đôi Lv3)", g.Profile.PliersLevel, g.GetUpgradeCost(g.Profile.PliersLevel));
+                _upPliersText.text = FormatUpgradeLabel("Kìm cắt (rút nhanh & cắt đôi Lv.3)", g.Profile.PliersLevel, g.GetUpgradeCost(g.Profile.PliersLevel));
                 _upRecyclerText.text = FormatUpgradeLabel("Máy tái chế (+35% Coins/cấp)", g.Profile.RecyclerLevel, g.GetUpgradeCost(g.Profile.RecyclerLevel));
+                _upBagText.text = FormatUpgradeLabel($"Túi chứa dây (+3 cuộn, hiện {g.GetBagCapacity()})", g.Profile.BagLevel, g.GetUpgradeCost(g.Profile.BagLevel));
             }
         }
 
@@ -456,7 +506,7 @@ namespace TangleUntangler
             AddOutline(go, Palette.UiPanelBorder, 2f);
             var btn = go.AddComponent<Button>();
             btn.onClick.AddListener(onClick);
-            var tmp = CreateText("Label", go.transform, label, 22, FontStyles.Bold, textColor ?? Palette.UiTextMain, TextAlignmentOptions.Center);
+            var tmp = CreateText("Label", go.transform, label, 20, FontStyles.Bold, textColor ?? Palette.UiTextMain, TextAlignmentOptions.Center);
             SetRect(tmp.rectTransform, new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.95f));
             return tmp;
         }

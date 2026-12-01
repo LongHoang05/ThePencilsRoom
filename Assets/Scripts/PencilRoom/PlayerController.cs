@@ -249,12 +249,14 @@ namespace ThePencilRoom
                 return true;
             }
 
-            if (HeldItem.PartKind == RawPartKind.CedarTopHalf && HoveredItem.Stage == PencilStage.Glued)
+            bool isTopWood = HeldItem.PartKind == RawPartKind.CedarTopHalf
+                || (HeldItem.PartKind == RawPartKind.PencilWorkpiece && HeldItem.Stage == PencilStage.RawBlock);
+            if (isTopWood && HoveredItem.Stage == PencilStage.Glued)
             {
                 HoveredItem.Stage = PencilStage.Assembled;
                 HoveredItem.RefreshVisuals();
                 PencilRoomAudio.Instance?.PlayPressClank();
-                gm.NotifyToast("Đã úp nắp gỗ! Kéo tay cầm / giữ Chuột Trái để cắt & mài thân bút.", new Color(0.30f, 0.90f, 0.55f));
+                gm.NotifyToast("Đã ghép nắp gỗ xong! Bấm [E] lấy phôi qua Trạm 4 (Cắt & Mài).", new Color(0.30f, 0.90f, 0.55f));
                 Destroy(HeldItem.gameObject);
                 HeldItem = null;
                 return true;
@@ -347,7 +349,9 @@ namespace ThePencilRoom
             {
                 if (HeldItem.PartKind == RawPartKind.GraphiteRod && HoveredItem.Stage == PencilStage.Grooved)
                     return "[E] Nhét lõi Graphite vào rãnh gỗ";
-                if (HeldItem.PartKind == RawPartKind.CedarTopHalf && HoveredItem.Stage == PencilStage.Glued)
+                bool isTopWood = HeldItem.PartKind == RawPartKind.CedarTopHalf
+                    || (HeldItem.PartKind == RawPartKind.PencilWorkpiece && HeldItem.Stage == PencilStage.RawBlock);
+                if (isTopWood && HoveredItem.Stage == PencilStage.Glued)
                     return "[E] Úp nắp gỗ lên thân đã bôi keo";
                 if (HeldItem.PartKind == RawPartKind.FerruleKit && HoveredItem.Stage == PencilStage.Painted)
                     return "[E] Gắn vòng kim loại & tẩy hoàn thiện bút";

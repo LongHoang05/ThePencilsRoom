@@ -234,14 +234,24 @@ namespace ThePencilRoom
                     gm.NotifyToast($"Lắp lõi {SlottedItem.Grade} khít rãnh! Đem sang trạm Keo & Ghép.", new Color(0.30f, 0.88f, 0.95f));
                     return true;
                 }
-                if (item.PartKind == RawPartKind.CedarTopHalf && SlottedItem.Stage == PencilStage.Glued)
+                bool isTopWood = item.PartKind == RawPartKind.CedarTopHalf
+                    || (item.PartKind == RawPartKind.PencilWorkpiece && item.Stage == PencilStage.RawBlock);
+                if (isTopWood)
                 {
-                    SlottedItem.Stage = PencilStage.Assembled;
-                    SlottedItem.RefreshVisuals();
-                    Destroy(item.gameObject);
-                    PencilRoomAudio.Instance?.PlayPressClank();
-                    gm.NotifyToast("Đã ghép nắp gỗ xong! Bấm [E] lấy phôi qua Trạm 4 (Cắt & Mài).", new Color(0.30f, 0.92f, 0.55f));
-                    return true;
+                    if (SlottedItem.Stage == PencilStage.Glued)
+                    {
+                        SlottedItem.Stage = PencilStage.Assembled;
+                        SlottedItem.RefreshVisuals();
+                        Destroy(item.gameObject);
+                        PencilRoomAudio.Instance?.PlayPressClank();
+                        gm.NotifyToast("Đã ghép nắp gỗ xong! Bấm [E] lấy phôi qua Trạm 4 (Cắt & Mài).", new Color(0.30f, 0.92f, 0.55f));
+                        return true;
+                    }
+                    if (SlottedItem.Stage == PencilStage.LeadFitted)
+                    {
+                        gm.NotifyToast("Chưa bôi keo! Hãy giữ [Chuột trái] bôi keo trước rồi mới úp nắp.", new Color(0.96f, 0.72f, 0.25f));
+                        return false;
+                    }
                 }
                 if (item.PartKind == RawPartKind.FerruleKit && SlottedItem.Stage == PencilStage.Painted)
                 {

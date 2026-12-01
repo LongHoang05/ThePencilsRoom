@@ -38,6 +38,7 @@ namespace ThePencilRoom
         private Material _matBrass;
         private Material _matEraser;
         private Material _matGraphite;
+        private RawPartKind _builtKind = (RawPartKind)(-1);
 
         private float _lastBumpSfxTime;
 
@@ -90,11 +91,18 @@ namespace ThePencilRoom
 
         public void EnsureVisualHierarchy()
         {
-            if (transform.Find("VisualRoot") != null)
+            var existing = transform.Find("VisualRoot");
+            if (existing != null)
             {
-                BindChildRefs();
-                return;
+                if (_builtKind == PartKind)
+                {
+                    BindChildRefs();
+                    return;
+                }
+                DestroyImmediate(existing.gameObject);
             }
+            _builtKind = PartKind;
+            if (Rb != null) Rb.mass = PartKind == RawPartKind.GraphiteRod ? 0.08f : 0.16f;
 
             _matWood = CreateMat(new Color(0.76f, 0.56f, 0.36f), 0.25f);
             _matDarkGroove = CreateMat(new Color(0.45f, 0.30f, 0.18f), 0.15f);

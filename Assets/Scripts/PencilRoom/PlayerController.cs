@@ -249,9 +249,7 @@ namespace ThePencilRoom
                 return true;
             }
 
-            bool isTopWood = HeldItem.PartKind == RawPartKind.CedarTopHalf
-                || (HeldItem.PartKind == RawPartKind.PencilWorkpiece && HeldItem.Stage == PencilStage.RawBlock);
-            if (isTopWood && HoveredItem.Stage == PencilStage.Glued)
+            if (HeldItem.IsTopWoodHalf && HoveredItem.Stage == PencilStage.Glued)
             {
                 HoveredItem.Stage = PencilStage.Assembled;
                 HoveredItem.RefreshVisuals();
@@ -349,9 +347,7 @@ namespace ThePencilRoom
             {
                 if (HeldItem.PartKind == RawPartKind.GraphiteRod && HoveredItem.Stage == PencilStage.Grooved)
                     return "[E] Nhét lõi Graphite vào rãnh gỗ";
-                bool isTopWood = HeldItem.PartKind == RawPartKind.CedarTopHalf
-                    || (HeldItem.PartKind == RawPartKind.PencilWorkpiece && HeldItem.Stage == PencilStage.RawBlock);
-                if (isTopWood && HoveredItem.Stage == PencilStage.Glued)
+                if (HeldItem.IsTopWoodHalf && HoveredItem.Stage == PencilStage.Glued)
                     return "[E] Úp nắp gỗ lên thân đã bôi keo";
                 if (HeldItem.PartKind == RawPartKind.FerruleKit && HoveredItem.Stage == PencilStage.Painted)
                     return "[E] Gắn vòng kim loại & tẩy hoàn thiện bút";

@@ -234,9 +234,7 @@ namespace ThePencilRoom
                     gm.NotifyToast($"Lắp lõi {SlottedItem.Grade} khít rãnh! Đem sang trạm Keo & Ghép.", new Color(0.30f, 0.88f, 0.95f));
                     return true;
                 }
-                bool isTopWood = item.PartKind == RawPartKind.CedarTopHalf
-                    || (item.PartKind == RawPartKind.PencilWorkpiece && item.Stage == PencilStage.RawBlock);
-                if (isTopWood)
+                if (item.IsTopWoodHalf)
                 {
                     if (SlottedItem.Stage == PencilStage.Glued)
                     {
@@ -267,7 +265,7 @@ namespace ThePencilRoom
 
             if (SlottedItem != null)
             {
-                gm.NotifyToast("Trạm đang có phôi! Hãy cầm phôi ra trước [E].", new Color(0.95f, 0.65f, 0.25f));
+                gm.NotifyToast(BuildSlottedBusyMessage(SlottedItem), new Color(0.95f, 0.65f, 0.25f));
                 return false;
             }
 
@@ -303,13 +301,31 @@ namespace ThePencilRoom
             {
                 StationKind.ViseAndGroove => item.PartKind == RawPartKind.PencilWorkpiece,
                 StationKind.GraphiteCutter => item.PartKind == RawPartKind.GraphiteRod,
-                StationKind.GlueAndPress => item.PartKind == RawPartKind.PencilWorkpiece,
+                StationKind.GlueAndPress => item.PartKind == RawPartKind.PencilWorkpiece && item.Stage >= PencilStage.LeadFitted,
                 StationKind.TrimAndSand => item.PartKind == RawPartKind.PencilWorkpiece && item.Stage >= PencilStage.Assembled,
                 StationKind.PaintAndFerrule => item.PartKind == RawPartKind.PencilWorkpiece && item.Stage >= PencilStage.Sanded,
                 StationKind.InspectionTray => item.PartKind == RawPartKind.PencilWorkpiece,
                 StationKind.GrooveMachine => gm.Profile.HasGrooveMachine && item.PartKind == RawPartKind.PencilWorkpiece && item.Stage == PencilStage.RawBlock,
                 StationKind.GraphiteMachine => gm.Profile.HasGraphiteMachine && item.PartKind == RawPartKind.GraphiteRod,
                 _ => false
+            };
+        }
+
+        private static string BuildSlottedBusyMessage(PencilItem slotted)
+        {
+            if (slotted == null || slotted.PartKind != RawPartKind.PencilWorkpiece)
+                return "Trạm đang có phôi! Thả đồ trên tay ra [E] rồi nhấc phôi ra trước.";
+
+            return slotted.Stage switch
+            {
+                PencilStage.RawBlock => "Trên trạm đang có gỗ thô — giữ [Chuột trái] cắt rãnh, hoặc tay không [E] lấy ra.",
+                PencilStage.Grooved => "Trên trạm đang có gỗ đã cắt rãnh — cần lắp Thanh Graphite [E] trước!",
+                PencilStage.LeadFitted => "Trên trạm đang có phôi chưa bôi keo — giữ [Chuột trái] bôi keo trước!",
+                PencilStage.Glued => "Phôi đã bôi keo — hãy lấy [NẮP GỖ] hoặc [GỖ CEDAR] bấm [E] úp lên!",
+                PencilStage.Assembled or PencilStage.Trimmed => "Nắp gỗ ĐÃ ÉP XONG rồi! Thả vật trên tay [E] rồi lấy phôi qua Trạm 4.",
+                PencilStage.Sanded => "Đã mài nhẵn xong! Thả vật trên tay [E] rồi lấy phôi qua Trạm 5 (Sơn).",
+                PencilStage.Painted => "Đã sơn xong — hãy lấy [TẨY & VÒNG] bấm [E] gắn vào đuôi bút!",
+                _ => "Bút đã xong! Tay không bấm [E] lấy sang Khay Kiểm Tra."
             };
         }
 
@@ -597,9 +613,13 @@ namespace ThePencilRoom
                     : $"[Giữ Chuột Trái] Đo & cắt lõi Graphite (Hiện: {Mathf.RoundToInt(SlottedItem.CutLengthRatio * 100)}%)  |  [E] Lấy ra",
                 StationKind.GlueAndPress => SlottedItem == null
                     ? $"Trạm Bôi Keo & Ép (Keo còn: {gm.Profile.GlueStock})"
-                    : (SlottedItem.Stage == PencilStage.LeadFitted
-                        ? $"[Giữ Chuột Trái] Bôi keo dọc rãnh ({Mathf.RoundToInt(_workProgress * 100)}%)"
-                        : (SlottedItem.Stage == PencilStage.Glued ? "Đặt Nửa Gỗ Cedar lên trên [E]" : "[E] Lấy phôi vừa ghép ra")),
+                    : SlottedItem.Stage switch
+                    {
+                        PencilStage.LeadFitted => $"[Giữ Chuột Trái] Bôi keo dọc rãnh ({Mathf.RoundToInt(_workProgress * 100)}%)",
+                        PencilStage.Glued => "Đã bôi keo  |  Cầm [NẮP GỖ] hoặc [GỖ CEDAR] bấm [E] úp lên",
+                        PencilStage.Assembled => "ĐÃ ÉP NẮP XONG!  |  Tay không bấm [E] nhấc qua Trạm 4 (Cắt & Mài)",
+                        _ => "[E] Nhấc phôi ra"
+                    },
                 StationKind.TrimAndSand => SlottedItem == null
                     ? "Trạm Cắt Chuẩn & Mài Thân"
                     : (SlottedItem.Stage < PencilStage.Sanded

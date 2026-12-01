@@ -21,6 +21,8 @@ namespace ThePencilRoom
 
         public Rigidbody Rb { get; private set; }
         public bool IsClamped { get; set; }
+        public bool IsTopWoodHalf => PartKind == RawPartKind.CedarTopHalf
+            || (PartKind == RawPartKind.PencilWorkpiece && (Stage == PencilStage.RawBlock || Stage == PencilStage.Grooved));
 
         private Transform _baseWood;
         private Transform _grooveCut;

@@ -16,7 +16,9 @@ namespace TangleUntangler
         private GameObject _titleRoot;
         private GameObject _shopRoot;
         private GameObject _storyRoot;
+        private GameObject _orderRoot;
         private GameObject _victoryRoot;
+        private UpgradeCardRefs[] _orderCards = new UpgradeCardRefs[3];
 
         // Top HUD
         private TextMeshProUGUI _coinsText;
@@ -117,12 +119,14 @@ namespace TangleUntangler
             if (_hudRoot != null) _hudRoot.SetActive(g.State == GameState.Playing);
             if (_shopRoot != null) _shopRoot.SetActive(g.State == GameState.ShopPaused);
             if (_storyRoot != null) _storyRoot.SetActive(g.State == GameState.Playing && g.IsStoryPopupOpen);
+            if (_orderRoot != null) _orderRoot.SetActive(g.State == GameState.Playing && g.IsOrderBoardOpen);
             if (_victoryRoot != null) _victoryRoot.SetActive(g.State == GameState.FactoryVictory);
 
             if (g.State == GameState.Playing)
             {
                 UpdatePlayingHud(g);
                 if (g.IsStoryPopupOpen) UpdateStoryPopupUi(g);
+                if (g.IsOrderBoardOpen) UpdateOrderBoardUi(g);
             }
             else if (g.State == GameState.ShopPaused) UpdateShopUi(g);
             else if (g.State == GameState.FactoryVictory) UpdateVictoryUi(g);
@@ -322,7 +326,7 @@ namespace TangleUntangler
             }
 
             // Sweet-Spot Sharpening Bar
-            bool showGauge = player.IsSharpening || player.SharpenHeat > 0.02f;
+            bool showGauge = player.IsSharpening || player.IsPerfectFreezing || player.SharpenHeat > 0.02f;
             if (_gaugeRoot != null) _gaugeRoot.SetActive(showGauge);
             if (showGauge)
             {
@@ -334,11 +338,23 @@ namespace TangleUntangler
                 _gaugeHeatFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(player.SharpenHeat), 1f);
                 bool inRed = player.SharpenHeat >= player.RedZoneStart && p.SharpenerTier < 5 && (PencilRecipe)p.ActiveRecipe != PencilRecipe.Tech2H;
                 bool inGreen = player.SharpenHeat >= player.GreenZoneStart && !inRed;
+                string comboTxt = p.SharpenComboStreak > 0 ? $" | Combo x{1f + p.SharpenComboStreak * 0.2f:0.#}" : "";
+                string batchTxt = player.CurrentSharpenBatchSize > 1 ? $" [x{player.CurrentSharpenBatchSize} cây]" : "";
 
-                _gaugeHeatFill.color = inRed ? Palette.AccentRed : (inGreen ? Palette.AccentGreen : Palette.AccentCyan);
-                _gaugeStatusText.text = inRed
-                    ? "NGUY HIỂM GÃY NGÒI! NHẢ NHẸ CHUỘT!"
-                    : (inGreen ? $"VÙNG XANH x2 TỐC ĐỘ! ({Mathf.RoundToInt(player.PencilProgress * 100)}%)" : $"Đang gọt... ({Mathf.RoundToInt(player.PencilProgress * 100)}%)");
+                if (player.IsPerfectFreezing)
+                {
+                    _gaugeHeatFill.color = Palette.PencilYellow;
+                    _gaugeStatusText.text = $"100% SẮC BÉN!{comboTxt}";
+                }
+                else
+                {
+                    _gaugeHeatFill.color = inRed ? Palette.AccentRed : (inGreen ? Palette.AccentGreen : Palette.AccentCyan);
+                    _gaugeStatusText.text = inRed
+                        ? "NGUY HIỂM GÃY NGÒI! NHẢ NHẸ CHUỘT!"
+                        : (inGreen
+                            ? $"VÙNG XANH x2! ({Mathf.RoundToInt(player.PencilProgress * 100)}%){batchTxt}{comboTxt}"
+                            : $"Đang gọt... ({Mathf.RoundToInt(player.PencilProgress * 100)}%){batchTxt}{comboTxt}");
+                }
             }
         }
 
@@ -368,8 +384,8 @@ namespace TangleUntangler
 
             long c1 = g.GetNextGatherCost();
             string d1 = c1 == 0
-                ? $"Rìu, Xẻng & Sức Vác Tối Đa! (Vác {g.GetMaxCarry()} | Thu +{p.GatherToolLevel})"
-                : $"Tăng sức vác ({g.GetMaxCarry()} -> {g.GetMaxCarry() + 4}) & chặt/xúc nhiều hơn!";
+                ? $"Rìu, Xẻng & Ba-lô Tối Đa! (Sức vác {g.GetMaxCarry()} | Thu +{p.GatherToolLevel})"
+                : $"Nâng Ba-lô ({g.GetMaxCarry()} -> {g.GetMaxCarry() + 5} gỗ/than) & chặt/xúc nhanh hơn!";
             SetCard(_cardSharpener, $"[1] RÌU, XẺNG & TÚI VÁC (Cấp {p.GatherToolLevel}/5)", d1, c1 == 0, c1, p.Coins >= c1);
 
             long c2 = g.GetNextSharpenerCost();
@@ -448,7 +464,54 @@ namespace TangleUntangler
             BuildTitleLayer();
             BuildShopLayer();
             BuildStoryLayer();
+            BuildOrderBoardLayer();
             BuildVictoryLayer();
+        }
+
+        private void UpdateOrderBoardUi(GameLoop g)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                var opt = g.GetContractOption(i);
+                bool unlocked = g.CanSelectRecipe(opt.RequiredRecipe);
+                bool selected = g.Profile.ActiveOrderSlot == i;
+                string tag = i == 0 ? "[1] ĐƠN AN TOÀN" : (i == 1 ? "[2] ĐƠN GẤP x2.5!" : "[3] THỊ TRƯỜNG HIẾM +60%");
+                string timerNote = opt.TimeLimitSeconds > 0f ? $" | {Mathf.RoundToInt(opt.TimeLimitSeconds)}s" : " | Không giới hạn";
+                _orderCards[i].Title.text = $"{tag} — {opt.ClientName}" + (selected ? " (ĐANG CHẠY)" : "");
+                _orderCards[i].Desc.text = unlocked
+                    ? $"Giao: {opt.RequiredCount} cây {g.GetRecipeName((int)opt.RequiredRecipe)} | Giảm nợ: -${GameLoop.FormatCoins(opt.DebtCut)}{timerNote}"
+                    : $"Cần mở {g.GetRecipeName((int)opt.RequiredRecipe)} trong Cửa Hàng [B] / Hang sâu!";
+                _orderCards[i].CostText.text = selected ? "ĐANG CHỌN" : (unlocked ? $"+${GameLoop.FormatCoins(opt.RewardCoins)}" : "KHÓA");
+                _orderCards[i].CostBg.color = selected ? Palette.AccentCyan : (unlocked ? Palette.AccentGreen : Palette.UiPanelBorder);
+                _orderCards[i].CostText.color = unlocked ? Palette.UiPanelBg : Palette.UiTextMuted;
+                _orderCards[i].Bg.color = selected ? new Color(0.14f, 0.25f, 0.34f, 0.98f) : new Color(0.11f, 0.15f, 0.23f, 0.95f);
+            }
+        }
+
+        private void BuildOrderBoardLayer()
+        {
+            _orderRoot = CreateFullRect("OrderBoard_Layer", transform);
+            var bg = _orderRoot.AddComponent<Image>();
+            bg.color = new Color(0.03f, 0.06f, 0.11f, 0.74f);
+
+            var panel = CreatePanel("OrderPanel", _orderRoot.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(810f, 440f),
+                Palette.UiPanelBg);
+
+            CreateText("OrderTitle", panel.transform, "BẢNG HỢP ĐỒNG XƯỞNG BÚT CHÌ [O]", 24f, FontStyles.Bold, Palette.AccentAmber,
+                TextAlignmentOptions.Center, new Vector2(0f, -20f), new Vector2(760f, 34f), new Vector2(0.5f, 1f));
+            CreateText("OrderSub", panel.transform, "Chọn đơn hàng phù hợp chiến lược: An Toàn, Đơn Gấp thưởng x2.5, hoặc Thị Trường Hiếm!", 14.5f, FontStyles.Normal, Palette.UiTextMuted,
+                TextAlignmentOptions.Center, new Vector2(0f, -56f), new Vector2(760f, 24f), new Vector2(0.5f, 1f));
+
+            _orderCards[0] = CreateUpgradeCard(panel.transform, "OrderCard_0", -100f, () => GameLoop.Instance?.SelectOrderSlot(0));
+            _orderCards[1] = CreateUpgradeCard(panel.transform, "OrderCard_1", -186f, () => GameLoop.Instance?.SelectOrderSlot(1));
+            _orderCards[2] = CreateUpgradeCard(panel.transform, "OrderCard_2", -272f, () => GameLoop.Instance?.SelectOrderSlot(2));
+
+            var closeBtn = CreateButton("CloseOrdersBtn", panel.transform, "ĐÓNG [O / ESC]",
+                new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(280f, 46f),
+                Palette.AccentCyan, Palette.UiPanelBg, 18f, () => GameLoop.Instance?.CloseOrderBoard());
+            closeBtn.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f);
+            _orderRoot.SetActive(false);
         }
 
         private void BuildHudLayer()
@@ -518,13 +581,13 @@ namespace TangleUntangler
             _shopBadgeText = shopBtn.GetComponentInChildren<TextMeshProUGUI>();
 
             var contractCard = CreatePanel("ContractCard", _hudRoot.transform,
-                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f, -72f), new Vector2(276f, 88f),
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f, -72f), new Vector2(292f, 108f),
                 new Color(0.09f, 0.13f, 0.20f, 0.90f));
             contractCard.GetComponent<RectTransform>().pivot = new Vector2(1f, 1f);
             _contractHeaderText = CreateText("ContractHeader", contractCard.transform, "CHƯƠNG 1/4 | NỢ: $5.000", 13f, FontStyles.Bold, Palette.AccentAmber,
-                TextAlignmentOptions.Left, new Vector2(10f, -6f), new Vector2(256f, 20f), new Vector2(0f, 1f));
+                TextAlignmentOptions.Left, new Vector2(10f, -6f), new Vector2(272f, 22f), new Vector2(0f, 1f));
             _contractBodyText = CreateText("ContractBody", contractCard.transform, "Đơn: Học Sinh Xóm Rừng\nGiao: 0/4 HB (+$40)", 12.5f, FontStyles.Normal, Palette.UiTextMain,
-                TextAlignmentOptions.Left, new Vector2(10f, -28f), new Vector2(256f, 54f), new Vector2(0f, 1f));
+                TextAlignmentOptions.Left, new Vector2(10f, -32f), new Vector2(272f, 70f), new Vector2(0f, 1f));
 
             // Center Crosshair & Prompt Pill
             var crossGo = new GameObject("Crosshair");
@@ -587,7 +650,7 @@ namespace TangleUntangler
                 new Color(0.08f, 0.11f, 0.18f, 0.86f));
             bottomBar.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f);
             CreateText("ControlsHint", bottomBar.transform,
-                "WASD: Đi   |   1/2/3: Đổi Rìu / Xẻng / Gọt Bút   |   Chuột Trái / E: Chặt Gỗ, Xúc Chì, Chế Tác, Gọt & Bán   |   B: Nâng cấp",
+                "WASD: Đi   |   1/2/3: Rìu / Xẻng / Gọt   |   F: Đèn hang   |   O: Bảng Đơn   |   Q: Đổi Ruột   |   B: Nâng cấp",
                 13f, FontStyles.Normal, Palette.UiTextMuted, TextAlignmentOptions.Center, Vector2.zero, new Vector2(964f, 28f), new Vector2(0.5f, 0.5f));
         }
 

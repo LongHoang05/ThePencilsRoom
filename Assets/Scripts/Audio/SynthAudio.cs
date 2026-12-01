@@ -35,6 +35,7 @@ namespace TangleUntangler
         private AudioClip _clipOreScoop;
         private AudioClip _clipCaveBlast;
         private AudioClip _clipStoryChime;
+        private AudioClip _clipPerfectDing;
 
         private const int SampleRate = 22050;
 
@@ -114,6 +115,7 @@ namespace TangleUntangler
         public void PlayOreScoop() => PlaySfx(_clipOreScoop, 0.85f, 1.0f, 0.06f);
         public void PlayCaveBlast() => PlaySfx(_clipCaveBlast, 0.95f, 1.0f, 0.04f);
         public void PlayStoryChime() => PlaySfx(_clipStoryChime, 0.88f, 1.0f, 0f);
+        public void PlayPerfectDing(int streak = 0) => PlaySfx(_clipPerfectDing, 0.90f, 1.0f + Mathf.Min(0.30f, streak * 0.05f), 0.01f);
 
         private void BuildAllClips()
         {
@@ -133,6 +135,7 @@ namespace TangleUntangler
             _clipOreScoop = CreateOreScoop("OreScoop", 0.18f);
             _clipCaveBlast = CreateTreeFall("CaveBlast", 0.48f);
             _clipStoryChime = CreateTriad("StoryChime", new[] { 392.00f, 493.88f, 587.33f, 783.99f }, 0.09f, 0.38f);
+            _clipPerfectDing = CreateTriad("PerfectDing", new[] { 1046.50f, 1318.51f, 1567.98f }, 0.04f, 0.32f);
         }
 
         private static void ApplyFade(float[] samples, float fadeSec = 0.003f)

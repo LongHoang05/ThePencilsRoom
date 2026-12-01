@@ -23,11 +23,18 @@ namespace TangleUntangler
         // Story, Debt & Contracts (Chapters 1..4 vs MegaPen Corp)
         public int StoryChapter = 1;      // 1..4, 5 = Story Won / Freeplay
         public int ContractIndex = 0;     // 0..5 story contracts, >=6 endless
+        public int ActiveOrderSlot = 0;   // 0 = Standard Safe, 1 = Rush Challenge (x2.5), 2 = Rare Market (+60%)
         public int ContractProgress = 0;
         public float ContractTimer = 0f;
         public long DebtRemaining = 5000;
         public int Reputation = 0;
         public bool StoryWon = false;
+
+        // Sharpening Combo & Quality Economy
+        public int SharpenComboStreak = 0;
+        public int QualityTrackCount = 0;
+        public float QualityTrackSum = 0f;
+        public bool HeadlampOn = true;
 
         // 3-Tier Cave & Grandpa's Lore Secrets
         public bool CaveTier2Unlocked = false;
@@ -101,6 +108,7 @@ namespace TangleUntangler
                         data.GrooveCountLevel = Mathf.Clamp(data.GrooveCountLevel, 1, 3);
                         data.KilnSpeedLevel = Mathf.Clamp(data.KilnSpeedLevel, 1, 4);
                         data.ActiveRecipe = Mathf.Clamp(data.ActiveRecipe, 0, 4);
+                        data.ActiveOrderSlot = Mathf.Clamp(data.ActiveOrderSlot, 0, 2);
                         return data;
                     }
                 }

@@ -41,6 +41,10 @@ namespace TangleUntangler
         public bool IsTreeFelled { get; private set; }
         public int TreeHitsRemaining { get; private set; } = 3;
 
+        private bool _isTreeFalling;
+        private float _fallTimer;
+        private Vector3 _fallAxis = Vector3.forward;
+
         private float _animPulse;
         private float _respawnTimer;
         private Vector3 _partBaseLocalPos;
@@ -49,11 +53,52 @@ namespace TangleUntangler
         private Material _beaconMat;
         private bool _hasBaseXform;
 
+        private Transform _worldLabelRoot;
+        private TextMesh _worldLabelText;
+
         private void Awake()
         {
             RecordBaseXform();
             if (StatusBeaconRenderer != null)
                 _beaconMat = StatusBeaconRenderer.sharedMaterial;
+            EnsureWorldLabel();
+        }
+
+        private void EnsureWorldLabel()
+        {
+            bool showLabel = Type == StationType.ManualCraftBench
+                || Type == StationType.SawmillStation
+                || Type == StationType.LeadKilnStation
+                || Type == StationType.SandwichPressStation
+                || Type == StationType.SharpeningBench
+                || Type == StationType.PackingTruckBay
+                || Type == StationType.OrderBoard;
+            if (!showLabel || _worldLabelRoot != null) return;
+
+            var root = new GameObject("WorldStatusLabel").transform;
+            root.SetParent(transform, false);
+            float yOff = Type switch
+            {
+                StationType.LeadKilnStation => 3.35f,
+                StationType.SandwichPressStation => 2.55f,
+                StationType.SawmillStation => 2.20f,
+                StationType.OrderBoard => 2.40f,
+                _ => 1.78f
+            };
+            root.localPosition = new Vector3(0f, yOff, 0f);
+
+            var txtGo = new GameObject("Text");
+            txtGo.transform.SetParent(root, false);
+            var tm = txtGo.AddComponent<TextMesh>();
+            tm.alignment = TextAlignment.Center;
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.characterSize = 0.028f;
+            tm.fontSize = 40;
+            tm.color = new Color(0.96f, 0.98f, 1f, 1f);
+            tm.fontStyle = FontStyle.Bold;
+
+            _worldLabelRoot = root;
+            _worldLabelText = tm;
         }
 
         private void RecordBaseXform()
@@ -80,12 +125,27 @@ namespace TangleUntangler
 
             if (Type == StationType.CedarTree || Type == StationType.GoldenCedarTree)
             {
-                if (IsTreeFelled)
+                if (_isTreeFalling && AnimatedPart != null)
+                {
+                    _fallTimer += Time.deltaTime / 0.42f;
+                    float fallT = Mathf.Clamp01(_fallTimer);
+                    float angle = fallT * fallT * 84f;
+                    AnimatedPart.localRotation = _partBaseLocalRot * Quaternion.AngleAxis(angle, _fallAxis);
+                    if (fallT >= 1f)
+                    {
+                        _isTreeFalling = false;
+                        AnimatedPart.localRotation = _partBaseLocalRot;
+                        if (TreeStandingVisual != null) TreeStandingVisual.SetActive(false);
+                        if (TreeStumpVisual != null) TreeStumpVisual.SetActive(true);
+                    }
+                }
+                else if (IsTreeFelled)
                 {
                     _respawnTimer -= Time.deltaTime;
                     if (_respawnTimer <= 0f)
                     {
                         IsTreeFelled = false;
+                        _isTreeFalling = false;
                         TreeHitsRemaining = Type == StationType.GoldenCedarTree ? 5 : 3;
                         if (TreeStandingVisual != null) TreeStandingVisual.SetActive(true);
                         if (TreeStumpVisual != null) TreeStumpVisual.SetActive(false);
@@ -93,6 +153,8 @@ namespace TangleUntangler
                     }
                 }
             }
+
+            UpdateWorldStatusLabel(g, unlocked);
 
             if (Type == StationType.CaveBarrierTier2 && g.Profile.CaveTier2Unlocked)
                 gameObject.SetActive(false);
@@ -111,7 +173,7 @@ namespace TangleUntangler
             {
                 case StationType.CedarTree:
                 case StationType.GoldenCedarTree:
-                    if (!IsTreeFelled)
+                    if (!IsTreeFelled && !_isTreeFalling)
                     {
                         float sway = Mathf.Sin(_animPulse * Mathf.PI * 3f) * _animPulse * 9f;
                         AnimatedPart.localRotation = _partBaseLocalRot * Quaternion.Euler(sway, 0f, -sway * 0.6f);
@@ -156,15 +218,17 @@ namespace TangleUntangler
 
         public bool RegisterTreeChopHit()
         {
-            if ((Type != StationType.CedarTree && Type != StationType.GoldenCedarTree) || IsTreeFelled) return false;
+            if ((Type != StationType.CedarTree && Type != StationType.GoldenCedarTree) || IsTreeFelled || _isTreeFalling) return false;
             TreeHitsRemaining--;
             TriggerActionPulse(Palette.CedarShaving);
             if (TreeHitsRemaining <= 0)
             {
                 IsTreeFelled = true;
+                _isTreeFalling = true;
+                _fallTimer = 0f;
+                float ang = Random.Range(0f, Mathf.PI * 2f);
+                _fallAxis = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
                 _respawnTimer = Type == StationType.GoldenCedarTree ? 7.0f : 4.2f;
-                if (TreeStandingVisual != null) TreeStandingVisual.SetActive(false);
-                if (TreeStumpVisual != null) TreeStumpVisual.SetActive(true);
                 return true; // Felled!
             }
             return false;
@@ -173,10 +237,73 @@ namespace TangleUntangler
         public void ResetVisualState()
         {
             IsTreeFelled = false;
+            _isTreeFalling = false;
+            _fallTimer = 0f;
+            if (AnimatedPart != null && _hasBaseXform) AnimatedPart.localRotation = _partBaseLocalRot;
             TreeHitsRemaining = Type == StationType.GoldenCedarTree ? 5 : 3;
             if (TreeStandingVisual != null) TreeStandingVisual.SetActive(true);
             if (TreeStumpVisual != null) TreeStumpVisual.SetActive(false);
             gameObject.SetActive(true);
+        }
+
+        private void UpdateWorldStatusLabel(GameLoop g, bool unlocked)
+        {
+            if (_worldLabelRoot == null || _worldLabelText == null || g.Profile == null) return;
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                Vector3 toCam = cam.transform.position - _worldLabelRoot.position;
+                bool near = toCam.sqrMagnitude < 260f;
+                if (_worldLabelText.gameObject.activeSelf != near)
+                    _worldLabelText.gameObject.SetActive(near);
+                toCam.y = 0f;
+                if (toCam.sqrMagnitude > 0.01f)
+                    _worldLabelRoot.rotation = Quaternion.LookRotation(-toCam.normalized, Vector3.up);
+            }
+
+            var p = g.Profile;
+            int bars = Mathf.Clamp(Mathf.RoundToInt(g.AutoMachineProgress01 * 5f), 0, 5);
+            string meter = new string('#', bars) + new string('-', 5 - bars);
+
+            switch (Type)
+            {
+                case StationType.ManualCraftBench:
+                    _worldLabelText.text = $"BÀN THỦ CÔNG\nGỗ:{p.WoodLogs} Vỏ:{p.WoodSlats} | Than:{p.LeadOre} Ruột:{p.LeadSticks}";
+                    _worldLabelText.color = Palette.AccentCyan;
+                    break;
+                case StationType.SawmillStation:
+                    _worldLabelText.text = unlocked
+                        ? $"MÁY XẺ [{meter}]\nGỗ:{p.WoodLogs} -> Vỏ:{p.WoodSlats}"
+                        : "MÁY XẺ ($25 [B])";
+                    _worldLabelText.color = unlocked ? (p.WoodLogs > 0 ? Palette.AccentGreen : Palette.AccentAmber) : Palette.UiTextMuted;
+                    break;
+                case StationType.LeadKilnStation:
+                    _worldLabelText.text = unlocked
+                        ? $"LÒ ĐÚC [{meter}]\nThan:{p.LeadOre} -> Ruột:{p.LeadSticks}"
+                        : "LÒ ĐÚC ($75 [B])";
+                    _worldLabelText.color = unlocked ? (p.LeadOre > 0 ? Palette.KilnOrange : Palette.AccentAmber) : Palette.UiTextMuted;
+                    break;
+                case StationType.SandwichPressStation:
+                    _worldLabelText.text = unlocked
+                        ? $"MÁY ÉP [{meter}]\nVỏ:{p.WoodSlats}+Ruột:{p.LeadSticks} -> Thô:{p.RawPencils}"
+                        : "MÁY ÉP ($140 [B])";
+                    _worldLabelText.color = unlocked ? ((p.WoodSlats > 0 && p.LeadSticks > 0) ? Palette.AccentGreen : Palette.AccentAmber) : Palette.UiTextMuted;
+                    break;
+                case StationType.SharpeningBench:
+                    string streakTxt = p.SharpenComboStreak > 0 ? $" | x{1f + p.SharpenComboStreak * 0.2f:0.#}" : "";
+                    _worldLabelText.text = $"BÀN GỌT\nThô:{p.RawPencils} | Gọt:{p.SharpenedLoose}{streakTxt}";
+                    _worldLabelText.color = Palette.PencilYellow;
+                    break;
+                case StationType.PackingTruckBay:
+                    _worldLabelText.text = $"XUẤT HÀNG\nHộp:{p.PackedBoxes} Lẻ:{p.SharpenedLoose}";
+                    _worldLabelText.color = (p.PackedBoxes > 0 || p.SharpenedLoose > 0) ? Palette.AccentGreen : Palette.UiTextMain;
+                    break;
+                case StationType.OrderBoard:
+                    var c = g.GetCurrentContract();
+                    _worldLabelText.text = $"BẢNG ĐƠN [O]\n{p.ContractProgress}/{c.RequiredCount}";
+                    _worldLabelText.color = Palette.AccentAmber;
+                    break;
+            }
         }
 
         public bool IsUnlocked(GameLoop g)

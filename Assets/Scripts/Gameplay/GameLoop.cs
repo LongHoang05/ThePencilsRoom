@@ -55,8 +55,12 @@ namespace TangleUntangler
         public PencilFactoryProfile Profile { get; private set; } = new PencilFactoryProfile();
 
         public bool IsStoryPopupOpen { get; private set; }
+        public bool IsOrderBoardOpen { get; private set; }
         public string ActiveStoryTitle { get; private set; }
         public string ActiveStoryBody { get; private set; }
+        public float AutoMachineProgress01 => (Profile.SawmillUnlocked || Profile.KilnUnlocked || Profile.PressUnlocked)
+            ? Mathf.Clamp01(1f - _autoMachineTimer / 2.2f)
+            : 0f;
 
         private static readonly ContractSpec[] StoryContracts =
         {
@@ -188,6 +192,16 @@ namespace TangleUntangler
                 return;
             }
 
+            if (State == GameState.Playing && IsOrderBoardOpen)
+            {
+                if (kb.oKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
+                    CloseOrderBoard();
+                else if (kb.digit1Key.wasPressedThisFrame) SelectOrderSlot(0);
+                else if (kb.digit2Key.wasPressedThisFrame) SelectOrderSlot(1);
+                else if (kb.digit3Key.wasPressedThisFrame) SelectOrderSlot(2);
+                return;
+            }
+
             if (State == GameState.Playing || State == GameState.ShopPaused)
             {
                 if (kb.bKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
@@ -201,6 +215,11 @@ namespace TangleUntangler
             {
                 if (kb.qKey.wasPressedThisFrame)
                     CycleRecipe(1);
+                if (kb.oKey.wasPressedThisFrame)
+                {
+                    OpenOrderBoard();
+                    return;
+                }
 
                 UpdateContractTimer();
                 SyncMachineAndBotVisuals();
@@ -333,25 +352,116 @@ namespace TangleUntangler
             _ => false
         };
 
+        public void OpenOrderBoard()
+        {
+            if (State != GameState.Playing) return;
+            IsOrderBoardOpen = true;
+            if (Player != null) Player.SetCursorLocked(false);
+            SynthAudio.Instance?.PlayUiClick();
+            Hud?.RefreshAll();
+        }
+
+        public void CloseOrderBoard()
+        {
+            IsOrderBoardOpen = false;
+            if (State == GameState.Playing && Player != null)
+                Player.SetCursorLocked(true);
+            SynthAudio.Instance?.PlayUiClick();
+            Hud?.RefreshAll();
+        }
+
+        public void SelectOrderSlot(int slot)
+        {
+            slot = Mathf.Clamp(slot, 0, 2);
+            var opt = GetContractOption(slot);
+            if (!CanSelectRecipe(opt.RequiredRecipe))
+            {
+                Hud?.ShowToast($"Cần mở khóa {GetRecipeName((int)opt.RequiredRecipe)} trước (Mua Công Thức [B] / Phá Hang)!", Palette.AccentAmber);
+                return;
+            }
+            if (Profile.ActiveOrderSlot != slot)
+            {
+                Profile.ActiveOrderSlot = slot;
+                Profile.ContractProgress = 0;
+                Profile.ContractTimer = opt.TimeLimitSeconds;
+            }
+            Profile.ActiveRecipe = (int)opt.RequiredRecipe;
+            SaveData.Save(Profile);
+            Hud?.ShowToast($"Đã nhận: {opt.ClientName} ({GetRecipeName((int)opt.RequiredRecipe)})!", Palette.AccentCyan);
+            CloseOrderBoard();
+        }
+
+        public ContractSpec GetContractOption(int slot)
+        {
+            ContractSpec baseSpec;
+            if (Profile.ContractIndex < StoryContracts.Length)
+            {
+                baseSpec = StoryContracts[Profile.ContractIndex];
+            }
+            else
+            {
+                int tier = Profile.ContractIndex - StoryContracts.Length + 1;
+                PencilRecipe rec = (PencilRecipe)(tier % 5);
+                baseSpec = new ContractSpec
+                {
+                    Chapter = 5,
+                    ClientName = $"Đơn Xuất Khẩu #{tier}",
+                    RequiredRecipe = rec,
+                    RequiredCount = 12 * (2 + tier),
+                    RewardCoins = 800 * tier,
+                    DebtCut = 0,
+                    TimeLimitSeconds = 0f,
+                    CompletionStoryTitle = $"HOÀN THÀNH ĐƠN XUẤT KHẨU #{tier}!",
+                    CompletionStoryBody = "Dây chuyền Siêu Nhà Máy đang vươn tầm thế giới! Tiếp tục hướng tới mốc 1.000.000 Bút Chì!"
+                };
+            }
+
+            if (slot == 1)
+            {
+                // Rush Challenge Order: time-limited, x2.5 coins & debt cut!
+                return new ContractSpec
+                {
+                    Chapter = baseSpec.Chapter,
+                    ClientName = $"[GẤP x2.5] {baseSpec.ClientName}",
+                    RequiredRecipe = baseSpec.RequiredRecipe,
+                    RequiredCount = Mathf.Max(4, Mathf.RoundToInt(baseSpec.RequiredCount * 1.25f)),
+                    RewardCoins = Mathf.RoundToInt(baseSpec.RewardCoins * 2.5f),
+                    DebtCut = Mathf.RoundToInt(baseSpec.DebtCut * 2.5f),
+                    TimeLimitSeconds = baseSpec.TimeLimitSeconds > 0f ? baseSpec.TimeLimitSeconds : 110f,
+                    CompletionStoryTitle = baseSpec.CompletionStoryTitle,
+                    CompletionStoryBody = baseSpec.CompletionStoryBody
+                };
+            }
+
+            if (slot == 2)
+            {
+                // Rare Specialty Market Order: shifts recipe higher for +60% coins
+                PencilRecipe specRec = Profile.CaveTier3Unlocked
+                    ? PencilRecipe.Diamond
+                    : (Profile.CaveTier2Unlocked ? PencilRecipe.Color : (Profile.FormulasUnlocked ? PencilRecipe.Art6B : PencilRecipe.Tech2H));
+                return new ContractSpec
+                {
+                    Chapter = baseSpec.Chapter,
+                    ClientName = $"[THỊ TRƯỜNG HIẾM +60%] {GetRecipeName((int)specRec)}",
+                    RequiredRecipe = specRec,
+                    RequiredCount = Mathf.Max(4, Mathf.RoundToInt(baseSpec.RequiredCount * 0.85f)),
+                    RewardCoins = Mathf.RoundToInt(baseSpec.RewardCoins * 1.6f),
+                    DebtCut = Mathf.RoundToInt(baseSpec.DebtCut * 1.35f),
+                    TimeLimitSeconds = 0f,
+                    CompletionStoryTitle = baseSpec.CompletionStoryTitle,
+                    CompletionStoryBody = baseSpec.CompletionStoryBody
+                };
+            }
+
+            // Slot 0: Standard Safe Order (force no timer so Slot 0 is always safe!)
+            var safe = baseSpec;
+            safe.TimeLimitSeconds = 0f;
+            return safe;
+        }
+
         public ContractSpec GetCurrentContract()
         {
-            if (Profile.ContractIndex < StoryContracts.Length)
-                return StoryContracts[Profile.ContractIndex];
-
-            int tier = Profile.ContractIndex - StoryContracts.Length + 1;
-            PencilRecipe rec = (PencilRecipe)(tier % 5);
-            return new ContractSpec
-            {
-                Chapter = 5,
-                ClientName = $"Đơn Xuất Khẩu #{tier}",
-                RequiredRecipe = rec,
-                RequiredCount = 12 * (2 + tier),
-                RewardCoins = 800 * tier,
-                DebtCut = 0,
-                TimeLimitSeconds = 0f,
-                CompletionStoryTitle = $"HOÀN THÀNH ĐƠN XUẤT KHẨU #{tier}!",
-                CompletionStoryBody = "Dây chuyền Siêu Nhà Máy đang vươn tầm thế giới! Tiếp tục hướng tới mốc 1.000.000 Bút Chì!"
-            };
+            return GetContractOption(Profile.ActiveOrderSlot);
         }
 
         public void StartGame()
@@ -431,7 +541,7 @@ namespace TangleUntangler
             Hud?.RefreshAll();
         }
 
-        public int GetMaxCarry() => 4 + (Profile.CarryCapacityLevel - 1) * 4;
+        public int GetMaxCarry() => Profile.CarryCapacityLevel * 5; // 5 -> 10 -> 15 -> 20 -> 25!
 
         public bool CanCarryMore(ResourceKind kind) => kind switch
         {
@@ -544,11 +654,20 @@ namespace TangleUntangler
             return true;
         }
 
-        public bool CompleteManualSharpenedPencil()
+        public bool CompleteManualSharpenedPencil(float qualityMult = 1.0f)
         {
-            if (Profile.RawPencils <= 0) return false;
-            Profile.RawPencils--;
-            Profile.SharpenedLoose++;
+            return CompleteManualSharpenedBatch(1, qualityMult) > 0;
+        }
+
+        public int CompleteManualSharpenedBatch(int requestedBatch, float qualityMult = 1.0f)
+        {
+            if (Profile.RawPencils <= 0) return 0;
+            int actual = Mathf.Min(Mathf.Max(1, requestedBatch), Profile.RawPencils);
+            Profile.RawPencils -= actual;
+            Profile.SharpenedLoose += actual;
+            Profile.QualityTrackCount += actual;
+            Profile.QualityTrackSum += actual * Mathf.Clamp(qualityMult, 0.55f, 3.0f);
+
             // Auto-pack into 12-pencil Carton Boxes cleanly!
             while (Profile.SharpenedLoose >= 12)
             {
@@ -557,7 +676,7 @@ namespace TangleUntangler
                 SynthAudio.Instance?.PlayBoxCash();
             }
             Hud?.RefreshAll();
-            return true;
+            return actual;
         }
 
         public void InteractWithStation(FactoryStation st)
@@ -673,19 +792,7 @@ namespace TangleUntangler
                     break;
 
                 case StationType.OrderBoard:
-                    var c = GetCurrentContract();
-                    if (CanSelectRecipe(c.RequiredRecipe))
-                    {
-                        Profile.ActiveRecipe = (int)c.RequiredRecipe;
-                        Hud?.ShowToast($"Đã chọn đúng công thức cho đơn {c.ClientName}: {GetRecipeName((int)c.RequiredRecipe)}!", Palette.AccentCyan);
-                    }
-                    else
-                    {
-                        ShowStoryPopup(
-                            $"HỢP ĐỒNG CHƯƠNG {c.Chapter}: {c.ClientName}",
-                            $"Yêu cầu: {c.RequiredCount} cây {GetRecipeName((int)c.RequiredRecipe)}\nTiến độ hiện tại: {Profile.ContractProgress}/{c.RequiredCount}\nThưởng: +${FormatCoins(c.RewardCoins)} | Giảm nợ MegaPen: -${FormatCoins(c.DebtCut)}\n\nMẹo: Mở Lò Nung & Công Thức trong [B] (và Hang sâu cho Màu/Kim Cương), rồi bấm [Q] chọn đúng công thức trước khi bán!"
-                        );
-                    }
+                    OpenOrderBoard();
                     break;
 
                 case StationType.ManualCraftBench:
@@ -821,6 +928,13 @@ namespace TangleUntangler
             long earned = CalculateSaleValue(totalUnits, boxes);
             Profile.Coins += earned;
             Profile.TotalPencilsShipped += totalUnits;
+            if (Profile.QualityTrackCount > 0)
+            {
+                int remaining = Mathf.Max(0, Profile.QualityTrackCount - totalUnits);
+                float avgQ = Profile.QualityTrackSum / Profile.QualityTrackCount;
+                Profile.QualityTrackCount = remaining;
+                Profile.QualityTrackSum = remaining * avgQ;
+            }
 
             SynthAudio.Instance?.PlayTruckHonk();
             SynthAudio.Instance?.PlayBoxCash();
@@ -891,6 +1005,8 @@ namespace TangleUntangler
             int batch = Mathf.Min(Profile.RawPencils, GetShellsPerLog());
             Profile.RawPencils -= batch;
             Profile.SharpenedLoose += batch;
+            Profile.QualityTrackCount += batch;
+            Profile.QualityTrackSum += batch * 1.0f;
             if (Profile.RobotPackerUnlocked)
                 AutoPackFromPipeline();
             else
@@ -910,9 +1026,12 @@ namespace TangleUntangler
         {
             float recipeMult = RecipeValueMult[Mathf.Clamp(Profile.ActiveRecipe, 0, RecipeValueMult.Length - 1)];
             float paintMult = Profile.PaintBoothUnlocked ? 1.75f : 1.0f;
+            float qualityMult = Profile.QualityTrackCount > 0
+                ? Mathf.Clamp(Profile.QualityTrackSum / Profile.QualityTrackCount, 0.60f, 2.80f)
+                : 1.0f;
             float basePerPencil = 5.0f;
-            float baseTotal = pencilCount * basePerPencil * recipeMult * paintMult;
-            float boxBonus = packedBoxes * 12 * basePerPencil * recipeMult * paintMult * 0.25f;
+            float baseTotal = pencilCount * basePerPencil * recipeMult * paintMult * qualityMult;
+            float boxBonus = packedBoxes * 12 * basePerPencil * recipeMult * paintMult * qualityMult * 0.25f;
             return System.Math.Max(1L, (long)Mathf.RoundToInt(baseTotal + boxBonus));
         }
 
@@ -1088,26 +1207,58 @@ namespace TangleUntangler
         public string GetCurrentObjectiveText()
         {
             var p = Profile;
+            string compass = "";
+            StationType targetType = StationType.CedarTree;
+
+            if (p.CarriedLogs > 0 || p.CarriedOre > 0) targetType = StationType.ManualCraftBench;
+            else if (p.PackedBoxes > 0 || p.SharpenedLoose > 0) targetType = StationType.PackingTruckBay;
+            else if (p.RawPencils > 0) targetType = StationType.SharpeningBench;
+            else if (p.WoodSlats > 0 && p.LeadSticks > 0) targetType = StationType.ManualCraftBench;
+            else if (p.WoodSlats == 0 && p.WoodLogs == 0) targetType = StationType.CedarTree;
+            else if (p.WoodSlats == 0 && p.WoodLogs > 0) targetType = StationType.ManualCraftBench;
+            else if (p.LeadSticks == 0 && p.LeadOre == 0) targetType = StationType.LeadOrePile;
+            else if (p.LeadSticks == 0 && p.LeadOre > 0) targetType = StationType.ManualCraftBench;
+
+            if (Player != null && Stations != null)
+            {
+                FactoryStation nearest = null;
+                float bestDist = float.MaxValue;
+                Vector3 pPos = Player.transform.position;
+                foreach (var st in Stations)
+                {
+                    if (st == null || !st.gameObject.activeInHierarchy || st.Type != targetType || st.IsTreeFelled) continue;
+                    float d = Vector3.Distance(pPos, st.transform.position);
+                    if (d < bestDist) { bestDist = d; nearest = st; }
+                }
+                if (nearest != null)
+                {
+                    Vector3 dir = nearest.transform.position - pPos; dir.y = 0f;
+                    float angle = Vector3.SignedAngle(Player.transform.forward, dir.normalized, Vector3.up);
+                    string arrow = Mathf.Abs(angle) < 35f ? "Thẳng" : (angle >= 35f && angle < 135f ? "Phải" : (angle <= -35f && angle > -135f ? "Trái" : "Sau"));
+                    compass = $" [{arrow} {Mathf.RoundToInt(bestDist)}m]";
+                }
+            }
+
             if (p.CarriedLogs > 0 || p.CarriedOre > 0)
-                return $"ĐANG VÁC ({p.CarriedLogs} Gỗ, {p.CarriedOre} Than) — Mang về Bàn Chế Tác trong Kho!";
+                return $"ĐANG VÁC ({p.CarriedLogs} Gỗ, {p.CarriedOre} Than) — Mang về Bàn Chế Tác{compass}";
             if (p.TotalPencilsShipped == 0)
             {
                 if (p.PackedBoxes > 0 || p.SharpenedLoose > 0)
-                    return "BƯỚC CUỐI: Tới Quầy Xuất Hàng bên phải [E / Click] bán lấy tiền mua Máy!";
+                    return $"BƯỚC CUỐI: Tới Quầy Xuất Hàng [E / Click] bán lấy tiền!{compass}";
                 if (p.RawPencils > 0)
                     return "BƯỚC 6: Giữ Chuột Trái [3] để gọt Bút Chì Thô (Canh Vùng Xanh!)";
                 if (p.WoodSlats > 0 && p.LeadSticks > 0)
-                    return "BƯỚC 5: Bấm [E] tại Bàn Thủ Công để ghép Vỏ + Ruột -> Bút Chì!";
+                    return $"BƯỚC 5: Bấm [E] tại Bàn Thủ Công để ghép Vỏ + Ruột -> Bút Chì!{compass}";
                 if (p.WoodSlats == 0 && p.WoodLogs == 0)
-                    return "BƯỚC 1: Ra Cửa Sau chặt Cây Tuyết Tùng [1] -> Nhặt gỗ vác về Kho!";
+                    return $"BƯỚC 1: Ra Cửa Sau chặt Cây Tuyết Tùng [1] -> Nhặt gỗ về Kho!{compass}";
                 if (p.WoodSlats == 0 && p.WoodLogs > 0)
-                    return "BƯỚC 2: Bấm [E] tại Bàn Thủ Công để bào Gỗ -> Vỏ Gỗ!";
+                    return $"BƯỚC 2: Bấm [E] tại Bàn Thủ Công để bào Gỗ -> Vỏ Gỗ!{compass}";
                 if (p.LeadSticks == 0 && p.LeadOre == 0)
-                    return "BƯỚC 3: Vào Hang Than Chì (gần rừng sau kho) xúc Than Chì [2] về!";
+                    return $"BƯỚC 3: Vào Hang Than Chì (gần rừng sau kho) xúc Than [2]!{compass}";
                 if (p.LeadSticks == 0 && p.LeadOre > 0)
-                    return "BƯỚC 4: Bấm [E] tại Bàn Thủ Công để nắn Than -> Ruột Chì!";
+                    return $"BƯỚC 4: Bấm [E] tại Bàn Thủ Công để nắn Than -> Ruột Chì!{compass}";
             }
-            return $"KHO: Gỗ({p.WoodLogs})->Vỏ({p.WoodSlats}) + Than({p.LeadOre})->Ruột({p.LeadSticks}) | Thô:{p.RawPencils} | Bấm [B] mua máy tự động";
+            return $"KHO: Gỗ({p.WoodLogs})->Vỏ({p.WoodSlats}) + Than({p.LeadOre})->Ruột({p.LeadSticks}) | Thô:{p.RawPencils} | [O] Đơn hàng{compass}";
         }
 
         public int GetShellsPerLog() => Profile.GrooveCountLevel switch { 1 => 4, 2 => 8, _ => 16 };

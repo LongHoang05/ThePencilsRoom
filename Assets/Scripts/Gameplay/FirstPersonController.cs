@@ -71,7 +71,16 @@ namespace TangleUntangler
         private float _particleEmitAccum;
         private float _shakeTimer;
         private float _shakeIntensity;
+        private float _perfectFreezeTimer;
+        private int _snapsThisPencil;
+        private bool _hitGreenThisPencil;
+        private Light _headlampLight;
+        private Transform _batchFanRoot;
+        private readonly System.Collections.Generic.List<Transform> _batchSlots = new System.Collections.Generic.List<Transform>();
         private readonly Vector3 _camBaseLocalPos = new Vector3(0f, 0.68f, 0f);
+
+        public bool IsPerfectFreezing => _perfectFreezeTimer > 0f;
+        public int CurrentSharpenBatchSize => _activeTier >= 6 ? 10 : (_activeTier == 5 ? 5 : 1);
 
         private Material _matYellow;
         private Material _matRed;
@@ -118,6 +127,54 @@ namespace TangleUntangler
             _matDiamond = Palette.CreateLitMaterial("M_HandPencil_Diamond", Palette.PencilDiamond, 0.85f, 0.25f, Palette.PencilDiamond * 0.75f);
 
             BindTierPivotsIfMissing();
+            EnsureHeadlamp();
+        }
+
+        private void EnsureHeadlamp()
+        {
+            if (CameraTransform == null || _headlampLight != null) return;
+            var go = new GameObject("CaveHeadlamp");
+            go.transform.SetParent(CameraTransform, false);
+            go.transform.localPosition = new Vector3(0f, 0.14f, 0.08f);
+            var lt = go.AddComponent<Light>();
+            lt.type = LightType.Spot;
+            lt.color = new Color(1.0f, 0.96f, 0.85f);
+            lt.range = 28f;
+            lt.spotAngle = 62f;
+            lt.intensity = 3.6f;
+            lt.shadows = LightShadows.None;
+            _headlampLight = lt;
+        }
+
+        private void EnsureBatchFan()
+        {
+            if (_batchFanRoot != null || HeldPencilPivot == null) return;
+            var root = new GameObject("BatchFanRoot").transform;
+            root.SetParent(HeldPencilPivot, false);
+            _batchFanRoot = root;
+
+            for (int i = 0; i < 9; i++)
+            {
+                var slot = new GameObject($"BatchPencil_{i}").transform;
+                slot.SetParent(root, false);
+                float side = (i % 2 == 0 ? 1f : -1f) * ((i / 2) + 1) * 0.032f;
+                float tilt = (i % 2 == 0 ? 1f : -1f) * ((i / 2) + 1) * 5.5f;
+                slot.localPosition = new Vector3(side, -Mathf.Abs(side) * 0.25f, ((i / 2) + 1) * 0.012f);
+                slot.localRotation = Quaternion.Euler(0f, 0f, -tilt);
+                slot.localScale = Vector3.one * 0.92f;
+
+                var bodySrc = HeldPencilPivot.Find("Body");
+                if (bodySrc != null) Instantiate(bodySrc.gameObject, slot, false).name = "Body";
+                var cap = HeldPencilPivot.Find("FerruleDark");
+                if (cap != null) Instantiate(cap.gameObject, slot, false).name = "FerruleDark";
+                var cone = HeldPencilPivot.Find("WoodConePivot");
+                if (cone != null) Instantiate(cone.gameObject, slot, false).name = "WoodConePivot";
+                var lead = HeldPencilPivot.Find("LeadPointPivot");
+                if (lead != null) Instantiate(lead.gameObject, slot, false).name = "LeadPointPivot";
+
+                slot.gameObject.SetActive(false);
+                _batchSlots.Add(slot);
+            }
         }
 
         private void BindTierPivotsIfMissing()
@@ -267,6 +324,51 @@ namespace TangleUntangler
                 LeadPointPivot.localPosition = new Vector3(0f, 0.15f + 0.142f * woodT, 0f);
                 LeadPointPivot.localScale = new Vector3(1f, Mathf.Lerp(0.01f, 1.05f, tipT), 1f);
             }
+
+            // Sync multi-pencil batch fan when Tier >= 5 (Electric 5-batch or Laser 10-batch!)
+            var g = GameLoop.Instance;
+            if (g != null && _activeTier >= 5 && g.Profile.RawPencils > 1)
+            {
+                EnsureBatchFan();
+                int extraCount = Mathf.Min(_batchSlots.Count, Mathf.Min(CurrentSharpenBatchSize, g.Profile.RawPencils) - 1);
+                var rec = (PencilRecipe)g.Profile.ActiveRecipe;
+                Material bMat = rec switch
+                {
+                    PencilRecipe.Art6B => _matRed,
+                    PencilRecipe.Color => _matTeal,
+                    PencilRecipe.Diamond => _matDiamond,
+                    _ => _matYellow
+                };
+                for (int i = 0; i < _batchSlots.Count; i++)
+                {
+                    var slot = _batchSlots[i];
+                    bool vis = i < extraCount;
+                    if (slot.gameObject.activeSelf != vis) slot.gameObject.SetActive(vis);
+                    if (!vis) continue;
+
+                    var br = slot.Find("Body")?.GetComponentInChildren<Renderer>();
+                    if (br != null) br.sharedMaterial = bMat;
+                    var wc = slot.Find("WoodConePivot");
+                    if (wc != null)
+                    {
+                        wc.gameObject.SetActive(woodT > 0.04f);
+                        wc.localPosition = new Vector3(0f, Mathf.Lerp(0.16f, 0.15f, woodT), 0f);
+                        wc.localScale = new Vector3(1f, Mathf.Lerp(0.15f, 1.05f, woodT), 1f);
+                    }
+                    var lp = slot.Find("LeadPointPivot");
+                    if (lp != null)
+                    {
+                        lp.gameObject.SetActive(tipT > 0.02f);
+                        lp.localPosition = new Vector3(0f, 0.15f + 0.142f * woodT, 0f);
+                        lp.localScale = new Vector3(1f, Mathf.Lerp(0.01f, 1.05f, tipT), 1f);
+                    }
+                }
+            }
+            else if (_batchFanRoot != null)
+            {
+                for (int i = 0; i < _batchSlots.Count; i++)
+                    if (_batchSlots[i].gameObject.activeSelf) _batchSlots[i].gameObject.SetActive(false);
+            }
         }
 
         private void Update()
@@ -274,7 +376,7 @@ namespace TangleUntangler
             var g = GameLoop.Instance;
             if (g == null) return;
 
-            if (g.State != GameState.Playing || g.IsStoryPopupOpen)
+            if (g.State != GameState.Playing || g.IsStoryPopupOpen || g.IsOrderBoardOpen)
             {
                 IsSharpening = false;
                 return;
@@ -288,6 +390,18 @@ namespace TangleUntangler
 
             var kb = Keyboard.current;
             var mouse = Mouse.current;
+
+            if (kb != null && kb.fKey.wasPressedThisFrame)
+            {
+                g.Profile.HeadlampOn = !g.Profile.HeadlampOn;
+                SynthAudio.Instance?.PlayUiClick();
+                g.Hud?.ShowToast(g.Profile.HeadlampOn ? "Đèn đội đầu: BẬT [F]" : "Đèn đội đầu: TẮT [F]", Palette.AccentCyan);
+            }
+            if (_headlampLight != null)
+            {
+                bool inCaveArea = transform.position.z > 16f && transform.position.x > 8f;
+                _headlampLight.enabled = g.Profile.HeadlampOn && (inCaveArea || transform.position.z > 4f);
+            }
 
             if (mouse != null && mouse.leftButton.wasPressedThisFrame && !_cursorLocked)
                 SetCursorLocked(true);
@@ -469,6 +583,20 @@ namespace TangleUntangler
         private void UpdateSharpeningLoop(Mouse mouse, GameLoop g)
         {
             RefreshSweetSpotZones();
+            if (_perfectFreezeTimer > 0f)
+            {
+                _perfectFreezeTimer -= Time.deltaTime;
+                IsSharpening = false;
+                SharpenHeat = Mathf.MoveTowards(SharpenHeat, 0.45f, Time.deltaTime * 0.6f);
+                if (_perfectFreezeTimer <= 0f)
+                {
+                    PencilProgress = 0f;
+                    _snapsThisPencil = 0;
+                    _hitGreenThisPencil = false;
+                }
+                return;
+            }
+
             bool hoveringNonBench = HoveredStation != null && HoveredStation.Type != StationType.SharpeningBench;
             bool holdingTrigger = mouse != null && mouse.leftButton.isPressed && _cursorLocked && !hoveringNonBench;
             string blockReason = null;
@@ -494,6 +622,18 @@ namespace TangleUntangler
         /// </summary>
         public void StepManualSharpening(float dt, GameLoop g)
         {
+            if (_perfectFreezeTimer > 0f)
+            {
+                _perfectFreezeTimer = Mathf.Max(0f, _perfectFreezeTimer - dt);
+                if (_perfectFreezeTimer <= 0f)
+                {
+                    PencilProgress = 0f;
+                    _snapsThisPencil = 0;
+                    _hitGreenThisPencil = false;
+                }
+                return;
+            }
+
             IsSharpening = true;
             RefreshSweetSpotZones();
             var recipe = (PencilRecipe)g.Profile.ActiveRecipe;
@@ -505,25 +645,28 @@ namespace TangleUntangler
             }
             else
             {
-                float heatRate = recipe == PencilRecipe.Art6B ? 0.52f : 0.36f;
+                float heatRate = recipe == PencilRecipe.Art6B ? 0.50f : 0.34f;
                 float stabDamp = 1f - (g.Profile.StabilityLevel - 1) * 0.12f;
                 SharpenHeat = Mathf.Clamp01(SharpenHeat + heatRate * stabDamp * dt);
             }
 
             bool inGreen = SharpenHeat >= GreenZoneStart && SharpenHeat < RedZoneStart;
             bool inRed = SharpenHeat >= RedZoneStart && recipe != PencilRecipe.Tech2H && _activeTier < 5;
+            if (inGreen) _hitGreenThisPencil = true;
 
             if (inRed)
             {
                 RedOverheatTimer += dt;
                 if (RedOverheatTimer >= 0.50f)
                 {
-                    // Risk & Reward: Tip Snapped!
+                    // Risk & Reward: Tip Snapped! Breaks Combo & risks Defective pencil!
                     RedOverheatTimer = 0f;
                     SharpenHeat = 0.18f;
                     PencilProgress = Mathf.Max(0f, PencilProgress - 0.15f);
+                    _snapsThisPencil++;
+                    g.Profile.SharpenComboStreak = 0;
                     SynthAudio.Instance?.PlayTipSnap();
-                    g.Hud?.ShowToast("TÁCH! Gãy ngòi (-15% chiều dài) — Nhả nhẹ chuột khi gần vùng Đỏ!", Palette.AccentRed);
+                    g.Hud?.ShowToast("TÁCH! Gãy ngòi (Mất Combo) — Nhả nhẹ chuột khi gần vùng Đỏ!", Palette.AccentRed);
                     return;
                 }
             }
@@ -532,14 +675,15 @@ namespace TangleUntangler
                 RedOverheatTimer = Mathf.Max(0f, RedOverheatTimer - dt);
             }
 
+            // Deliberate Tomato-Please speed curve: Low tiers take ~2.0-3.2s so you see the sleeve peel & tip emerge!
             float baseRate = _activeTier switch
             {
-                1 => 1.05f, // ~0.48s in green sweet spot
-                2 => 1.55f,
-                3 => 2.35f,
-                4 => 3.60f,
-                5 => 6.20f, // 10-Hole Electric
-                _ => 12.0f  // Instant Laser Gate
+                1 => 0.28f, // ~1.8s in Green Sweet Spot
+                2 => 0.38f, // ~1.3s in Green Sweet Spot
+                3 => 0.54f, // ~0.95s in Green Sweet Spot
+                4 => 0.85f, // ~0.6s Rotary Drill
+                5 => 0.92f, // 5-Pencil Batch Electric!
+                _ => 1.55f  // 10-Pencil Batch Instant Laser!
             };
 
             float recipeFactor = recipe == PencilRecipe.Tech2H ? 0.72f : 1.0f;
@@ -552,13 +696,46 @@ namespace TangleUntangler
             if (HoveredStation != null && HoveredStation.Type == StationType.SharpeningBench)
                 HoveredStation.TriggerActionPulse();
 
-            while (PencilProgress >= 1f)
+            if (PencilProgress >= 1f)
             {
-                PencilProgress -= 1f;
-                if (!g.CompleteManualSharpenedPencil())
+                PencilProgress = 1f;
+                ApplyTomatoPleaseReveal(1f);
+
+                // Determine Quality Grade + Combo Multiplier!
+                float qualityBase = _snapsThisPencil >= 2 ? 0.60f : (_snapsThisPencil == 0 ? 1.30f : 1.0f);
+                if (_snapsThisPencil == 0 && _hitGreenThisPencil)
+                    g.Profile.SharpenComboStreak = Mathf.Min(5, g.Profile.SharpenComboStreak + 1);
+                else if (_snapsThisPencil >= 2)
+                    g.Profile.SharpenComboStreak = 0;
+
+                float comboMult = 1.0f + g.Profile.SharpenComboStreak * 0.20f; // 1.2x .. 2.0x!
+                float finalMult = qualityBase * comboMult;
+
+                int batchDone = g.CompleteManualSharpenedBatch(CurrentSharpenBatchSize, finalMult);
+                if (batchDone > 0)
+                {
+                    SynthAudio.Instance?.PlayPerfectDing(g.Profile.SharpenComboStreak);
+                    if (ShavingParticles != null)
+                    {
+                        var pm = ShavingParticles.main;
+                        pm.startColor = _snapsThisPencil == 0 ? Palette.PencilYellow : Palette.CedarShaving;
+                        ShavingParticles.Emit(14);
+                    }
+                    string gradeMsg = _snapsThisPencil >= 2
+                        ? $"BÚT LỖI (Gãy ngòi -40%) x{batchDone}"
+                        : (_snapsThisPencil == 0
+                            ? $"PERFECT +30%! {(g.Profile.SharpenComboStreak > 0 ? $"Combo x{comboMult:0.#}" : "")} (+{batchDone} cây)"
+                            : $"CHUẨN! (+{batchDone} cây)");
+                    Color col = _snapsThisPencil >= 2 ? Palette.AccentAmber : Palette.AccentGreen;
+                    g.Hud?.ShowToast(gradeMsg, col);
+
+                    // Hold gleaming sharp tip for 0.18s ("Perfect Freeze") before starting next pencil!
+                    _perfectFreezeTimer = 0.18f;
+                    IsSharpening = false;
+                }
+                else
                 {
                     PencilProgress = 0f;
-                    break;
                 }
             }
         }
@@ -633,8 +810,11 @@ namespace TangleUntangler
 
                 if (IsSharpening && ActiveTool == HandToolMode.PencilAndSharpener)
                 {
-                    targetToolPos = new Vector3(0.06f + workShake, -0.17f, 0.46f);
-                    targetRot = Quaternion.Euler(-4f + Mathf.Sin(Time.time * 30f) * 8f, -28f, 0f);
+                    // Tactile low-tier knife/mini blade rasp vibration vs steady high-tier machines!
+                    float raspMag = _activeTier <= 2 ? 0.022f : 0.010f;
+                    float rotVib = _activeTier <= 2 ? Mathf.Sin(Time.time * 52f) * 14f : Mathf.Sin(Time.time * 30f) * 6f;
+                    targetToolPos = new Vector3(0.06f + workShake + Mathf.Cos(Time.time * 48f) * raspMag, -0.17f + Mathf.Sin(Time.time * 56f) * raspMag * 0.5f, 0.46f);
+                    targetRot = Quaternion.Euler(-4f + rotVib, -28f, _activeTier <= 2 ? Mathf.Sin(Time.time * 44f) * 10f : 0f);
                 }
                 else if (ActiveTool == HandToolMode.WoodAxe)
                 {
@@ -659,19 +839,23 @@ namespace TangleUntangler
 
             if (HeldPencilPivot != null)
             {
-                bool showPencil = ActiveTool == HandToolMode.PencilAndSharpener && g.Profile.RawPencils > 0 && g.Profile.CarriedLogs == 0;
+                bool showPencil = ActiveTool == HandToolMode.PencilAndSharpener && (g.Profile.RawPencils > 0 || _perfectFreezeTimer > 0f) && g.Profile.CarriedLogs == 0;
                 if (HeldPencilPivot.gameObject.activeSelf != showPencil)
                     HeldPencilPivot.gameObject.SetActive(showPencil);
 
                 if (showPencil)
                 {
                     SyncHeldPencilAppearance((PencilRecipe)g.Profile.ActiveRecipe);
-                    ApplyTomatoPleaseReveal(PencilProgress);
-                    Vector3 targetPenPos = IsSharpening
-                        ? new Vector3(-0.08f, -0.22f, 0.46f)
-                        : _pencilBaseLocalPos;
-                    HeldPencilPivot.localPosition = Vector3.Lerp(HeldPencilPivot.localPosition, targetPenPos, Time.deltaTime * 16f);
-                    if (IsSharpening)
+                    ApplyTomatoPleaseReveal(_perfectFreezeTimer > 0f ? 1f : PencilProgress);
+                    Vector3 targetPenPos = _perfectFreezeTimer > 0f
+                        ? new Vector3(-0.04f, -0.14f, 0.42f) // Showcase finished sharp tip!
+                        : (IsSharpening ? new Vector3(-0.08f, -0.22f, 0.46f) : _pencilBaseLocalPos);
+                    HeldPencilPivot.localPosition = Vector3.Lerp(HeldPencilPivot.localPosition, targetPenPos, Time.deltaTime * 18f);
+                    if (_perfectFreezeTimer > 0f)
+                    {
+                        HeldPencilPivot.localRotation = Quaternion.Euler(18f, 8f, -14f);
+                    }
+                    else if (IsSharpening)
                     {
                         HeldPencilPivot.localRotation = Quaternion.Euler(34f, 16f, -34f);
                         Transform bodyOnly = HeldPencilPivot.Find("Body");

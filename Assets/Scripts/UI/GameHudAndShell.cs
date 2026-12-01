@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
 
 namespace TangleUntangler
@@ -54,6 +55,8 @@ namespace TangleUntangler
         // Victory
         private TextMeshProUGUI _victoryStatsText;
 
+        private static TMP_FontAsset _vnFontAsset;
+
         private struct UpgradeCardRefs
         {
             public Image Bg;
@@ -65,7 +68,23 @@ namespace TangleUntangler
 
         private void Awake()
         {
+            EnsureVietnameseFont();
             BuildUiHierarchy();
+        }
+
+        private static void EnsureVietnameseFont()
+        {
+            if (_vnFontAsset != null) return;
+            var ttf = Resources.Load<Font>("Fonts/BeVietnamPro-SemiBold");
+            if (ttf != null)
+            {
+                _vnFontAsset = TMP_FontAsset.CreateFontAsset(ttf, 72, 7, GlyphRenderMode.SDFAA, 1024, 1024);
+                if (_vnFontAsset != null)
+                {
+                    _vnFontAsset.atlasPopulationMode = AtlasPopulationMode.Dynamic;
+                    _vnFontAsset.isMultiAtlasTexturesEnabled = true;
+                }
+            }
         }
 
         private void Update()
@@ -124,6 +143,7 @@ namespace TangleUntangler
             rt.anchoredPosition = new Vector2(Random.Range(0f, 18f), -_coinPopups.Count * 24f);
 
             var tmp = go.AddComponent<TextMeshProUGUI>();
+            if (_vnFontAsset != null) tmp.font = _vnFontAsset;
             tmp.text = "+$" + GameLoop.FormatCoins(amount);
             tmp.fontSize = 22f;
             tmp.fontStyle = FontStyles.Bold;
@@ -337,14 +357,14 @@ namespace TangleUntangler
 
             // Top-Left Coins & Inventory
             var coinsCard = CreatePanel("CoinsCard", _hudRoot.transform,
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -16f), new Vector2(430f, 82f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -16f), new Vector2(460f, 84f),
                 new Color(0.09f, 0.13f, 0.20f, 0.90f));
             coinsCard.GetComponent<RectTransform>().pivot = new Vector2(0f, 1f);
 
             _coinsText = CreateText("CoinsValue", coinsCard.transform, "$ 0", 32f, FontStyles.Bold, Palette.AccentGreen,
-                TextAlignmentOptions.Left, new Vector2(14f, -6f), new Vector2(400f, 38f), new Vector2(0f, 1f));
-            _inventoryText = CreateText("InvText", coinsCard.transform, "Phôi thô: 12", 12.5f, FontStyles.Normal, Palette.UiTextMain,
-                TextAlignmentOptions.Left, new Vector2(14f, -48f), new Vector2(406f, 26f), new Vector2(0f, 1f));
+                TextAlignmentOptions.Left, new Vector2(14f, -6f), new Vector2(430f, 38f), new Vector2(0f, 1f));
+            _inventoryText = CreateText("InvText", coinsCard.transform, "Phôi thô: 12", 13.5f, FontStyles.Normal, Palette.UiTextMain,
+                TextAlignmentOptions.Left, new Vector2(14f, -48f), new Vector2(436f, 28f), new Vector2(0f, 1f));
 
             var popGo = new GameObject("CoinPopupAnchor");
             popGo.transform.SetParent(_hudRoot.transform, false);
@@ -357,7 +377,7 @@ namespace TangleUntangler
 
             // Top-Center 1,000,000 Pencils Goal
             var goalCard = CreatePanel("GoalCard", _hudRoot.transform,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(28f, -16f), new Vector2(420f, 76f),
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(54f, -16f), new Vector2(416f, 76f),
                 new Color(0.09f, 0.13f, 0.20f, 0.90f));
             goalCard.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
 
@@ -401,10 +421,10 @@ namespace TangleUntangler
             _crosshairDot.color = new Color(1f, 1f, 1f, 0.8f);
 
             var promptPill = CreatePanel("PromptPill", _hudRoot.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -38f), new Vector2(560f, 32f),
-                new Color(0.08f, 0.11f, 0.18f, 0.80f));
-            _promptText = CreateText("PromptText", promptPill.transform, "", 15.5f, FontStyles.Bold, Palette.UiTextMain,
-                TextAlignmentOptions.Center, Vector2.zero, new Vector2(546f, 28f), new Vector2(0.5f, 0.5f));
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -38f), new Vector2(640f, 34f),
+                new Color(0.08f, 0.11f, 0.18f, 0.82f));
+            _promptText = CreateText("PromptText", promptPill.transform, "", 15f, FontStyles.Bold, Palette.UiTextMain,
+                TextAlignmentOptions.Center, Vector2.zero, new Vector2(624f, 30f), new Vector2(0.5f, 0.5f));
 
             // Sweet-Spot Force/Heat Gauge below prompt
             _gaugeRoot = CreatePanel("SweetSpotGauge", _hudRoot.transform,
@@ -614,6 +634,7 @@ namespace TangleUntangler
             rt.sizeDelta = boxSize;
 
             var tmp = go.AddComponent<TextMeshProUGUI>();
+            if (_vnFontAsset != null) tmp.font = _vnFontAsset;
             tmp.text = text;
             tmp.fontSize = size;
             tmp.fontStyle = style;

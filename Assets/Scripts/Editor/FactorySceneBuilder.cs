@@ -71,7 +71,8 @@ namespace TangleUntangler.Editor
                 { "KilnSlate", matSteel }, { "KilnSteel", matSteelBright }, { "KilnFire", matKilnGlow }, { "KilnValveRed", matRed }, { "KilnGaugeFace", matWhite },
                 { "PressSteel", matSteel }, { "PressChrome", matSteelBright }, { "PressBlue", matBlue }, { "PressCedar", matCedar }, { "PressLead", matLead }, { "PressLeverRed", matRed },
                 { "TruckGreen", matTruck }, { "TruckYellow", matYellow }, { "TruckGlass", matGlass }, { "TruckTire", matGrip }, { "TruckRim", matSteelBright }, { "TruckHeadlight", matHeadlight },
-                { "ElecBlue", matBlue }, { "ElecSilver", matSteelBright }, { "ElecDark", matGrip }, { "ElecCyan", matCyanGlow }
+                { "ElecBlue", matBlue }, { "ElecSilver", matSteelBright }, { "ElecDark", matGrip }, { "ElecCyan", matCyanGlow },
+                { "PencilHexBody", matYellow }, { "PencilWoodCone", matCedar }, { "PencilLeadTip", matLead }, { "ShavingCurl", matShaving }
             };
 
             // Sun + Fill Light
@@ -108,11 +109,20 @@ namespace TangleUntangler.Editor
             bench.AnimatedPart = benchSharpener.transform;
             bench.BurstParticles = CreateShavingParticles(bench.transform, new Vector3(0f, 1.28f, 0f), matShaving);
 
-            // Station 2: Raw Pencil Import Crate (Left of Sharpening Bench)
+            // Station 2: Raw Pencil Import Crate + Staedtler-style open 12-pack tray of flat unsharpened pencils!
             var crate = CreateStation("Station_RawImportCrate", room.transform, new Vector3(-4.2f, 0f, 1.8f), StationType.RawImportCrate, matCardboard, matGreenGlow);
             CreateBox("CrateBody", crate.transform, new Vector3(0f, 0.6f, 0f), new Vector3(1.5f, 1.2f, 1.5f), matCardboard);
             CreateBoxNoCol("TopRim", crate.transform, new Vector3(0f, 1.25f, 0f), new Vector3(1.6f, 0.12f, 1.6f), matCedar);
-            CreateBoxNoCol("RawPencilsBundle", crate.transform, new Vector3(0f, 1.45f, 0f), new Vector3(0.8f, 0.35f, 0.8f), matYellow);
+            CreateBoxNoCol("StaedtlerTray", crate.transform, new Vector3(0f, 1.36f, 0f), new Vector3(1.25f, 0.10f, 0.72f), matWhite);
+            for (int rp = 0; rp < 12; rp++)
+            {
+                float px = -0.49f + rp * 0.088f;
+                var rawGo = SpawnStyledObj("Assets/Models/pencil_hex_body.obj", crate.transform, new Vector3(px, 1.54f, 0f), new Vector3(0.76f, 1.05f, 0.76f), Quaternion.identity, objMatMap);
+                rawGo.name = $"FlatPencil_{rp}";
+                CreateCylinderNoCol($"FlatCap_{rp}", rawGo.transform, new Vector3(0f, -0.18f, 0f), new Vector3(0.105f, 0.03f, 0.105f), matGrip);
+                CreateCylinderNoCol($"FlatEraser_{rp}", rawGo.transform, new Vector3(0f, -0.21f, 0f), new Vector3(0.098f, 0.025f, 0.098f), matEraser);
+                CreateCylinderNoCol($"FlatBluntDot_{rp}", rawGo.transform, new Vector3(0f, 0.172f, 0f), new Vector3(0.035f, 0.004f, 0.035f), matLead);
+            }
 
             // Station 3: Packing & Delivery Truck Bay (East side)
             var truckBay = CreateStation("Station_PackingTruckBay", room.transform, new Vector3(6.8f, 0f, 1.8f), StationType.PackingTruckBay, matCardboard, matGreenGlow);
@@ -202,21 +212,57 @@ namespace TangleUntangler.Editor
             camGo.AddComponent<AudioListener>();
             fps.CameraTransform = camGo.transform;
 
-            // Left Hand: Held Hexagonal 3D Pencil
+            // Left Hand: Tomato-Please Layered Hexagonal Pencil (starts flat & blunt -> peels sleeve -> reveals cedar cone -> exposes sharp lead!)
             var heldPencil = new GameObject("HeldPencil");
             heldPencil.transform.SetParent(camGo.transform, false);
             heldPencil.transform.localPosition = new Vector3(-0.26f, -0.22f, 0.48f);
             heldPencil.transform.localRotation = Quaternion.Euler(28f, 12f, -24f);
-            CreateCylinderNoCol("Body", heldPencil.transform, Vector3.zero, new Vector3(0.055f, 0.22f, 0.055f), matYellow);
-            CreateCylinderNoCol("Ferrule", heldPencil.transform, new Vector3(0f, -0.23f, 0f), new Vector3(0.057f, 0.03f, 0.057f), matBrass);
-            CreateCylinderNoCol("Eraser", heldPencil.transform, new Vector3(0f, -0.27f, 0f), new Vector3(0.053f, 0.025f, 0.053f), matEraser);
-            CreateCylinderNoCol("TipCone", heldPencil.transform, new Vector3(0f, 0.24f, 0f), new Vector3(0.032f, 0.035f, 0.032f), matCedar);
-            CreateCylinderNoCol("LeadPoint", heldPencil.transform, new Vector3(0f, 0.275f, 0f), new Vector3(0.015f, 0.02f, 0.015f), matLead);
-            fps.HeldPencilPivot = heldPencil.transform;
-            fps.HeldPencilBodyRenderer = heldPencil.transform.Find("Body").GetComponent<Renderer>();
 
-            // Wood Shaving Particles attached to camera view
-            fps.ShavingParticles = CreateShavingParticles(camGo.transform, new Vector3(-0.04f, -0.14f, 0.56f), matShaving);
+            var bodyGo = SpawnStyledObj("Assets/Models/pencil_hex_body.obj", heldPencil.transform, new Vector3(0f, -0.02f, 0f), Vector3.one, Quaternion.identity, objMatMap);
+            bodyGo.name = "Body";
+            CreateCylinderNoCol("FerruleDark", heldPencil.transform, new Vector3(0f, -0.205f, 0f), new Vector3(0.106f, 0.025f, 0.106f), matGrip);
+            CreateCylinderNoCol("FerruleBrass", heldPencil.transform, new Vector3(0f, -0.228f, 0f), new Vector3(0.104f, 0.012f, 0.104f), matBrass);
+            CreateCylinderNoCol("Eraser", heldPencil.transform, new Vector3(0f, -0.248f, 0f), new Vector3(0.098f, 0.022f, 0.098f), matEraser);
+
+            // Unsharpened Collar (shrinks from 1 -> 0 as outer painted sleeve is shaved off)
+            var collarPivot = new GameObject("UnsharpenedCollarPivot").transform;
+            collarPivot.SetParent(heldPencil.transform, false);
+            collarPivot.localPosition = new Vector3(0f, 0.15f, 0f);
+            var sleeveGo = SpawnStyledObj("Assets/Models/pencil_hex_body.obj", collarPivot, new Vector3(0f, 0.075f, 0f), new Vector3(1.01f, 0.44f, 1.01f), Quaternion.identity, objMatMap);
+            sleeveGo.name = "Sleeve";
+            CreateCylinderNoCol("BluntLeadDot", collarPivot, new Vector3(0f, 0.151f, 0f), new Vector3(0.032f, 0.002f, 0.032f), matLead);
+
+            // Cedar Wood Cone (hidden at 0%, emerges cleanly as sleeve peels!)
+            var woodPivot = new GameObject("WoodConePivot").transform;
+            woodPivot.SetParent(heldPencil.transform, false);
+            woodPivot.localPosition = new Vector3(0f, 0.15f, 0f);
+            woodPivot.localScale = new Vector3(1f, 0.01f, 1f);
+            SpawnStyledObj("Assets/Models/pencil_cone_tip.obj", woodPivot, Vector3.zero, Vector3.one, Quaternion.identity, objMatMap);
+
+            // Sharp Lead Tip (hidden until ~50%, extends needle-sharp at 100%!)
+            var leadPivot = new GameObject("LeadPointPivot").transform;
+            leadPivot.SetParent(heldPencil.transform, false);
+            leadPivot.localPosition = new Vector3(0f, 0.15f, 0f);
+            leadPivot.localScale = new Vector3(1f, 0.01f, 1f);
+            SpawnStyledObj("Assets/Models/pencil_lead_point.obj", leadPivot, Vector3.zero, Vector3.one, Quaternion.identity, objMatMap);
+
+            fps.HeldPencilPivot = heldPencil.transform;
+            fps.HeldPencilBodyRenderer = bodyGo.GetComponentInChildren<Renderer>();
+            fps.UnsharpenedCollarPivot = collarPivot;
+            fps.UnsharpenedSleeveRenderer = sleeveGo.GetComponentInChildren<Renderer>();
+            fps.WoodConePivot = woodPivot;
+            fps.LeadPointPivot = leadPivot;
+            fps.LeadPointRenderer = leadPivot.GetComponentInChildren<Renderer>();
+
+            // Curled Wood Shaving Mesh Particles attached near the tool tip!
+            if (AssetImporter.GetAtPath("Assets/Models/shaving_curl.obj") is ModelImporter curlImp && !curlImp.isReadable)
+            {
+                curlImp.isReadable = true;
+                curlImp.SaveAndReimport();
+            }
+            var curlPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/shaving_curl.obj");
+            Mesh curlMesh = curlPrefab != null ? curlPrefab.GetComponentInChildren<MeshFilter>()?.sharedMesh : null;
+            fps.ShavingParticles = CreateShavingParticles(camGo.transform, new Vector3(-0.02f, -0.10f, 0.48f), matShaving, curlMesh);
 
             // Right Hand: 6 Evolving Sharpening Tools
             var toolRig = new GameObject("ToolRig");
@@ -329,7 +375,7 @@ namespace TangleUntangler.Editor
             return st;
         }
 
-        private static ParticleSystem CreateShavingParticles(Transform parent, Vector3 localPos, Material mat)
+        private static ParticleSystem CreateShavingParticles(Transform parent, Vector3 localPos, Material mat, Mesh customMesh = null)
         {
             var go = new GameObject("ShavingParticles");
             go.transform.SetParent(parent, false);
@@ -341,20 +387,30 @@ namespace TangleUntangler.Editor
             main.playOnAwake = false;
             main.loop = false;
             main.duration = 0.4f;
-            main.startLifetime = 0.55f;
-            main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 3.2f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.07f);
-            main.gravityModifier = 0.9f;
+            main.startLifetime = 0.65f;
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.1f, 2.6f);
+            main.startSize = customMesh != null ? new ParticleSystem.MinMaxCurve(1.4f, 2.5f) : new ParticleSystem.MinMaxCurve(0.03f, 0.07f);
+            main.startRotation3D = true;
+            main.gravityModifier = 0.85f;
+
+            var rotOver = ps.rotationOverLifetime;
+            rotOver.enabled = true;
+            rotOver.z = new ParticleSystem.MinMaxCurve(4f, 10f);
 
             var em = ps.emission;
             em.enabled = false;
 
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = 32f;
-            shape.radius = 0.08f;
+            shape.angle = 36f;
+            shape.radius = 0.05f;
 
             var psr = go.GetComponent<ParticleSystemRenderer>();
+            if (customMesh != null)
+            {
+                psr.renderMode = ParticleSystemRenderMode.Mesh;
+                psr.mesh = customMesh;
+            }
             psr.sharedMaterial = mat;
             return ps;
         }

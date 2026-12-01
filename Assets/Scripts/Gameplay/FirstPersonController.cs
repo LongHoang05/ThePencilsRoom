@@ -18,6 +18,11 @@ namespace TangleUntangler
         public Transform ToolRigPivot;
         public Transform HeldPencilPivot;
         public Renderer HeldPencilBodyRenderer;
+        public Transform UnsharpenedCollarPivot;
+        public Renderer UnsharpenedSleeveRenderer;
+        public Transform WoodConePivot;
+        public Transform LeadPointPivot;
+        public Renderer LeadPointRenderer;
         public Transform[] SharpenerTierPivots = new Transform[6];
         public ParticleSystem ShavingParticles;
 
@@ -75,8 +80,18 @@ namespace TangleUntangler
                 if (HeldPencilBodyRenderer == null)
                 {
                     var bodyTf = HeldPencilPivot.Find("Body");
-                    if (bodyTf != null) HeldPencilBodyRenderer = bodyTf.GetComponent<Renderer>();
+                    if (bodyTf != null) HeldPencilBodyRenderer = bodyTf.GetComponentInChildren<Renderer>();
                 }
+                if (UnsharpenedCollarPivot == null) UnsharpenedCollarPivot = HeldPencilPivot.Find("UnsharpenedCollarPivot");
+                if (UnsharpenedCollarPivot != null && UnsharpenedSleeveRenderer == null)
+                {
+                    var sl = UnsharpenedCollarPivot.Find("Sleeve");
+                    if (sl != null) UnsharpenedSleeveRenderer = sl.GetComponentInChildren<Renderer>();
+                }
+                if (WoodConePivot == null) WoodConePivot = HeldPencilPivot.Find("WoodConePivot");
+                if (LeadPointPivot == null) LeadPointPivot = HeldPencilPivot.Find("LeadPointPivot");
+                if (LeadPointPivot != null && LeadPointRenderer == null)
+                    LeadPointRenderer = LeadPointPivot.GetComponentInChildren<Renderer>();
             }
 
             _matYellow = Palette.CreateLitMaterial("M_HandPencil_Yellow", Palette.PencilYellow, 0.6f, 0.05f);
@@ -156,14 +171,52 @@ namespace TangleUntangler
 
         public void SyncHeldPencilAppearance(PencilRecipe recipe)
         {
-            if (HeldPencilBodyRenderer == null) return;
-            HeldPencilBodyRenderer.sharedMaterial = recipe switch
+            Material mat = recipe switch
             {
                 PencilRecipe.Art6B => _matRed,
                 PencilRecipe.Color => _matTeal,
                 PencilRecipe.Diamond => _matDiamond,
                 _ => _matYellow
             };
+            if (HeldPencilBodyRenderer != null) HeldPencilBodyRenderer.sharedMaterial = mat;
+            if (UnsharpenedSleeveRenderer != null) UnsharpenedSleeveRenderer.sharedMaterial = mat;
+        }
+
+        public void UpdatePencilRevealVisual(float progress)
+        {
+            PencilProgress = Mathf.Clamp01(progress);
+            ApplyTomatoPleaseReveal(PencilProgress);
+        }
+
+        private void ApplyTomatoPleaseReveal(float p)
+        {
+            // Phase A (0 -> 0.45): Flat painted outer sleeve peels back & disappears fast
+            float peel = Mathf.Clamp01(p / 0.45f);
+            if (UnsharpenedCollarPivot != null)
+            {
+                bool showCollar = peel < 0.98f;
+                UnsharpenedCollarPivot.gameObject.SetActive(showCollar);
+                if (showCollar)
+                    UnsharpenedCollarPivot.localScale = new Vector3(1f, Mathf.Max(0.02f, 1f - peel), 1f);
+            }
+
+            // Phase B (0.05 -> 0.72): Tapered hexagonal cedar wood cone emerges clearly above the peeling sleeve!
+            float woodT = Mathf.Clamp01(p / 0.72f);
+            if (WoodConePivot != null)
+            {
+                WoodConePivot.gameObject.SetActive(woodT > 0.04f);
+                WoodConePivot.localPosition = new Vector3(0f, Mathf.Lerp(0.16f, 0.15f, woodT), 0f);
+                WoodConePivot.localScale = new Vector3(1f, Mathf.Lerp(0.15f, 1.05f, woodT), 1f);
+            }
+
+            // Phase C (0.45 -> 1.0): Sharp graphite / color / diamond tip pushes out of the wood cone!
+            float tipT = Mathf.Clamp01((p - 0.45f) / 0.55f);
+            if (LeadPointPivot != null)
+            {
+                LeadPointPivot.gameObject.SetActive(tipT > 0.02f);
+                LeadPointPivot.localPosition = new Vector3(0f, 0.15f + 0.142f * woodT, 0f);
+                LeadPointPivot.localScale = new Vector3(1f, Mathf.Lerp(0.01f, 1.05f, tipT), 1f);
+            }
         }
 
         private void Update()
@@ -395,9 +448,12 @@ namespace TangleUntangler
             {
                 float bobY = Mathf.Sin(_stepBobTimer) * 0.014f;
                 float bobX = Mathf.Cos(_stepBobTimer * 0.5f) * 0.010f;
-                float workShake = IsSharpening ? Mathf.Sin(Time.time * 42f) * 0.018f : 0f;
-                ToolRigPivot.localPosition = _rigBaseLocalPos + new Vector3(bobX + workShake, bobY, IsSharpening ? 0.04f : 0f);
-                ToolRigPivot.localRotation = Quaternion.Euler(-4f + (IsSharpening ? Mathf.Sin(Time.time * 28f) * 6f : 0f), -10f, 0f);
+                float workShake = IsSharpening ? Mathf.Sin(Time.time * 42f) * 0.014f : 0f;
+                Vector3 targetToolPos = IsSharpening
+                    ? new Vector3(0.06f + workShake, -0.17f, 0.46f)
+                    : _rigBaseLocalPos + new Vector3(bobX, bobY, 0f);
+                ToolRigPivot.localPosition = Vector3.Lerp(ToolRigPivot.localPosition, targetToolPos, Time.deltaTime * 16f);
+                ToolRigPivot.localRotation = Quaternion.Euler(-4f + (IsSharpening ? Mathf.Sin(Time.time * 30f) * 8f : 0f), IsSharpening ? -28f : -10f, 0f);
                 ToolRigPivot.localScale = Vector3.one * _toolPopScale;
             }
 
@@ -410,13 +466,21 @@ namespace TangleUntangler
                 if (hasRaw)
                 {
                     SyncHeldPencilAppearance((PencilRecipe)g.Profile.ActiveRecipe);
-                    float shorten = Mathf.Lerp(1f, 0.80f, PencilProgress);
-                    HeldPencilPivot.localScale = new Vector3(1f, shorten, 1f);
-                    HeldPencilPivot.localPosition = _pencilBaseLocalPos + (IsSharpening ? new Vector3(0.08f, 0.02f, 0.08f) : Vector3.zero);
+                    ApplyTomatoPleaseReveal(PencilProgress);
+                    Vector3 targetPenPos = IsSharpening
+                        ? new Vector3(-0.08f, -0.22f, 0.46f)
+                        : _pencilBaseLocalPos;
+                    HeldPencilPivot.localPosition = Vector3.Lerp(HeldPencilPivot.localPosition, targetPenPos, Time.deltaTime * 16f);
                     if (IsSharpening)
-                        HeldPencilPivot.Rotate(0f, 720f * Time.deltaTime, 0f, Space.Self);
+                    {
+                        HeldPencilPivot.localRotation = Quaternion.Euler(34f, 16f, -34f);
+                        Transform bodyOnly = HeldPencilPivot.Find("Body");
+                        if (bodyOnly != null) bodyOnly.Rotate(0f, 540f * Time.deltaTime, 0f, Space.Self);
+                    }
                     else
+                    {
                         HeldPencilPivot.localRotation = Quaternion.Euler(28f, 12f, -24f);
+                    }
                 }
             }
         }

@@ -23,7 +23,9 @@ namespace ThePencilRoom
         WallBreaker,
         LockedCorridorDoor,
         BasementHatch,
-        LoreClueProp
+        LoreClueProp,
+        SealedBox7,
+        RedTapeDrawer
     }
 
     /// <summary>
@@ -90,7 +92,18 @@ namespace ThePencilRoom
             if (!unlocked) return;
 
             bool jammed = Kind == StationKind.GrooveMachine ? gm.Profile.GrooveMachineJammed : gm.Profile.GraphiteMachineJammed;
-            if (!gm.Profile.PowerBreakerOn || jammed || SlottedItem == null) return;
+            if (!gm.Profile.PowerBreakerOn || jammed || SlottedItem == null || gm.MachinesPausedTimer > 0f) return;
+
+            if (Kind == StationKind.GrooveMachine && gm.Profile.Day == 5 && !gm.Profile.InterruptedMachine_Day5)
+            {
+                if (!gm.Profile.Day5Processing3Paused)
+                {
+                    gm.Profile.Day5Processing3Paused = true;
+                    PencilRoomAudio.Instance?.PlayJamBuzzer();
+                    gm.NotifyToast("MÁY DỪNG: ĐANG XỬ LÝ #03 — TIẾN ĐỘ: 62% — KHÔNG CAN THIỆP.", new Color(0.96f, 0.25f, 0.22f));
+                }
+                return;
+            }
 
             if (AnimatedLeverOrHead != null)
                 AnimatedLeverOrHead.Rotate(0f, 380f * Time.deltaTime, 0f, Space.Self);
@@ -99,6 +112,8 @@ namespace ThePencilRoom
             if (_machineTimer >= 3.2f)
             {
                 _machineTimer = 0f;
+                if (Kind == StationKind.GrooveMachine && gm.Profile.Day >= 4)
+                    gm.NotifyToast("[Máy cắt rãnh thở khẽ]: \"Tôi đã làm việc này trước ông.\"", new Color(0.86f, 0.72f, 0.94f));
                 var item = SlottedItem;
                 SlottedItem = null;
                 item.IsClamped = false;
@@ -189,6 +204,27 @@ namespace ThePencilRoom
             }
             if (Kind == StationKind.SupplyTopHalf) return gm.SpawnItem(RawPartKind.CedarTopHalf, SlotAnchor.position + Vector3.up * 0.2f);
             if (Kind == StationKind.SupplyFerrule) return gm.SpawnItem(RawPartKind.FerruleKit, SlotAnchor.position + Vector3.up * 0.2f);
+            if (Kind == StationKind.SealedBox7)
+            {
+                if (gm.Profile.Day < 7)
+                {
+                    gm.NotifyToast("Hộp Graphite #07 đang niêm phong băng đen: 'Đã xử lý. Đừng mở.'", new Color(0.95f, 0.45f, 0.30f));
+                    return null;
+                }
+                var rod7 = gm.SpawnItem(RawPartKind.GraphiteRod, SlotAnchor.position + Vector3.up * 0.2f);
+                rod7.Grade = GraphiteGrade.B4;
+                rod7.IsFromBox7 = true;
+                rod7.HasResidualMemory = true;
+                rod7.RefreshVisuals();
+                PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Black, false);
+                gm.NotifyToast("[Giọng nữ từ lõi chì #07]: \"Nếu ông còn nghe được… đừng để nó lấy đi tên con.\"", new Color(0.88f, 0.72f, 0.98f));
+                return rod7;
+            }
+            if (Kind == StationKind.RedTapeDrawer)
+            {
+                gm.PlayOwnRecordingTapeDay6();
+                return null;
+            }
 
             return null;
         }
@@ -199,18 +235,35 @@ namespace ThePencilRoom
 
             if (Kind == StationKind.ScrapBin)
             {
+                if (item.IsAnomalyRed)
+                {
+                    gm.Profile.KeptRedPencil_Day2 = false;
+                    gm.BroadcastForeman("Tốt lắm, #04. Sản phẩm lỗi đã được tiêu hủy. Tiếp tục ca làm việc.", 5.5f);
+                }
+                else
+                {
+                    gm.NotifyToast("Đã vứt phôi hỏng vào thùng phế liệu.", new Color(0.85f, 0.68f, 0.30f));
+                }
                 Destroy(item.gameObject);
                 PencilRoomAudio.Instance?.PlayWoodBump(0.8f);
-                gm.NotifyToast("Đã vứt phôi hỏng vào thùng phế liệu.", new Color(0.85f, 0.68f, 0.30f));
                 return true;
             }
 
             if (Kind == StationKind.DeliveryHatch)
             {
-                if (item.PartKind != RawPartKind.PencilWorkpiece || item.Stage < PencilStage.Completed)
+                var ord = gm.GetCurrentOrder();
+                bool readyForNatural = ord.RequiredColor == PencilColor.Natural && item.Stage >= PencilStage.Sanded && item.Color == PencilColor.Natural;
+                if (item.PartKind != RawPartKind.PencilWorkpiece || (item.Stage < PencilStage.Completed && !readyForNatural))
                 {
-                    gm.NotifyToast("Chỉ bút chì đã hoàn thiện mới đặt vào cửa giao hàng!", new Color(0.95f, 0.50f, 0.28f));
+                    gm.NotifyToast(ord.RequiredColor == PencilColor.Natural
+                        ? "Đơn Ngày 1 cần bút đã mài nhẵn [Mài xong ở Trạm 4]!"
+                        : "Chỉ bút chì đã hoàn thiện mới đặt vào cửa giao hàng!", new Color(0.95f, 0.50f, 0.28f));
                     return false;
+                }
+                if (item.IsAnomalyRed)
+                {
+                    gm.Profile.KeptRedPencil_Day2 = true;
+                    gm.NotifyToast("Quản đốc không phản ứng... nhưng tiếng gõ lại dồn dập hơn.", new Color(0.95f, 0.45f, 0.32f));
                 }
                 PlaceOnDeliveryTray(item);
                 gm.NotifyToast($"Đã xếp lên khay giao hàng ({TrayItems.Count} cây). Bấm [F] kéo cần gạt để gửi!", new Color(0.32f, 0.90f, 0.58f));
@@ -227,6 +280,7 @@ namespace ThePencilRoom
                     SlottedItem.Quality.LeadMisaligned = diff > 0.14f;
                     SlottedItem.Quality.CoreAlignment = SlottedItem.Quality.LeadMisaligned ? 11 : 19;
                     SlottedItem.Grade = item.Grade;
+                    SlottedItem.IsFromBox7 = SlottedItem.IsFromBox7 || item.IsFromBox7;
                     SlottedItem.Stage = PencilStage.LeadFitted;
                     SlottedItem.RefreshVisuals();
                     Destroy(item.gameObject);
@@ -380,6 +434,11 @@ namespace ThePencilRoom
                 gm.InteractLoreClue(LoreIndex);
                 return;
             }
+            if (Kind == StationKind.RedTapeDrawer)
+            {
+                gm.PlayOwnRecordingTapeDay6();
+                return;
+            }
             if (SlottedItem == null) return;
 
             float strokeMag = mouseDelta.magnitude;
@@ -406,9 +465,22 @@ namespace ThePencilRoom
                             SlottedItem.Quality.Straightness = straightPts;
                             SlottedItem.Quality.CoreAlignment = cracked ? 13 : 19;
                             SlottedItem.Stage = PencilStage.Grooved;
+                            if (gm.Profile.Day == 3)
+                            {
+                                SlottedItem.HasResidualMemory = true;
+                                SlottedItem.HasSecretText = true;
+                                SlottedItem.SecretCarvedText = "TÔI KHÔNG MUỐN QUÊN.";
+                                gm.Profile.SavedMemoryPencil_Day3 = true;
+                                gm.Profile.SavedMemoryPencilCount++;
+                            }
                             SlottedItem.RefreshVisuals();
                             PencilRoomAudio.Instance?.PlayPressClank();
-                            if (cracked) gm.TriggerMemoryReaction(SlottedItem.Color, true);
+                            if (gm.Profile.Day == 3)
+                            {
+                                PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Black, false);
+                                gm.NotifyToast("[Mạt chì xếp thành chữ: 'TÔI KHÔNG MUỐN QUÊN.'] \"Con không cần nhớ đâu.\"", new Color(0.88f, 0.72f, 0.98f));
+                            }
+                            else if (cracked) gm.TriggerMemoryReaction(SlottedItem.Color, true);
                             else gm.NotifyToast("Cắt rãnh xong! Giờ lấy Thanh Graphite lắp thẳng vào đây [E].", new Color(0.32f, 0.90f, 0.55f));
                         }
                     }
@@ -512,15 +584,33 @@ namespace ThePencilRoom
                         if (_workProgress >= 0.85f && SlottedItem.Stage == PencilStage.Sanded)
                         {
                             gm.Profile.PaintStock--;
-                            SlottedItem.Color = _selectedPaint;
-                            SlottedItem.Stage = PencilStage.Painted;
-                            SlottedItem.Quality.PaintCoverage = 15;
-                            SlottedItem.Quality.PaintSmudged = false;
-                            SlottedItem.RefreshVisuals();
-                            PencilRoomAudio.Instance?.PlayWoodBump(0.4f);
-                            gm.NotifyToast($"Đã sơn {PencilItem.GetColorName(_selectedPaint)} đều! Lấy Tẩy & Ferrule gắn lên [E].", new Color(0.98f, 0.82f, 0.28f));
-                            if (gm.Profile.Day >= 3 || _selectedPaint == PencilColor.Red)
-                                gm.TriggerMemoryReaction(_selectedPaint, false);
+                            bool triggerDay2Red = gm.Profile.Day == 2 && !gm.Profile.Day2AnomalyTriggered && _selectedPaint == PencilColor.Yellow && gm.Profile.DeliveredToday >= 1;
+                            if (triggerDay2Red)
+                            {
+                                gm.Profile.Day2AnomalyTriggered = true;
+                                gm.Profile.KeptRedPencil_Day2 = true;
+                                SlottedItem.Color = PencilColor.Red;
+                                SlottedItem.IsAnomalyRed = true;
+                                SlottedItem.MemoryWhisper = "Thoáng tiếng cửa đóng & giọng nữ: \"Đừng đi.\"";
+                                SlottedItem.Stage = PencilStage.Painted;
+                                SlottedItem.Quality.PaintCoverage = 15;
+                                SlottedItem.RefreshVisuals();
+                                PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Red, false);
+                                gm.BroadcastForeman("Công nhân #04. Sản phẩm đó đột ngột biến Đỏ — KHÔNG ĐẠT. Bỏ ngay vào Thùng Phế Liệu. Đừng hỏi tại sao.", 8.5f);
+                                gm.NotifyToast("[Giọng nữ thoảng qua]: \"Đừng đi.\"", new Color(0.96f, 0.35f, 0.35f));
+                            }
+                            else
+                            {
+                                SlottedItem.Color = _selectedPaint;
+                                SlottedItem.Stage = PencilStage.Painted;
+                                SlottedItem.Quality.PaintCoverage = 15;
+                                SlottedItem.Quality.PaintSmudged = false;
+                                SlottedItem.RefreshVisuals();
+                                PencilRoomAudio.Instance?.PlayWoodBump(0.4f);
+                                gm.NotifyToast($"Đã sơn {PencilItem.GetColorName(_selectedPaint)} đều! Lấy Tẩy & Ferrule gắn lên [E].", new Color(0.98f, 0.82f, 0.28f));
+                                if (gm.Profile.Day >= 3 || _selectedPaint == PencilColor.Red)
+                                    gm.TriggerMemoryReaction(_selectedPaint, false);
+                            }
                         }
                         else if (_workProgress > 1.45f && !SlottedItem.Quality.PaintSmudged)
                         {
@@ -561,6 +651,15 @@ namespace ThePencilRoom
                     break;
                 case StationKind.GrooveMachine:
                     if (!gm.Profile.HasGrooveMachine) gm.NotifyToast("Chưa mua Máy Cắt Rãnh ($800 trong [Tab]).", new Color(0.95f, 0.72f, 0.25f));
+                    else if (gm.Profile.Day == 5 && gm.Profile.Day5Processing3Paused && !gm.Profile.InterruptedMachine_Day5)
+                    {
+                        gm.Profile.InterruptedMachine_Day5 = true;
+                        gm.Profile.Day5Processing3Paused = false;
+                        gm.Profile.BasementHatchOpen = true;
+                        PencilRoomAudio.Instance?.PlayPressClank();
+                        gm.BroadcastForeman("Công nhân #04. Ông vừa làm gián đoạn quy trình #03. Ông có biết mình vừa làm chậm điều gì không? Đó là lý do ông vẫn an toàn.", 9.5f);
+                        gm.NotifyToast("Đã ngắt quy trình #03! Nghe thấy chốt Hầm Tầng Dưới bật mở...", new Color(0.95f, 0.55f, 0.30f));
+                    }
                     else
                     {
                         gm.Profile.GrooveMachineJammed = false;
@@ -568,6 +667,14 @@ namespace ThePencilRoom
                         PencilRoomAudio.Instance?.PlayPressClank();
                         gm.NotifyToast("Đã dọn mạt gỗ & thông kẹt Máy Cắt Rãnh!", new Color(0.32f, 0.92f, 0.55f));
                     }
+                    break;
+                case StationKind.ViseAndGroove:
+                case StationKind.InspectionTray:
+                    if (gm.Profile.Day >= 7 && gm.Profile.ListenedToOwnRecording_Day6 && SlottedItem != null && SlottedItem.IsFromBox7)
+                        gm.TriggerEndingB_CarveOwnName();
+                    break;
+                case StationKind.RedTapeDrawer:
+                    gm.PlayOwnRecordingTapeDay6();
                     break;
                 case StationKind.GraphiteMachine:
                     if (!gm.Profile.HasGraphiteMachine) gm.NotifyToast("Chưa mua Máy Cắt Graphite ($650 trong [Tab]).", new Color(0.95f, 0.72f, 0.25f));
@@ -605,6 +712,12 @@ namespace ThePencilRoom
                 StationKind.SupplyGraphite => $"[E] Lấy Thanh Graphite ({_selectedGrade})  |  [F] Đổi HB/2B/4B",
                 StationKind.SupplyTopHalf => "[E] Lấy Nửa Gỗ Nắp Trên",
                 StationKind.SupplyFerrule => "[E] Lấy Bộ Vòng Kim Loại & Tẩy",
+                StationKind.SealedBox7 => gm.Profile.Day >= 7
+                    ? "[E] Mở HỘP #07 lấy lõi Graphite Đen 4B đặc biệt"
+                    : "Hộp Graphite #07 (Niêm phong băng đen: 'Đã xử lý. Đừng mở.')",
+                StationKind.RedTapeDrawer => gm.Profile.Day >= 6
+                    ? "[E / F] Mở Ngăn Kéo Tem Đỏ — Nghe Băng Ghi Âm #04"
+                    : "Ngăn Kéo Tem Đỏ (Đang khóa)",
                 StationKind.ViseAndGroove => SlottedItem == null
                     ? (player.HeldItem != null ? "[E] Kẹp gỗ vào Ê-tô" : "Bàn Kẹp & Dao Cắt Rãnh (Cầm thanh gỗ tới [E])")
                     : (SlottedItem.Stage == PencilStage.RawBlock
@@ -634,12 +747,15 @@ namespace ThePencilRoom
                         : "[E] Gắn thêm Bộ Tẩy [Ferrule] hoặc lấy bút ra"),
                 StationKind.InspectionTray => SlottedItem == null
                     ? "Khay Kiểm Tra Chất Lượng ([E] đặt bút lên soi)"
-                    : $"[E] Lấy bút: {SlottedItem.Quality.TotalScore}/100 (Hạng {SlottedItem.Quality.Grade}) — {SlottedItem.Quality.BuildDefectSummary()}",
+                    : (gm.Profile.Day >= 7 && gm.Profile.ListenedToOwnRecording_Day6 && SlottedItem.IsFromBox7
+                        ? $"[E] Lấy bút: {SlottedItem.Quality.TotalScore}/100  |  [F] KHẮC TÊN MÌNH LÊN BÚT (NHỚ LẠI)"
+                        : $"[E] Lấy bút: {SlottedItem.Quality.TotalScore}/100 (Hạng {SlottedItem.Quality.Grade}) — {SlottedItem.Quality.BuildDefectSummary()}"),
                 StationKind.DeliveryHatch => $"Cửa Giao Hàng (Trên khay: {TrayItems.Count} bút)  |  [E] Đặt/Lấy  |  [F] KÉO CẦN GỬI ĐƠN",
                 StationKind.ScrapBin => "[E] Vứt phôi hỏng vào Thùng Phế Liệu",
                 StationKind.GrooveMachine => !gm.Profile.HasGrooveMachine
                     ? "Vị trí Máy Cắt Rãnh (Mở trong [Tab] giá 800 Cr)"
-                    : (gm.Profile.GrooveMachineJammed ? "[F] MÁY KẸT! Dọn mạt gỗ ngay!" : $"Máy Cắt Rãnh [Bụi: {gm.Profile.MachineDustLevel}%]  |  [E] Nạp gỗ thô  |  [F] Dọn bụi"),
+                    : (gm.Profile.Day5Processing3Paused ? "[F] MÁY DỪNG: ĐANG XỬ LÝ #03 (62%) — Bấm [F] ngắt quy trình!"
+                        : (gm.Profile.GrooveMachineJammed ? "[F] MÁY KẸT! Dọn mạt gỗ ngay!" : $"Máy Cắt Rãnh [Bụi: {gm.Profile.MachineDustLevel}%]  |  [E] Nạp gỗ thô  |  [F] Dọn bụi")),
                 StationKind.GraphiteMachine => !gm.Profile.HasGraphiteMachine
                     ? "Vị trí Máy Cắt Graphite (Mở trong [Tab] giá 650 Cr)"
                     : (gm.Profile.GraphiteMachineJammed ? "[F] MÁY KẸT! Sửa ngay!" : $"Máy Cắt Graphite [Bụi: {gm.Profile.MachineDustLevel}%]  |  [E] Nạp thanh chì  |  [F] Dọn bụi"),
@@ -649,7 +765,7 @@ namespace ThePencilRoom
                     ? "Hành lang Kho Lưu Trữ (Đã mở)"
                     : (gm.Profile.Day >= 6 ? "[F] Đẩy cửa Hành Lang Lưu Trữ (Vừa mở khóa!)" : "Cửa Hành Lang Bị Khóa Từ Bên Trong..."),
                 StationKind.BasementHatch => gm.Profile.BasementHatchOpen
-                    ? "[F] Cửa Hầm Tầng Dưới — Bấm để xuống Đối Mặt Sự Thật (Ending B)"
+                    ? "[F] Cửa Hầm Tầng Dưới — Bấm để xuống Tầng Điều Khiển (Ending B / C)"
                     : "Nắp Hầm Tầng Dưới (Bị hàn kín — Chưa tìm thấy chìa/mã)",
                 StationKind.LoreClueProp => "[E / F] Kiểm tra hiện vật & Manh mối",
                 _ => ""

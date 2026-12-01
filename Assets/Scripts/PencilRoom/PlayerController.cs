@@ -239,6 +239,7 @@ namespace ThePencilRoom
                 HoveredItem.Quality.CoreAlignment = badLen ? 11 : 19;
                 HoveredItem.Quality.LeadMisaligned = badLen;
                 HoveredItem.Grade = HeldItem.Grade;
+                HoveredItem.IsFromBox7 = HoveredItem.IsFromBox7 || HeldItem.IsFromBox7;
                 HoveredItem.Stage = PencilStage.LeadFitted;
                 HoveredItem.RefreshVisuals();
 

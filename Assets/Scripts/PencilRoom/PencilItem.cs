@@ -20,6 +20,9 @@ namespace ThePencilRoom
         public string SecretCarvedText = "";
         public bool IsReturnedEvidence;
         public string MemoryWhisper = "";
+        public bool IsFromBox7;
+        public bool IsAnomalyRed;
+        public bool HasResidualMemory;
 
         public Rigidbody Rb { get; private set; }
         public bool IsClamped { get; set; }
@@ -254,7 +257,8 @@ namespace ThePencilRoom
         public string GetDisplayLabel()
         {
             if (IsReturnedEvidence) return $"[VẬT TRẢ VỀ] Bút {GetColorName(Color)} {Grade} — Soi [Chuột phải] / Đọc [E]";
-            if (PartKind == RawPartKind.GraphiteRod) return $"Thanh Graphite ({Grade})";
+            string boxTag = IsFromBox7 ? " [HỘP #07]" : "";
+            if (PartKind == RawPartKind.GraphiteRod) return $"Thanh Graphite ({Grade}){boxTag}";
             if (PartKind == RawPartKind.CedarTopHalf) return "Nửa Gỗ Cedar (Nắp trên)";
             if (PartKind == RawPartKind.FerruleKit) return "Bộ Vòng Kim Loại & Tẩy";
 
@@ -268,7 +272,7 @@ namespace ThePencilRoom
                 PencilStage.Trimmed => "Phôi bút đã cắt chuẩn",
                 PencilStage.Sanded => "Thân bút đã mài nhẵn",
                 PencilStage.Painted => $"Bút đã sơn ({GetColorName(Color)})",
-                _ => $"Bút chì {GetColorName(Color)} {Grade} [Điểm {Quality.TotalScore} - Hạng {Quality.Grade}]"
+                _ => $"Bút chì {GetColorName(Color)} {Grade}{boxTag} [Điểm {Quality.TotalScore} - Hạng {Quality.Grade}]"
             };
             return stageStr;
         }

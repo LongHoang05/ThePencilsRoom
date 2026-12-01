@@ -159,9 +159,23 @@ namespace ThePencilRoom
         public int TotalCraftedEver = 0;
         public int TotalInspectScoreSum = 0;
 
-        // Settings / UX
+        // Settings / UX & 7-Day Narrative Flags
         public bool AssistMode = false;
         public string EndingReached = "";
+
+        public bool KeptRedPencil_Day2 = false;
+        public bool Day2AnomalyTriggered = false;
+        public bool SavedMemoryPencil_Day3 = false;
+        public int SavedMemoryPencilCount = 0;
+        public bool Day4LetterTriggered = false;
+        public bool ReadForbiddenLetter_Day4 = false;
+        public bool DestroyedLetter_Day4 = false;
+        public bool InterruptedMachine_Day5 = false;
+        public bool Day5Processing3Paused = false;
+        public bool ListenedToOwnRecording_Day6 = false;
+        public bool CompletedFinalOrder_Day7 = false;
+        public bool EnteredControlRoom_Day7 = false;
+        public bool DestroyedSystem_Day7 = false;
     }
 
     public static class PencilRoomSave

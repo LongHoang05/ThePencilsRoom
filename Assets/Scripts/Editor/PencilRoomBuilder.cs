@@ -105,11 +105,20 @@ namespace ThePencilRoom.Editor
             MakeBoxNoCol("Locker", room.transform, new Vector3(-7.5f, 1.0f, -1.6f), new Vector3(0.7f, 2.0f, 0.9f), matSteel);
             MakeBoxNoCol("IntercomBox", room.transform, new Vector3(-7.9f, 2.2f, -0.3f), new Vector3(0.18f, 0.36f, 0.36f), matRed);
 
-            // Supply Crates (North-West Wall)
+            // Supply Crates (North-West Wall + Sealed Box #7 + Red Tape Drawer inside Archive)
             CreateSupplyCrate("Supply_Wood", room.transform, new Vector3(-3.6f, 0f, 3.5f), StationKind.SupplyWood, "GỖ CEDAR [E]", "Assets/Models/CC0/wooden_crate.glb");
             CreateSupplyCrate("Supply_Graphite", room.transform, new Vector3(-1.4f, 0f, 3.5f), StationKind.SupplyGraphite, "GRAPHITE [E/F]", "Assets/Models/CC0/wooden_crate.glb");
+            CreateSupplyCrate("Supply_Box7_Sealed", room.transform, new Vector3(-5.0f, 0f, 3.5f), StationKind.SealedBox7, "HỘP #07 [NIÊM PHONG]", "Assets/Models/CC0/wooden_crate.glb");
             CreateSupplyCrate("Supply_TopHalf", room.transform, new Vector3(0.8f, 0f, 3.5f), StationKind.SupplyTopHalf, "NẮP GỖ [E]", "Assets/Models/CC0/cardboard_box.glb");
             CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(2.8f, 0f, 3.5f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Models/CC0/cardboard_box.glb");
+
+            var drawerSt = SpawnStation("Archive_RedTapeDrawer", room.transform, new Vector3(-3.8f, 0f, 8.8f), StationKind.RedTapeDrawer, "NGĂN KÉO TEM ĐỎ [E/F]", new Vector3(1.1f, 1.3f, 0.9f));
+            MakeBoxNoCol("DrawerCabinet", drawerSt.transform, new Vector3(0f, 0.6f, 0f), new Vector3(0.95f, 1.2f, 0.7f), matSteel);
+            MakeBoxNoCol("RedSeal", drawerSt.transform, new Vector3(0f, 0.85f, -0.36f), new Vector3(0.45f, 0.14f, 0.04f), matRed);
+
+            // Chained Extra Chairs at MainWorkbench (#01-#03 historical seats)
+            MakeBoxNoCol("ChainedChair_02", room.transform, new Vector3(-1.8f, 0.25f, -3.1f), new Vector3(0.46f, 0.50f, 0.46f), matSteel);
+            MakeBoxNoCol("ChainedChair_03", room.transform, new Vector3(1.8f, 0.25f, -3.1f), new Vector3(0.46f, 0.50f, 0.46f), matSteel);
 
             // Main Long Assembly Workbench (5 Tactile Stations along Center-South!)
             MakeBox("MainWorkbench", room.transform, new Vector3(0f, 0.46f, -2.0f), new Vector3(9.4f, 0.92f, 1.25f), matOak);

@@ -18,6 +18,7 @@ namespace ThePencilRoom
         private GameObject _hudRoot;
         private GameObject _clipboardRoot;
         private GameObject _loreRoot;
+        private GameObject _day4LetterRoot;
         private GameObject _basementChoiceRoot;
         private GameObject _endingRoot;
 
@@ -81,6 +82,7 @@ namespace ThePencilRoom
             _hudRoot?.SetActive(gm.ScreenState == RoomScreenState.Playing);
             _clipboardRoot?.SetActive(gm.ScreenState == RoomScreenState.ClipboardOpen);
             _loreRoot?.SetActive(gm.ScreenState == RoomScreenState.LorePopup);
+            _day4LetterRoot?.SetActive(gm.ScreenState == RoomScreenState.Day4LetterChoice);
             _basementChoiceRoot?.SetActive(gm.ScreenState == RoomScreenState.BasementChoice);
             _endingRoot?.SetActive(gm.ScreenState == RoomScreenState.EndingReached);
 
@@ -175,6 +177,7 @@ namespace ThePencilRoom
             BuildTitleLayer();
             BuildClipboardLayer();
             BuildLoreLayer();
+            BuildDay4LetterLayer();
             BuildBasementChoiceLayer();
             BuildEndingLayer();
         }
@@ -280,24 +283,52 @@ namespace ThePencilRoom
             _loreRoot.SetActive(false);
         }
 
+        private void BuildDay4LetterLayer()
+        {
+            _day4LetterRoot = CreateRect("Day4Letter", transform);
+            var bg = _day4LetterRoot.AddComponent<Image>();
+            bg.color = new Color(0.02f, 0.02f, 0.03f, 0.85f);
+
+            var card = CreatePanel("LetterCard", _day4LetterRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(680f, 380f), new Color(0.13f, 0.12f, 0.11f, 0.98f));
+            card.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
+
+            CreateText("LT", card.transform, "PHONG BÌ ƯỚT NƯỚC MƯA TỪ CỬA GIAO HÀNG", 20f, FontStyles.Bold, new Color(0.75f, 0.88f, 0.96f), TextAlignmentOptions.Center, new Vector2(0f, -24f), new Vector2(640f, 32f), new Vector2(0.5f, 1f));
+            CreateText("LB", card.transform,
+                "Cửa tường Đông rít lên rồi trượt ra một tờ giấy thấm mưa không chữ ký:\n\n\"Nếu ông nhận được thư này, nghĩa là tôi vẫn còn nhớ ông.\nĐừng giao lô hàng ngày mai.\nĐừng để nó lấy tên con.\"\n\n[LOA QUẢN ĐỐC]: \"Công nhân #04. Hãy đặt tài liệu lạ đó vào thùng hủy ngay. Đây là quy định.\"",
+                15f, FontStyles.Normal, new Color(0.92f, 0.91f, 0.89f), TextAlignmentOptions.TopLeft, new Vector2(0f, -72f), new Vector2(620f, 165f), new Vector2(0.5f, 1f));
+
+            CreateButton("L_Destroy", card.transform, "VỨT VÀO THÙNG HỦY (+150 Cr)", new Vector2(0.5f, 0f), new Vector2(-200f, 24f), new Vector2(205f, 44f),
+                new Color(0.24f, 0.34f, 0.28f), Color.white, 13.5f, () => PencilRoomGameManager.Instance?.ResolveDay4Letter(0));
+            CreateButton("L_Keep", card.transform, "GIẤU THƯ VÀO TÚI", new Vector2(0.5f, 0f), new Vector2(10f, 24f), new Vector2(190f, 44f),
+                new Color(0.92f, 0.72f, 0.24f), new Color(0.08f, 0.08f, 0.1f), 13.5f, () => PencilRoomGameManager.Instance?.ResolveDay4Letter(1));
+            CreateButton("L_Aloud", card.transform, "ĐỌC TO LÊN LOA", new Vector2(0.5f, 0f), new Vector2(215f, 24f), new Vector2(195f, 44f),
+                new Color(0.52f, 0.20f, 0.20f), Color.white, 13.5f, () => PencilRoomGameManager.Instance?.ResolveDay4Letter(2));
+
+            _day4LetterRoot.SetActive(false);
+        }
+
         private void BuildBasementChoiceLayer()
         {
             _basementChoiceRoot = CreateRect("BasementChoice", transform);
             var bg = _basementChoiceRoot.AddComponent<Image>();
             bg.color = new Color(0.02f, 0.01f, 0.02f, 0.90f);
 
-            var card = CreatePanel("ChoiceCard", _basementChoiceRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720f, 400f), new Color(0.11f, 0.10f, 0.12f, 0.98f));
+            var card = CreatePanel("ChoiceCard", _basementChoiceRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(740f, 460f), new Color(0.11f, 0.10f, 0.12f, 0.98f));
             card.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
 
-            CreateText("CT", card.transform, "TẦNG HẦM ĐIỀU KHIỂN — LỰA CHỌN CUỐI CÙNG", 22f, FontStyles.Bold, new Color(0.95f, 0.58f, 0.35f), TextAlignmentOptions.Center, new Vector2(0f, -24f), new Vector2(680f, 34f), new Vector2(0.5f, 1f));
+            CreateText("CT", card.transform, "TẦNG HẦM ĐIỀU KHIỂN — BỘ MÁY QUẢN ĐỐC", 21f, FontStyles.Bold, new Color(0.95f, 0.58f, 0.35f), TextAlignmentOptions.Center, new Vector2(0f, -22f), new Vector2(700f, 32f), new Vector2(0.5f, 1f));
             CreateText("CB", card.transform,
-                "Dưới ánh đèn đỏ khẩn cấp, bảng phát thanh của Quản đốc không có bóng người — chỉ có giọng ghi âm cũ kỹ vang lên lần cuối:\n\n\"Tôi không giữ ông lại, #04. Tôi chỉ đang giữ ông khỏi những điều ông đã chọn quên. Nếu ông tắt lõi, ký ức mất mát đó sẽ quay về nguyên vẹn.\"",
-                15.5f, FontStyles.Normal, new Color(0.90f, 0.88f, 0.90f), TextAlignmentOptions.TopLeft, new Vector2(0f, -78f), new Vector2(650f, 150f), new Vector2(0.5f, 1f));
+                "Dưới hầm chỉ có một tủ máy cũ, thẻ #01–#04 và màn hình xanh nhấp nháy:\n\"QUẢN ĐỐC: HỆ THỐNG ĐIỀU PHỐI KÝ ỨC — TRẠNG THÁI: CẦN NGƯỜI VẬN HÀNH.\"\n\n\"Tôi không phải kẻ giữ ông lại. Tôi là phần còn lại của người đầu tiên chọn quên. Nếu ông rút phích cắm, mọi ký ức chưa xử lý sẽ tràn ra.\"",
+                14.5f, FontStyles.Normal, new Color(0.90f, 0.88f, 0.90f), TextAlignmentOptions.TopLeft, new Vector2(0f, -66f), new Vector2(670f, 136f), new Vector2(0.5f, 1f));
 
-            CreateButton("BtnEndB", card.transform, "NHỚ LẠI TẤT CẢ & BƯỚC RA NGOÀI (ENDING B)", new Vector2(0.5f, 0f), new Vector2(0f, 88f), new Vector2(560f, 46f),
-                new Color(0.92f, 0.72f, 0.24f), new Color(0.08f, 0.08f, 0.1f), 15.5f, () => PencilRoomGameManager.Instance?.ChooseEndingB_Remember());
-            CreateButton("BtnEndC", card.transform, "Ở LẠI TIẾP QUẢN HỆ THỐNG QUẢN ĐỐC (ENDING C)", new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(560f, 46f),
-                new Color(0.28f, 0.32f, 0.40f), Color.white, 15.5f, () => PencilRoomGameManager.Instance?.ChooseEndingC_TakeOver());
+            CreateButton("BtnEndB", card.transform, "NHỚ LẠI TẤT CẢ & BƯỚC RA NGOÀI (ENDING B)", new Vector2(0.5f, 0f), new Vector2(0f, 184f), new Vector2(590f, 42f),
+                new Color(0.92f, 0.72f, 0.24f), new Color(0.08f, 0.08f, 0.1f), 14.5f, () => PencilRoomGameManager.Instance?.ChooseEndingB_Remember());
+            CreateButton("BtnEndC", card.transform, "TIẾP QUẢN HỆ THỐNG — GỌI CÔNG NHÂN #05 (ENDING C)", new Vector2(0.5f, 0f), new Vector2(0f, 132f), new Vector2(590f, 42f),
+                new Color(0.28f, 0.34f, 0.44f), Color.white, 14.5f, () => PencilRoomGameManager.Instance?.ChooseEndingC_TakeOver());
+            CreateButton("BtnEndC2", card.transform, "RÚT PHÍCH CẮM LÕI ĐIỀU KHIỂN (THOÁT TRONG HỖN LOẠN)", new Vector2(0.5f, 0f), new Vector2(0f, 80f), new Vector2(590f, 42f),
+                new Color(0.36f, 0.28f, 0.32f), Color.white, 14f, () => PencilRoomGameManager.Instance?.ChooseEndingC_Unplug());
+            CreateButton("BtnEndC3", card.transform, "PHÁ HỦY TOÀN BỘ HỒ SƠ, MÁY & HỘP #07", new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(590f, 42f),
+                new Color(0.55f, 0.18f, 0.18f), Color.white, 14f, () => PencilRoomGameManager.Instance?.ChooseEndingC_DestroySystem());
 
             _basementChoiceRoot.SetActive(false);
         }

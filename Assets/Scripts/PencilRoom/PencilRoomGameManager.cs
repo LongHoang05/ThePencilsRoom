@@ -10,6 +10,7 @@ namespace ThePencilRoom
         Playing,
         ClipboardOpen,
         LorePopup,
+        BasementChoice,
         EndingReached
     }
 
@@ -32,6 +33,9 @@ namespace ThePencilRoom
         public GameObject BasementHatchLid;
         public GameObject GrooveMachineVisual;
         public GameObject GraphiteMachineVisual;
+        public GameObject[] LorePropObjects;
+        public TextMesh BenchCarvingTextMesh;
+        public Transform DeliveryReturnSpawn;
 
         public RoomScreenState ScreenState { get; private set; } = RoomScreenState.Title;
         public PencilRoomProfile Profile { get; private set; }
@@ -55,74 +59,74 @@ namespace ThePencilRoom
         private static readonly OrderSpec[] DemoOrders =
         {
             new OrderSpec {
-                OrderNumber = 1, Day = 1, CodeName = "Đơn #001 — Thử Việc Ca Đầu",
+                OrderNumber = 1, Day = 1, CodeName = "Đơn #001 — Ca Đầu (Vàng HB)",
                 RequiredCount = 2, RequiredColor = PencilColor.Yellow, RequiredGrade = GraphiteGrade.HB, MinQualityGrade = QualityGrade.C,
                 DueHour = 19f, ForbidMachines = false, NoBranding = false, RewardCredits = 160, ReputationGain = 20,
-                ForemanInstruction = "Chào buổi sáng, Công nhân #04. Cứ lấy gỗ, cắt rãnh, lắp chì HB, sơn vàng và giao 2 cây trước 19:00.",
-                CreepyMemo = "\"Chữ ký đầu tiên luôn quyết định mọi thứ.\""
+                ForemanInstruction = "Công nhân #04. Đơn hàng đã đến. Vết graphite trên tay sẽ không rửa sạch đâu — hãy gọt, lắp chì HB, sơn vàng và giao 2 cây cho đúng.",
+                CreepyMemo = "\"Ngày vào làm bị bôi mờ. Trên cổ tay bạn dính đầy bụi chì.\""
             },
             new OrderSpec {
-                OrderNumber = 8, Day = 2, CodeName = "Đơn #008 — Sắc Đỏ Hành Chính",
+                OrderNumber = 8, Day = 2, CodeName = "Đơn #008 — Sắc Đỏ Cửa Đóng",
                 RequiredCount = 3, RequiredColor = PencilColor.Red, RequiredGrade = GraphiteGrade.HB, MinQualityGrade = QualityGrade.B,
                 DueHour = 19f, ForbidMachines = false, NoBranding = false, RewardCredits = 280, ReputationGain = 35,
-                ForemanInstruction = "Hôm nay cần 3 bút chì Đỏ HB, tối thiểu Hạng B. Đừng để ý nếu nghe tiếng gõ trong tường phía đông.",
-                CreepyMemo = "\"Ghi chú: Đừng làm bút chì màu đỏ sau 2 giờ sáng.\""
+                ForemanInstruction = "Hôm nay cần 3 cây Đỏ HB, hạng B trở lên. Màu đỏ dễ kích động trí nhớ tồn dư — nếu nghe tiếng cửa đóng trong đầu, cứ tiếp tục mài.",
+                CreepyMemo = "\"Màu đỏ khiến tôi nhớ tiếng cửa đóng. Đừng dùng nó vào ban đêm.\""
             },
             new OrderSpec {
-                OrderNumber = 14, Day = 3, CodeName = "Đơn #014 — Lô Hàng Không Tên",
+                OrderNumber = 14, Day = 3, CodeName = "Đơn #014 — Lô Hàng Không Nhãn",
                 RequiredCount = 4, RequiredColor = PencilColor.Yellow, RequiredGrade = GraphiteGrade.HB, MinQualityGrade = QualityGrade.B,
                 DueHour = 18f, ForbidMachines = false, NoBranding = true, RewardCredits = 420, ReputationGain = 45,
-                ForemanInstruction = "12 hoặc ít nhất 4 cây Vàng HB. Không ghi tên xưởng lên thân bút. Nếu thấy chữ khắc trong gỗ, hãy bỏ qua.",
-                CreepyMemo = "\"Không ghi tên xưởng lên thân bút.\""
+                ForemanInstruction = "4 cây Vàng HB, KHÔNG đóng nhãn xưởng. Graphite mới nhập bắt đầu vang vọng cảm xúc cũ — đừng chú ý khi gọt ra âm thanh lạ.",
+                CreepyMemo = "\"Nhãn hàng bị xé vội, chỉ còn một chữ: 'Không để lại—'\""
             },
             new OrderSpec {
-                OrderNumber = 21, Day = 4, CodeName = "Đơn #021 — Mở Phòng Máy",
+                OrderNumber = 21, Day = 4, CodeName = "Đơn #021 — Hoài Niệm Xanh 2B",
                 RequiredCount = 5, RequiredColor = PencilColor.Teal, RequiredGrade = GraphiteGrade.B2, MinQualityGrade = QualityGrade.B,
                 DueHour = 18.5f, ForbidMachines = false, NoBranding = false, RewardCredits = 650, ReputationGain = 60,
-                ForemanInstruction = "Khu máy phụ đã mở điện. Bạn có thể mua Máy Cắt Rãnh ($800) hoặc Máy Cắt Graphite ($650) trong [Tab]. Cần 5 bút Xanh 2B.",
-                CreepyMemo = "\"Cửa kho lưu trữ được khóa từ BÊN TRONG.\""
+                ForemanInstruction = "Mở khu máy tự động ($800 / $650 trong [Tab]). Máy xử lý hàng loạt giúp san phẳng cảm xúc còn sót trong graphite. Cần 5 cây Xanh 2B.",
+                CreepyMemo = "\"Cửa không khóa. Cửa chỉ không dẫn đến nơi bạn muốn về.\""
             },
             new OrderSpec {
-                OrderNumber = 29, Day = 5, CodeName = "Đơn #029 — Đúng Quy Trình",
+                OrderNumber = 29, Day = 5, CodeName = "Đơn #029 — Xử Lý Ký Ức Tồn Dư",
                 RequiredCount = 5, RequiredColor = PencilColor.Red, RequiredGrade = GraphiteGrade.B2, MinQualityGrade = QualityGrade.B,
                 DueHour = 18f, ForbidMachines = false, NoBranding = false, RewardCredits = 780, ReputationGain = 70,
-                ForemanInstruction = "Tốt lắm, Công nhân #03—... xin lỗi, #04. Giao 5 cây Đỏ 2B. Đừng tắt cầu dao tổng khi máy đang chạy.",
-                CreepyMemo = "\"Băng ghi âm: Đợt giao hàng cuối sắp bắt đầu.\""
+                ForemanInstruction = "Đơn 5 cây Đỏ 2B. Đừng ngắt Cầu Dao Tổng — nếu ngừng lọc, toàn bộ ký ức chưa xử lý của #01, #02, #03 sẽ tràn ra khỏi chì.",
+                CreepyMemo = "\"Đơn hàng không đến từ trên. Chúng đến từ những người vẫn còn nhớ.\""
             },
             new OrderSpec {
-                OrderNumber = 33, Day = 6, CodeName = "Đơn #033 — CẤM DÙNG MÁY",
+                OrderNumber = 33, Day = 6, CodeName = "Đơn #033 — CẤM DÙNG MÁY (2B)",
                 RequiredCount = 4, RequiredColor = PencilColor.Yellow, RequiredGrade = GraphiteGrade.B2, MinQualityGrade = QualityGrade.B,
                 DueHour = 18f, ForbidMachines = true, NoBranding = true, RewardCredits = 950, ReputationGain = 90,
-                ForemanInstruction = "Đơn này CẤM DÙNG MÁY — phải làm thủ công 100%. Hành lang kho lưu trữ vừa tự mở, nhưng không liên quan tới bạn.",
-                CreepyMemo = "\"CẤM DÙNG MÁY. Hệ thống muốn kiểm tra bàn tay thật.\""
+                ForemanInstruction = "Đơn này CẤM DÙNG MÁY — máy sẽ làm hỏng lớp ký ức cần giữ nguyên vẹn. Hành lang Kho Lưu Trữ đã mở chốt, đừng xem hồ sơ cũ của chính mình.",
+                CreepyMemo = "\"CẤM DÙNG MÁY. Hệ thống muốn kiểm tra bàn tay của người còn sống.\""
             },
             new OrderSpec {
                 OrderNumber = 37, Day = 7, CodeName = "Đơn #037 — ĐƠN CUỐI (4B ĐEN)",
                 RequiredCount = 4, RequiredColor = PencilColor.Black, RequiredGrade = GraphiteGrade.B4, MinQualityGrade = QualityGrade.A,
                 DueHour = 20f, ForbidMachines = true, NoBranding = true, RewardCredits = 1500, ReputationGain = 150,
-                ForemanInstruction = "Ca cuối của tuần. 4 bút Đen 4B, Hạng A trở lên. Cấm dùng máy. Và... đừng đọc những gì chúng viết khi kiểm tra.",
-                CreepyMemo = "\"Đừng đọc những gì chúng viết khi gọt.\""
+                ForemanInstruction = "Tôi không giữ ông lại, #04. Tôi chỉ đang giữ ông khỏi những điều ông đã chọn quên. Làm 4 cây Đen 4B Hạng A (cấm máy) — hoặc tự xuống Tầng Hầm.",
+                CreepyMemo = "\"Bạn có thể làm cho mọi thứ sạch sẽ — nhưng có những điều không nên bị xóa.\""
             }
         };
 
         public static readonly string[] LoreClueTitles =
         {
-            "Mảnh Giấy Trên Tủ Khóa (#1)",
-            "Ghi Chú Vết Bút Chì (#2)",
-            "Sơ Đồ Ống Ngầm (#3)",
-            "Hồ Sơ Nhân Viên Bị Bôi Đen (#4)",
-            "Băng Radio Nhiễu Sóng (#5)",
-            "Thùng Hàng Trả Lại Lạ (#6)"
+            "Mảnh Giấy Rớt Từ Cửa Giao Hàng (#1)",
+            "Nhãn Hàng Bị Xé Dở (#2)",
+            "Cây Bút Cũ Của #03 (#3)",
+            "Vết Khắc Sau Tủ Sắt (#4)",
+            "Băng Radio Trong Kho (#5)",
+            "Hồ Sơ Nhân Viên #04 (#6)"
         };
 
         public static readonly string[] LoreClueTexts =
         {
-            "\"Ngày 12: Nếu Quản đốc gọi nhầm số hiệu của bạn là #03, đừng trả lời. Hắn không nhớ ai đang ngồi trong phòng này — hắn chỉ đếm số lượng bút.\"",
-            "\"Đừng làm bút chì màu đỏ sau 2 giờ sáng. Lúc gọt qua lớp sơn, bạn sẽ thấy thớ gỗ tự khắc dòng chữ 'TÔI ĐÃ Ở ĐÂY TRƯỚC ĐÓ'.\"",
-            "\"Bản vẽ kỹ thuật cho thấy bên dưới sàn xưởng có Tầng Hầm Điều Khiển không có trên sơ đồ công ty. Đường dây loa của Quản đốc nối thẳng từ dưới đó lên.\"",
-            "\"Hồ sơ nhân viên #04: Ảnh thẻ là KHUÔN MẶT BẠN. Phần họ tên và ngày vào làm bị bôi đen hoàn toàn bằng mực 4B.\"",
-            "\"Radio nhiễu: '...Đợt giao hàng cuối sắp xong rồi. Xóa ký ức ca #04 và đặt lại Ngày 01 nhé? — Ừ, cửa giao hàng không cần người ngoài đâu.'\"",
-            "\"Thùng hàng vừa trượt ngược từ Cửa Giao Hàng ra. Bên trong là 1 cây bút Đen 4B khắc câu: 'KHÔNG CÓ KHÁCH HÀNG NÀO Ở BÊN TRÊN'.\""
+            "\"Màu đỏ khiến tôi nhớ tiếng cửa đóng. Đừng dùng nó vào ban đêm.\"",
+            "Nhãn lô #014 bị bóc gấp đến rách nửa trang, chỉ còn hàng chữ run rẩy: \"Không để lại—\"",
+            "Trên thân một cây bút chì sứt mẻ, ai đó đã khắc chi chít: \"#03 đã viết tên mình 37 lần. Bây giờ không còn ai nhớ tên ấy.\"",
+            "Dòng chữ cào sâu bằng đầu chì 4B sau mép tủ: \"Cửa không khóa. Cửa chỉ không dẫn đến nơi bạn muốn về.\"",
+            "Băng radio rè điên dại: \"...Đơn hàng không đến từ trên. Chúng đến từ những người vẫn còn nhớ — và trả tiền để quên.\"",
+            "Ảnh thẻ trên hồ sơ #04 là KHUÔN MẶT BẠN. Mục 'Ngày vào làm' ghi HÔM NAY; toàn bộ các ngày trước đó bị tô kín bằng graphite dày — dưới cùng là chữ ký của chính bạn xin xóa ký ức."
         };
 
         private readonly Vector3 _spawnPos = new Vector3(-5.2f, 0.9f, -3.4f);
@@ -234,9 +238,15 @@ namespace ThePencilRoom
             {
                 var lt = CeilingFluorescents[i];
                 if (lt == null) continue;
-                if (!Profile.PowerBreakerOn) { lt.intensity = i == 0 ? 0.25f : 0f; continue; }
+                if (!Profile.PowerBreakerOn)
+                {
+                    lt.color = new Color(0.88f, 0.22f, 0.18f);
+                    lt.intensity = i == 0 ? 0.55f : 0f;
+                    continue;
+                }
+                lt.color = i == CeilingFluorescents.Length - 1 ? new Color(0.85f, 0.65f, 0.60f) : new Color(0.90f, 0.95f, 0.90f);
                 bool eerieDay = Profile.Day >= 5 && i == CeilingFluorescents.Length - 1;
-                lt.intensity = eerieDay && Random.value < 0.35f ? Random.Range(0.2f, 0.9f) : 1.9f;
+                lt.intensity = eerieDay && Random.value < 0.35f ? Random.Range(0.3f, 1.1f) : 2.35f;
             }
         }
 
@@ -250,6 +260,28 @@ namespace ThePencilRoom
             if (BasementHatchLid != null) BasementHatchLid.transform.localRotation = Profile.BasementHatchOpen ? Quaternion.Euler(-78f, 0f, 0f) : Quaternion.identity;
             if (GrooveMachineVisual != null) GrooveMachineVisual.SetActive(Profile.HasGrooveMachine);
             if (GraphiteMachineVisual != null) GraphiteMachineVisual.SetActive(Profile.HasGraphiteMachine);
+
+            if (LorePropObjects != null)
+            {
+                bool[] visible =
+                {
+                    Profile.Day >= 2 || Profile.OrderCompletedToday || (Profile.CollectedCluesMask & 1) != 0,
+                    Profile.Day >= 3 || (Profile.CollectedCluesMask & 2) != 0,
+                    Profile.Day >= 3 || (Profile.CollectedCluesMask & 4) != 0,
+                    Profile.Day >= 5 || (Profile.CollectedCluesMask & 8) != 0,
+                    Profile.LockedCorridorOpen || (Profile.CollectedCluesMask & 16) != 0,
+                    Profile.LockedCorridorOpen || (Profile.CollectedCluesMask & 32) != 0
+                };
+                for (int i = 0; i < LorePropObjects.Length && i < visible.Length; i++)
+                    if (LorePropObjects[i] != null) LorePropObjects[i].SetActive(visible[i]);
+            }
+
+            if (BenchCarvingTextMesh != null)
+            {
+                bool showCarve = Profile.LoopResetCount > 0;
+                BenchCarvingTextMesh.gameObject.SetActive(showCarve);
+                if (showCarve) BenchCarvingTextMesh.text = $"Lần thứ {Profile.LoopResetCount}. Đừng quên cô ấy.";
+            }
         }
 
         public OrderSpec GetCurrentOrder()
@@ -275,13 +307,17 @@ namespace ThePencilRoom
             var ord = GetCurrentOrder();
             item.Quality.WrongColorOrGrade = (item.Color != ord.RequiredColor || item.Grade != ord.RequiredGrade);
 
-            // Creepy secret text reveals inside 4B/Black or Day 3+ pencils!
-            if (Profile.Day >= 3 && (item.Color == PencilColor.Black || item.Quality.PaintSmudged || Profile.Day == 7))
+            // Memory-graphite carved traces appear from Day 3+
+            if (Profile.Day >= 3 && (item.Color == PencilColor.Black || item.Color == PencilColor.Red || item.Quality.PaintSmudged || Profile.Day == 7))
             {
                 item.HasSecretText = true;
-                item.SecretCarvedText = Profile.Day >= 7 ? "KHÔNG CÓ LỐI RA" : "TÔI KHÔNG PHẢI #04";
+                item.SecretCarvedText = Profile.Day >= 7 ? "ĐỪNG QUÊN CÔ ẤY" : (item.Color == PencilColor.Red ? "TIẾNG CỬA ĐÓNG" : "#03 x 37");
+                item.MemoryWhisper = BuildMemoryWhisper(item.Color, item.Quality.WoodCracked);
                 item.RefreshVisuals();
             }
+
+            if (Profile.Day >= 3 || item.Quality.WoodCracked)
+                TriggerMemoryReaction(item.Color, item.Quality.WoodCracked);
 
             int score = item.Quality.TotalScore;
             QualityGrade grade = item.Quality.Grade;
@@ -296,11 +332,37 @@ namespace ThePencilRoom
             if (ord.ForbidMachines && item.Quality.BuiltByMachine)
                 detail += "\n[CẢNH BÁO: Dùng máy cho đơn CẤM MÁY -> Sẽ bị từ chối!]";
             if (item.HasSecretText)
-                detail += $"\n[PHÁT HIỆN DÒNG KHẮC BÊN TRONG: \"{item.SecretCarvedText}\"]";
+                detail += $"\n[VẾT KHẮC TRONG CHÌ: \"{item.SecretCarvedText}\"]";
+            if (!string.IsNullOrEmpty(item.MemoryWhisper))
+                detail += $"\n[KÝ ỨC VANG VỌNG: {item.MemoryWhisper}]";
 
             LastInspectSummary = detail;
             NotifyToast($"Kiểm tra: {score}/100 (Hạng {grade}) — {(ok ? "ĐẠT YÊU CẦU" : "CHƯA ĐẠT ĐƠN")}",
                 ok ? new Color(0.30f, 0.92f, 0.56f) : new Color(0.95f, 0.40f, 0.28f));
+        }
+
+        public static string BuildMemoryWhisper(PencilColor col, bool cracked)
+        {
+            if (cracked) return "Vết nứt graphite rò rỉ tiếng khóc nghẹn bị cắt ngang...";
+            return col switch
+            {
+                PencilColor.Red => "Tiếng cửa sập vang lên trong đầu — ai đó gọi tên bạn rồi im bặt.",
+                PencilColor.Teal => "Mùi nắng chiều và gỗ tuyết tùng... một bàn tay nắm lấy tay bạn.",
+                PencilColor.Black => "Khoảng lặng tuyệt đối. Như thể căn phòng đang nuốt chửng âm thanh.",
+                _ => "Một mảnh giọng nói cũ mờ nhạt trôi qua lõi chì..."
+            };
+        }
+
+        public void TriggerMemoryReaction(PencilColor col, bool cracked)
+        {
+            int bit = cracked ? 1 : col switch { PencilColor.Red => 2, PencilColor.Teal => 4, PencilColor.Black => 8, _ => 16 };
+            Profile.MemoryEchoesMask |= bit;
+            PencilRoomAudio.Instance?.PlayMemoryEcho(col, cracked);
+            if (cracked || Profile.Day >= 3 || col == PencilColor.Red)
+            {
+                string whisper = BuildMemoryWhisper(col, cracked);
+                NotifyToast($"[Ký ức Graphite] {whisper}", new Color(0.88f, 0.72f, 0.96f));
+            }
         }
 
         public void SubmitDeliveryCrate(List<PencilItem> trayItems)
@@ -359,19 +421,62 @@ namespace ThePencilRoom
 
                 if (Profile.Day >= 7)
                 {
+                    Profile.LoopResetCount = Mathf.Max(5, Profile.LoopResetCount + 1);
                     TriggerEnding(
-                        "KẾT THÚC A: CÔNG NHÂN MẪU MỰC",
-                        "Cửa giao hàng khép lại sau cây bút đen 4B cuối cùng.\n\nLoa phát thanh rè lên giọng nói quen thuộc của Quản đốc:\n\"Hiệu suất tuyệt vời, #04. Ký ức ca làm việc này sẽ được lưu trữ. Hãy nghỉ ngơi cho Ngày 01.\"\n\nTiếng khí lạnh xì ra từ ống thông gió. Bạn nhìn bàn tay đầy mực chì của mình — mọi thứ bắt đầu mờ đi..."
+                        "KẾT THÚC A: TIẾP TỤC QUÊN",
+                        "Cửa giao hàng khép lại sau 4 cây bút 4B Đen cuối cùng.\n\nLoa phát thanh dịu xuống thành giọng nói trầm ấm lạ kỳ:\n\"Xong rồi, #04. Cơn đau của ngày hôm đó đã được cất vào chì. Hãy ngủ một giấc thật sâu.\"\n\nKhi bạn mở mắt lại ở Ngày 01, không có gì thay đổi — ngoại trừ một dòng chữ mới hằn sâu trên mặt bàn gỗ: \"Lần thứ " + Profile.LoopResetCount + ". Đừng quên cô ấy.\""
                     );
                 }
                 else
                 {
-                    BroadcastForeman($"Hoàn thành {ord.CodeName}! Thưởng +{ord.RewardCredits} Credits. Hãy về Giường ngủ [F] để sang Ngày {Profile.Day + 1}.", 8.0f);
+                    SyncRoomEnvironment();
+                    TriggerPostOrderReturnDrop(Profile.Day);
+                    BroadcastForeman($"Hoàn thành {ord.CodeName}! Thưởng +{ord.RewardCredits} Credits. Kiểm tra khay giao hàng xem có gì trả ngược, rồi về Giường [F] ngủ sang Ngày {Profile.Day + 1}.", 9.0f);
                 }
             }
 
             PencilRoomSave.Save(Profile);
             Hud?.RefreshAll();
+        }
+
+        public void TriggerPostOrderReturnDrop(int day)
+        {
+            int bit = 1 << day;
+            if ((Profile.ReturnDropsMask & bit) != 0) return;
+            if (day != 1 && day != 3 && day != 5) return;
+
+            Profile.ReturnDropsMask |= bit;
+            PencilRoomAudio.Instance?.PlayReturnDropChute();
+
+            Vector3 dropPos = DeliveryReturnSpawn != null ? DeliveryReturnSpawn.position : new Vector3(7.15f, 1.12f, -1.6f);
+            var ev = SpawnItem(RawPartKind.PencilWorkpiece, dropPos);
+            ev.Stage = PencilStage.Completed;
+            ev.IsReturnedEvidence = true;
+            ev.HasSecretText = true;
+
+            if (day == 1)
+            {
+                ev.Color = PencilColor.Red;
+                ev.Grade = GraphiteGrade.HB;
+                ev.SecretCarvedText = "ĐỪNG DÙNG ĐỎ ĐÊM";
+                ev.MemoryWhisper = "Cửa giao hàng vừa đẩy ngược lại 1 cây bút đỏ sứt mẻ cùng tờ giấy: 'Màu đỏ khiến tôi nhớ tiếng cửa đóng.'";
+            }
+            else if (day == 3)
+            {
+                ev.Color = PencilColor.Yellow;
+                ev.Grade = GraphiteGrade.B2;
+                ev.SecretCarvedText = "#03 x 37";
+                ev.MemoryWhisper = "#03 đã viết tên mình 37 lần lên cây bút này trước khi tan biến vào chì.";
+            }
+            else
+            {
+                ev.Color = PencilColor.Black;
+                ev.Grade = GraphiteGrade.B4;
+                ev.SecretCarvedText = "TẦNG HẦM DƯỚI";
+                ev.MemoryWhisper = "Cây bút 4B Đen đẩy ngược ra kèm chiếc chìa khóa nhỏ đánh dấu 'Cầu Dao Tổng -> Hầm'.";
+            }
+            ev.RefreshVisuals();
+            NotifyToast($"CẠCH! Cửa Giao Hàng vừa đẩy ngược ra một vật chứng! ({ev.SecretCarvedText})", new Color(0.95f, 0.62f, 0.35f));
         }
 
         public void SleepAndAdvanceDay()
@@ -403,12 +508,14 @@ namespace ThePencilRoom
         public void ToggleMasterPowerBreaker()
         {
             Profile.PowerBreakerOn = !Profile.PowerBreakerOn;
+            _flickerTimer = 0f;
+            StepLightingAtmosphere();
             PencilRoomAudio.Instance?.PlayPressClank();
-            NotifyToast(Profile.PowerBreakerOn ? "Đã BẬT cầu dao điện phòng máy." : "Đã NGẮT cầu dao tổng! Đèn khẩn cấp bật sáng.", new Color(0.95f, 0.78f, 0.25f));
+            NotifyToast(Profile.PowerBreakerOn ? "Đã BẬT cầu dao điện phòng máy." : "Đã NGẮT cầu dao tổng! Đèn khẩn cấp bật sáng đỏ.", new Color(0.95f, 0.78f, 0.25f));
 
             if (Profile.Day >= 7 && !Profile.PowerBreakerOn)
             {
-                BroadcastForeman("CẢNH BÁO: Nguồn điện hệ thống bị ngắt. Công nhân #04, bật lại cầu dao ngay lập tức!", 7.0f);
+                BroadcastForeman("Ông thật sự muốn nhớ lại sao, #04? Khi dừng lọc, tất cả ký ức cũ sẽ tràn ra...", 8.5f);
             }
             PencilRoomSave.Save(Profile);
         }
@@ -440,10 +547,49 @@ namespace ThePencilRoom
                 return;
             }
 
+            ScreenState = RoomScreenState.BasementChoice;
+            Player?.SetCursorLocked(false);
+            PencilRoomAudio.Instance?.PlayIntercomStatic();
+            Hud?.RefreshAll();
+        }
+
+        public void ChooseEndingB_Remember()
+        {
             TriggerEnding(
-                "KẾT THÚC B: PHÁ HỆ THỐNG — SỰ THẬT TẦNG DƯỚI",
-                "Trong bóng tối sau khi ngắt cầu dao, bạn cạy tung nắp hầm tầng dưới và leo xuống phòng máy chủ lạnh lẽo.\n\nỞ đó không có Quản đốc nào bằng xương bằng thịt — chỉ có một tủ máy phát thanh tự động và hàng chục ngăn kéo chứa đầy thẻ nhân viên #01, #02, #03... và #04 mang chính khuôn mặt bạn.\n\nBạn rút phích cắm lõi điều khiển. Cánh cửa thép lên mặt đất bật mở lần đầu tiên sau nhiều năm."
+                "KẾT THÚC B: NHỚ LẠI — BƯỚC RA CÙNG NỖI ĐAU",
+                "Bạn tìm thấy hộp băng cuối cùng mang số hiệu #04 trong phòng máy chủ dưới tầng hầm.\n\nGiọng nói trong băng chính là bạn:\n\"Tôi không chịu nổi khi nhìn căn nhà trống không nữa. Làm ơn lấy đi ký ức về cô ấy... dù phải làm ở đây bao lâu cũng được.\"\n\nBạn mở khóa ổ cứng lõi. Toàn bộ ký ức và nỗi đau mất mát ùa về nguyên vẹn — nặng nề nhưng thật sự là của bạn. Cánh cửa thép lên mặt đất bật mở."
             );
+        }
+
+        public void ChooseEndingC_TakeOver()
+        {
+            TriggerEnding(
+                "KẾT THÚC C: TIẾP QUẢN HỆ THỐNG QUẢN ĐỐC",
+                "Bạn nhìn vào bảng điều phối: hàng trăm ống graphite đang giữ những ký ức đau thương của người ngoài kia. Quản đốc cũ chỉ là bản ghi âm mệt mỏi của người sáng lập.\n\nBạn ngồi xuống chiếc ghế thép và bật micro liên lạc lên xưởng trên:\n\"Từ hôm nay, không ai phải bị xóa sạch như một cỗ máy nữa.\"\n\nBạn chọn ở lại dưới lòng đất mãi mãi — gánh lấy công việc xử lý ký ức để những người khác được nhẹ lòng."
+            );
+        }
+
+        public void ContinueNextCyclePreservingCarving()
+        {
+            int loops = Profile.LoopResetCount;
+            int clues = Profile.CollectedCluesMask;
+            int echoes = Profile.MemoryEchoesMask;
+            PencilRoomSave.Delete();
+            Profile = new PencilRoomProfile
+            {
+                LoopResetCount = loops,
+                CollectedCluesMask = clues,
+                MemoryEchoesMask = echoes
+            };
+            foreach (var item in FindObjectsByType<PencilItem>())
+                if (item != null) Destroy(item.gameObject);
+            ScreenState = RoomScreenState.Playing;
+            Player?.InitializeSpawn(_spawnPos, 48f, 4f);
+            Player?.SetCursorLocked(true);
+            SyncRoomEnvironment();
+            PencilRoomSave.Save(Profile);
+            BroadcastForeman(GetCurrentOrder().ForemanInstruction, 9.0f);
+            Hud?.RefreshAll();
         }
 
         public void InteractLoreClue(int idx)

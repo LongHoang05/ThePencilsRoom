@@ -28,6 +28,11 @@ namespace ThePencilRoom
         private AudioClip _clipIntercom;
         private AudioClip _clipWallKnock;
         private AudioClip _clipJamBuzz;
+        private AudioClip _clipEchoFear;
+        private AudioClip _clipEchoNostalgia;
+        private AudioClip _clipEchoSilence;
+        private AudioClip _clipEchoCrack;
+        private AudioClip _clipReturnChute;
 
         private float _lastRasp;
         private const int SR = 22050;
@@ -75,6 +80,23 @@ namespace ThePencilRoom
         public void PlayIntercomStatic() => Play(_clipIntercom, 0.78f, 1f, 0.02f);
         public void PlayCreepyKnock() => Play(_clipWallKnock, 0.95f, 0.88f, 0.03f);
         public void PlayJamBuzzer() => Play(_clipJamBuzz, 0.75f, 1f, 0f);
+        public void PlayReturnDropChute() => Play(_clipReturnChute, 0.95f, 1f, 0.02f);
+
+        public void PlayMemoryEcho(PencilColor color, bool cracked)
+        {
+            if (cracked)
+            {
+                Play(_clipEchoCrack, 0.85f, 1f, 0.04f);
+                return;
+            }
+            switch (color)
+            {
+                case PencilColor.Red: Play(_clipEchoFear, 0.85f, 1f, 0.02f); break;
+                case PencilColor.Teal: Play(_clipEchoNostalgia, 0.78f, 1f, 0.01f); break;
+                case PencilColor.Black: Play(_clipEchoSilence, 0.85f, 1f, 0.01f); break;
+                default: Play(_clipEchoNostalgia, 0.55f, 0.92f, 0.02f); break;
+            }
+        }
 
         private void BuildClips()
         {
@@ -89,6 +111,11 @@ namespace ThePencilRoom
             _clipIntercom = MakeChime("Intercom", new[] { 440f, 554.37f }, 0.18f);
             _clipWallKnock = MakeKnocks();
             _clipJamBuzz = MakeBuzz(0.32f);
+            _clipEchoFear = MakePulseNoise("EchoFear", 0.38f, 75f, 0.5f);
+            _clipEchoNostalgia = MakeChime("EchoNostalgia", new[] { 523.25f, 659.25f, 587.33f }, 0.34f);
+            _clipEchoSilence = MakeSlide("EchoSilence", 0.65f);
+            _clipEchoCrack = MakeRasp("EchoCrack", 0.24f, 2400f);
+            _clipReturnChute = MakeKnocks();
         }
 
         private static AudioClip MakeRoomHum(float dur)

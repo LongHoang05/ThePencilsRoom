@@ -160,13 +160,20 @@ namespace ThePencilRoom.Editor
             var graphVis = SpawnGlb("Assets/Models/CC0/sandwich_press.glb", graphMachSt.transform, Vector3.zero, 1.55f, Quaternion.identity);
             graphMachSt.StatusLampRenderer = CreateLampBead("GraphiteLed", graphMachSt.transform, new Vector3(0f, 1.80f, -0.5f));
 
-            // 6 Physical Lore Clues (Locker Note, Wall Blueprint, Radio, Employee File, Returned Crate, Basement Note)
-            SpawnLoreProp("Lore_0_Locker", room.transform, new Vector3(-7.0f, 1.15f, -1.6f), 0, "GIẤY GHI CHÚ #1");
-            SpawnLoreProp("Lore_1_Bench", room.transform, new Vector3(-4.85f, 0.96f, -2.0f), 1, "BÚT LỖI CŨ");
-            SpawnLoreProp("Lore_2_Blueprint", room.transform, new Vector3(6.2f, 0.96f, -4.6f), 2, "SƠ ĐỒ ỐNG NGẦM");
-            SpawnLoreProp("Lore_3_CorridorFile", room.transform, new Vector3(-2.5f, 0.85f, 8.8f), 3, "HỒ SƠ #04 (BÔI ĐEN)");
-            SpawnLoreProp("Lore_4_Radio", room.transform, new Vector3(-1.4f, 0.85f, 7.5f), 4, "MÁY RADIO CŨ");
-            SpawnLoreProp("Lore_5_Returned", room.transform, new Vector3(6.8f, 0.35f, 0.2f), 5, "THÙNG TRẢ LẠI");
+            // Persistent Loop Carving on MainWorkbench (visible after Ending A cycle!)
+            var carveTm = CreateSign(room.transform, new Vector3(-2.8f, 0.935f, -1.55f), "Lần thứ 5. Đừng quên cô ấy.", 0.009f);
+            carveTm.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            carveTm.color = new Color(0.86f, 0.20f, 0.18f);
+            carveTm.gameObject.SetActive(false);
+
+            // 6 Physical Lore Clues (Progressive 3-tier reveal across Days 1-7)
+            var loreObjs = new GameObject[6];
+            loreObjs[0] = SpawnLoreProp("Lore_0_ChuteNote", room.transform, new Vector3(6.8f, 0.35f, 0.2f), 0, "GIẤY CỬA GIAO HÀNG #1");
+            loreObjs[1] = SpawnLoreProp("Lore_1_BenchLabel", room.transform, new Vector3(-4.85f, 0.96f, -2.0f), 1, "NHÃN HÀNG RÁCH #2");
+            loreObjs[2] = SpawnLoreProp("Lore_2_OldPencil", room.transform, new Vector3(6.2f, 0.96f, -4.6f), 2, "BÚT #03 (37 LẦN)");
+            loreObjs[3] = SpawnLoreProp("Lore_3_LockerCarve", room.transform, new Vector3(-7.0f, 1.15f, -1.6f), 3, "VẾT KHẮC TỦ SẮT #4");
+            loreObjs[4] = SpawnLoreProp("Lore_4_Radio", room.transform, new Vector3(-1.4f, 0.85f, 7.5f), 4, "BĂNG RADIO #5");
+            loreObjs[5] = SpawnLoreProp("Lore_5_CorridorFile", room.transform, new Vector3(-2.5f, 0.85f, 8.8f), 5, "HỒ SƠ #04 (GRAPHITE)");
 
             // Player + Camera + Systems
             var playerGo = new GameObject("Player");
@@ -203,6 +210,9 @@ namespace ThePencilRoom.Editor
             gm.BasementHatchLid = hatchLid;
             gm.GrooveMachineVisual = grooveVis;
             gm.GraphiteMachineVisual = graphVis;
+            gm.LorePropObjects = loreObjs;
+            gm.BenchCarvingTextMesh = carveTm;
+            gm.DeliveryReturnSpawn = delivSt.SlotAnchor;
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -262,13 +272,14 @@ namespace ThePencilRoom.Editor
             SpawnGlb(glbPath, ws.transform, Vector3.zero, 0.85f, Quaternion.identity);
         }
 
-        private static void SpawnLoreProp(string name, Transform parent, Vector3 pos, int idx, string label)
+        private static GameObject SpawnLoreProp(string name, Transform parent, Vector3 pos, int idx, string label)
         {
             var ws = SpawnStation(name, parent, pos, StationKind.LoreClueProp, "", new Vector3(0.6f, 0.45f, 0.6f));
             ws.LoreIndex = idx;
             SpawnGlb("Assets/Models/CC0/lore_scroll.glb", ws.transform, Vector3.zero, 0.22f, Quaternion.identity);
             var sign = CreateSign(ws.transform, new Vector3(0f, 0.18f, 0f), label, 0.0055f);
             sign.color = new Color(0.95f, 0.65f, 0.48f);
+            return ws.gameObject;
         }
 
         private static Renderer CreateLampBead(string name, Transform parent, Vector3 localPos)

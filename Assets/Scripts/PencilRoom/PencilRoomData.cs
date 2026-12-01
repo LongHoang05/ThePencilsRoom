@@ -153,6 +153,9 @@ namespace ThePencilRoom
         public bool LockedCorridorOpen = false;
         public bool BasementHatchOpen = false;
         public int CollectedCluesMask = 0;
+        public int MemoryEchoesMask = 0;
+        public int ReturnDropsMask = 0;
+        public int LoopResetCount = 0;
         public int TotalCraftedEver = 0;
         public int TotalInspectScoreSum = 0;
 

@@ -18,6 +18,8 @@ namespace ThePencilRoom
         public float CutLengthRatio = 1f; // 0..1 target ~0.80 when cut cleanly
         public bool HasSecretText;
         public string SecretCarvedText = "";
+        public bool IsReturnedEvidence;
+        public string MemoryWhisper = "";
 
         public Rigidbody Rb { get; private set; }
         public bool IsClamped { get; set; }
@@ -251,6 +253,7 @@ namespace ThePencilRoom
 
         public string GetDisplayLabel()
         {
+            if (IsReturnedEvidence) return $"[VẬT TRẢ VỀ] Bút {GetColorName(Color)} {Grade} — Soi [Chuột phải] / Đọc [E]";
             if (PartKind == RawPartKind.GraphiteRod) return $"Thanh Graphite ({Grade})";
             if (PartKind == RawPartKind.CedarTopHalf) return "Nửa Gỗ Cedar (Nắp trên)";
             if (PartKind == RawPartKind.FerruleKit) return "Bộ Vòng Kim Loại & Tẩy";

@@ -18,6 +18,7 @@ namespace ThePencilRoom
         private GameObject _hudRoot;
         private GameObject _clipboardRoot;
         private GameObject _loreRoot;
+        private GameObject _basementChoiceRoot;
         private GameObject _endingRoot;
 
         private TextMeshProUGUI _dayQuotaText;
@@ -80,6 +81,7 @@ namespace ThePencilRoom
             _hudRoot?.SetActive(gm.ScreenState == RoomScreenState.Playing);
             _clipboardRoot?.SetActive(gm.ScreenState == RoomScreenState.ClipboardOpen);
             _loreRoot?.SetActive(gm.ScreenState == RoomScreenState.LorePopup);
+            _basementChoiceRoot?.SetActive(gm.ScreenState == RoomScreenState.BasementChoice);
             _endingRoot?.SetActive(gm.ScreenState == RoomScreenState.EndingReached);
 
             if (gm.ScreenState == RoomScreenState.Playing) UpdatePlayingHud(gm);
@@ -173,6 +175,7 @@ namespace ThePencilRoom
             BuildTitleLayer();
             BuildClipboardLayer();
             BuildLoreLayer();
+            BuildBasementChoiceLayer();
             BuildEndingLayer();
         }
 
@@ -222,7 +225,7 @@ namespace ThePencilRoom
             CreateText("Tag", card.transform, "FIRST-PERSON JOB SIM  •  PHYSICS CRAFTING  •  PSYCHOLOGICAL MYSTERY", 12f, FontStyles.Bold, new Color(0.85f, 0.45f, 0.35f), TextAlignmentOptions.Center, new Vector2(0f, -26f), new Vector2(580f, 22f), new Vector2(0.5f, 1f));
             CreateText("Title", card.transform, "THE PENCIL ROOM", 42f, FontStyles.Bold, new Color(0.96f, 0.84f, 0.42f), TextAlignmentOptions.Center, new Vector2(0f, -54f), new Vector2(580f, 54f), new Vector2(0.5f, 1f));
             CreateText("Desc", card.transform,
-                "Bạn thức dậy trong một xưởng bút chì dưới lòng đất không có cửa ra.\nLàm từng cây bút chì bằng tay có vật lý thật, kiểm tra lỗi, mở khóa máy móc và tìm hiểu xem 'Quản đốc' qua loa thực sự là ai...",
+                "Bạn tỉnh dậy trong xưởng ngầm cũ với vết graphite không thể rửa sạch trên tay.\nMỗi cây bút chì bạn gọt đều chứa ký ức của ai đó — làm đúng chỉ tiêu, giải mã hiện vật và quyết định liệu bạn có muốn nhớ lại hay tiếp tục quên...",
                 15f, FontStyles.Normal, new Color(0.88f, 0.89f, 0.91f), TextAlignmentOptions.Center, new Vector2(0f, -124f), new Vector2(540f, 96f), new Vector2(0.5f, 1f));
 
             CreateButton("StartBtn", card.transform, "THỨC DẬY — CA LÀM VIỆC NGÀY 01", new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(440f, 54f),
@@ -277,6 +280,28 @@ namespace ThePencilRoom
             _loreRoot.SetActive(false);
         }
 
+        private void BuildBasementChoiceLayer()
+        {
+            _basementChoiceRoot = CreateRect("BasementChoice", transform);
+            var bg = _basementChoiceRoot.AddComponent<Image>();
+            bg.color = new Color(0.02f, 0.01f, 0.02f, 0.90f);
+
+            var card = CreatePanel("ChoiceCard", _basementChoiceRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720f, 400f), new Color(0.11f, 0.10f, 0.12f, 0.98f));
+            card.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
+
+            CreateText("CT", card.transform, "TẦNG HẦM ĐIỀU KHIỂN — LỰA CHỌN CUỐI CÙNG", 22f, FontStyles.Bold, new Color(0.95f, 0.58f, 0.35f), TextAlignmentOptions.Center, new Vector2(0f, -24f), new Vector2(680f, 34f), new Vector2(0.5f, 1f));
+            CreateText("CB", card.transform,
+                "Dưới ánh đèn đỏ khẩn cấp, bảng phát thanh của Quản đốc không có bóng người — chỉ có giọng ghi âm cũ kỹ vang lên lần cuối:\n\n\"Tôi không giữ ông lại, #04. Tôi chỉ đang giữ ông khỏi những điều ông đã chọn quên. Nếu ông tắt lõi, ký ức mất mát đó sẽ quay về nguyên vẹn.\"",
+                15.5f, FontStyles.Normal, new Color(0.90f, 0.88f, 0.90f), TextAlignmentOptions.TopLeft, new Vector2(0f, -78f), new Vector2(650f, 150f), new Vector2(0.5f, 1f));
+
+            CreateButton("BtnEndB", card.transform, "NHỚ LẠI TẤT CẢ & BƯỚC RA NGOÀI (ENDING B)", new Vector2(0.5f, 0f), new Vector2(0f, 88f), new Vector2(560f, 46f),
+                new Color(0.92f, 0.72f, 0.24f), new Color(0.08f, 0.08f, 0.1f), 15.5f, () => PencilRoomGameManager.Instance?.ChooseEndingB_Remember());
+            CreateButton("BtnEndC", card.transform, "Ở LẠI TIẾP QUẢN HỆ THỐNG QUẢN ĐỐC (ENDING C)", new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(560f, 46f),
+                new Color(0.28f, 0.32f, 0.40f), Color.white, 15.5f, () => PencilRoomGameManager.Instance?.ChooseEndingC_TakeOver());
+
+            _basementChoiceRoot.SetActive(false);
+        }
+
         private void BuildEndingLayer()
         {
             _endingRoot = CreateRect("Ending", transform);
@@ -287,8 +312,16 @@ namespace ThePencilRoom
             card.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
             _endingTitleText = CreateText("ET", card.transform, "", 24f, FontStyles.Bold, new Color(0.95f, 0.42f, 0.35f), TextAlignmentOptions.Center, new Vector2(0f, -26f), new Vector2(640f, 38f), new Vector2(0.5f, 1f));
             _endingBodyText = CreateText("EB", card.transform, "", 16f, FontStyles.Normal, new Color(0.90f, 0.90f, 0.92f), TextAlignmentOptions.TopLeft, new Vector2(0f, -82f), new Vector2(610f, 200f), new Vector2(0.5f, 1f));
-            CreateButton("ReplayBtn", card.transform, "CHƠI LẠI TỪ NGÀY 01", new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(360f, 48f),
-                new Color(0.92f, 0.74f, 0.24f), new Color(0.08f, 0.08f, 0.1f), 17f, () => PencilRoomGameManager.Instance?.ResetAndRestartDemo());
+            CreateButton("ReplayBtn", card.transform, "BẮT ĐẦU LẠI / CHU KỲ MỚI (NGÀY 01)", new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(400f, 48f),
+                new Color(0.92f, 0.74f, 0.24f), new Color(0.08f, 0.08f, 0.1f), 16f, () =>
+                {
+                    var gm = PencilRoomGameManager.Instance;
+                    if (gm == null) return;
+                    if (gm.EndingTitle != null && gm.EndingTitle.Contains("TIẾP TỤC QUÊN"))
+                        gm.ContinueNextCyclePreservingCarving();
+                    else
+                        gm.ResetAndRestartDemo();
+                });
             _endingRoot.SetActive(false);
         }
 

@@ -408,8 +408,8 @@ namespace ThePencilRoom
                             SlottedItem.Stage = PencilStage.Grooved;
                             SlottedItem.RefreshVisuals();
                             PencilRoomAudio.Instance?.PlayPressClank();
-                            gm.NotifyToast(cracked ? "Xong rãnh (Hơi run tay -> Gỗ nứt nhẹ!)" : "Cắt rãnh xong! Giờ lấy Thanh Graphite lắp thẳng vào đây [E].",
-                                cracked ? new Color(0.95f, 0.55f, 0.25f) : new Color(0.32f, 0.90f, 0.55f));
+                            if (cracked) gm.TriggerMemoryReaction(SlottedItem.Color, true);
+                            else gm.NotifyToast("Cắt rãnh xong! Giờ lấy Thanh Graphite lắp thẳng vào đây [E].", new Color(0.32f, 0.90f, 0.55f));
                         }
                     }
                     else if (justPressed)
@@ -519,6 +519,8 @@ namespace ThePencilRoom
                             SlottedItem.RefreshVisuals();
                             PencilRoomAudio.Instance?.PlayWoodBump(0.4f);
                             gm.NotifyToast($"Đã sơn {PencilItem.GetColorName(_selectedPaint)} đều! Lấy Tẩy & Ferrule gắn lên [E].", new Color(0.98f, 0.82f, 0.28f));
+                            if (gm.Profile.Day >= 3 || _selectedPaint == PencilColor.Red)
+                                gm.TriggerMemoryReaction(_selectedPaint, false);
                         }
                         else if (_workProgress > 1.45f && !SlottedItem.Quality.PaintSmudged)
                         {

@@ -1,0 +1,337 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace ThePencilRoom
+{
+    /// <summary>
+    /// First-person controller + Rigidbody Grab &amp; Inspect system for The Pencil Room (GDD Section 9):
+    /// - WASD Move, Shift Sprint, Ctrl Crouch, Mouse Look
+    /// - [E] Grab / Drop physical Rigidbody item OR place cleanly onto hovered WorkStation
+    /// - Hold [RMB] Two-hand close inspection &amp; smooth slow rotation
+    /// - Hold/Drag [LMB] Execute tactile knife/sand/glue/paint tool action at station
+    /// - [F] Interact machine / sleep bunk / flip breaker / clear jam / inspect clue
+    /// - [Tab] Toggle Order &amp; Upgrade Clipboard
+    /// </summary>
+    [RequireComponent(typeof(CharacterController))]
+    public class PlayerController : MonoBehaviour
+    {
+        public Transform CameraTransform;
+        public float MoveSpeed = 4.4f;
+        public float SprintSpeed = 6.6f;
+        public float CrouchSpeed = 2.4f;
+        public float MouseSensitivity = 0.15f;
+
+        public PencilItem HeldItem { get; private set; }
+        public PencilItem HoveredItem { get; private set; }
+        public WorkStation HoveredStation { get; private set; }
+        public bool IsInspecting { get; private set; }
+        public bool IsWorkingStation { get; private set; }
+
+        private CharacterController _cc;
+        private float _yaw;
+        private float _pitch;
+        private float _verticalVel;
+        private bool _isCrouching;
+        private float _holdDistance = 0.92f;
+        private Quaternion _inspectRotOffset = Quaternion.identity;
+        private bool _cursorLocked = true;
+        private float _eyeHeight = 1.62f;
+
+        private void Awake()
+        {
+            _cc = GetComponent<CharacterController>();
+            if (CameraTransform == null && Camera.main != null)
+                CameraTransform = Camera.main.transform;
+        }
+
+        public void InitializeSpawn(Vector3 pos, float yaw, float pitch)
+        {
+            if (_cc != null) _cc.enabled = false;
+            transform.position = pos;
+            if (_cc != null) _cc.enabled = true;
+            _yaw = yaw;
+            _pitch = pitch;
+            transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
+            if (CameraTransform != null)
+                CameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+        }
+
+        public void SetCursorLocked(bool locked)
+        {
+            _cursorLocked = locked;
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
+
+        private void Update()
+        {
+            var gm = PencilRoomGameManager.Instance;
+            if (gm == null || !gm.IsGameplayActive)
+            {
+                IsWorkingStation = false;
+                IsInspecting = false;
+                return;
+            }
+
+            var kb = Keyboard.current;
+            var mouse = Mouse.current;
+
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame && !_cursorLocked)
+                SetCursorLocked(true);
+
+            HandleMovementAndCrouch(kb);
+            UpdateRaycast();
+            HandleGrabAndInspect(kb, mouse, gm);
+            HandleStationWork(kb, mouse, gm);
+            HandleLook(mouse);
+            UpdateHeldTransform();
+        }
+
+        private void HandleMovementAndCrouch(Keyboard kb)
+        {
+            Vector2 move = Vector2.zero;
+            bool sprint = false;
+            bool crouch = false;
+
+            if (kb != null)
+            {
+                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) move.y += 1f;
+                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) move.y -= 1f;
+                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) move.x += 1f;
+                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) move.x -= 1f;
+                sprint = kb.leftShiftKey.isPressed;
+                crouch = kb.leftCtrlKey.isPressed || kb.cKey.isPressed;
+            }
+
+            _isCrouching = crouch;
+            float targetEye = _isCrouching ? 0.98f : 1.62f;
+            _eyeHeight = Mathf.Lerp(_eyeHeight, targetEye, Time.deltaTime * 10f);
+            if (CameraTransform != null)
+                CameraTransform.localPosition = new Vector3(0f, _eyeHeight - 0.9f, 0f);
+
+            if (move.sqrMagnitude > 1f) move.Normalize();
+            float spd = _isCrouching ? CrouchSpeed : (sprint ? SprintSpeed : MoveSpeed);
+            Vector3 horiz = (transform.forward * move.y + transform.right * move.x) * spd;
+
+            if (_cc.isGrounded && _verticalVel < 0f) _verticalVel = -2f;
+            _verticalVel += -16f * Time.deltaTime;
+            _cc.Move((horiz + Vector3.up * _verticalVel) * Time.deltaTime);
+        }
+
+        private void HandleLook(Mouse mouse)
+        {
+            if (mouse == null || !_cursorLocked) return;
+            if (IsInspecting || (IsWorkingStation && HoveredStation != null && HoveredStation.LocksCameraWhileWorking))
+                return;
+
+            Vector2 d = mouse.delta.ReadValue();
+            float sens = PencilRoomGameManager.Instance != null && PencilRoomGameManager.Instance.Profile.AssistMode
+                ? MouseSensitivity * 0.68f
+                : MouseSensitivity;
+            _yaw += d.x * sens;
+            _pitch = Mathf.Clamp(_pitch - d.y * sens, -82f, 82f);
+            transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
+            if (CameraTransform != null)
+                CameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+        }
+
+        private void UpdateRaycast()
+        {
+            HoveredItem = null;
+            HoveredStation = null;
+            if (CameraTransform == null) return;
+
+            Ray ray = new Ray(CameraTransform.position, CameraTransform.forward);
+            if (Physics.Raycast(ray, out RaycastHit hit, 3.2f))
+            {
+                var item = hit.collider.GetComponentInParent<PencilItem>();
+                if (item != null && item != HeldItem)
+                    HoveredItem = item;
+
+                HoveredStation = hit.collider.GetComponentInParent<WorkStation>();
+            }
+        }
+
+        private void HandleGrabAndInspect(Keyboard kb, Mouse mouse, PencilRoomGameManager gm)
+        {
+            IsInspecting = HeldItem != null && mouse != null && mouse.rightButton.isPressed && _cursorLocked;
+
+            if (IsInspecting && mouse != null)
+            {
+                Vector2 md = mouse.delta.ReadValue();
+                float rotMult = gm.Profile.AssistMode ? 0.28f : 0.45f;
+                _inspectRotOffset = Quaternion.AngleAxis(-md.x * rotMult, CameraTransform.up)
+                    * Quaternion.AngleAxis(md.y * rotMult, CameraTransform.right)
+                    * _inspectRotOffset;
+            }
+
+            if (kb != null && kb.eKey.wasPressedThisFrame)
+            {
+                if (HeldItem != null)
+                {
+                    // Check if combining held GraphiteRod or CedarTopHalf or FerruleKit onto a hovered workpiece!
+                    if (HoveredItem != null && TryCombineHeldOntoHovered(gm))
+                        return;
+
+                    // Check if placing held item cleanly into a hovered WorkStation slot!
+                    if (HoveredStation != null && HoveredStation.TryAcceptHeldItem(HeldItem, gm))
+                    {
+                        ReleaseHeldReference();
+                        return;
+                    }
+
+                    // Otherwise release physically onto desk/floor
+                    DropHeldItem();
+                }
+                else
+                {
+                    // Pick up physical item OR ask SupplyDispenser to hand one!
+                    if (HoveredItem != null)
+                    {
+                        GrabItem(HoveredItem);
+                    }
+                    else if (HoveredStation != null)
+                    {
+                        var spawned = HoveredStation.TryTakeItem(gm);
+                        if (spawned != null) GrabItem(spawned);
+                    }
+                }
+            }
+        }
+
+        private bool TryCombineHeldOntoHovered(PencilRoomGameManager gm)
+        {
+            if (HeldItem == null || HoveredItem == null) return false;
+            if (HoveredItem.PartKind != RawPartKind.PencilWorkpiece) return false;
+
+            if (HeldItem.PartKind == RawPartKind.GraphiteRod && HoveredItem.Stage == PencilStage.Grooved)
+            {
+                float lenDiff = Mathf.Abs(HeldItem.CutLengthRatio - 0.80f);
+                HoveredItem.Quality.LengthAccuracy = Mathf.Clamp(Mathf.RoundToInt(10f - lenDiff * 24f), 2, 10);
+                bool badLen = lenDiff > 0.14f;
+                HoveredItem.Quality.CoreAlignment = badLen ? 11 : 19;
+                HoveredItem.Quality.LeadMisaligned = badLen;
+                HoveredItem.Grade = HeldItem.Grade;
+                HoveredItem.Stage = PencilStage.LeadFitted;
+                HoveredItem.RefreshVisuals();
+
+                PencilRoomAudio.Instance?.PlayWoodBump(0.6f);
+                gm.NotifyToast($"Đã lắp lõi Graphite {HoveredItem.Grade}! Giờ đem bôi keo & ghép nắp.", new Color(0.30f, 0.86f, 0.95f));
+                Destroy(HeldItem.gameObject);
+                HeldItem = null;
+                return true;
+            }
+
+            if (HeldItem.PartKind == RawPartKind.CedarTopHalf && HoveredItem.Stage == PencilStage.Glued)
+            {
+                HoveredItem.Stage = PencilStage.Assembled;
+                HoveredItem.RefreshVisuals();
+                PencilRoomAudio.Instance?.PlayPressClank();
+                gm.NotifyToast("Đã úp nắp gỗ! Kéo tay cầm / giữ Chuột Trái để cắt & mài thân bút.", new Color(0.30f, 0.90f, 0.55f));
+                Destroy(HeldItem.gameObject);
+                HeldItem = null;
+                return true;
+            }
+
+            if (HeldItem.PartKind == RawPartKind.FerruleKit && HoveredItem.Stage == PencilStage.Painted)
+            {
+                HoveredItem.Stage = PencilStage.Completed;
+                HoveredItem.Quality.FerruleAndEraser = gm.Profile.HasAutoClamp ? 10 : Random.Range(8, 11);
+                HoveredItem.RefreshVisuals();
+                PencilRoomAudio.Instance?.PlayPressClank();
+                gm.NotifyToast("HOÀN THÀNH BÚT CHÌ! Đem đặt lên Khay Kiểm Tra để chấm điểm.", new Color(0.98f, 0.78f, 0.24f));
+                Destroy(HeldItem.gameObject);
+                HeldItem = null;
+                return true;
+            }
+
+            return false;
+        }
+
+        private void HandleStationWork(Keyboard kb, Mouse mouse, PencilRoomGameManager gm)
+        {
+            if (kb != null && kb.fKey.wasPressedThisFrame && HoveredStation != null)
+            {
+                HoveredStation.OnInteractKeyF(this, gm);
+                return;
+            }
+
+            bool lmbHeld = mouse != null && mouse.leftButton.isPressed && _cursorLocked;
+            if (lmbHeld && HoveredStation != null)
+            {
+                IsWorkingStation = true;
+                Vector2 md = mouse.delta.ReadValue();
+                HoveredStation.OnWorkToolHeld(this, md, Time.deltaTime, gm, mouse.leftButton.wasPressedThisFrame);
+            }
+            else
+            {
+                IsWorkingStation = false;
+            }
+        }
+
+        public void GrabItem(PencilItem item)
+        {
+            if (item == null) return;
+            if (HoveredStation != null) HoveredStation.NotifyItemPickedUp(item);
+
+            HeldItem = item;
+            item.IsClamped = false;
+            item.transform.SetParent(null, true);
+            item.Rb.isKinematic = true;
+            item.Rb.useGravity = false;
+            _inspectRotOffset = Quaternion.identity;
+            PencilRoomAudio.Instance?.PlayWoodBump(0.25f);
+        }
+
+        public void ReleaseHeldReference()
+        {
+            HeldItem = null;
+        }
+
+        public void DropHeldItem()
+        {
+            if (HeldItem == null) return;
+            var item = HeldItem;
+            HeldItem = null;
+            item.IsClamped = false;
+            item.transform.SetParent(null, true);
+            item.Rb.isKinematic = false;
+            item.Rb.useGravity = true;
+            item.Rb.AddForce(CameraTransform.forward * 1.4f, ForceMode.Impulse);
+        }
+
+        private void UpdateHeldTransform()
+        {
+            if (HeldItem == null || CameraTransform == null) return;
+            float targetDist = IsInspecting ? 0.40f : _holdDistance;
+            Vector3 targetPos = CameraTransform.position + CameraTransform.forward * targetDist + CameraTransform.right * (IsInspecting ? 0f : 0.18f) - CameraTransform.up * (IsInspecting ? 0.04f : 0.14f);
+            HeldItem.transform.position = Vector3.Lerp(HeldItem.transform.position, targetPos, Time.deltaTime * 18f);
+            Quaternion baseRot = CameraTransform.rotation * Quaternion.Euler(0f, 90f, 0f);
+            HeldItem.transform.rotation = Quaternion.Slerp(HeldItem.transform.rotation, IsInspecting ? (CameraTransform.rotation * _inspectRotOffset) : baseRot, Time.deltaTime * 16f);
+        }
+
+        public string GetInteractionPrompt()
+        {
+            if (HeldItem != null && HoveredItem != null)
+            {
+                if (HeldItem.PartKind == RawPartKind.GraphiteRod && HoveredItem.Stage == PencilStage.Grooved)
+                    return "[E] Nhét lõi Graphite vào rãnh gỗ";
+                if (HeldItem.PartKind == RawPartKind.CedarTopHalf && HoveredItem.Stage == PencilStage.Glued)
+                    return "[E] Úp nắp gỗ lên thân đã bôi keo";
+                if (HeldItem.PartKind == RawPartKind.FerruleKit && HoveredItem.Stage == PencilStage.Painted)
+                    return "[E] Gắn vòng kim loại & tẩy hoàn thiện bút";
+            }
+
+            if (HoveredStation != null)
+                return HoveredStation.GetPromptText(this, PencilRoomGameManager.Instance);
+
+            if (HeldItem == null && HoveredItem != null)
+                return $"[E] Cầm: {HoveredItem.GetDisplayLabel()}";
+
+            if (HeldItem != null)
+                return $"Đang cầm: {HeldItem.GetDisplayLabel()}  |  Giữ [Chuột phải] Xoay/Soi  |  [E] Thả";
+
+            return "Tìm nguyên liệu & trạm chế tác trên bàn  |  [Tab] Sổ đơn hàng & Nâng cấp";
+        }
+    }
+}

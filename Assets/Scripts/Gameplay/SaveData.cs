@@ -5,39 +5,41 @@ using UnityEngine;
 namespace TangleUntangler
 {
     [Serializable]
-    public class TangleSaveProfile
+    public class EverestSaveProfile
     {
         public long Coins = 0;
-        public long TotalWiresCleared = 0;
-        public int ToolTier = 1;      // 1..5: Gloves -> Heavy Pliers -> Vacuum -> Laser -> Plasma
-        public int MagnetLevel = 1;   // 1..6: 3.5m -> 40m
-        public int ValueLevel = 1;    // 1..8: x1 -> x128
-        public int DroneCount = 0;    // 0..8
-        public int TowerRank = 1;     // Prestige tower counter
+        public long TotalChunksCleared = 0;
+        public int ToolTier = 1;          // 1..6 unlocked max tier
+        public int EquippedToolTier = 1;  // 1..6 currently equipped (allows re-equipping Plastic Spoon!)
+        public int MagnetLevel = 1;       // 1..6: 4.5m -> 70m
+        public int ValueLevel = 1;        // 1..8: x1 -> x128
+        public int DroneCount = 0;        // 0..8
+        public int MountainRank = 1;      // Prestige counter (Everest -> K2 -> Titan...)
     }
 
     /// <summary>
-    /// Local JSON save/load manager for incremental Coins, tool tiers, magnet, value multiplier, and drones.
+    /// Local JSON save/load manager for Flatten Everest incremental progression.
     /// </summary>
     public static class SaveData
     {
-        private static string FilePath => Path.Combine(Application.persistentDataPath, "tangle_incremental_save.json");
+        private static string FilePath => Path.Combine(Application.persistentDataPath, "flatten_everest_save.json");
 
-        public static TangleSaveProfile Load()
+        public static EverestSaveProfile Load()
         {
             try
             {
                 if (File.Exists(FilePath))
                 {
                     string json = File.ReadAllText(FilePath);
-                    var data = JsonUtility.FromJson<TangleSaveProfile>(json);
+                    var data = JsonUtility.FromJson<EverestSaveProfile>(json);
                     if (data != null)
                     {
-                        data.ToolTier = Mathf.Clamp(data.ToolTier, 1, 5);
+                        data.ToolTier = Mathf.Clamp(data.ToolTier, 1, 6);
+                        data.EquippedToolTier = Mathf.Clamp(data.EquippedToolTier, 1, data.ToolTier);
                         data.MagnetLevel = Mathf.Clamp(data.MagnetLevel, 1, 6);
                         data.ValueLevel = Mathf.Clamp(data.ValueLevel, 1, 8);
                         data.DroneCount = Mathf.Clamp(data.DroneCount, 0, 8);
-                        data.TowerRank = Mathf.Max(1, data.TowerRank);
+                        data.MountainRank = Mathf.Max(1, data.MountainRank);
                         return data;
                     }
                 }
@@ -47,10 +49,10 @@ namespace TangleUntangler
                 Debug.LogWarning($"[SaveData] Failed to read save file, using defaults: {ex.Message}");
             }
 
-            return new TangleSaveProfile();
+            return new EverestSaveProfile();
         }
 
-        public static void Save(TangleSaveProfile profile)
+        public static void Save(EverestSaveProfile profile)
         {
             if (profile == null) return;
             try

@@ -3,15 +3,15 @@ using UnityEngine;
 namespace TangleUntangler
 {
     /// <summary>
-    /// Autonomous CleanWire helper drone that orbits the Mega Tangle Tower,
-    /// zaps tangled cables with a visible cyan laser beam, and rains physical spools onto the street.
+    /// Autonomous Himalaya Excavator Drone that orbits Mount Everest,
+    /// zaps the highest remaining peaks with a laser beam, and showers snow/gold chunks down the slope.
     /// </summary>
-    public class UntanglerDrone : MonoBehaviour
+    public class ExcavatorDrone : MonoBehaviour
     {
         public int DroneIndex = 0;
-        public float OrbitRadius = 7.2f;
-        public float OrbitHeight = 5.5f;
-        public float OrbitSpeed = 0.85f;
+        public float OrbitRadius = 18f;
+        public float OrbitHeight = 24f;
+        public float OrbitSpeed = 0.65f;
         public float FireInterval = 0.95f;
 
         private LineRenderer _beam;
@@ -23,40 +23,40 @@ namespace TangleUntangler
         {
             DroneIndex = index;
             _angle = index * (Mathf.PI * 2f / 8f);
-            OrbitHeight = 3.2f + (index % 4) * 1.9f;
-            OrbitRadius = 6.2f + (index % 3) * 1.3f;
-            _fireTimer = 0.35f + (index % 5) * 0.18f;
+            OrbitHeight = 20f + (index % 4) * 4.5f;
+            OrbitRadius = 17f + (index % 3) * 4.5f;
+            _fireTimer = 0.4f + (index % 5) * 0.18f;
 
             var body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             body.name = "Body";
             body.transform.SetParent(transform, false);
-            body.transform.localScale = new Vector3(0.55f, 0.42f, 0.55f);
+            body.transform.localScale = new Vector3(0.85f, 0.58f, 0.85f);
             body.GetComponent<Renderer>().sharedMaterial = bodyMat;
             Destroy(body.GetComponent<Collider>());
 
             var eye = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             eye.name = "Eye";
             eye.transform.SetParent(transform, false);
-            eye.transform.localPosition = new Vector3(0f, 0f, 0.24f);
-            eye.transform.localScale = new Vector3(0.22f, 0.22f, 0.14f);
+            eye.transform.localPosition = new Vector3(0f, 0f, 0.36f);
+            eye.transform.localScale = new Vector3(0.32f, 0.32f, 0.22f);
             eye.GetComponent<Renderer>().sharedMaterial = eyeMat;
             Destroy(eye.GetComponent<Collider>());
 
-            foreach (float sx in new[] { -0.40f, 0.40f })
+            foreach (float sx in new[] { -0.62f, 0.62f })
             {
                 var pod = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 pod.name = $"Rotor_{sx}";
                 pod.transform.SetParent(transform, false);
-                pod.transform.localPosition = new Vector3(sx, 0.18f, 0f);
-                pod.transform.localScale = new Vector3(0.24f, 0.04f, 0.24f);
+                pod.transform.localPosition = new Vector3(sx, 0.26f, 0f);
+                pod.transform.localScale = new Vector3(0.36f, 0.05f, 0.36f);
                 pod.GetComponent<Renderer>().sharedMaterial = eyeMat;
                 Destroy(pod.GetComponent<Collider>());
             }
 
             _beam = gameObject.AddComponent<LineRenderer>();
             _beam.positionCount = 2;
-            _beam.startWidth = 0.07f;
-            _beam.endWidth = 0.03f;
+            _beam.startWidth = 0.14f;
+            _beam.endWidth = 0.06f;
             _beam.sharedMaterial = beamMat;
             _beam.enabled = false;
         }
@@ -64,15 +64,20 @@ namespace TangleUntangler
         private void Update()
         {
             var g = GameLoop.Instance;
-            if (g == null || g.State != GameState.Playing || g.MegaTower == null)
+            if (g == null || g.State != GameState.Playing || g.Everest == null || g.Everest.IsFlattened)
+            {
+                if (_beam != null && _beam.enabled) _beam.enabled = false;
                 return;
+            }
 
             _angle += OrbitSpeed * Time.deltaTime;
-            Vector3 center = g.MegaTower.transform.position;
-            float bob = Mathf.Sin(Time.time * 3.2f + DroneIndex) * 0.35f;
-            Vector3 targetPos = center + new Vector3(Mathf.Cos(_angle) * OrbitRadius, OrbitHeight + bob, Mathf.Sin(_angle) * OrbitRadius);
-            transform.position = Vector3.Lerp(transform.position, targetPos, Time.deltaTime * 6f);
-            transform.LookAt(center + Vector3.up * OrbitHeight);
+            Vector3 center = g.Everest.transform.position;
+            float bob = Mathf.Sin(Time.time * 2.8f + DroneIndex) * 0.65f;
+            float dynamicHeight = Mathf.Max(8f, g.Everest.CurrentPeakMeters * 0.0028f + (DroneIndex % 4) * 3.2f);
+            Vector3 targetPos = center + new Vector3(Mathf.Cos(_angle) * OrbitRadius, dynamicHeight + bob, Mathf.Sin(_angle) * OrbitRadius);
+
+            transform.position = Vector3.Lerp(transform.position, targetPos, Time.deltaTime * 5f);
+            transform.LookAt(center + Vector3.up * (dynamicHeight * 0.65f));
 
             if (_beamShowTimer > 0f)
             {
@@ -85,14 +90,14 @@ namespace TangleUntangler
             if (_fireTimer <= 0f)
             {
                 _fireTimer = FireInterval;
-                if (g.MegaTower.TryRipClosestTo(transform.position, 22f, 1, out Vector3 hitPoint))
+                if (g.Everest.TryDigHighestPeak(2.2f, 0.65f, out Vector3 hitPoint))
                 {
                     if (_beam != null)
                     {
-                        _beam.SetPosition(0, transform.position + transform.forward * 0.3f);
+                        _beam.SetPosition(0, transform.position + transform.forward * 0.4f);
                         _beam.SetPosition(1, hitPoint);
                         _beam.enabled = true;
-                        _beamShowTimer = 0.14f;
+                        _beamShowTimer = 0.16f;
                     }
                 }
             }

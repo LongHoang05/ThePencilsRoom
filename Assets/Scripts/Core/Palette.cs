@@ -62,6 +62,21 @@ namespace TangleUntangler
         public static readonly Color AccentRed = Hex("#F24E42");
         public static readonly Color AccentCyan = Hex("#38D9F5");
 
+        // Himalaya / Flatten Everest Palette
+        public static readonly Color SnowWhite = Hex("#F1F7FF");
+        public static readonly Color IceBlue = Hex("#9FD6F5");
+        public static readonly Color RockGray = Hex("#727B8C");
+        public static readonly Color GraniteDark = Hex("#414959");
+        public static readonly Color CoreGold = Hex("#FFD12E");
+        public static readonly Color MeadowPlain = Hex("#5CA866");
+        public static readonly Color SkyHimalayaTop = Hex("#4CA3EB");
+        public static readonly Color SkyHimalayaHorizon = Hex("#D6EEFF");
+        public static readonly Color CampOrange = Hex("#F26D2E");
+        public static readonly Color TntRed = Hex("#E83C2E");
+        public static readonly Color DozerYellow = Hex("#F2AC24");
+        public static readonly Color SpoonPink = Hex("#FF8FB8");
+        public static readonly Color FlagRed = Hex("#F03E3E");
+
         private static Material _defaultUrpBase;
 
         public static Color Hex(string hex)

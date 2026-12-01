@@ -10,14 +10,14 @@ namespace TangleUntangler
         Title,
         Playing,
         ShopPaused,
-        TowerCleared
+        MountainCleared
     }
 
     /// <summary>
-    /// Central coordinator for the 3D First-Person Incremental Wire-Untangling game loop:
-    /// - Giant Mega Tangle Tower clearing + Prestige escalation (TowerRank++)
-    /// - Physical wire spool collection with Coins, Value multipliers, &amp; Magnet attraction
-    /// - 4 Incremental Upgrade tracks: Tool Tier (1-5), Magnet (1-6), Value (1-8), Drones (0-8)
+    /// Central game loop for Flatten Everest (San Phẳng Đỉnh Everest):
+    /// - 6 Tool Tiers (Plastic Spoon -> Steel Shovel -> Jackhammer -> TNT -> Mega Dozer -> Orbital Satellite Laser)
+    /// - Re-equip any unlocked tool with [Q] or Shop arrows (for Plastic Spoon challenges!)
+    /// - Magnet (4.5m -> 70m), Value Multiplier (x1 -> x128), Autonomous Drones (0..8), &amp; Prestige (MountainRank++)
     /// </summary>
     public class GameLoop : MonoBehaviour
     {
@@ -25,39 +25,39 @@ namespace TangleUntangler
 
         [Header("Scene References")]
         public FirstPersonController Player;
-        public MegaTangleTower MegaTower;
+        public EverestMountainTerrain Everest;
         public GameHudAndShell Hud;
-        public StreetLampController[] StreetLamps;
 
         public GameState State { get; private set; } = GameState.Title;
-        public TangleSaveProfile Profile { get; private set; } = new TangleSaveProfile();
+        public EverestSaveProfile Profile { get; private set; } = new EverestSaveProfile();
 
-        public const int MaxToolTier = 5;
+        public const int MaxToolTier = 6;
         public const int MaxMagnetLevel = 6;
         public const int MaxValueLevel = 8;
         public const int MaxDroneCount = 8;
 
         private static readonly string[] ToolNames =
         {
-            "Tay không",
-            "Kìm cộng lực",
-            "Máy hút lốc xoáy",
-            "Súng Laser",
-            "Đại bác Plasma"
+            "Thìa Nhựa",
+            "Xẻng Thép",
+            "Máy Khoan Búa",
+            "Thuốc Nổ TNT",
+            "Máy Ủi Khổng Lồ",
+            "Tia Laser Vệ Tinh"
         };
 
-        private static readonly long[] ToolCosts = { 0, 150, 550, 1800, 6000 };
-        private static readonly float[] ToolRadii = { 0.95f, 1.65f, 2.65f, 4.00f, 6.20f };
+        private static readonly long[] ToolCosts = { 0, 120, 650, 2800, 12000, 55000 };
+        private static readonly float[] ToolRadii = { 0.95f, 1.85f, 2.75f, 5.00f, 8.20f, 13.50f };
 
-        private static readonly long[] MagnetCosts = { 0, 100, 320, 900, 2400, 6500 };
-        private static readonly float[] MagnetRadii = { 3.5f, 6.5f, 11.0f, 17.5f, 26.0f, 40.0f };
+        private static readonly long[] MagnetCosts = { 0, 100, 360, 1100, 3500, 11000 };
+        private static readonly float[] MagnetRadii = { 4.5f, 9.0f, 16.0f, 26.0f, 42.0f, 70.0f };
 
-        private static readonly long[] ValueCosts = { 0, 120, 380, 1000, 2800, 7500, 18000, 45000 };
+        private static readonly long[] ValueCosts = { 0, 130, 420, 1300, 4000, 12000, 32000, 85000 };
         private static readonly int[] ValueMultipliers = { 1, 2, 4, 8, 16, 32, 64, 128 };
 
-        private static readonly long[] DroneCosts = { 450, 950, 1900, 3600, 6800, 12000, 22000, 40000 };
+        private static readonly long[] DroneCosts = { 480, 1100, 2400, 5000, 10500, 21000, 42000, 80000 };
 
-        private readonly List<UntanglerDrone> _spawnedDrones = new List<UntanglerDrone>();
+        private readonly List<ExcavatorDrone> _spawnedDrones = new List<ExcavatorDrone>();
         private Transform _dronesRoot;
         private Material _droneBodyMat;
         private Material _droneEyeMat;
@@ -65,8 +65,10 @@ namespace TangleUntangler
 
         private int _magnetStreak;
         private float _streakResetTimer;
-        private readonly Vector3 _titleViewPos = new Vector3(0f, 1.08f, -8.5f);
-        private readonly Vector3 _defaultSpawnPos = new Vector3(0f, 1.08f, -0.5f);
+
+        // Title looks from Base Camp up toward the 8,848m snowy summit; Playing spawns just outside the snow foot so Spoon hits immediately!
+        private readonly Vector3 _titleViewPos = new Vector3(0f, 1.15f, -34.5f);
+        private readonly Vector3 _defaultSpawnPos = new Vector3(0f, 1.15f, -24.5f);
 
         private void Awake()
         {
@@ -83,16 +85,15 @@ namespace TangleUntangler
         private void Start()
         {
             ResolveReferences();
-            if (MegaTower != null && MegaTower.TotalStrands == 0)
-                MegaTower.GenerateTower(Profile.TowerRank);
+            if (Everest != null)
+                Everest.GenerateMountain(Profile.MountainRank);
 
             ApplyAllVisualProgression();
-            SetStreetLamps(false);
 
             State = GameState.Title;
             if (Player != null)
             {
-                Player.InitializeAtSpawn(_titleViewPos, 0f, -14f);
+                Player.InitializeAtSpawn(_titleViewPos, 0f, -19f);
                 Player.SetCursorLocked(false);
             }
             SynthAudio.Instance?.SetPausedDuck(true);
@@ -102,10 +103,8 @@ namespace TangleUntangler
         private void ResolveReferences()
         {
             if (Player == null) Player = FindAnyObjectByType<FirstPersonController>();
-            if (MegaTower == null) MegaTower = FindAnyObjectByType<MegaTangleTower>();
+            if (Everest == null) Everest = FindAnyObjectByType<EverestMountainTerrain>();
             if (Hud == null) Hud = FindAnyObjectByType<GameHudAndShell>();
-            if (StreetLamps == null || StreetLamps.Length == 0)
-                StreetLamps = FindObjectsByType<StreetLampController>();
         }
 
         private void Update()
@@ -129,31 +128,36 @@ namespace TangleUntangler
                 }
             }
 
-            if (State == GameState.ShopPaused)
+            if (State == GameState.Playing)
+            {
+                if (kb.qKey.wasPressedThisFrame && Profile.ToolTier > 1)
+                    CycleEquippedTool(1);
+            }
+            else if (State == GameState.ShopPaused)
             {
                 if (kb.digit1Key.wasPressedThisFrame) TryUpgradeToolTier();
                 else if (kb.digit2Key.wasPressedThisFrame) TryUpgradeMagnet();
                 else if (kb.digit3Key.wasPressedThisFrame) TryUpgradeValue();
                 else if (kb.digit4Key.wasPressedThisFrame) TryBuyDrone();
             }
-            else if (State == GameState.TowerCleared)
+            else if (State == GameState.MountainCleared)
             {
                 if (kb.rKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)
-                    SummonNextTower();
+                    SummonNextMountain();
             }
         }
 
         public void StartGame()
         {
             ResolveReferences();
-            if (MegaTower != null && (MegaTower.TotalStrands == 0 || MegaTower.IsCleared))
-                MegaTower.GenerateTower(Profile.TowerRank);
+            if (Everest != null && Everest.IsFlattened)
+                Everest.GenerateMountain(Profile.MountainRank);
 
             ApplyAllVisualProgression();
             State = GameState.Playing;
             if (Player != null)
             {
-                Player.InitializeAtSpawn(_defaultSpawnPos, 0f, -14f);
+                Player.InitializeAtSpawn(_defaultSpawnPos, 0f, -17f);
                 Player.SetCursorLocked(true);
             }
             SynthAudio.Instance?.SetPausedDuck(false);
@@ -186,18 +190,18 @@ namespace TangleUntangler
             Hud?.RefreshAll();
         }
 
-        public void OnStrandRipped(Vector3 worldPos, Color wireColor)
+        public void OnMountainCarved(float volumeDug, bool flattened)
         {
-            Profile.TotalWiresCleared++;
-            if (MegaTower != null && MegaTower.IsCleared && State == GameState.Playing)
+            Profile.TotalChunksCleared++;
+            if (flattened && State == GameState.Playing)
             {
-                HandleTowerCleared();
+                HandleMountainCleared();
             }
         }
 
-        public void CollectSpool(long baseCoinValue)
+        public void CollectChunk(long baseCoinValue)
         {
-            long gained = Math.Max(1L, (long)Mathf.RoundToInt(baseCoinValue * GetValueMultiplier() * GetTowerMultiplier()));
+            long gained = Math.Max(1L, (long)Mathf.RoundToInt(baseCoinValue * GetValueMultiplier() * GetMountainMultiplier()));
             Profile.Coins += gained;
             _magnetStreak = Mathf.Min(_magnetStreak + 1, 20);
             _streakResetTimer = 0.75f;
@@ -206,34 +210,32 @@ namespace TangleUntangler
             Hud?.PushFloatingCoin(gained);
         }
 
-        private void HandleTowerCleared()
+        private void HandleMountainCleared()
         {
-            State = GameState.TowerCleared;
-            long clearBonus = Math.Max(100L, (long)Mathf.RoundToInt(300f * Profile.TowerRank * GetValueMultiplier()));
+            State = GameState.MountainCleared;
+            long clearBonus = Math.Max(250L, (long)Mathf.RoundToInt(800f * Profile.MountainRank * GetValueMultiplier()));
             Profile.Coins += clearBonus;
             SaveData.Save(Profile);
 
-            SetStreetLamps(true);
             if (Player != null) Player.SetCursorLocked(false);
             SynthAudio.Instance?.SetPausedDuck(true);
             SynthAudio.Instance?.PlayVictory();
-            Hud?.ShowTowerClearBanner(clearBonus);
+            Hud?.ShowMountainClearBanner(clearBonus);
             Hud?.RefreshAll();
         }
 
-        public void SummonNextTower()
+        public void SummonNextMountain()
         {
-            Profile.TowerRank++;
+            Profile.MountainRank++;
             SaveData.Save(Profile);
 
-            SetStreetLamps(false);
-            if (MegaTower != null)
-                MegaTower.GenerateTower(Profile.TowerRank);
+            if (Everest != null)
+                Everest.GenerateMountain(Profile.MountainRank);
 
             State = GameState.Playing;
             if (Player != null)
             {
-                Player.InitializeAtSpawn(_defaultSpawnPos, 0f, -14f);
+                Player.InitializeAtSpawn(_defaultSpawnPos, 0f, -17f);
                 Player.SetCursorLocked(true);
             }
             SynthAudio.Instance?.SetPausedDuck(false);
@@ -243,17 +245,16 @@ namespace TangleUntangler
 
         public void ResetSaveAndRestart()
         {
-            Profile = new TangleSaveProfile();
+            Profile = new EverestSaveProfile();
             SaveData.Save(Profile);
-            SetStreetLamps(false);
-            if (MegaTower != null)
-                MegaTower.GenerateTower(Profile.TowerRank);
+            if (Everest != null)
+                Everest.GenerateMountain(Profile.MountainRank);
 
             ApplyAllVisualProgression();
             State = GameState.Playing;
             if (Player != null)
             {
-                Player.InitializeAtSpawn(_defaultSpawnPos, 0f, -14f);
+                Player.InitializeAtSpawn(_defaultSpawnPos, 0f, -17f);
                 Player.SetCursorLocked(true);
             }
             SynthAudio.Instance?.SetPausedDuck(false);
@@ -269,11 +270,25 @@ namespace TangleUntangler
 
             Profile.Coins -= cost;
             Profile.ToolTier++;
+            Profile.EquippedToolTier = Profile.ToolTier;
             SaveData.Save(Profile);
-            Player?.SetToolTier(Profile.ToolTier);
+            Player?.SetToolTier(Profile.EquippedToolTier);
             SynthAudio.Instance?.PlayUpgradeFanfare();
             Hud?.RefreshAll();
             return true;
+        }
+
+        public void CycleEquippedTool(int delta)
+        {
+            if (Profile.ToolTier <= 1) return;
+            int next = Profile.EquippedToolTier + delta;
+            if (next < 1) next = Profile.ToolTier;
+            if (next > Profile.ToolTier) next = 1;
+            Profile.EquippedToolTier = next;
+            SaveData.Save(Profile);
+            Player?.SetToolTier(Profile.EquippedToolTier);
+            SynthAudio.Instance?.PlayUiClick();
+            Hud?.RefreshAll();
         }
 
         public bool TryUpgradeMagnet()
@@ -321,7 +336,7 @@ namespace TangleUntangler
 
         public void ApplyAllVisualProgression()
         {
-            Player?.SetToolTier(Profile.ToolTier);
+            Player?.SetToolTier(Profile.EquippedToolTier);
             SyncDrones();
         }
 
@@ -329,13 +344,13 @@ namespace TangleUntangler
         {
             if (_dronesRoot == null)
             {
-                var existing = GameObject.Find("UntanglerDronesRoot");
-                _dronesRoot = existing != null ? existing.transform : new GameObject("UntanglerDronesRoot").transform;
+                var existing = GameObject.Find("ExcavatorDronesRoot");
+                _dronesRoot = existing != null ? existing.transform : new GameObject("ExcavatorDronesRoot").transform;
             }
 
             if (_droneBodyMat == null)
             {
-                _droneBodyMat = Palette.CreateLitMaterial("M_DroneBody", Palette.Ceramic, 0.7f, 0.2f);
+                _droneBodyMat = Palette.CreateLitMaterial("M_DroneBody", Palette.DozerYellow, 0.65f, 0.25f);
                 _droneEyeMat = Palette.CreateLitMaterial("M_DroneEye", Palette.AccentCyan, 0.8f, 0.2f, Palette.AccentCyan * 1.4f);
                 _droneBeamMat = Palette.CreateLitMaterial("M_DroneBeam", Palette.AccentCyan, 0.8f, 0.1f, Palette.AccentCyan * 1.8f);
             }
@@ -343,12 +358,12 @@ namespace TangleUntangler
             while (_spawnedDrones.Count < Profile.DroneCount)
             {
                 int idx = _spawnedDrones.Count;
-                var go = new GameObject($"UntanglerDrone_{idx + 1}");
+                var go = new GameObject($"ExcavatorDrone_{idx + 1}");
                 go.transform.SetParent(_dronesRoot, false);
-                Vector3 center = MegaTower != null ? MegaTower.transform.position : Vector3.zero;
-                go.transform.position = center + new Vector3(Mathf.Cos(idx) * 7f, 4f + idx * 0.6f, Mathf.Sin(idx) * 7f);
+                Vector3 center = Everest != null ? Everest.transform.position : Vector3.zero;
+                go.transform.position = center + new Vector3(Mathf.Cos(idx) * 18f, 20f + idx * 1.5f, Mathf.Sin(idx) * 18f);
 
-                var drone = go.AddComponent<UntanglerDrone>();
+                var drone = go.AddComponent<ExcavatorDrone>();
                 drone.Setup(idx, _droneBodyMat, _droneEyeMat, _droneBeamMat);
                 _spawnedDrones.Add(drone);
             }
@@ -359,15 +374,6 @@ namespace TangleUntangler
                 var d = _spawnedDrones[last];
                 _spawnedDrones.RemoveAt(last);
                 if (d != null) Destroy(d.gameObject);
-            }
-        }
-
-        private void SetStreetLamps(bool lit)
-        {
-            if (StreetLamps == null) return;
-            foreach (var lamp in StreetLamps)
-            {
-                if (lamp != null) lamp.SetLit(lit);
             }
         }
 
@@ -383,9 +389,9 @@ namespace TangleUntangler
             return ValueMultipliers[idx];
         }
 
-        public float GetTowerMultiplier()
+        public float GetMountainMultiplier()
         {
-            return Mathf.Pow(2.5f, Mathf.Max(0, Profile.TowerRank - 1));
+            return Mathf.Pow(3.0f, Mathf.Max(0, Profile.MountainRank - 1));
         }
 
         public string GetToolName(int tier) => ToolNames[Mathf.Clamp(tier - 1, 0, ToolNames.Length - 1)];

@@ -4,10 +4,10 @@ using UnityEngine.InputSystem;
 namespace TangleUntangler
 {
     /// <summary>
-    /// Snappy First-Person controller built for 3D Incremental Wire Ripping:
-    /// - Hold Left Mouse anywhere toward the Mega Tangle Tower to rip bundles in a visible 3D Aura Sphere
-    /// - 5 visibly transforming held tool models + vacuum/laser/plasma muzzle beam
-    /// - Smooth ladder climbing &amp; [E] portable ladder carry/reposition around the tower
+    /// First-Person controller for Flatten Everest:
+    /// - 6 visibly transforming held tools (Plastic Spoon -> Steel Shovel -> Jackhammer -> TNT -> Mega Dozer -> Orbital Satellite Laser)
+    /// - Live 3D DigAuraSphere preview + TNT fireball blast + Orbital Sky Laser beam
+    /// - Uphill mountain scrambling + [E] portable ladder carry &amp; climbing
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class FirstPersonController : MonoBehaviour
@@ -16,37 +16,38 @@ namespace TangleUntangler
         public Transform CameraTransform;
         public Transform SpoolTarget;
         public Transform ToolRigPivot;
-        public Transform[] ToolTierPivots = new Transform[5];
-        public Transform AimAuraSphere;
-        public LineRenderer ToolBeam;
+        public Transform[] ToolTierPivots = new Transform[6];
+        public Transform DigAuraSphere;
+        public Transform TntBlastSphere;
+        public LineRenderer OrbitalLaserBeam;
 
         [Header("Movement")]
-        public float MoveSpeed = 6.8f;
-        public float SprintSpeed = 9.8f;
-        public float ClimbSpeed = 4.4f;
-        public float JumpVelocity = 5.8f;
-        public float Gravity = -19.5f;
+        public float MoveSpeed = 8.4f;
+        public float SprintSpeed = 13.8f;
+        public float ClimbSpeed = 4.6f;
+        public float JumpVelocity = 7.2f;
+        public float Gravity = -21f;
         public float MouseSensitivity = 0.16f;
 
         public bool IsClimbing => _climbingLadder != null;
         public LadderClimbable CarriedLadder => _carriedLadder;
         public LadderClimbable NearbyLadder => _nearbyLadder;
-        public bool IsAimingAtWire { get; private set; }
+        public bool IsAimingAtMountain { get; private set; }
         public Vector3 CurrentAimPoint { get; private set; }
-        public float CurrentRipRadius { get; private set; }
-        public float CurrentRipRange { get; private set; }
-        public int CurrentMaxCuts { get; private set; }
+        public float CurrentDigRadius { get; private set; }
+        public float CurrentDigRange { get; private set; }
+        public float CurrentDigDepth { get; private set; }
 
         private CharacterController _cc;
-        private Camera _cam;
         private float _yaw;
         private float _pitch;
         private float _verticalVel;
         private bool _cursorLocked;
         private bool _hasSpawned;
 
-        private float _ripCooldownTimer;
+        private float _digCooldownTimer;
         private float _beamFlashTimer;
+        private float _blastFlashTimer;
         private float _recoilPunch;
         private float _toolPopScale = 1f;
         private int _activeTier = 1;
@@ -59,22 +60,24 @@ namespace TangleUntangler
 
         private Vector3 _rigBaseLocalPos;
         private Material _auraMaterial;
-        private Material _beamMaterial;
-        private Renderer _auraRenderer;
 
         private void Awake()
         {
             _cc = GetComponent<CharacterController>();
+            if (_cc != null)
+            {
+                _cc.slopeLimit = 62f;
+                _cc.stepOffset = 0.85f;
+            }
+
             if (CameraTransform == null)
             {
                 var main = Camera.main;
                 if (main != null) CameraTransform = main.transform;
             }
-            if (CameraTransform != null)
-            {
-                _cam = CameraTransform.GetComponent<Camera>();
-                if (ToolRigPivot == null) ToolRigPivot = CameraTransform.Find("ToolRig");
-            }
+            if (CameraTransform != null && ToolRigPivot == null)
+                ToolRigPivot = CameraTransform.Find("ToolRig");
+
             if (ToolRigPivot != null)
                 _rigBaseLocalPos = ToolRigPivot.localPosition;
 
@@ -87,7 +90,7 @@ namespace TangleUntangler
                 {
                     var st = new GameObject("SpoolTarget");
                     st.transform.SetParent(transform, false);
-                    st.transform.localPosition = new Vector3(0f, 1.05f, 0.3f);
+                    st.transform.localPosition = new Vector3(0f, 1.0f, 0.35f);
                     SpoolTarget = st.transform;
                 }
             }
@@ -101,13 +104,14 @@ namespace TangleUntangler
             if (ToolRigPivot == null) return;
             string[] names =
             {
-                "Tier1_Gloves",
-                "Tier2_HeavyPliers",
-                "Tier3_VacuumCannon",
-                "Tier4_LaserCutter",
-                "Tier5_PlasmaShredder"
+                "Tier1_PlasticSpoon",
+                "Tier2_SteelShovel",
+                "Tier3_Jackhammer",
+                "Tier4_TntPack",
+                "Tier5_MegaDozer",
+                "Tier6_LaserDesignator"
             };
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < ToolTierPivots.Length; i++)
             {
                 if (ToolTierPivots[i] == null)
                     ToolTierPivots[i] = ToolRigPivot.Find(names[i]);
@@ -116,27 +120,33 @@ namespace TangleUntangler
 
         private void EnsureVisualHelpers()
         {
-            if (AimAuraSphere == null)
+            if (DigAuraSphere == null)
             {
-                var existing = GameObject.Find("AimAuraSphere");
-                if (existing != null) AimAuraSphere = existing.transform;
+                var existing = GameObject.Find("DigAuraSphere");
+                if (existing != null) DigAuraSphere = existing.transform;
             }
-            if (AimAuraSphere != null)
+            if (DigAuraSphere != null)
             {
-                _auraRenderer = AimAuraSphere.GetComponent<Renderer>();
-                if (_auraRenderer != null)
-                    _auraMaterial = _auraRenderer.sharedMaterial;
-                AimAuraSphere.gameObject.SetActive(false);
+                var r = DigAuraSphere.GetComponent<Renderer>();
+                if (r != null) _auraMaterial = r.sharedMaterial;
+                DigAuraSphere.gameObject.SetActive(false);
             }
 
-            if (ToolBeam == null && ToolRigPivot != null)
-                ToolBeam = ToolRigPivot.GetComponentInChildren<LineRenderer>(true);
-
-            if (ToolBeam != null)
+            if (TntBlastSphere == null)
             {
-                _beamMaterial = ToolBeam.sharedMaterial;
-                ToolBeam.enabled = false;
+                var existingBlast = GameObject.Find("TntBlastSphere");
+                if (existingBlast != null) TntBlastSphere = existingBlast.transform;
             }
+            if (TntBlastSphere != null)
+                TntBlastSphere.gameObject.SetActive(false);
+
+            if (OrbitalLaserBeam == null)
+            {
+                var beamGo = GameObject.Find("OrbitalLaserBeam");
+                if (beamGo != null) OrbitalLaserBeam = beamGo.GetComponent<LineRenderer>();
+            }
+            if (OrbitalLaserBeam != null)
+                OrbitalLaserBeam.enabled = false;
         }
 
         public void InitializeAtSpawn(Vector3 pos, float yaw, float pitch)
@@ -173,7 +183,7 @@ namespace TangleUntangler
 
         public void SetToolTier(int tier)
         {
-            _activeTier = Mathf.Clamp(tier, 1, 5);
+            _activeTier = Mathf.Clamp(tier, 1, 6);
             BindTierPivotsIfMissing();
 
             for (int i = 0; i < ToolTierPivots.Length; i++)
@@ -182,47 +192,39 @@ namespace TangleUntangler
                     ToolTierPivots[i].gameObject.SetActive(i == _activeTier - 1);
             }
 
-            _toolPopScale = 1.38f;
+            _toolPopScale = 1.40f;
             UpdateTierStats();
-            UpdateAuraAndBeamColors();
+            UpdateAuraColors();
         }
 
         private void UpdateTierStats()
         {
             switch (_activeTier)
             {
-                case 1: CurrentRipRange = 7.2f; CurrentRipRadius = 1.05f; CurrentMaxCuts = 1; break;
-                case 2: CurrentRipRange = 9.0f; CurrentRipRadius = 1.75f; CurrentMaxCuts = 3; break;
-                case 3: CurrentRipRange = 12.0f; CurrentRipRadius = 2.75f; CurrentMaxCuts = 6; break;
-                case 4: CurrentRipRange = 16.5f; CurrentRipRadius = 4.10f; CurrentMaxCuts = 11; break;
-                default: CurrentRipRange = 24.0f; CurrentRipRadius = 6.40f; CurrentMaxCuts = 20; break;
+                case 1: CurrentDigRange = 9.0f;  CurrentDigRadius = 0.95f;  CurrentDigDepth = 0.42f; break; // Plastic Spoon
+                case 2: CurrentDigRange = 11.5f; CurrentDigRadius = 1.85f;  CurrentDigDepth = 0.85f; break; // Steel Shovel
+                case 3: CurrentDigRange = 14.5f; CurrentDigRadius = 2.75f;  CurrentDigDepth = 0.78f; break; // Jackhammer
+                case 4: CurrentDigRange = 28.0f; CurrentDigRadius = 5.00f;  CurrentDigDepth = 2.40f; break; // TNT
+                case 5: CurrentDigRange = 18.0f; CurrentDigRadius = 8.20f;  CurrentDigDepth = 2.25f; break; // Mega Dozer
+                default: CurrentDigRange = 85.0f; CurrentDigRadius = 13.50f; CurrentDigDepth = 4.00f; break; // Orbital Laser
             }
         }
 
-        private void UpdateAuraAndBeamColors()
+        private void UpdateAuraColors()
         {
+            if (_auraMaterial == null) return;
             Color col = _activeTier switch
             {
-                1 => Palette.AccentGreen,
-                2 => Palette.YellowBox,
-                3 => Palette.AccentCyan,
-                4 => new Color(0.25f, 0.95f, 1f, 1f),
-                _ => new Color(1f, 0.38f, 0.88f, 1f)
+                1 => Palette.SpoonPink,
+                2 => Palette.AccentGreen,
+                3 => Palette.DozerYellow,
+                4 => Palette.TntRed,
+                5 => Palette.AccentAmber,
+                _ => Palette.AccentCyan
             };
-
-            if (_auraMaterial != null)
-            {
-                Color baseCol = new Color(col.r, col.g, col.b, 0.24f);
-                if (_auraMaterial.HasProperty("_BaseColor")) _auraMaterial.SetColor("_BaseColor", baseCol);
-                if (_auraMaterial.HasProperty("_Color")) _auraMaterial.SetColor("_Color", baseCol);
-                if (_auraMaterial.HasProperty("_EmissionColor")) _auraMaterial.SetColor("_EmissionColor", col * 0.85f);
-            }
-
-            if (_beamMaterial != null)
-            {
-                if (_beamMaterial.HasProperty("_BaseColor")) _beamMaterial.SetColor("_BaseColor", col);
-                if (_beamMaterial.HasProperty("_EmissionColor")) _beamMaterial.SetColor("_EmissionColor", col * 1.6f);
-            }
+            Color baseCol = new Color(col.r, col.g, col.b, 0.15f);
+            if (_auraMaterial.HasProperty("_BaseColor")) _auraMaterial.SetColor("_BaseColor", baseCol);
+            if (_auraMaterial.HasProperty("_Color")) _auraMaterial.SetColor("_Color", baseCol);
         }
 
         private void Update()
@@ -230,12 +232,12 @@ namespace TangleUntangler
             var g = GameLoop.Instance;
             if (g == null) return;
 
+            UpdateVisualFlashes();
+
             if (g.State != GameState.Playing)
             {
-                if (AimAuraSphere != null && AimAuraSphere.gameObject.activeSelf)
-                    AimAuraSphere.gameObject.SetActive(false);
-                if (ToolBeam != null && ToolBeam.enabled)
-                    ToolBeam.enabled = false;
+                if (DigAuraSphere != null && DigAuraSphere.gameObject.activeSelf)
+                    DigAuraSphere.gameObject.SetActive(false);
                 return;
             }
 
@@ -253,8 +255,27 @@ namespace TangleUntangler
             FindNearbyLadder();
             HandleLadderCarryInput(kb);
             HandleMovement(kb);
-            HandleAimAndRipping(mouse);
+            HandleAimAndDigging(mouse);
             AnimateToolRig();
+        }
+
+        private void UpdateVisualFlashes()
+        {
+            if (_beamFlashTimer > 0f)
+            {
+                _beamFlashTimer -= Time.deltaTime;
+                if (_beamFlashTimer <= 0f && OrbitalLaserBeam != null)
+                    OrbitalLaserBeam.enabled = false;
+            }
+
+            if (_blastFlashTimer > 0f && TntBlastSphere != null)
+            {
+                _blastFlashTimer -= Time.deltaTime;
+                float t = 1f - Mathf.Clamp01(_blastFlashTimer / 0.28f);
+                TntBlastSphere.localScale = Vector3.one * Mathf.Lerp(1.5f, CurrentDigRadius * 2.15f, Ease.OutCubic(t));
+                if (_blastFlashTimer <= 0f)
+                    TntBlastSphere.gameObject.SetActive(false);
+            }
         }
 
         private void HandleCursorClickLock(Mouse mouse)
@@ -283,7 +304,7 @@ namespace TangleUntangler
             if (_carriedLadder != null || CameraTransform == null) return;
 
             var all = FindObjectsByType<LadderClimbable>();
-            float bestDist = 3.2f;
+            float bestDist = 3.4f;
             for (int i = 0; i < all.Length; i++)
             {
                 var lad = all[i];
@@ -303,7 +324,20 @@ namespace TangleUntangler
 
             if (_carriedLadder != null)
             {
-                PlaceCarriedLadder();
+                var lad = _carriedLadder;
+                _carriedLadder = null;
+                lad.transform.SetParent(null, true);
+                lad.transform.localScale = Vector3.one;
+
+                Vector3 flatForward = new Vector3(transform.forward.x, 0f, transform.forward.z).normalized;
+                if (flatForward.sqrMagnitude < 0.01f) flatForward = Vector3.forward;
+
+                Vector3 placePos = transform.position + flatForward * 1.55f;
+                placePos.y = Mathf.Max(0f, transform.position.y - 0.9f);
+                lad.transform.position = placePos;
+                lad.transform.rotation = Quaternion.LookRotation(flatForward, Vector3.up);
+                lad.SetCarriedState(false);
+                SynthAudio.Instance?.PlayLadderPlace();
             }
             else if (_nearbyLadder != null)
             {
@@ -316,25 +350,6 @@ namespace TangleUntangler
                 _carriedLadder.transform.localScale = Vector3.one * 0.42f;
                 SynthAudio.Instance?.PlayLadderPlace();
             }
-        }
-
-        private void PlaceCarriedLadder()
-        {
-            var lad = _carriedLadder;
-            _carriedLadder = null;
-            lad.transform.SetParent(null, true);
-            lad.transform.localScale = Vector3.one;
-
-            Vector3 flatForward = new Vector3(transform.forward.x, 0f, transform.forward.z).normalized;
-            if (flatForward.sqrMagnitude < 0.01f) flatForward = Vector3.forward;
-
-            Vector3 placePos = transform.position + flatForward * 1.45f;
-            placePos.y = 0f;
-            lad.transform.position = placePos;
-            // Face the ladder toward the player so climbing forward walks smoothly up it
-            lad.transform.rotation = Quaternion.LookRotation(flatForward, Vector3.up);
-            lad.SetCarriedState(false);
-            SynthAudio.Instance?.PlayLadderPlace();
         }
 
         private void HandleMovement(Keyboard kb)
@@ -354,7 +369,6 @@ namespace TangleUntangler
             }
             if (moveInput.sqrMagnitude > 1f) moveInput.Normalize();
 
-            // Check ladder climb attachment
             if (_climbingLadder == null && _carriedLadder == null && _nearbyLadder != null && Mathf.Abs(moveInput.y) > 0.1f)
             {
                 if (_nearbyLadder.IsPlayerNearClimbZone(transform.position))
@@ -374,7 +388,7 @@ namespace TangleUntangler
                 }
 
                 Vector3 climbDir = Vector3.up * (moveInput.y * ClimbSpeed);
-                Vector3 side = transform.right * (moveInput.x * 1.6f);
+                Vector3 side = transform.right * (moveInput.x * 1.8f);
                 Vector3 closest = _climbingLadder.GetClosestClimbPoint(transform.position, out float normH);
                 Vector3 pullCenter = new Vector3(closest.x - transform.position.x, 0f, closest.z - transform.position.z) * 4.5f;
                 _cc.Move((climbDir + side + pullCenter) * Time.deltaTime);
@@ -399,20 +413,26 @@ namespace TangleUntangler
             Vector3 horiz = (transform.forward * moveInput.y + transform.right * moveInput.x) * speed;
 
             if (_cc.isGrounded && _verticalVel < 0f)
-                _verticalVel = -2.2f;
+                _verticalVel = -2.6f;
 
             if (jumpPressed && _cc.isGrounded)
                 _verticalVel = JumpVelocity;
 
             _verticalVel += Gravity * Time.deltaTime;
+            _cc.Move((horiz + Vector3.up * _verticalVel) * Time.deltaTime);
 
-            Vector3 motion = horiz + Vector3.up * _verticalVel;
-            _cc.Move(motion * Time.deltaTime);
-
-            // Clamp safely inside Wiretown plaza
             Vector3 clamped = transform.position;
-            clamped.x = Mathf.Clamp(clamped.x, -26f, 26f);
-            clamped.z = Mathf.Clamp(clamped.z, -24f, 34f);
+            clamped.x = Mathf.Clamp(clamped.x, -46f, 46f);
+            clamped.z = Mathf.Clamp(clamped.z, -48f, 48f);
+            var g = GameLoop.Instance;
+            if (g != null && g.Everest != null && g.Everest.TryGetSurfaceHeight(clamped, out float surfY))
+            {
+                if (clamped.y < surfY + 0.96f)
+                {
+                    clamped.y = surfY + 1.02f;
+                    if (_verticalVel < 0f) _verticalVel = 0f;
+                }
+            }
             if ((clamped - transform.position).sqrMagnitude > 0.0001f)
                 transform.position = clamped;
 
@@ -420,90 +440,86 @@ namespace TangleUntangler
                 _stepBobTimer += Time.deltaTime * (sprint ? 12.5f : 8.5f);
         }
 
-        private void HandleAimAndRipping(Mouse mouse)
+        private void HandleAimAndDigging(Mouse mouse)
         {
             UpdateTierStats();
-
-            if (_beamFlashTimer > 0f)
-            {
-                _beamFlashTimer -= Time.deltaTime;
-                if (_beamFlashTimer <= 0f && ToolBeam != null)
-                    ToolBeam.enabled = false;
-            }
-
             var g = GameLoop.Instance;
-            if (g == null || g.MegaTower == null || CameraTransform == null)
+            if (g == null || g.Everest == null || CameraTransform == null)
             {
-                IsAimingAtWire = false;
-                if (AimAuraSphere != null) AimAuraSphere.gameObject.SetActive(false);
+                IsAimingAtMountain = false;
+                if (DigAuraSphere != null) DigAuraSphere.gameObject.SetActive(false);
                 return;
             }
 
             Ray ray = new Ray(CameraTransform.position, CameraTransform.forward);
-            bool hitWire = g.MegaTower.RaycastStrandPoint(ray, CurrentRipRange, out Vector3 hitPoint);
-            IsAimingAtWire = hitWire;
-            CurrentAimPoint = hitWire ? hitPoint : ray.origin + ray.direction * Mathf.Min(CurrentRipRange, 7.5f);
+            bool hit = g.Everest.RaycastMountain(ray, CurrentDigRange, out Vector3 hitPoint);
+            IsAimingAtMountain = hit;
+            CurrentAimPoint = hit ? hitPoint : ray.origin + ray.direction * Mathf.Min(CurrentDigRange, 10f);
 
-            if (AimAuraSphere != null)
+            if (DigAuraSphere != null)
             {
-                AimAuraSphere.gameObject.SetActive(hitWire);
-                if (hitWire)
+                DigAuraSphere.gameObject.SetActive(hit);
+                if (hit)
                 {
-                    AimAuraSphere.position = Vector3.Lerp(AimAuraSphere.position, hitPoint, Time.deltaTime * 28f);
-                    float pulse = 1f + Mathf.Sin(Time.time * 8f) * 0.04f;
-                    AimAuraSphere.localScale = Vector3.one * (CurrentRipRadius * 2f * pulse);
+                    DigAuraSphere.position = Vector3.Lerp(DigAuraSphere.position, hitPoint, Time.deltaTime * 30f);
+                    float pulse = 1f + Mathf.Sin(Time.time * 7.5f) * 0.04f;
+                    DigAuraSphere.localScale = Vector3.one * (CurrentDigRadius * 2f * pulse);
                 }
             }
 
-            _ripCooldownTimer -= Time.deltaTime;
+            _digCooldownTimer -= Time.deltaTime;
             bool triggerHeld = mouse != null && mouse.leftButton.isPressed && _cursorLocked;
-            if (triggerHeld && _ripCooldownTimer <= 0f)
+            if (triggerHeld && _digCooldownTimer <= 0f)
             {
-                TriggerRipBurst();
+                TriggerDigBurst();
             }
         }
 
         /// <summary>
-        /// Fires a single rip burst using the current tool tier's sphere radius, cuts, and cooldown.
-        /// Public so PlayMode verification scripts can also invoke bursts directly.
+        /// Triggers an excavation strike with the currently equipped tool tier.
+        /// Public so PlayMode verification scripts can also invoke strikes directly.
         /// </summary>
-        public int TriggerRipBurst()
+        public float TriggerDigBurst()
         {
             var g = GameLoop.Instance;
-            if (g == null || g.MegaTower == null || CameraTransform == null) return 0;
+            if (g == null || g.Everest == null || CameraTransform == null) return 0f;
 
             UpdateTierStats();
-            float cooldown = _activeTier switch
+            _digCooldownTimer = _activeTier switch
             {
                 1 => 0.22f,
-                2 => 0.17f,
-                3 => 0.13f,
-                4 => 0.10f,
-                _ => 0.08f
+                2 => 0.20f,
+                3 => 0.09f,
+                4 => 0.46f,
+                5 => 0.22f,
+                _ => 0.18f
             };
-            _ripCooldownTimer = cooldown;
             _recoilPunch = 1f;
 
             Ray ray = new Ray(CameraTransform.position, CameraTransform.forward);
-            if (!g.MegaTower.RaycastStrandPoint(ray, CurrentRipRange, out Vector3 hitPoint))
-                return 0;
+            if (!g.Everest.RaycastMountain(ray, CurrentDigRange, out Vector3 hitPoint))
+                return 0f;
 
-            int cutCount = g.MegaTower.RipInSphere(hitPoint, CurrentRipRadius, CurrentMaxCuts, _activeTier);
+            float carved = g.Everest.DigInSphere(hitPoint, CurrentDigRadius, CurrentDigDepth, _activeTier);
 
-            if (ToolBeam != null && _activeTier >= 3)
+            if (carved > 0f && _activeTier == 4 && TntBlastSphere != null)
             {
-                Vector3 muzzlePos = ToolRigPivot != null
-                    ? ToolRigPivot.TransformPoint(new Vector3(0f, 0.03f, 0.42f))
-                    : CameraTransform.position + CameraTransform.forward * 0.6f;
-                ToolBeam.SetPosition(0, muzzlePos);
-                ToolBeam.SetPosition(1, hitPoint);
-                ToolBeam.startWidth = _activeTier == 5 ? 0.20f : (_activeTier == 4 ? 0.10f : 0.14f);
-                ToolBeam.endWidth = _activeTier == 5 ? 0.34f : 0.08f;
-                ToolBeam.enabled = true;
-                _beamFlashTimer = 0.09f;
+                TntBlastSphere.position = hitPoint;
+                TntBlastSphere.localScale = Vector3.one * 1.5f;
+                TntBlastSphere.gameObject.SetActive(true);
+                _blastFlashTimer = 0.28f;
+            }
+            else if (carved > 0f && _activeTier == 6 && OrbitalLaserBeam != null)
+            {
+                OrbitalLaserBeam.SetPosition(0, hitPoint + Vector3.up * 135f);
+                OrbitalLaserBeam.SetPosition(1, hitPoint);
+                OrbitalLaserBeam.startWidth = 4.5f;
+                OrbitalLaserBeam.endWidth = 7.0f;
+                OrbitalLaserBeam.enabled = true;
+                _beamFlashTimer = 0.45f;
             }
 
-            return cutCount;
+            return carved;
         }
 
         private void AnimateToolRig()
@@ -515,8 +531,12 @@ namespace TangleUntangler
 
             float bobY = Mathf.Sin(_stepBobTimer) * 0.015f;
             float bobX = Mathf.Cos(_stepBobTimer * 0.5f) * 0.012f;
-            float thrustZ = _activeTier <= 2 ? _recoilPunch * 0.14f : -_recoilPunch * 0.07f;
-            float kickPitch = _activeTier <= 2 ? _recoilPunch * 14f : -_recoilPunch * 8f;
+
+            // Jackhammer vibrates, Spoon/Shovel/Dozer lunge forward, TNT/Laser kick back
+            float thrustZ = _activeTier == 3
+                ? Mathf.Sin(Time.time * 55f) * _recoilPunch * 0.05f
+                : (_activeTier <= 2 || _activeTier == 5 ? _recoilPunch * 0.16f : -_recoilPunch * 0.08f);
+            float kickPitch = _activeTier <= 2 ? _recoilPunch * 16f : -_recoilPunch * 9f;
 
             ToolRigPivot.localPosition = _rigBaseLocalPos + new Vector3(bobX, bobY, thrustZ);
             ToolRigPivot.localRotation = Quaternion.Euler(-4f + kickPitch, -8f, 0f);

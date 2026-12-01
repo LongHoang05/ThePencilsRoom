@@ -3,18 +3,18 @@ using UnityEngine;
 namespace TangleUntangler
 {
     /// <summary>
-    /// Physical coiled wire pickup dropped onto the street when a cable is ripped.
-    /// Bounces with Rigidbody physics, then swirls into the player when within MagnetRadius.
+    /// Physical snow, rock, granite, or core-gold chunk ejected when excavating Mount Everest.
+    /// Rolls down the mountain slope using Rigidbody physics, then swirls into the player's pocket via Magnet.
     /// </summary>
-    public class WireSpoolPickup : MonoBehaviour
+    public class DebrisChunkPickup : MonoBehaviour
     {
-        public long BaseCoinValue = 15;
+        public long BaseCoinValue = 12;
 
         private Rigidbody _rb;
         private Collider _col;
         private float _spawnTime;
         private bool _isBeingSucked;
-        private float _suckSpeed = 12f;
+        private float _suckSpeed = 14f;
         private float _spinSign;
 
         public void Initialize(long coinValue, Vector3 ejectVelocity)
@@ -22,16 +22,16 @@ namespace TangleUntangler
             BaseCoinValue = coinValue;
             _spawnTime = Time.time;
             _isBeingSucked = false;
-            _suckSpeed = 12f;
+            _suckSpeed = 14f;
             _spinSign = Random.value > 0.5f ? 1f : -1f;
 
             _rb = GetComponent<Rigidbody>();
             if (_rb == null) _rb = gameObject.AddComponent<Rigidbody>();
-            _rb.mass = 0.25f;
-            _rb.linearDamping = 0.6f;
-            _rb.angularDamping = 0.5f;
+            _rb.mass = 0.35f;
+            _rb.linearDamping = 0.45f;
+            _rb.angularDamping = 0.45f;
             _rb.linearVelocity = ejectVelocity;
-            _rb.angularVelocity = Random.insideUnitSphere * 12f;
+            _rb.angularVelocity = Random.insideUnitSphere * 10f;
 
             _col = GetComponent<Collider>();
         }
@@ -42,8 +42,8 @@ namespace TangleUntangler
             if (g == null || g.State != GameState.Playing || g.Player == null)
                 return;
 
-            // Small grace bounce so players enjoy seeing physical spools splash onto the street
-            if (Time.time - _spawnTime < 0.22f)
+            // Brief grace tumble so players see snow & boulders cascade down Everest
+            if (Time.time - _spawnTime < 0.24f)
                 return;
 
             Transform playerTf = g.Player.SpoolTarget != null ? g.Player.SpoolTarget : g.Player.transform;
@@ -65,23 +65,22 @@ namespace TangleUntangler
 
             if (_isBeingSucked)
             {
-                _suckSpeed += Time.deltaTime * 42f;
+                _suckSpeed += Time.deltaTime * 52f;
                 Vector3 dir = diff.normalized;
-                // Add slight vortex swirl perpendicular to pull direction
-                Vector3 swirl = Vector3.Cross(dir, Vector3.up) * (_spinSign * Mathf.Clamp01(dist * 0.25f) * 5.5f);
+                Vector3 swirl = Vector3.Cross(dir, Vector3.up) * (_spinSign * Mathf.Clamp01(dist * 0.22f) * 6.0f);
                 transform.position += (dir * _suckSpeed + swirl) * Time.deltaTime;
-                transform.Rotate(0f, 540f * Time.deltaTime, 220f * Time.deltaTime);
+                transform.Rotate(240f * Time.deltaTime, 480f * Time.deltaTime, 180f * Time.deltaTime);
 
-                if (dist <= 0.65f)
+                if (dist <= 0.75f)
                 {
-                    g.CollectSpool(BaseCoinValue);
+                    g.CollectChunk(BaseCoinValue);
                     Destroy(gameObject);
                 }
             }
-            else if (Time.time - _spawnTime > 25f)
+            else if (Time.time - _spawnTime > 22f)
             {
-                // Auto-collect stale spools so the street never drops framerate
-                g.CollectSpool(BaseCoinValue);
+                // Auto-collect stale chunks so framerate stays crisp
+                g.CollectChunk(BaseCoinValue);
                 Destroy(gameObject);
             }
         }

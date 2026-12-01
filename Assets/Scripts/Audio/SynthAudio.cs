@@ -30,6 +30,11 @@ namespace TangleUntangler
         private AudioClip _clipLadderStep;
         private AudioClip _clipLadderPlace;
         private AudioClip _clipMusicGroove;
+        private AudioClip _clipSnowScoop;
+        private AudioClip _clipDrillHit;
+        private AudioClip _clipTntBoom;
+        private AudioClip _clipDozerRumble;
+        private AudioClip _clipOrbitalBeam;
 
         private const int SampleRate = 22050;
         // C major pentatonic ratios from C5 -> E6 for satisfying ASMR pop cascades
@@ -123,6 +128,44 @@ namespace TangleUntangler
         public void PlayLadderStep() => PlaySfx(_clipLadderStep, 0.50f, 1f, 0.08f);
         public void PlayLadderPlace() => PlaySfx(_clipLadderPlace, 0.72f, 1f, 0.04f);
 
+        /// <summary>
+        /// Distinct tactile ASMR / destruction sound per Everest tool tier (1=Spoon .. 6=Orbital Laser).
+        /// </summary>
+        public void PlayDigSound(int toolTier)
+        {
+            if (Time.unscaledTime - _lastPopTime < 0.045f) return;
+            if (Time.unscaledTime - _lastPopTime > 0.65f) _popNoteIndex = 0;
+            _lastPopTime = Time.unscaledTime;
+
+            float pentPitch = PentatonicPitch[_popNoteIndex % PentatonicPitch.Length];
+            _popNoteIndex = (_popNoteIndex + 1) % PentatonicPitch.Length;
+
+            switch (toolTier)
+            {
+                case 1: // Plastic Spoon: light snowy scoop + cute pop
+                    PlaySfx(_clipSnowScoop, 0.62f, 1.15f * pentPitch * 0.7f, 0.06f);
+                    PlaySfx(_clipPop, 0.35f, pentPitch, 0.02f);
+                    break;
+                case 2: // Steel Shovel: chunkier snow scrape
+                    PlaySfx(_clipSnowScoop, 0.82f, 0.88f, 0.08f);
+                    PlaySfx(_clipPop, 0.48f, pentPitch * 0.92f, 0.02f);
+                    break;
+                case 3: // Jackhammer: punchy mechanical thud
+                    PlaySfx(_clipDrillHit, 0.75f, 1.0f, 0.09f);
+                    break;
+                case 4: // TNT: booming blast + crumble
+                    PlaySfx(_clipTntBoom, 0.95f, 1.0f, 0.06f);
+                    break;
+                case 5: // Mega Bulldozer: heavy earth-moving rumble
+                    PlaySfx(_clipDozerRumble, 0.85f, 1.0f, 0.05f);
+                    break;
+                default: // Tier 6 Orbital Satellite Laser: sci-fi beam surge + crystal pop
+                    PlaySfx(_clipOrbitalBeam, 0.88f, 1.0f, 0.04f);
+                    PlaySfx(_clipPop, 0.50f, pentPitch, 0.02f);
+                    break;
+            }
+        }
+
         private void BuildAllClips()
         {
             _clipPop = CreateBubblePop("AsmrPop", 0.095f);
@@ -133,7 +176,56 @@ namespace TangleUntangler
             _clipClick = CreateClick("UiClick", 0.025f);
             _clipLadderStep = CreateSweep("LadderStep", 0.055f, 380f, 220f, 0.28f);
             _clipLadderPlace = CreateSnap("LadderPlace", 0.13f);
-            _clipMusicGroove = CreateUpbeatGroove("WiretownGroove", 8.0f);
+            _clipMusicGroove = CreateUpbeatGroove("HimalayaGroove", 8.0f);
+            _clipSnowScoop = CreateNoiseCrunch("SnowScoop", 0.10f, 0.42f);
+            _clipDrillHit = CreateSweep("DrillHit", 0.075f, 240f, 85f, 0.48f);
+            _clipTntBoom = CreateExplosion("TntBoom", 0.42f);
+            _clipDozerRumble = CreateExplosion("DozerRumble", 0.22f);
+            _clipOrbitalBeam = CreateSweep("OrbitalBeam", 0.24f, 920f, 320f, 0.44f);
+        }
+
+        private static AudioClip CreateNoiseCrunch(string name, float dur, float amp)
+        {
+            int len = Mathf.Max(64, Mathf.RoundToInt(dur * SampleRate));
+            float[] data = new float[len];
+            var rng = new System.Random(55);
+            float prev = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float t = (float)i / len;
+                float n = (float)rng.NextDouble() * 2f - 1f;
+                float hp = n - prev * 0.55f;
+                prev = n;
+                float env = Mathf.Sin(Mathf.Min(1f, t * 5f) * Mathf.PI * 0.5f) * Mathf.Exp(-t * 5.2f);
+                data[i] = Mathf.Clamp(hp, -1f, 1f) * amp * env;
+            }
+            ApplyFade(data, 0.002f);
+            var clip = AudioClip.Create(name, len, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private static AudioClip CreateExplosion(string name, float dur)
+        {
+            int len = Mathf.Max(64, Mathf.RoundToInt(dur * SampleRate));
+            float[] data = new float[len];
+            var rng = new System.Random(99);
+            float phase = 0f;
+            float lp = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float t = (float)i / len;
+                float freq = Mathf.Lerp(115f, 36f, Mathf.Sqrt(t));
+                phase += 2f * Mathf.PI * freq / SampleRate;
+                float n = (float)rng.NextDouble() * 2f - 1f;
+                lp = lp * 0.80f + n * 0.20f;
+                float env = Mathf.Exp(-t * 4.2f);
+                data[i] = Mathf.Clamp((Mathf.Sin(phase) * 0.65f + lp * 0.75f) * env, -0.95f, 0.95f);
+            }
+            ApplyFade(data, 0.003f);
+            var clip = AudioClip.Create(name, len, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
         }
 
         private static void ApplyFade(float[] samples, float fadeSeconds = 0.004f)

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 
 namespace TangleUntangler
 {
@@ -10,56 +9,64 @@ namespace TangleUntangler
     {
         Title,
         Playing,
-        Paused,
-        Won,
-        Lost
+        ShopPaused,
+        TowerCleared
     }
 
     /// <summary>
-    /// Single owner of run state, combo multiplier, carried spool bag, breaker/cluster restoration,
-    /// 3-tier upgrades, and save persistence.
+    /// Central coordinator for the 3D First-Person Incremental Wire-Untangling game loop:
+    /// - Giant Mega Tangle Tower clearing + Prestige escalation (TowerRank++)
+    /// - Physical wire spool collection with Coins, Value multipliers, &amp; Magnet attraction
+    /// - 4 Incremental Upgrade tracks: Tool Tier (1-5), Magnet (1-6), Value (1-8), Drones (0-8)
     /// </summary>
     public class GameLoop : MonoBehaviour
     {
         public static GameLoop Instance { get; private set; }
 
-        [Header("Shift Settings")]
-        public float ShiftDurationSeconds = 180f;
-        public float ComboWindowSeconds = 4.5f;
-        public Vector3 PlayerSpawnPos = new Vector3(0f, 1.1f, -16f);
-        public float PlayerSpawnYaw = 0f;
-        public Vector3 OrbitCenter = new Vector3(0f, 3.0f, 0f);
+        [Header("Scene References")]
+        public FirstPersonController Player;
+        public MegaTangleTower MegaTower;
+        public GameHudAndShell Hud;
+        public StreetLampController[] StreetLamps;
 
         public GameState State { get; private set; } = GameState.Title;
-        public event Action<GameState> StateChanged;
-        public event Action HudChanged;
+        public TangleSaveProfile Profile { get; private set; } = new TangleSaveProfile();
 
-        public TangleSaveProfile Profile { get; private set; }
-        public int TotalSafeCables { get; private set; }
-        public int ClearedSafeCables { get; private set; }
-        public int ClearedClusters { get; private set; }
-        public int TotalClusters { get; private set; } = 5;
-        public int ShiftCoinsEarned { get; private set; }
-        public int ShiftMistakes { get; private set; }
-        public int EarnedStars { get; private set; }
-        public float TimeRemaining { get; private set; }
+        public const int MaxToolTier = 5;
+        public const int MaxMagnetLevel = 6;
+        public const int MaxValueLevel = 8;
+        public const int MaxDroneCount = 8;
 
-        // Bag & Combo state
-        public int BagSpoolCount { get; private set; }
-        public int BagPendingCoins { get; private set; }
-        public int BagPendingCopper { get; private set; }
-        public int BagPendingPlastic { get; private set; }
-        public int ComboCount { get; private set; }
-        public float ComboTimer { get; private set; }
+        private static readonly string[] ToolNames =
+        {
+            "Tay không",
+            "Kìm cộng lực",
+            "Máy hút lốc xoáy",
+            "Súng Laser",
+            "Đại bác Plasma"
+        };
 
-        [Header("Scene Refs")]
-        public FirstPersonController Player;
-        public GameHudAndShell UiShell;
+        private static readonly long[] ToolCosts = { 0, 150, 550, 1800, 6000 };
+        private static readonly float[] ToolRadii = { 0.95f, 1.65f, 2.65f, 4.00f, 6.20f };
 
-        private ParticleSystem _cutBurstPs;
-        private ParticleSystem _zapBurstPs;
-        private ParticleSystem _clusterBurstPs;
-        private readonly HashSet<int> _completedClusters = new HashSet<int>();
+        private static readonly long[] MagnetCosts = { 0, 100, 320, 900, 2400, 6500 };
+        private static readonly float[] MagnetRadii = { 3.5f, 6.5f, 11.0f, 17.5f, 26.0f, 40.0f };
+
+        private static readonly long[] ValueCosts = { 0, 120, 380, 1000, 2800, 7500, 18000, 45000 };
+        private static readonly int[] ValueMultipliers = { 1, 2, 4, 8, 16, 32, 64, 128 };
+
+        private static readonly long[] DroneCosts = { 450, 950, 1900, 3600, 6800, 12000, 22000, 40000 };
+
+        private readonly List<UntanglerDrone> _spawnedDrones = new List<UntanglerDrone>();
+        private Transform _dronesRoot;
+        private Material _droneBodyMat;
+        private Material _droneEyeMat;
+        private Material _droneBeamMat;
+
+        private int _magnetStreak;
+        private float _streakResetTimer;
+        private readonly Vector3 _titleViewPos = new Vector3(0f, 1.08f, -8.5f);
+        private readonly Vector3 _defaultSpawnPos = new Vector3(0f, 1.08f, -0.5f);
 
         private void Awake()
         {
@@ -69,434 +76,333 @@ namespace TangleUntangler
                 return;
             }
             Instance = this;
+            ResolveReferences();
             Profile = SaveData.Load();
-            Time.timeScale = 1f;
         }
 
         private void Start()
         {
-            CountCables();
-            TimeRemaining = ShiftDurationSeconds;
-            EnsureBurstParticles();
+            ResolveReferences();
+            if (MegaTower != null && MegaTower.TotalStrands == 0)
+                MegaTower.GenerateTower(Profile.TowerRank);
 
+            ApplyAllVisualProgression();
+            SetStreetLamps(false);
+
+            State = GameState.Title;
             if (Player != null)
-                Player.ResetToSpawn(PlayerSpawnPos, PlayerSpawnYaw);
+            {
+                Player.InitializeAtSpawn(_titleViewPos, 0f, -14f);
+                Player.SetCursorLocked(false);
+            }
+            SynthAudio.Instance?.SetPausedDuck(true);
+            Hud?.RefreshAll();
+        }
 
-            SetState(GameState.Title);
+        private void ResolveReferences()
+        {
+            if (Player == null) Player = FindAnyObjectByType<FirstPersonController>();
+            if (MegaTower == null) MegaTower = FindAnyObjectByType<MegaTangleTower>();
+            if (Hud == null) Hud = FindAnyObjectByType<GameHudAndShell>();
+            if (StreetLamps == null || StreetLamps.Length == 0)
+                StreetLamps = FindObjectsByType<StreetLampController>();
         }
 
         private void Update()
         {
-            var kb = Keyboard.current;
-
-            if (State == GameState.Title)
+            if (_streakResetTimer > 0f)
             {
-                OrbitTitleCamera();
-                if (kb != null && kb.anyKey.wasPressedThisFrame)
-                    StartRun();
-                else if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
-                    StartRun();
-                return;
+                _streakResetTimer -= Time.deltaTime;
+                if (_streakResetTimer <= 0f)
+                    _magnetStreak = 0;
             }
 
+            var kb = Keyboard.current;
+            if (kb == null) return;
+
+            if (State == GameState.Playing || State == GameState.ShopPaused)
+            {
+                if (kb.bKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
+                {
+                    ToggleShopPause();
+                    return;
+                }
+            }
+
+            if (State == GameState.ShopPaused)
+            {
+                if (kb.digit1Key.wasPressedThisFrame) TryUpgradeToolTier();
+                else if (kb.digit2Key.wasPressedThisFrame) TryUpgradeMagnet();
+                else if (kb.digit3Key.wasPressedThisFrame) TryUpgradeValue();
+                else if (kb.digit4Key.wasPressedThisFrame) TryBuyDrone();
+            }
+            else if (State == GameState.TowerCleared)
+            {
+                if (kb.rKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)
+                    SummonNextTower();
+            }
+        }
+
+        public void StartGame()
+        {
+            ResolveReferences();
+            if (MegaTower != null && (MegaTower.TotalStrands == 0 || MegaTower.IsCleared))
+                MegaTower.GenerateTower(Profile.TowerRank);
+
+            ApplyAllVisualProgression();
+            State = GameState.Playing;
+            if (Player != null)
+            {
+                Player.InitializeAtSpawn(_defaultSpawnPos, 0f, -14f);
+                Player.SetCursorLocked(true);
+            }
+            SynthAudio.Instance?.SetPausedDuck(false);
+            SynthAudio.Instance?.PlayUiClick();
+            Hud?.RefreshAll();
+        }
+
+        public void ToggleShopPause()
+        {
             if (State == GameState.Playing)
             {
-                if (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame))
-                {
-                    PauseRun();
-                    return;
-                }
-
-                if (kb != null && kb.uKey.wasPressedThisFrame)
-                {
-                    PauseRun(openUpgrades: true);
-                    return;
-                }
-
-                if (ComboCount > 0)
-                {
-                    ComboTimer -= Time.deltaTime;
-                    if (ComboTimer <= 0f)
-                        ComboCount = 0;
-                }
-
-                TimeRemaining -= Time.deltaTime;
-                if (TimeRemaining <= 0f)
-                {
-                    TimeRemaining = 0f;
-                    LoseRun();
-                }
-                HudChanged?.Invoke();
+                State = GameState.ShopPaused;
+                if (Player != null) Player.SetCursorLocked(false);
+                SynthAudio.Instance?.SetPausedDuck(true);
+                SynthAudio.Instance?.PlayUiClick();
             }
-            else if (State == GameState.Paused)
+            else if (State == GameState.ShopPaused)
             {
-                if (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame))
-                    ResumeRun();
+                ResumePlaying();
             }
+            Hud?.RefreshAll();
         }
 
-        private void CountCables()
+        public void ResumePlaying()
         {
-            TotalSafeCables = 0;
-            ClearedSafeCables = 0;
-            _completedClusters.Clear();
-            ClearedClusters = 0;
-
-            var all = FindObjectsByType<CableStrand>();
-            foreach (var c in all)
-            {
-                if (!c.IsPermanentHazard && c.CurrentStatus != CableStatus.Cut)
-                    TotalSafeCables++;
-            }
-        }
-
-        public int GetBagCapacity()
-        {
-            return 6 + (Profile.BagLevel - 1) * 3;
-        }
-
-        public bool IsBagFull() => BagSpoolCount >= GetBagCapacity();
-
-        private void OrbitTitleCamera()
-        {
-            if (Camera.main == null) return;
-            float t = Time.unscaledTime * 0.25f;
-            float x = Mathf.Sin(t) * 2.2f;
-            float z = -12.5f + Mathf.Cos(t * 0.7f) * 1.5f;
-            Vector3 camPos = new Vector3(x, 4.4f, z);
-            Camera.main.transform.position = camPos;
-            Camera.main.transform.LookAt(new Vector3(0f, 3.2f, 0.5f));
-        }
-
-        public void StartRun()
-        {
-            if (State == GameState.Playing) return;
-
-            if (Camera.main != null && Player != null && Player.CameraRig != null)
-            {
-                Player.CameraRig.localPosition = new Vector3(0f, 0.62f, 0f);
-                Player.CameraRig.localRotation = Quaternion.Euler(4f, 0f, 0f);
-            }
-
-            Time.timeScale = 1f;
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
+            State = GameState.Playing;
+            if (Player != null) Player.SetCursorLocked(true);
             SynthAudio.Instance?.SetPausedDuck(false);
             SynthAudio.Instance?.PlayUiClick();
-            SetState(GameState.Playing);
-            ShowToast("Quét [Chuột phải], giữ [Chuột trái] rút dây, gạt Cầu Dao & bỏ dây vào Máy Tái Chế [E]!", Palette.AccentCyan);
+            Hud?.RefreshAll();
         }
 
-        public void PauseRun(bool openUpgrades = false)
+        public void OnStrandRipped(Vector3 worldPos, Color wireColor)
         {
-            if (State != GameState.Playing) return;
-            Time.timeScale = 0f;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-            SynthAudio.Instance?.SetPausedDuck(true);
-            SynthAudio.Instance?.PlayUiClick();
-            SetState(GameState.Paused);
-            UiShell?.ShowPauseUpgrades(openUpgrades);
+            Profile.TotalWiresCleared++;
+            if (MegaTower != null && MegaTower.IsCleared && State == GameState.Playing)
+            {
+                HandleTowerCleared();
+            }
         }
 
-        public void ResumeRun()
+        public void CollectSpool(long baseCoinValue)
         {
-            if (State != GameState.Paused) return;
-            Time.timeScale = 1f;
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-            SynthAudio.Instance?.SetPausedDuck(false);
-            SynthAudio.Instance?.PlayUiClick();
-            SetState(GameState.Playing);
+            long gained = Math.Max(1L, (long)Mathf.RoundToInt(baseCoinValue * GetValueMultiplier() * GetTowerMultiplier()));
+            Profile.Coins += gained;
+            _magnetStreak = Mathf.Min(_magnetStreak + 1, 20);
+            _streakResetTimer = 0.75f;
+
+            SynthAudio.Instance?.PlayMagnetTing(_magnetStreak);
+            Hud?.PushFloatingCoin(gained);
         }
 
-        public void WinRun()
+        private void HandleTowerCleared()
         {
-            if (State != GameState.Playing) return;
-            // Auto-recycle any remaining spools on shift clear
-            if (BagSpoolCount > 0)
-                RecycleCarriedBag(Player != null ? Player.transform.position : Vector3.zero, silent: true);
+            State = GameState.TowerCleared;
+            long clearBonus = Math.Max(100L, (long)Mathf.RoundToInt(300f * Profile.TowerRank * GetValueMultiplier()));
+            Profile.Coins += clearBonus;
+            SaveData.Save(Profile);
 
-            Time.timeScale = 0f;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            SetStreetLamps(true);
+            if (Player != null) Player.SetCursorLocked(false);
             SynthAudio.Instance?.SetPausedDuck(true);
             SynthAudio.Instance?.PlayVictory();
-
-            EarnedStars = 1;
-            if (ShiftMistakes == 0) EarnedStars++;
-            if (TimeRemaining >= ShiftDurationSeconds * 0.30f) EarnedStars++;
-
-            Profile.BestStars = Mathf.Max(Profile.BestStars, EarnedStars);
-            Profile.ShiftsCompleted++;
-            Profile.Coins += 120;
-            ShiftCoinsEarned += 120;
-            SaveData.Save(Profile);
-
-            SetState(GameState.Won);
+            Hud?.ShowTowerClearBanner(clearBonus);
+            Hud?.RefreshAll();
         }
 
-        public void LoseRun()
+        public void SummonNextTower()
         {
-            if (State != GameState.Playing) return;
-            Time.timeScale = 0f;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-            SynthAudio.Instance?.SetPausedDuck(true);
-            SynthAudio.Instance?.PlayFail();
-            EarnedStars = 0;
+            Profile.TowerRank++;
             SaveData.Save(Profile);
-            SetState(GameState.Lost);
-        }
 
-        public void RestartRun()
-        {
-            Time.timeScale = 1f;
+            SetStreetLamps(false);
+            if (MegaTower != null)
+                MegaTower.GenerateTower(Profile.TowerRank);
+
+            State = GameState.Playing;
+            if (Player != null)
+            {
+                Player.InitializeAtSpawn(_defaultSpawnPos, 0f, -14f);
+                Player.SetCursorLocked(true);
+            }
             SynthAudio.Instance?.SetPausedDuck(false);
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            SynthAudio.Instance?.PlayUpgradeFanfare();
+            Hud?.RefreshAll();
         }
 
-        public void OnBreakerFlipped(BreakerSwitch breaker, int poweredDownCount)
+        public void ResetSaveAndRestart()
         {
-            if (breaker == null) return;
-            SpawnBurst(_cutBurstPs, breaker.transform.position, Palette.AccentGreen);
-            ShowToast($"ĐÃ NGẮT CẦU DAO CỤM {breaker.PoleClusterId}! ({poweredDownCount} dây hết điện, an toàn để cắt)", Palette.AccentGreen);
-            HudChanged?.Invoke();
-        }
-
-        public void RegisterCableCollected(CableStrand cable, Vector3 worldPos)
-        {
-            if (State != GameState.Playing) return;
-
-            ClearedSafeCables++;
-            ComboCount = Mathf.Min(5, ComboCount + 1);
-            ComboTimer = ComboWindowSeconds;
-
-            float recyclerMult = 1f + (Profile.RecyclerLevel - 1) * 0.35f;
-            float comboMult = 1f + (ComboCount - 1) * 0.25f;
-            int coins = Mathf.RoundToInt(cable.CoinValue * recyclerMult * comboMult);
-
-            BagSpoolCount++;
-            BagPendingCoins += coins;
-            if (cable.MaterialType == CableMaterialType.Copper)
-                BagPendingCopper += cable.MaterialAmount;
-            else
-                BagPendingPlastic += cable.MaterialAmount;
-
-            Profile.XP += 15 + ComboCount * 3;
-            if (Profile.XP >= Profile.PlayerLevel * 100)
-                Profile.PlayerLevel++;
-
+            Profile = new TangleSaveProfile();
             SaveData.Save(Profile);
-            SpawnBurst(_cutBurstPs, worldPos, cable.MaterialType == CableMaterialType.Copper ? Palette.WireCopper : Palette.WirePlastic);
-            SynthAudio.Instance?.PlayComboCoin(ComboCount);
+            SetStreetLamps(false);
+            if (MegaTower != null)
+                MegaTower.GenerateTower(Profile.TowerRank);
 
-            string comboTag = ComboCount >= 2 ? $"  [COMBO x{ComboCount}!]" : "";
-            string bagWarn = IsBagFull() ? " — TÚI ĐẦY! Bỏ vào Máy Tái Chế [E]" : "";
-            ShowToast($"+1 Cuộn {cable.GetMaterialName()} (~{coins} Coins){comboTag}{bagWarn}", ComboCount >= 2 ? Palette.AccentAmber : Palette.AccentGreen);
-
-            CheckClusterRestored(cable.ClusterId);
-            HudChanged?.Invoke();
-
-            if (ClearedSafeCables >= TotalSafeCables && TotalSafeCables > 0)
-                WinRun();
-        }
-
-        public void RecycleCarriedBag(Vector3 burstPos, bool silent = false)
-        {
-            if (BagSpoolCount <= 0)
+            ApplyAllVisualProgression();
+            State = GameState.Playing;
+            if (Player != null)
             {
-                if (!silent)
-                    ShowToast("Túi đang trống! Cắt thêm dây cáp để thu gom rồi mang lại đây.", Palette.UiTextMuted);
-                return;
+                Player.InitializeAtSpawn(_defaultSpawnPos, 0f, -14f);
+                Player.SetCursorLocked(true);
             }
-
-            int gainedCoins = BagPendingCoins;
-            int gainedCopper = BagPendingCopper;
-            int gainedPlastic = BagPendingPlastic;
-            int count = BagSpoolCount;
-
-            Profile.Coins += gainedCoins;
-            Profile.Copper += gainedCopper;
-            Profile.Plastic += gainedPlastic;
-            ShiftCoinsEarned += gainedCoins;
-
-            BagSpoolCount = 0;
-            BagPendingCoins = 0;
-            BagPendingCopper = 0;
-            BagPendingPlastic = 0;
-            SaveData.Save(Profile);
-
-            if (!silent)
-            {
-                SynthAudio.Instance?.PlayRecycleDump();
-                SpawnBurst(_clusterBurstPs, burstPos, Palette.AccentGreen);
-                ShowToast($"TÁI CHẾ {count} CUỘN DÂY: +{gainedCoins} Coins! (+{gainedCopper} Đồng, +{gainedPlastic} Nhựa)", Palette.AccentGreen);
-            }
-            HudChanged?.Invoke();
+            SynthAudio.Instance?.SetPausedDuck(false);
+            SynthAudio.Instance?.PlayUiClick();
+            Hud?.RefreshAll();
         }
 
-        private void CheckClusterRestored(int clusterId)
+        public bool TryUpgradeToolTier()
         {
-            if (_completedClusters.Contains(clusterId)) return;
-
-            var all = FindObjectsByType<CableStrand>();
-            foreach (var c in all)
-            {
-                if (c.ClusterId == clusterId && !c.IsPermanentHazard && c.CurrentStatus != CableStatus.Cut)
-                    return;
-            }
-
-            _completedClusters.Add(clusterId);
-            ClearedClusters = _completedClusters.Count;
-
-            // Light up matching streetlamps and celebrate!
-            var lamps = FindObjectsByType<StreetLampController>();
-            foreach (var lamp in lamps)
-            {
-                if (lamp.ClusterId == clusterId)
-                {
-                    lamp.SetLit(true);
-                    SpawnBurst(_clusterBurstPs, lamp.transform.position + Vector3.up * 0.2f, Palette.KeySunWarm);
-                }
-            }
-
-            Profile.Coins += 60;
-            ShiftCoinsEarned += 60;
-            SaveData.Save(Profile);
-            SynthAudio.Instance?.PlayClusterClear();
-            ShowToast($"ĐÃ KHÔI PHỤC CỤM {clusterId}! Đèn đường sáng lại (+60 Coins thưởng)", Palette.AccentAmber);
-        }
-
-        public void RegisterHazardMistake(Vector3 worldPos)
-        {
-            ShiftMistakes++;
-            ComboCount = 0;
-            ComboTimer = 0f;
-            TimeRemaining = Mathf.Max(0f, TimeRemaining - 8f);
-            SpawnBurst(_zapBurstPs, worldPos, Palette.WireActive);
-            ShowToast("CẢNH BÁO: Dây đang có điện! (-8 giây, mất Combo)", Palette.AccentRed);
-            HudChanged?.Invoke();
-        }
-
-        public int GetUpgradeCost(int currentLevel)
-        {
-            return currentLevel switch
-            {
-                1 => 70,
-                2 => 150,
-                _ => 0
-            };
-        }
-
-        public bool TryUpgradeScanner()
-        {
-            if (Profile.ScannerLevel >= 3) return false;
-            int cost = GetUpgradeCost(Profile.ScannerLevel);
+            if (Profile.ToolTier >= MaxToolTier) return false;
+            long cost = GetToolCost(Profile.ToolTier + 1);
             if (Profile.Coins < cost) return false;
+
             Profile.Coins -= cost;
-            Profile.ScannerLevel++;
+            Profile.ToolTier++;
             SaveData.Save(Profile);
-            SynthAudio.Instance?.PlayCoin();
-            HudChanged?.Invoke();
+            Player?.SetToolTier(Profile.ToolTier);
+            SynthAudio.Instance?.PlayUpgradeFanfare();
+            Hud?.RefreshAll();
             return true;
         }
 
-        public bool TryUpgradePliers()
+        public bool TryUpgradeMagnet()
         {
-            if (Profile.PliersLevel >= 3) return false;
-            int cost = GetUpgradeCost(Profile.PliersLevel);
+            if (Profile.MagnetLevel >= MaxMagnetLevel) return false;
+            long cost = GetMagnetCost(Profile.MagnetLevel + 1);
             if (Profile.Coins < cost) return false;
+
             Profile.Coins -= cost;
-            Profile.PliersLevel++;
+            Profile.MagnetLevel++;
             SaveData.Save(Profile);
-            SynthAudio.Instance?.PlayCoin();
-            HudChanged?.Invoke();
+            SynthAudio.Instance?.PlayUpgradeFanfare();
+            Hud?.RefreshAll();
             return true;
         }
 
-        public bool TryUpgradeRecycler()
+        public bool TryUpgradeValue()
         {
-            if (Profile.RecyclerLevel >= 3) return false;
-            int cost = GetUpgradeCost(Profile.RecyclerLevel);
+            if (Profile.ValueLevel >= MaxValueLevel) return false;
+            long cost = GetValueCost(Profile.ValueLevel + 1);
             if (Profile.Coins < cost) return false;
+
             Profile.Coins -= cost;
-            Profile.RecyclerLevel++;
+            Profile.ValueLevel++;
             SaveData.Save(Profile);
-            SynthAudio.Instance?.PlayCoin();
-            HudChanged?.Invoke();
+            SynthAudio.Instance?.PlayUpgradeFanfare();
+            Hud?.RefreshAll();
             return true;
         }
 
-        public bool TryUpgradeBag()
+        public bool TryBuyDrone()
         {
-            if (Profile.BagLevel >= 3) return false;
-            int cost = GetUpgradeCost(Profile.BagLevel);
+            if (Profile.DroneCount >= MaxDroneCount) return false;
+            long cost = GetDroneCost(Profile.DroneCount + 1);
             if (Profile.Coins < cost) return false;
+
             Profile.Coins -= cost;
-            Profile.BagLevel++;
+            Profile.DroneCount++;
             SaveData.Save(Profile);
-            SynthAudio.Instance?.PlayCoin();
-            HudChanged?.Invoke();
+            SyncDrones();
+            SynthAudio.Instance?.PlayUpgradeFanfare();
+            Hud?.RefreshAll();
             return true;
         }
 
-        public void ShowToast(string msg, Color color) => UiShell?.ShowToast(msg, color);
-        public void NotifyHudChanged() => HudChanged?.Invoke();
-
-        private void SetState(GameState next)
+        public void ApplyAllVisualProgression()
         {
-            State = next;
-            Player?.RefreshToolVisibility();
-            StateChanged?.Invoke(next);
-            HudChanged?.Invoke();
+            Player?.SetToolTier(Profile.ToolTier);
+            SyncDrones();
         }
 
-        private void EnsureBurstParticles()
+        public void SyncDrones()
         {
-            _cutBurstPs = CreateBurstSystem("PS_CutBurst", Palette.AccentGreen, 16);
-            _zapBurstPs = CreateBurstSystem("PS_ZapBurst", Palette.WireActive, 20);
-            _clusterBurstPs = CreateBurstSystem("PS_ClusterBurst", Palette.KeySunWarm, 36);
+            if (_dronesRoot == null)
+            {
+                var existing = GameObject.Find("UntanglerDronesRoot");
+                _dronesRoot = existing != null ? existing.transform : new GameObject("UntanglerDronesRoot").transform;
+            }
+
+            if (_droneBodyMat == null)
+            {
+                _droneBodyMat = Palette.CreateLitMaterial("M_DroneBody", Palette.Ceramic, 0.7f, 0.2f);
+                _droneEyeMat = Palette.CreateLitMaterial("M_DroneEye", Palette.AccentCyan, 0.8f, 0.2f, Palette.AccentCyan * 1.4f);
+                _droneBeamMat = Palette.CreateLitMaterial("M_DroneBeam", Palette.AccentCyan, 0.8f, 0.1f, Palette.AccentCyan * 1.8f);
+            }
+
+            while (_spawnedDrones.Count < Profile.DroneCount)
+            {
+                int idx = _spawnedDrones.Count;
+                var go = new GameObject($"UntanglerDrone_{idx + 1}");
+                go.transform.SetParent(_dronesRoot, false);
+                Vector3 center = MegaTower != null ? MegaTower.transform.position : Vector3.zero;
+                go.transform.position = center + new Vector3(Mathf.Cos(idx) * 7f, 4f + idx * 0.6f, Mathf.Sin(idx) * 7f);
+
+                var drone = go.AddComponent<UntanglerDrone>();
+                drone.Setup(idx, _droneBodyMat, _droneEyeMat, _droneBeamMat);
+                _spawnedDrones.Add(drone);
+            }
+
+            while (_spawnedDrones.Count > Profile.DroneCount)
+            {
+                int last = _spawnedDrones.Count - 1;
+                var d = _spawnedDrones[last];
+                _spawnedDrones.RemoveAt(last);
+                if (d != null) Destroy(d.gameObject);
+            }
         }
 
-        private ParticleSystem CreateBurstSystem(string goName, Color color, int count)
+        private void SetStreetLamps(bool lit)
         {
-            var go = new GameObject(goName);
-            go.transform.SetParent(transform, false);
-            var ps = go.AddComponent<ParticleSystem>();
-            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = ps.main;
-            main.playOnAwake = false;
-            main.duration = 0.55f;
-            main.loop = false;
-            main.startLifetime = 0.45f;
-            main.startSpeed = 4.8f;
-            main.startSize = 0.15f;
-            main.startColor = color;
-            main.gravityModifier = 0.8f;
-            main.maxParticles = 64;
-
-            var emission = ps.emission;
-            emission.enabled = true;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)count) });
-            emission.rateOverTime = 0f;
-
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Sphere;
-            shape.radius = 0.18f;
-
-            var psr = go.GetComponent<ParticleSystemRenderer>();
-            psr.sharedMaterial = Palette.CreateLitMaterial($"Mat_{goName}", color, 0.2f, 0f, color * 0.7f);
-            return ps;
+            if (StreetLamps == null) return;
+            foreach (var lamp in StreetLamps)
+            {
+                if (lamp != null) lamp.SetLit(lit);
+            }
         }
 
-        private static void SpawnBurst(ParticleSystem ps, Vector3 pos, Color color)
+        public float GetMagnetRadius()
         {
-            if (ps == null) return;
-            ps.transform.position = pos;
-            var main = ps.main;
-            main.startColor = color;
-            ps.Play();
+            int idx = Mathf.Clamp(Profile.MagnetLevel - 1, 0, MagnetRadii.Length - 1);
+            return MagnetRadii[idx];
+        }
+
+        public int GetValueMultiplier()
+        {
+            int idx = Mathf.Clamp(Profile.ValueLevel - 1, 0, ValueMultipliers.Length - 1);
+            return ValueMultipliers[idx];
+        }
+
+        public float GetTowerMultiplier()
+        {
+            return Mathf.Pow(2.5f, Mathf.Max(0, Profile.TowerRank - 1));
+        }
+
+        public string GetToolName(int tier) => ToolNames[Mathf.Clamp(tier - 1, 0, ToolNames.Length - 1)];
+        public float GetToolRadius(int tier) => ToolRadii[Mathf.Clamp(tier - 1, 0, ToolRadii.Length - 1)];
+        public long GetToolCost(int targetTier) => ToolCosts[Mathf.Clamp(targetTier - 1, 0, ToolCosts.Length - 1)];
+        public long GetMagnetCost(int targetLvl) => MagnetCosts[Mathf.Clamp(targetLvl - 1, 0, MagnetCosts.Length - 1)];
+        public float GetMagnetRadiusForLevel(int lvl) => MagnetRadii[Mathf.Clamp(lvl - 1, 0, MagnetRadii.Length - 1)];
+        public long GetValueCost(int targetLvl) => ValueCosts[Mathf.Clamp(targetLvl - 1, 0, ValueCosts.Length - 1)];
+        public int GetValueMultForLevel(int lvl) => ValueMultipliers[Mathf.Clamp(lvl - 1, 0, ValueMultipliers.Length - 1)];
+        public long GetDroneCost(int targetCount) => DroneCosts[Mathf.Clamp(targetCount - 1, 0, DroneCosts.Length - 1)];
+
+        public static string FormatCoins(long amount)
+        {
+            if (amount >= 1_000_000_000L) return (amount / 1_000_000_000f).ToString("0.00") + "B";
+            if (amount >= 1_000_000L) return (amount / 1_000_000f).ToString("0.00") + "M";
+            if (amount >= 10_000L) return (amount / 1_000f).ToString("0.0") + "K";
+            return amount.ToString("N0");
         }
     }
 }

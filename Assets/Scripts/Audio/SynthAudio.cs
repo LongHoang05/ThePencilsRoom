@@ -3,36 +3,37 @@ using UnityEngine;
 namespace TangleUntangler
 {
     /// <summary>
-    /// Procedural PCM audio synthesizer: upbeat C-G-Am-F background groove plus tactile gameplay SFX
-    /// (tension pull, snap, combo chimes, breaker clack, recycler crunch, cluster clear sting).
+    /// Procedural PCM ASMR &amp; incremental audio synthesizer:
+    /// pentatonic bubble-pop cascades for wire ripping, crisp magnetic pickup chimes,
+    /// upgrade fanfares, and upbeat Wiretown synth groove.
     /// </summary>
     public class SynthAudio : MonoBehaviour
     {
         public static SynthAudio Instance { get; private set; }
 
-        [Range(0f, 1f)] public float MusicVolume = 0.55f;
+        [Range(0f, 1f)] public float MusicVolume = 0.50f;
         [Range(0f, 1f)] public float SFXVolume = 0.80f;
 
         private AudioSource _sfxSource;
         private AudioSource _ambientSource;
         private bool _isDucked;
+        private float _lastPopTime;
+        private float _lastTingTime;
+        private int _popNoteIndex;
 
-        private AudioClip _clipScan;
+        private AudioClip _clipPop;
         private AudioClip _clipSnap;
-        private AudioClip _clipSpool;
-        private AudioClip _clipCoin;
-        private AudioClip _clipZap;
+        private AudioClip _clipTing;
+        private AudioClip _clipUpgrade;
         private AudioClip _clipVictory;
-        private AudioClip _clipFail;
         private AudioClip _clipClick;
         private AudioClip _clipLadderStep;
         private AudioClip _clipLadderPlace;
-        private AudioClip _clipBreaker;
-        private AudioClip _clipRecycle;
-        private AudioClip _clipTension;
         private AudioClip _clipMusicGroove;
 
         private const int SampleRate = 22050;
+        // C major pentatonic ratios from C5 -> E6 for satisfying ASMR pop cascades
+        private static readonly float[] PentatonicPitch = { 1.00f, 1.122f, 1.260f, 1.498f, 1.682f, 2.00f, 2.245f, 2.520f };
 
         private void Awake()
         {
@@ -79,10 +80,10 @@ namespace TangleUntangler
         {
             float duck = _isDucked ? 0.45f : 1f;
             if (_ambientSource != null)
-                _ambientSource.volume = MusicVolume * 0.34f * duck;
+                _ambientSource.volume = MusicVolume * 0.30f * duck;
         }
 
-        private void PlaySfx(AudioClip clip, float gain = 1f, float pitch = 1f, float pitchJitter = 0.05f)
+        private void PlaySfx(AudioClip clip, float gain = 1f, float pitch = 1f, float pitchJitter = 0.04f)
         {
             if (clip == null || _sfxSource == null || SFXVolume <= 0.001f)
                 return;
@@ -91,41 +92,51 @@ namespace TangleUntangler
             _sfxSource.PlayOneShot(clip, SFXVolume * gain);
         }
 
-        public void PlayScan() => PlaySfx(_clipScan, 0.72f, 1f, 0.04f);
-        public void PlayCutSnap() => PlaySfx(_clipSnap, 0.95f, 1f, 0.08f);
-        public void PlaySpoolReel() => PlaySfx(_clipSpool, 0.65f, 1f, 0.06f);
-        public void PlayCoin() => PlaySfx(_clipCoin, 0.75f, 1f, 0.05f);
-        public void PlayComboCoin(int combo) => PlaySfx(_clipCoin, 0.80f, Mathf.Min(1.55f, 1f + (combo - 1) * 0.11f), 0.01f);
-        public void PlayZap() => PlaySfx(_clipZap, 0.85f, 1f, 0.03f);
-        public void PlayVictory() => PlaySfx(_clipVictory, 0.85f, 1f, 0f);
-        public void PlayClusterClear() => PlaySfx(_clipVictory, 0.75f, 1.12f, 0f);
-        public void PlayFail() => PlaySfx(_clipFail, 0.80f, 1f, 0f);
-        public void PlayUiClick() => PlaySfx(_clipClick, 0.55f, 1f, 0.06f);
-        public void PlayLadderStep() => PlaySfx(_clipLadderStep, 0.55f, 1f, 0.09f);
-        public void PlayLadderPlace() => PlaySfx(_clipLadderPlace, 0.75f, 1f, 0.04f);
-        public void PlayBreakerFlip() => PlaySfx(_clipBreaker, 0.90f, 1f, 0.03f);
-        public void PlayRecycleDump() => PlaySfx(_clipRecycle, 0.88f, 1f, 0.04f);
-        public void PlayTensionTick(float norm) => PlaySfx(_clipTension, 0.38f, Mathf.Lerp(0.85f, 1.65f, norm), 0.01f);
+        /// <summary>
+        /// Plays a silky ASMR pentatonic pop/snap throttled so rapid multi-cuts sound melodic rather than noisy.
+        /// </summary>
+        public void PlayAsmrPop(int tier = 1)
+        {
+            if (Time.unscaledTime - _lastPopTime < 0.045f) return;
+            if (Time.unscaledTime - _lastPopTime > 0.65f) _popNoteIndex = 0;
+            _lastPopTime = Time.unscaledTime;
+
+            float pitch = PentatonicPitch[_popNoteIndex % PentatonicPitch.Length];
+            _popNoteIndex = (_popNoteIndex + 1) % PentatonicPitch.Length;
+
+            PlaySfx(_clipPop, 0.72f, pitch, 0.015f);
+            if (tier >= 2)
+                PlaySfx(_clipSnap, 0.38f, Mathf.Lerp(0.95f, 1.35f, (tier - 1) / 4f), 0.05f);
+        }
+
+        public void PlayMagnetTing(int streak = 1)
+        {
+            if (Time.unscaledTime - _lastTingTime < 0.04f) return;
+            _lastTingTime = Time.unscaledTime;
+            float p = Mathf.Min(1.85f, 0.95f + (streak % 8) * 0.09f);
+            PlaySfx(_clipTing, 0.55f, p, 0.01f);
+        }
+
+        public void PlayUpgradeFanfare() => PlaySfx(_clipUpgrade, 0.85f, 1f, 0f);
+        public void PlayVictory() => PlaySfx(_clipVictory, 0.90f, 1f, 0f);
+        public void PlayUiClick() => PlaySfx(_clipClick, 0.55f, 1f, 0.05f);
+        public void PlayLadderStep() => PlaySfx(_clipLadderStep, 0.50f, 1f, 0.08f);
+        public void PlayLadderPlace() => PlaySfx(_clipLadderPlace, 0.72f, 1f, 0.04f);
 
         private void BuildAllClips()
         {
-            _clipScan = CreateSweep("ScanSweep", 0.14f, 640f, 1320f, 0.35f, false);
-            _clipSnap = CreateSnap("CutSnap", 0.12f);
-            _clipSpool = CreateSweep("SpoolReel", 0.24f, 240f, 520f, 0.30f, true);
-            _clipCoin = CreateTriad("CoinChime", new[] { 987.77f, 1318.51f }, 0.085f, 0.35f);
-            _clipZap = CreateZap("SafeZap", 0.26f);
-            _clipVictory = CreateTriad("VictorySting", new[] { 523.25f, 659.25f, 783.99f, 1046.5f }, 0.12f, 0.40f);
-            _clipFail = CreateTriad("ShiftEndSting", new[] { 392f, 349.23f, 293.66f }, 0.16f, 0.35f);
+            _clipPop = CreateBubblePop("AsmrPop", 0.095f);
+            _clipSnap = CreateSnap("CutSnap", 0.085f);
+            _clipTing = CreateBell("MagnetTing", 0.14f, 1046.5f);
+            _clipUpgrade = CreateTriad("UpgradeFanfare", new[] { 523.25f, 659.25f, 783.99f, 1046.5f }, 0.075f, 0.40f);
+            _clipVictory = CreateTriad("TowerClear", new[] { 523.25f, 659.25f, 783.99f, 1046.5f, 1318.51f }, 0.11f, 0.42f);
             _clipClick = CreateClick("UiClick", 0.025f);
-            _clipLadderStep = CreateSweep("LadderStep", 0.055f, 380f, 220f, 0.28f, false);
-            _clipLadderPlace = CreateSnap("LadderPlace", 0.14f);
-            _clipBreaker = CreateSweep("BreakerFlip", 0.11f, 280f, 110f, 0.50f, false);
-            _clipRecycle = CreateTriad("RecycleDump", new[] { 329.63f, 440f, 659.25f, 880f }, 0.08f, 0.38f);
-            _clipTension = CreateSweep("TensionTick", 0.045f, 320f, 440f, 0.28f, false);
+            _clipLadderStep = CreateSweep("LadderStep", 0.055f, 380f, 220f, 0.28f);
+            _clipLadderPlace = CreateSnap("LadderPlace", 0.13f);
             _clipMusicGroove = CreateUpbeatGroove("WiretownGroove", 8.0f);
         }
 
-        private static void ApplyFade(float[] samples, float fadeSeconds = 0.005f)
+        private static void ApplyFade(float[] samples, float fadeSeconds = 0.004f)
         {
             int fadeCount = Mathf.Min(samples.Length / 2, Mathf.RoundToInt(fadeSeconds * SampleRate));
             for (int i = 0; i < fadeCount; i++)
@@ -136,7 +147,45 @@ namespace TangleUntangler
             }
         }
 
-        private static AudioClip CreateSweep(string name, float dur, float f0, float f1, float amp, bool mod)
+        private static AudioClip CreateBubblePop(string name, float dur)
+        {
+            int len = Mathf.Max(64, Mathf.RoundToInt(dur * SampleRate));
+            float[] data = new float[len];
+            float phase = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float t = (float)i / len;
+                // Crisp upward bubble-pop pitch bend
+                float freq = Mathf.Lerp(260f, 680f, t * t);
+                phase += 2f * Mathf.PI * freq / SampleRate;
+                float env = Mathf.Sin(Mathf.Min(1f, t * 6f) * Mathf.PI * 0.5f) * Mathf.Exp(-t * 6.5f);
+                data[i] = Mathf.Sin(phase) * 0.55f * env;
+            }
+            ApplyFade(data, 0.002f);
+            var clip = AudioClip.Create(name, len, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private static AudioClip CreateBell(string name, float dur, float freq)
+        {
+            int len = Mathf.Max(64, Mathf.RoundToInt(dur * SampleRate));
+            float[] data = new float[len];
+            for (int i = 0; i < len; i++)
+            {
+                float t = (float)i / len;
+                float env = Mathf.Exp(-t * 8.5f);
+                float s = Mathf.Sin(2f * Mathf.PI * freq * i / SampleRate) * 0.65f
+                        + Mathf.Sin(4f * Mathf.PI * freq * i / SampleRate) * 0.25f;
+                data[i] = s * 0.45f * env;
+            }
+            ApplyFade(data, 0.002f);
+            var clip = AudioClip.Create(name, len, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private static AudioClip CreateSweep(string name, float dur, float f0, float f1, float amp)
         {
             int len = Mathf.Max(64, Mathf.RoundToInt(dur * SampleRate));
             float[] data = new float[len];
@@ -146,9 +195,7 @@ namespace TangleUntangler
                 float t = (float)i / len;
                 float freq = Mathf.Lerp(f0, f1, t);
                 phase += 2f * Mathf.PI * freq / SampleRate;
-                float env = 1f - t * 0.7f;
-                float s = Mathf.Sin(phase) * (mod ? (0.65f + 0.35f * Mathf.Sin(t * 50f)) : 1f);
-                data[i] = s * amp * env;
+                data[i] = Mathf.Sin(phase) * amp * (1f - t * 0.7f);
             }
             ApplyFade(data);
             var clip = AudioClip.Create(name, len, 1, SampleRate, false);
@@ -167,33 +214,11 @@ namespace TangleUntangler
                 float t = (float)i / len;
                 float freq = Mathf.Lerp(560f, 130f, t);
                 phase += 2f * Mathf.PI * freq / SampleRate;
-                float env = Mathf.Exp(-t * 13f);
-                float noise = ((float)rng.NextDouble() * 2f - 1f) * Mathf.Exp(-t * 25f) * 0.5f;
+                float env = Mathf.Exp(-t * 14f);
+                float noise = ((float)rng.NextDouble() * 2f - 1f) * Mathf.Exp(-t * 25f) * 0.45f;
                 data[i] = (Mathf.Sin(phase) * 0.55f + noise) * env;
             }
-            ApplyFade(data, 0.003f);
-            var clip = AudioClip.Create(name, len, 1, SampleRate, false);
-            clip.SetData(data, 0);
-            return clip;
-        }
-
-        private static AudioClip CreateZap(string name, float dur)
-        {
-            int len = Mathf.Max(64, Mathf.RoundToInt(dur * SampleRate));
-            float[] data = new float[len];
-            float phase = 0f;
-            var rng = new System.Random(42);
-            for (int i = 0; i < len; i++)
-            {
-                float t = (float)i / len;
-                float freq = 145f + Mathf.Sin(t * 95f) * 35f;
-                phase += freq / SampleRate;
-                float saw = (phase % 1f) * 2f - 1f;
-                float buzz = ((float)rng.NextDouble() * 2f - 1f) * 0.25f;
-                float env = 1f - t * 0.65f;
-                data[i] = Mathf.Clamp((saw * 0.45f + buzz) * env * 0.65f, -0.8f, 0.8f);
-            }
-            ApplyFade(data);
+            ApplyFade(data, 0.002f);
             var clip = AudioClip.Create(name, len, 1, SampleRate, false);
             clip.SetData(data, 0);
             return clip;
@@ -246,7 +271,6 @@ namespace TangleUntangler
         {
             int len = Mathf.RoundToInt(dur * SampleRate);
             float[] data = new float[len];
-            // 16 steps across 8 seconds (120 BPM half-second bars): C - G - Am - F upbeat marimba-like plucks
             float[] bassRoots = { 130.81f, 98.00f, 110.00f, 87.31f };
             float[][] arpNotes =
             {
@@ -256,14 +280,14 @@ namespace TangleUntangler
                 new[] { 174.61f, 220.00f, 261.63f, 349.23f },
             };
 
-            int steps = 32; // 4 chords x 8 eighth-notes
+            int steps = 32;
             int stepLen = len / steps;
             for (int s = 0; s < steps; s++)
             {
                 int chord = s / 8;
                 int sub = s % 8;
                 float bassF = bassRoots[chord];
-                float arpF = arpNotes[chord][(sub % 4)];
+                float arpF = arpNotes[chord][sub % 4];
                 bool playBass = (sub == 0 || sub == 3 || sub == 6);
                 bool playArp = (sub % 2 == 0 || sub == 5);
 

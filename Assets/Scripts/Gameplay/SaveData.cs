@@ -7,25 +7,21 @@ namespace TangleUntangler
     [Serializable]
     public class TangleSaveProfile
     {
-        public int Coins = 0;
-        public int Copper = 0;
-        public int Plastic = 0;
-        public int XP = 0;
-        public int PlayerLevel = 1;
-        public int ScannerLevel = 1;
-        public int PliersLevel = 1;
-        public int RecyclerLevel = 1;
-        public int BagLevel = 1;
-        public int BestStars = 0;
-        public int ShiftsCompleted = 0;
+        public long Coins = 0;
+        public long TotalWiresCleared = 0;
+        public int ToolTier = 1;      // 1..5: Gloves -> Heavy Pliers -> Vacuum -> Laser -> Plasma
+        public int MagnetLevel = 1;   // 1..6: 3.5m -> 40m
+        public int ValueLevel = 1;    // 1..8: x1 -> x128
+        public int DroneCount = 0;    // 0..8
+        public int TowerRank = 1;     // Prestige tower counter
     }
 
     /// <summary>
-    /// Local JSON save/load manager for player resources, XP, and 3-tier equipment upgrades.
+    /// Local JSON save/load manager for incremental Coins, tool tiers, magnet, value multiplier, and drones.
     /// </summary>
     public static class SaveData
     {
-        private static string FilePath => Path.Combine(Application.persistentDataPath, "tangle_save.json");
+        private static string FilePath => Path.Combine(Application.persistentDataPath, "tangle_incremental_save.json");
 
         public static TangleSaveProfile Load()
         {
@@ -37,11 +33,11 @@ namespace TangleUntangler
                     var data = JsonUtility.FromJson<TangleSaveProfile>(json);
                     if (data != null)
                     {
-                        data.PlayerLevel = Mathf.Max(1, data.PlayerLevel);
-                        data.ScannerLevel = Mathf.Clamp(data.ScannerLevel, 1, 3);
-                        data.PliersLevel = Mathf.Clamp(data.PliersLevel, 1, 3);
-                        data.RecyclerLevel = Mathf.Clamp(data.RecyclerLevel, 1, 3);
-                        data.BagLevel = Mathf.Clamp(data.BagLevel, 1, 3);
+                        data.ToolTier = Mathf.Clamp(data.ToolTier, 1, 5);
+                        data.MagnetLevel = Mathf.Clamp(data.MagnetLevel, 1, 6);
+                        data.ValueLevel = Mathf.Clamp(data.ValueLevel, 1, 8);
+                        data.DroneCount = Mathf.Clamp(data.DroneCount, 0, 8);
+                        data.TowerRank = Mathf.Max(1, data.TowerRank);
                         return data;
                     }
                 }

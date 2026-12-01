@@ -1,728 +1,526 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace TangleUntangler
 {
-    public enum CleanTool
-    {
-        Pliers = 0,
-        Scanner = 1
-    }
-
     /// <summary>
-    /// First-person CleanWire technician controller using Unity Input System.
-    /// Supports hold-to-pull tension cutting, layered tangle validation, breaker switches,
-    /// recycler drop-off, portable ladder climbing, and scanner pulses.
+    /// Snappy First-Person controller built for 3D Incremental Wire Ripping:
+    /// - Hold Left Mouse anywhere toward the Mega Tangle Tower to rip bundles in a visible 3D Aura Sphere
+    /// - 5 visibly transforming held tool models + vacuum/laser/plasma muzzle beam
+    /// - Smooth ladder climbing &amp; [E] portable ladder carry/reposition around the tower
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class FirstPersonController : MonoBehaviour
     {
-        [Header("Movement & Climbing")]
-        public float MoveSpeed = 5.6f;
-        public float ClimbSpeed = 3.4f;
-        public float JumpHeight = 1.15f;
-        public float Gravity = -18f;
-        public float LookSensitivity = 0.14f;
-
-        [Header("Interaction")]
-        public float BaseCutRange = 4.0f;
-        public float BaseScanRange = 9.5f;
-        public float BaseScanRadius = 2.6f;
-        public float BasePullTime = 0.40f;
-
-        [Header("Runtime Refs")]
-        public Transform CameraRig;
-        public Transform PliersPivot;
-        public Transform ScannerPivot;
+        [Header("Core References")]
+        public Transform CameraTransform;
         public Transform SpoolTarget;
+        public Transform ToolRigPivot;
+        public Transform[] ToolTierPivots = new Transform[5];
+        public Transform AimAuraSphere;
+        public LineRenderer ToolBeam;
 
-        public CableStrand HoveredCable { get; private set; }
-        public LadderClimbable HoveredLadder { get; private set; }
-        public BreakerSwitch HoveredBreaker { get; private set; }
-        public RecyclerStation HoveredRecycler { get; private set; }
-        public LadderClimbable ActiveLadder { get; private set; }
-        public LadderClimbable CarriedLadder { get; private set; }
-        public bool IsClimbing => ActiveLadder != null;
-        public CleanTool ActiveTool { get; private set; } = CleanTool.Pliers;
-        public float PullProgress { get; private set; }
+        [Header("Movement")]
+        public float MoveSpeed = 6.8f;
+        public float SprintSpeed = 9.8f;
+        public float ClimbSpeed = 4.4f;
+        public float JumpVelocity = 5.8f;
+        public float Gravity = -19.5f;
+        public float MouseSensitivity = 0.16f;
+
+        public bool IsClimbing => _climbingLadder != null;
+        public LadderClimbable CarriedLadder => _carriedLadder;
+        public LadderClimbable NearbyLadder => _nearbyLadder;
+        public bool IsAimingAtWire { get; private set; }
+        public Vector3 CurrentAimPoint { get; private set; }
+        public float CurrentRipRadius { get; private set; }
+        public float CurrentRipRange { get; private set; }
+        public int CurrentMaxCuts { get; private set; }
 
         private CharacterController _cc;
+        private Camera _cam;
         private float _yaw;
         private float _pitch;
         private float _verticalVel;
-        private float _bobPhase;
-        private float _climbStepAccum;
-        private float _shakeTime;
-        private float _shakeAmp;
-        private Vector3 _camBaseLocalPos;
-        private Vector3 _pliersBasePos;
-        private Vector3 _scannerBasePos;
-        private bool _isCuttingAnim;
-        private bool _isScanningAnim;
-        private CableStrand _pullTarget;
-        private float _pullElapsed;
-        private float _tensionTickTimer;
+        private bool _cursorLocked;
+        private bool _hasSpawned;
+
+        private float _ripCooldownTimer;
+        private float _beamFlashTimer;
+        private float _recoilPunch;
+        private float _toolPopScale = 1f;
+        private int _activeTier = 1;
+
+        private LadderClimbable _climbingLadder;
+        private LadderClimbable _carriedLadder;
+        private LadderClimbable _nearbyLadder;
+        private float _climbSoundTimer;
+        private float _stepBobTimer;
+
+        private Vector3 _rigBaseLocalPos;
+        private Material _auraMaterial;
+        private Material _beamMaterial;
+        private Renderer _auraRenderer;
 
         private void Awake()
         {
             _cc = GetComponent<CharacterController>();
-            if (CameraRig == null && Camera.main != null)
-                CameraRig = Camera.main.transform;
+            if (CameraTransform == null)
+            {
+                var main = Camera.main;
+                if (main != null) CameraTransform = main.transform;
+            }
+            if (CameraTransform != null)
+            {
+                _cam = CameraTransform.GetComponent<Camera>();
+                if (ToolRigPivot == null) ToolRigPivot = CameraTransform.Find("ToolRig");
+            }
+            if (ToolRigPivot != null)
+                _rigBaseLocalPos = ToolRigPivot.localPosition;
 
-            if (CameraRig != null)
-                _camBaseLocalPos = CameraRig.localPosition;
-            if (PliersPivot != null)
-                _pliersBasePos = PliersPivot.localPosition;
-            if (ScannerPivot != null)
-                _scannerBasePos = ScannerPivot.localPosition;
+            if (SpoolTarget == null)
+            {
+                var existingTarget = transform.Find("SpoolTarget");
+                if (existingTarget != null)
+                    SpoolTarget = existingTarget;
+                else
+                {
+                    var st = new GameObject("SpoolTarget");
+                    st.transform.SetParent(transform, false);
+                    st.transform.localPosition = new Vector3(0f, 1.05f, 0.3f);
+                    SpoolTarget = st.transform;
+                }
+            }
 
-            _yaw = transform.eulerAngles.y;
-            SelectTool(CleanTool.Pliers);
+            BindTierPivotsIfMissing();
+            EnsureVisualHelpers();
         }
 
-        public void ResetToSpawn(Vector3 pos, float yaw)
+        private void BindTierPivotsIfMissing()
         {
-            CancelPull();
-            ActiveLadder = null;
-            if (CarriedLadder != null)
+            if (ToolRigPivot == null) return;
+            string[] names =
             {
-                CarriedLadder.SetCarriedState(false);
-                CarriedLadder = null;
+                "Tier1_Gloves",
+                "Tier2_HeavyPliers",
+                "Tier3_VacuumCannon",
+                "Tier4_LaserCutter",
+                "Tier5_PlasmaShredder"
+            };
+            for (int i = 0; i < 5; i++)
+            {
+                if (ToolTierPivots[i] == null)
+                    ToolTierPivots[i] = ToolRigPivot.Find(names[i]);
             }
+        }
+
+        private void EnsureVisualHelpers()
+        {
+            if (AimAuraSphere == null)
+            {
+                var existing = GameObject.Find("AimAuraSphere");
+                if (existing != null) AimAuraSphere = existing.transform;
+            }
+            if (AimAuraSphere != null)
+            {
+                _auraRenderer = AimAuraSphere.GetComponent<Renderer>();
+                if (_auraRenderer != null)
+                    _auraMaterial = _auraRenderer.sharedMaterial;
+                AimAuraSphere.gameObject.SetActive(false);
+            }
+
+            if (ToolBeam == null && ToolRigPivot != null)
+                ToolBeam = ToolRigPivot.GetComponentInChildren<LineRenderer>(true);
+
+            if (ToolBeam != null)
+            {
+                _beamMaterial = ToolBeam.sharedMaterial;
+                ToolBeam.enabled = false;
+            }
+        }
+
+        public void InitializeAtSpawn(Vector3 pos, float yaw, float pitch)
+        {
             if (_cc != null) _cc.enabled = false;
             transform.position = pos;
-            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-            _yaw = yaw;
-            _pitch = 4f;
-            _verticalVel = 0f;
-            if (CameraRig != null)
-                CameraRig.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
             if (_cc != null) _cc.enabled = true;
+            _verticalVel = 0f;
+            _climbingLadder = null;
+            if (_carriedLadder != null)
+            {
+                _carriedLadder.SetCarriedState(false);
+                _carriedLadder = null;
+            }
+            SetRotation(yaw, pitch);
+            _hasSpawned = true;
+        }
+
+        public void SetRotation(float yaw, float pitch)
+        {
+            _yaw = yaw;
+            _pitch = Mathf.Clamp(pitch, -80f, 80f);
+            transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
+            if (CameraTransform != null)
+                CameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+        }
+
+        public void SetCursorLocked(bool locked)
+        {
+            _cursorLocked = locked;
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
+
+        public void SetToolTier(int tier)
+        {
+            _activeTier = Mathf.Clamp(tier, 1, 5);
+            BindTierPivotsIfMissing();
+
+            for (int i = 0; i < ToolTierPivots.Length; i++)
+            {
+                if (ToolTierPivots[i] != null)
+                    ToolTierPivots[i].gameObject.SetActive(i == _activeTier - 1);
+            }
+
+            _toolPopScale = 1.38f;
+            UpdateTierStats();
+            UpdateAuraAndBeamColors();
+        }
+
+        private void UpdateTierStats()
+        {
+            switch (_activeTier)
+            {
+                case 1: CurrentRipRange = 7.2f; CurrentRipRadius = 1.05f; CurrentMaxCuts = 1; break;
+                case 2: CurrentRipRange = 9.0f; CurrentRipRadius = 1.75f; CurrentMaxCuts = 3; break;
+                case 3: CurrentRipRange = 12.0f; CurrentRipRadius = 2.75f; CurrentMaxCuts = 6; break;
+                case 4: CurrentRipRange = 16.5f; CurrentRipRadius = 4.10f; CurrentMaxCuts = 11; break;
+                default: CurrentRipRange = 24.0f; CurrentRipRadius = 6.40f; CurrentMaxCuts = 20; break;
+            }
+        }
+
+        private void UpdateAuraAndBeamColors()
+        {
+            Color col = _activeTier switch
+            {
+                1 => Palette.AccentGreen,
+                2 => Palette.YellowBox,
+                3 => Palette.AccentCyan,
+                4 => new Color(0.25f, 0.95f, 1f, 1f),
+                _ => new Color(1f, 0.38f, 0.88f, 1f)
+            };
+
+            if (_auraMaterial != null)
+            {
+                Color baseCol = new Color(col.r, col.g, col.b, 0.24f);
+                if (_auraMaterial.HasProperty("_BaseColor")) _auraMaterial.SetColor("_BaseColor", baseCol);
+                if (_auraMaterial.HasProperty("_Color")) _auraMaterial.SetColor("_Color", baseCol);
+                if (_auraMaterial.HasProperty("_EmissionColor")) _auraMaterial.SetColor("_EmissionColor", col * 0.85f);
+            }
+
+            if (_beamMaterial != null)
+            {
+                if (_beamMaterial.HasProperty("_BaseColor")) _beamMaterial.SetColor("_BaseColor", col);
+                if (_beamMaterial.HasProperty("_EmissionColor")) _beamMaterial.SetColor("_EmissionColor", col * 1.6f);
+            }
         }
 
         private void Update()
         {
-            if (GameLoop.Instance == null || GameLoop.Instance.State != GameState.Playing)
+            var g = GameLoop.Instance;
+            if (g == null) return;
+
+            if (g.State != GameState.Playing)
             {
-                CancelPull();
-                ClearHover();
+                if (AimAuraSphere != null && AimAuraSphere.gameObject.activeSelf)
+                    AimAuraSphere.gameObject.SetActive(false);
+                if (ToolBeam != null && ToolBeam.enabled)
+                    ToolBeam.enabled = false;
                 return;
             }
 
-            HandleLook();
-            HandleLadderAndMovement();
-            HandleToolSelection();
-            UpdateHoverRaycast();
-            HandleActionInputs();
-            UpdateHeldToolMotion();
-        }
-
-        private void HandleLook()
-        {
-            var mouse = Mouse.current;
-            if (mouse == null) return;
-
-            if (Cursor.lockState == CursorLockMode.Locked)
+            if (!_hasSpawned)
             {
-                Vector2 delta = mouse.delta.ReadValue();
-                _yaw += delta.x * LookSensitivity;
-                _pitch = Mathf.Clamp(_pitch - delta.y * LookSensitivity, -80f, 80f);
-                transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
-                if (CameraRig != null)
-                    CameraRig.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+                _yaw = transform.eulerAngles.y;
+                _hasSpawned = true;
             }
-        }
 
-        private void HandleLadderAndMovement()
-        {
             var kb = Keyboard.current;
-            float forwardInput = 0f;
-            float strafeInput = 0f;
-            if (kb != null)
-            {
-                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) forwardInput += 1f;
-                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) forwardInput -= 1f;
-                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) strafeInput += 1f;
-                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) strafeInput -= 1f;
-            }
+            var mouse = Mouse.current;
 
-            if (!IsClimbing && CarriedLadder == null && forwardInput > 0.1f)
+            HandleCursorClickLock(mouse);
+            HandleLook(mouse);
+            FindNearbyLadder();
+            HandleLadderCarryInput(kb);
+            HandleMovement(kb);
+            HandleAimAndRipping(mouse);
+            AnimateToolRig();
+        }
+
+        private void HandleCursorClickLock(Mouse mouse)
+        {
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame && !_cursorLocked)
+                SetCursorLocked(true);
+        }
+
+        private void HandleLook(Mouse mouse)
+        {
+            if (mouse == null || !_cursorLocked) return;
+            Vector2 delta = mouse.delta.ReadValue();
+            if (delta.sqrMagnitude > 0.0001f)
             {
-                var ladders = FindObjectsByType<LadderClimbable>();
-                foreach (var lad in ladders)
+                _yaw += delta.x * MouseSensitivity;
+                _pitch = Mathf.Clamp(_pitch - delta.y * MouseSensitivity, -80f, 80f);
+                transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
+                if (CameraTransform != null)
+                    CameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            }
+        }
+
+        private void FindNearbyLadder()
+        {
+            _nearbyLadder = null;
+            if (_carriedLadder != null || CameraTransform == null) return;
+
+            var all = FindObjectsByType<LadderClimbable>();
+            float bestDist = 3.2f;
+            for (int i = 0; i < all.Length; i++)
+            {
+                var lad = all[i];
+                if (lad == null || !lad.gameObject.activeInHierarchy) continue;
+                float d = Vector3.Distance(transform.position, lad.GetClosestClimbPoint(transform.position, out _));
+                if (d < bestDist)
                 {
-                    if (lad != null && lad.IsPlayerNearClimbZone(transform.position))
-                    {
-                        Vector3 toLad = (lad.transform.position - transform.position);
-                        toLad.y = 0f;
-                        if (Vector3.Dot(transform.forward, toLad.normalized) > 0.25f)
-                        {
-                            StartClimbing(lad);
-                            break;
-                        }
-                    }
+                    bestDist = d;
+                    _nearbyLadder = lad;
                 }
             }
+        }
 
-            if (IsClimbing)
+        private void HandleLadderCarryInput(Keyboard kb)
+        {
+            if (kb == null || !kb.eKey.wasPressedThisFrame) return;
+
+            if (_carriedLadder != null)
             {
-                HandleClimbingMovement(forwardInput, strafeInput, kb);
-                return;
+                PlaceCarriedLadder();
             }
+            else if (_nearbyLadder != null)
+            {
+                if (_climbingLadder == _nearbyLadder) _climbingLadder = null;
+                _carriedLadder = _nearbyLadder;
+                _carriedLadder.SetCarriedState(true);
+                _carriedLadder.transform.SetParent(CameraTransform != null ? CameraTransform : transform, false);
+                _carriedLadder.transform.localPosition = new Vector3(-0.62f, -0.58f, 0.85f);
+                _carriedLadder.transform.localRotation = Quaternion.Euler(14f, -18f, 8f);
+                _carriedLadder.transform.localScale = Vector3.one * 0.42f;
+                SynthAudio.Instance?.PlayLadderPlace();
+            }
+        }
 
-            Vector2 moveInput = new Vector2(strafeInput, forwardInput);
+        private void PlaceCarriedLadder()
+        {
+            var lad = _carriedLadder;
+            _carriedLadder = null;
+            lad.transform.SetParent(null, true);
+            lad.transform.localScale = Vector3.one;
+
+            Vector3 flatForward = new Vector3(transform.forward.x, 0f, transform.forward.z).normalized;
+            if (flatForward.sqrMagnitude < 0.01f) flatForward = Vector3.forward;
+
+            Vector3 placePos = transform.position + flatForward * 1.45f;
+            placePos.y = 0f;
+            lad.transform.position = placePos;
+            // Face the ladder toward the player so climbing forward walks smoothly up it
+            lad.transform.rotation = Quaternion.LookRotation(flatForward, Vector3.up);
+            lad.SetCarriedState(false);
+            SynthAudio.Instance?.PlayLadderPlace();
+        }
+
+        private void HandleMovement(Keyboard kb)
+        {
+            Vector2 moveInput = Vector2.zero;
+            bool sprint = false;
+            bool jumpPressed = false;
+
+            if (kb != null)
+            {
+                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) moveInput.y += 1f;
+                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) moveInput.y -= 1f;
+                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) moveInput.x += 1f;
+                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) moveInput.x -= 1f;
+                sprint = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
+                jumpPressed = kb.spaceKey.wasPressedThisFrame;
+            }
             if (moveInput.sqrMagnitude > 1f) moveInput.Normalize();
 
-            Vector3 move = (transform.right * moveInput.x + transform.forward * moveInput.y) * MoveSpeed;
-            if (_cc.isGrounded && _verticalVel < 0f)
-                _verticalVel = -2f;
+            // Check ladder climb attachment
+            if (_climbingLadder == null && _carriedLadder == null && _nearbyLadder != null && Mathf.Abs(moveInput.y) > 0.1f)
+            {
+                if (_nearbyLadder.IsPlayerNearClimbZone(transform.position))
+                {
+                    _climbingLadder = _nearbyLadder;
+                    _verticalVel = 0f;
+                }
+            }
 
-            if (_cc.isGrounded && kb != null && kb.spaceKey.wasPressedThisFrame)
-                _verticalVel = Mathf.Sqrt(JumpHeight * -2f * Gravity);
+            if (_climbingLadder != null)
+            {
+                if (jumpPressed)
+                {
+                    _climbingLadder = null;
+                    _verticalVel = JumpVelocity * 0.9f;
+                    return;
+                }
+
+                Vector3 climbDir = Vector3.up * (moveInput.y * ClimbSpeed);
+                Vector3 side = transform.right * (moveInput.x * 1.6f);
+                Vector3 closest = _climbingLadder.GetClosestClimbPoint(transform.position, out float normH);
+                Vector3 pullCenter = new Vector3(closest.x - transform.position.x, 0f, closest.z - transform.position.z) * 4.5f;
+                _cc.Move((climbDir + side + pullCenter) * Time.deltaTime);
+
+                if (Mathf.Abs(moveInput.y) > 0.2f)
+                {
+                    _climbSoundTimer -= Time.deltaTime;
+                    if (_climbSoundTimer <= 0f)
+                    {
+                        _climbSoundTimer = 0.24f;
+                        SynthAudio.Instance?.PlayLadderStep();
+                    }
+                }
+
+                if (!_climbingLadder.IsPlayerNearClimbZone(transform.position) || (normH <= 0.02f && moveInput.y < -0.1f))
+                    _climbingLadder = null;
+
+                return;
+            }
+
+            float speed = sprint ? SprintSpeed : MoveSpeed;
+            Vector3 horiz = (transform.forward * moveInput.y + transform.right * moveInput.x) * speed;
+
+            if (_cc.isGrounded && _verticalVel < 0f)
+                _verticalVel = -2.2f;
+
+            if (jumpPressed && _cc.isGrounded)
+                _verticalVel = JumpVelocity;
 
             _verticalVel += Gravity * Time.deltaTime;
-            move.y = _verticalVel;
-            _cc.Move(move * Time.deltaTime);
 
-            float horizSpeed = new Vector2(_cc.velocity.x, _cc.velocity.z).magnitude;
-            float speedN = Mathf.Clamp01(horizSpeed / MoveSpeed);
-            Vector3 bobOffset = Vector3.zero;
-            if (_cc.isGrounded && speedN > 0.05f)
-            {
-                _bobPhase += Time.deltaTime * Mathf.Lerp(4f, 10.5f, speedN);
-                bobOffset = new Vector3(Mathf.Cos(_bobPhase * 0.5f) * 0.025f, Mathf.Sin(_bobPhase) * 0.042f, 0f) * speedN;
-            }
-            else
-            {
-                bobOffset = new Vector3(0f, Mathf.Sin(Time.time * 1.8f) * 0.008f, 0f);
-            }
+            Vector3 motion = horiz + Vector3.up * _verticalVel;
+            _cc.Move(motion * Time.deltaTime);
 
-            ApplyCameraShakeAndOffset(bobOffset);
+            // Clamp safely inside Wiretown plaza
+            Vector3 clamped = transform.position;
+            clamped.x = Mathf.Clamp(clamped.x, -26f, 26f);
+            clamped.z = Mathf.Clamp(clamped.z, -24f, 34f);
+            if ((clamped - transform.position).sqrMagnitude > 0.0001f)
+                transform.position = clamped;
+
+            if (_cc.isGrounded && horiz.sqrMagnitude > 1f)
+                _stepBobTimer += Time.deltaTime * (sprint ? 12.5f : 8.5f);
         }
 
-        private void HandleClimbingMovement(float forwardInput, float strafeInput, Keyboard kb)
+        private void HandleAimAndRipping(Mouse mouse)
         {
-            if (ActiveLadder == null)
-                return;
+            UpdateTierStats();
 
-            if (kb != null && kb.spaceKey.wasPressedThisFrame)
+            if (_beamFlashTimer > 0f)
             {
-                _verticalVel = Mathf.Sqrt(JumpHeight * 0.85f * -2f * Gravity);
-                StopClimbing();
+                _beamFlashTimer -= Time.deltaTime;
+                if (_beamFlashTimer <= 0f && ToolBeam != null)
+                    ToolBeam.enabled = false;
+            }
+
+            var g = GameLoop.Instance;
+            if (g == null || g.MegaTower == null || CameraTransform == null)
+            {
+                IsAimingAtWire = false;
+                if (AimAuraSphere != null) AimAuraSphere.gameObject.SetActive(false);
                 return;
             }
 
-            Vector3 bot = ActiveLadder.GetBottomWorldPos();
-            Vector3 top = ActiveLadder.GetTopWorldPos();
-            Vector3 axis = top - bot;
-            float ladderLen = Mathf.Max(0.5f, axis.magnitude);
-            Vector3 axisDir = axis / ladderLen;
+            Ray ray = new Ray(CameraTransform.position, CameraTransform.forward);
+            bool hitWire = g.MegaTower.RaycastStrandPoint(ray, CurrentRipRange, out Vector3 hitPoint);
+            IsAimingAtWire = hitWire;
+            CurrentAimPoint = hitWire ? hitPoint : ray.origin + ray.direction * Mathf.Min(CurrentRipRange, 7.5f);
 
-            ActiveLadder.GetClosestClimbPoint(transform.position, out float normH);
-            if (normH <= 0.04f && forwardInput < -0.1f)
+            if (AimAuraSphere != null)
             {
-                StopClimbing();
-                return;
-            }
-
-            Vector3 climbMove = axisDir * (forwardInput * ClimbSpeed);
-            Vector3 targetPos = Vector3.Lerp(bot, top, normH);
-            Vector3 alignDelta = new Vector3(targetPos.x - transform.position.x, 0f, targetPos.z - transform.position.z);
-            Vector3 totalStep = (climbMove + alignDelta * 4f + transform.right * (strafeInput * 0.6f)) * Time.deltaTime;
-
-            Vector3 nextPos = transform.position + totalStep;
-            float maxY = top.y + 0.35f;
-            float minY = bot.y + 0.02f;
-            if (nextPos.y > maxY) totalStep.y = maxY - transform.position.y;
-            if (nextPos.y < minY) totalStep.y = minY - transform.position.y;
-
-            _verticalVel = 0f;
-            _cc.Move(totalStep);
-
-            if (Mathf.Abs(forwardInput) > 0.1f)
-            {
-                _climbStepAccum += Mathf.Abs(forwardInput) * ClimbSpeed * Time.deltaTime;
-                if (_climbStepAccum >= 0.42f)
+                AimAuraSphere.gameObject.SetActive(hitWire);
+                if (hitWire)
                 {
-                    _climbStepAccum = 0f;
-                    SynthAudio.Instance?.PlayLadderStep();
+                    AimAuraSphere.position = Vector3.Lerp(AimAuraSphere.position, hitPoint, Time.deltaTime * 28f);
+                    float pulse = 1f + Mathf.Sin(Time.time * 8f) * 0.04f;
+                    AimAuraSphere.localScale = Vector3.one * (CurrentRipRadius * 2f * pulse);
                 }
             }
 
-            Vector3 climbBob = new Vector3(0f, Mathf.Sin(_climbStepAccum * 14f) * 0.018f, 0f);
-            ApplyCameraShakeAndOffset(climbBob);
-
-            if (!ActiveLadder.IsPlayerNearClimbZone(transform.position))
-                StopClimbing();
-        }
-
-        public void StartClimbing(LadderClimbable ladder)
-        {
-            if (ladder == null) return;
-            ActiveLadder = ladder;
-            _verticalVel = 0f;
-            _climbStepAccum = 0f;
-            SynthAudio.Instance?.PlayLadderStep();
-        }
-
-        public void StopClimbing()
-        {
-            ActiveLadder = null;
-        }
-
-        private void ApplyCameraShakeAndOffset(Vector3 baseOffset)
-        {
-            if (_shakeTime > 0f)
+            _ripCooldownTimer -= Time.deltaTime;
+            bool triggerHeld = mouse != null && mouse.leftButton.isPressed && _cursorLocked;
+            if (triggerHeld && _ripCooldownTimer <= 0f)
             {
-                _shakeTime -= Time.deltaTime;
-                baseOffset += Random.insideUnitSphere * _shakeAmp;
-            }
-            if (CameraRig != null)
-                CameraRig.localPosition = Vector3.Lerp(CameraRig.localPosition, _camBaseLocalPos + baseOffset, Time.deltaTime * 14f);
-        }
-
-        private void HandleToolSelection()
-        {
-            var kb = Keyboard.current;
-            var mouse = Mouse.current;
-            if (kb != null)
-            {
-                if (kb.digit1Key.wasPressedThisFrame) SelectTool(CleanTool.Pliers);
-                if (kb.digit2Key.wasPressedThisFrame) SelectTool(CleanTool.Scanner);
-                if (kb.fKey.wasPressedThisFrame)
-                {
-                    SelectTool(ActiveTool == CleanTool.Pliers ? CleanTool.Scanner : CleanTool.Pliers);
-                    TriggerScanPulse();
-                }
-            }
-            if (mouse != null && Mathf.Abs(mouse.scroll.ReadValue().y) > 0.1f)
-            {
-                SelectTool(ActiveTool == CleanTool.Pliers ? CleanTool.Scanner : CleanTool.Pliers);
+                TriggerRipBurst();
             }
         }
 
-        public void SelectTool(CleanTool tool)
+        /// <summary>
+        /// Fires a single rip burst using the current tool tier's sphere radius, cuts, and cooldown.
+        /// Public so PlayMode verification scripts can also invoke bursts directly.
+        /// </summary>
+        public int TriggerRipBurst()
         {
-            CancelPull();
-            ActiveTool = tool;
-            RefreshToolVisibility();
-            SynthAudio.Instance?.PlayUiClick();
-            GameLoop.Instance?.NotifyHudChanged();
-        }
+            var g = GameLoop.Instance;
+            if (g == null || g.MegaTower == null || CameraTransform == null) return 0;
 
-        public void RefreshToolVisibility()
-        {
-            bool show = GameLoop.Instance != null && (GameLoop.Instance.State == GameState.Playing || GameLoop.Instance.State == GameState.Paused);
-            if (PliersPivot != null) PliersPivot.gameObject.SetActive(show && ActiveTool == CleanTool.Pliers);
-            if (ScannerPivot != null) ScannerPivot.gameObject.SetActive(show && ActiveTool == CleanTool.Scanner);
-        }
-
-        private void UpdateHoverRaycast()
-        {
-            if (CameraRig == null) return;
-            float range = ActiveTool == CleanTool.Scanner ? GetEffectiveScanRange() : GetEffectiveCutRange();
-
-            CableStrand hitCable = null;
-            LadderClimbable hitLadder = null;
-            BreakerSwitch hitBreaker = null;
-            RecyclerStation hitRecycler = null;
-
-            if (Physics.Raycast(CameraRig.position, CameraRig.forward, out RaycastHit hit, Mathf.Max(range, 4.8f)))
+            UpdateTierStats();
+            float cooldown = _activeTier switch
             {
-                hitBreaker = hit.collider.GetComponentInParent<BreakerSwitch>();
-                hitRecycler = hit.collider.GetComponentInParent<RecyclerStation>();
-                hitLadder = hit.collider.GetComponentInParent<LadderClimbable>();
-                if (hit.distance <= range)
-                    hitCable = hit.collider.GetComponent<CableStrand>();
-            }
-
-            if (hitCable == null)
-            {
-                if (Physics.SphereCast(CameraRig.position, 0.22f, CameraRig.forward, out RaycastHit sHit, range))
-                    hitCable = sHit.collider.GetComponent<CableStrand>();
-            }
-
-            HoveredBreaker = hitBreaker;
-            HoveredRecycler = hitRecycler;
-            HoveredLadder = hitLadder;
-
-            if (HoveredCable != hitCable)
-            {
-                if (HoveredCable != null) HoveredCable.SetHighlighted(false);
-                HoveredCable = hitCable;
-                if (HoveredCable != null) HoveredCable.SetHighlighted(true);
-            }
-        }
-
-        private void ClearHover()
-        {
-            if (HoveredCable != null)
-            {
-                HoveredCable.SetHighlighted(false);
-                HoveredCable = null;
-            }
-            HoveredLadder = null;
-            HoveredBreaker = null;
-            HoveredRecycler = null;
-        }
-
-        private void HandleActionInputs()
-        {
-            var mouse = Mouse.current;
-            var kb = Keyboard.current;
-
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame)
-            {
-                if (Cursor.lockState != CursorLockMode.Locked)
-                {
-                    Cursor.lockState = CursorLockMode.Locked;
-                    Cursor.visible = false;
-                    return;
-                }
-
-                if (ActiveTool == CleanTool.Scanner)
-                {
-                    TriggerScanPulse();
-                    return;
-                }
-
-                // Instant reactions when trying to cut invalid cables
-                if (HoveredCable != null)
-                {
-                    if (!CanBeginPull(HoveredCable))
-                    {
-                        HandleInvalidCutAttempt(HoveredCable);
-                        return;
-                    }
-                }
-                else
-                {
-                    StartCoroutine(PlayPliersSnapAnim());
-                }
-            }
-
-            if (mouse != null && mouse.leftButton.isPressed && Cursor.lockState == CursorLockMode.Locked && ActiveTool == CleanTool.Pliers)
-            {
-                UpdatePullHold();
-            }
-            else if (_pullTarget != null)
-            {
-                CancelPull();
-            }
-
-            if (mouse != null && mouse.rightButton.wasPressedThisFrame)
-            {
-                TriggerScanPulse();
-            }
-
-            if (kb != null && kb.eKey.wasPressedThisFrame)
-            {
-                HandleInteractE();
-            }
-        }
-
-        private bool CanBeginPull(CableStrand cable)
-        {
-            if (cable == null || cable.CurrentStatus != CableStatus.Inactive) return false;
-            if (cable.IsBlocked()) return false;
-            if (GameLoop.Instance != null && GameLoop.Instance.IsBagFull()) return false;
-            return true;
-        }
-
-        private void HandleInvalidCutAttempt(CableStrand cable)
-        {
-            StartCoroutine(PlayPliersSnapAnim());
-            if (cable.CurrentStatus == CableStatus.Unknown)
-            {
-                GameLoop.Instance?.ShowToast("Dây chưa quét! Bấm [Chuột phải] hoặc [F] để quét kiểm tra trước.", Palette.AccentAmber);
-                SynthAudio.Instance?.PlayUiClick();
-            }
-            else if (cable.CurrentStatus == CableStatus.Active)
-            {
-                TriggerCameraShake(0.28f, 0.08f);
-                SynthAudio.Instance?.PlayZap();
-                GameLoop.Instance?.RegisterHazardMistake(cable.GetWorldMidpoint());
-            }
-            else if (cable.IsBlocked())
-            {
-                var blocker = cable.GetFirstBlocker();
-                GameLoop.Instance?.ShowToast($"Dây bị chèn bởi {blocker.CableId}! Gỡ sợi ngoài trước.", Palette.AccentAmber);
-                SynthAudio.Instance?.PlayUiClick();
-            }
-            else if (GameLoop.Instance != null && GameLoop.Instance.IsBagFull())
-            {
-                GameLoop.Instance.ShowToast("TÚI ĐÃ ĐẦY! Đem ra Máy Tái Chế CleanWire gần nhất ([E])!", Palette.AccentAmber);
-                SynthAudio.Instance?.PlayUiClick();
-            }
-        }
-
-        private void UpdatePullHold()
-        {
-            if (HoveredCable == null || !CanBeginPull(HoveredCable))
-            {
-                CancelPull();
-                return;
-            }
-
-            if (_pullTarget != HoveredCable)
-            {
-                CancelPull();
-                _pullTarget = HoveredCable;
-                _pullElapsed = 0f;
-                _tensionTickTimer = 0f;
-            }
-
-            float pullDuration = GetEffectivePullTime();
-            _pullElapsed += Time.deltaTime;
-            PullProgress = Mathf.Clamp01(_pullElapsed / pullDuration);
-            _pullTarget.SetPullTension(PullProgress);
-
-            _tensionTickTimer -= Time.deltaTime;
-            if (_tensionTickTimer <= 0f)
-            {
-                _tensionTickTimer = 0.09f;
-                SynthAudio.Instance?.PlayTensionTick(PullProgress);
-            }
-
-            if (PullProgress >= 1f)
-            {
-                var target = _pullTarget;
-                CancelPull();
-                TryCutCable(target);
-            }
-        }
-
-        private void CancelPull()
-        {
-            if (_pullTarget != null)
-            {
-                _pullTarget.SetPullTension(0f);
-                _pullTarget = null;
-            }
-            _pullElapsed = 0f;
-            PullProgress = 0f;
-        }
-
-        public void HandleInteractE()
-        {
-            if (HoveredBreaker != null && !HoveredBreaker.IsPowerOff)
-            {
-                HoveredBreaker.FlipBreaker();
-                return;
-            }
-
-            if (HoveredRecycler != null)
-            {
-                HoveredRecycler.TryDumpBag();
-                return;
-            }
-
-            TryPickupOrPlaceLadder();
-        }
-
-        public void TryPickupOrPlaceLadder()
-        {
-            if (IsClimbing)
-            {
-                GameLoop.Instance?.ShowToast("Hãy nhảy xuống khỏi thang ([Space]) trước khi nhấc thang!", Palette.AccentAmber);
-                return;
-            }
-
-            if (CarriedLadder == null)
-            {
-                if (HoveredLadder != null)
-                {
-                    CarriedLadder = HoveredLadder;
-                    CarriedLadder.SetCarriedState(true);
-                    CarriedLadder.transform.SetParent(CameraRig, false);
-                    CarriedLadder.transform.localPosition = new Vector3(-0.48f, -0.42f, 0.85f);
-                    CarriedLadder.transform.localRotation = Quaternion.Euler(14f, 8f, -12f);
-                    CarriedLadder.transform.localScale = Vector3.one * 0.35f;
-                    SynthAudio.Instance?.PlayLadderStep();
-                    GameLoop.Instance?.ShowToast("Đang mang thang! Nhìn xuống đất/cột điện rồi bấm [E] để đặt.", Palette.AccentCyan);
-                }
-                return;
-            }
-
-            Vector3 placePos = transform.position + transform.forward * 1.9f;
-            placePos.y = 0f;
-            if (CameraRig != null && Physics.Raycast(CameraRig.position, CameraRig.forward, out RaycastHit hit, 5.5f))
-                placePos = new Vector3(hit.point.x, 0f, hit.point.z);
-
-            CarriedLadder.transform.SetParent(null, true);
-            CarriedLadder.transform.localScale = Vector3.one;
-            CarriedLadder.transform.position = placePos;
-            Vector3 flatFwd = new Vector3(transform.forward.x, 0f, transform.forward.z).normalized;
-            if (flatFwd.sqrMagnitude < 0.01f) flatFwd = Vector3.forward;
-            CarriedLadder.transform.rotation = Quaternion.LookRotation(flatFwd, Vector3.up) * Quaternion.Euler(CarriedLadder.LeanAngleDeg, 0f, 0f);
-            CarriedLadder.SetCarriedState(false);
-            CarriedLadder = null;
-            SynthAudio.Instance?.PlayLadderPlace();
-            GameLoop.Instance?.ShowToast("Đã đặt thang! Đi tới gần và bấm [W] để leo lên.", Palette.AccentGreen);
-        }
-
-        public void TryInteractPrimary()
-        {
-            if (ActiveTool == CleanTool.Scanner)
-            {
-                TriggerScanPulse();
-                return;
-            }
-            if (HoveredCable != null)
-                TryCutCable(HoveredCable);
-            else
-                StartCoroutine(PlayPliersSnapAnim());
-        }
-
-        public void TryCutCable(CableStrand cable)
-        {
-            if (cable == null || cable.CurrentStatus == CableStatus.Cut)
-                return;
-
-            if (!CanBeginPull(cable))
-            {
-                HandleInvalidCutAttempt(cable);
-                return;
-            }
-
-            StartCoroutine(PlayPliersSnapAnim());
-            CutSingleSafeCable(cable);
-
-            int pliersLv = GameLoop.Instance != null ? GameLoop.Instance.Profile.PliersLevel : 1;
-            if (pliersLv >= 3 && GameLoop.Instance != null && !GameLoop.Instance.IsBagFull())
-            {
-                var all = FindObjectsByType<CableStrand>();
-                foreach (var other in all)
-                {
-                    if (other != cable && other.ClusterId == cable.ClusterId && other.CurrentStatus == CableStatus.Inactive && !other.IsBlocked())
-                    {
-                        CutSingleSafeCable(other);
-                        break;
-                    }
-                }
-            }
-        }
-
-        private void CutSingleSafeCable(CableStrand cable)
-        {
-            SynthAudio.Instance?.PlayCutSnap();
-            SynthAudio.Instance?.PlaySpoolReel();
-            TriggerCameraShake(0.11f, 0.028f);
-            Vector3 burstPos = cable.GetWorldMidpoint();
-            cable.TriggerCutAndSpool(SpoolTarget != null ? SpoolTarget : transform, () =>
-            {
-                GameLoop.Instance?.RegisterCableCollected(cable, burstPos);
-            });
-            if (HoveredCable == cable) HoveredCable = null;
-        }
-
-        public int TriggerScanPulse()
-        {
-            if (CameraRig == null) return 0;
-            StartCoroutine(PlayScannerPulseAnim());
-            SynthAudio.Instance?.PlayScan();
-
-            float range = GetEffectiveScanRange();
-            float radius = GetEffectiveScanRadius();
-            Vector3 center = CameraRig.position + CameraRig.forward * (range * 0.55f);
-
-            int revealed = 0;
-            var all = FindObjectsByType<CableStrand>();
-            foreach (var c in all)
-            {
-                if (c.CurrentStatus != CableStatus.Unknown) continue;
-                float d = Vector3.Distance(c.GetWorldMidpoint(), center);
-                float dCam = Vector3.Distance(c.GetWorldMidpoint(), CameraRig.position);
-                if (d <= radius * 2.2f || dCam <= range * 0.90f)
-                {
-                    if (c.ScanReveal()) revealed++;
-                }
-            }
-
-            if (revealed > 0)
-                GameLoop.Instance?.ShowToast($"Kính quét phát hiện {revealed} dây cáp!", Palette.AccentCyan);
-            else
-                GameLoop.Instance?.ShowToast("Đã quét khu vực phía trước.", Palette.UiTextMuted);
-
-            return revealed;
-        }
-
-        public float GetEffectivePullTime()
-        {
-            int lv = GameLoop.Instance != null ? GameLoop.Instance.Profile.PliersLevel : 1;
-            return lv switch
-            {
-                1 => BasePullTime,
-                2 => BasePullTime * 0.68f,
-                _ => BasePullTime * 0.40f
+                1 => 0.22f,
+                2 => 0.17f,
+                3 => 0.13f,
+                4 => 0.10f,
+                _ => 0.08f
             };
-        }
+            _ripCooldownTimer = cooldown;
+            _recoilPunch = 1f;
 
-        public float GetEffectiveCutRange()
-        {
-            int lv = GameLoop.Instance != null ? GameLoop.Instance.Profile.PliersLevel : 1;
-            return BaseCutRange + (lv - 1) * 1.0f;
-        }
+            Ray ray = new Ray(CameraTransform.position, CameraTransform.forward);
+            if (!g.MegaTower.RaycastStrandPoint(ray, CurrentRipRange, out Vector3 hitPoint))
+                return 0;
 
-        public float GetEffectiveScanRange()
-        {
-            int lv = GameLoop.Instance != null ? GameLoop.Instance.Profile.ScannerLevel : 1;
-            return BaseScanRange + (lv - 1) * 2.5f;
-        }
+            int cutCount = g.MegaTower.RipInSphere(hitPoint, CurrentRipRadius, CurrentMaxCuts, _activeTier);
 
-        public float GetEffectiveScanRadius()
-        {
-            int lv = GameLoop.Instance != null ? GameLoop.Instance.Profile.ScannerLevel : 1;
-            return BaseScanRadius + (lv - 1) * 1.1f;
-        }
-
-        public void TriggerCameraShake(float duration, float amplitude)
-        {
-            _shakeTime = Mathf.Max(_shakeTime, duration);
-            _shakeAmp = Mathf.Max(_shakeAmp, amplitude);
-        }
-
-        private void UpdateHeldToolMotion()
-        {
-            float idle = Mathf.Sin(Time.time * 2.2f) * 0.008f;
-            if (PliersPivot != null && !_isCuttingAnim && PliersPivot.gameObject.activeSelf)
+            if (ToolBeam != null && _activeTier >= 3)
             {
-                Vector3 pullShake = PullProgress > 0.01f
-                    ? new Vector3(Random.Range(-0.006f, 0.006f), Random.Range(-0.006f, 0.006f), -0.04f * PullProgress)
-                    : Vector3.zero;
-                PliersPivot.localPosition = _pliersBasePos + new Vector3(0f, idle, 0f) + pullShake;
+                Vector3 muzzlePos = ToolRigPivot != null
+                    ? ToolRigPivot.TransformPoint(new Vector3(0f, 0.03f, 0.42f))
+                    : CameraTransform.position + CameraTransform.forward * 0.6f;
+                ToolBeam.SetPosition(0, muzzlePos);
+                ToolBeam.SetPosition(1, hitPoint);
+                ToolBeam.startWidth = _activeTier == 5 ? 0.20f : (_activeTier == 4 ? 0.10f : 0.14f);
+                ToolBeam.endWidth = _activeTier == 5 ? 0.34f : 0.08f;
+                ToolBeam.enabled = true;
+                _beamFlashTimer = 0.09f;
             }
-            if (ScannerPivot != null && !_isScanningAnim && ScannerPivot.gameObject.activeSelf)
-                ScannerPivot.localPosition = _scannerBasePos + new Vector3(0f, idle, 0f);
+
+            return cutCount;
         }
 
-        private IEnumerator PlayPliersSnapAnim()
+        private void AnimateToolRig()
         {
-            if (PliersPivot == null || _isCuttingAnim) yield break;
-            _isCuttingAnim = true;
-            yield return Ease.Tween(0.14f, t =>
-            {
-                float punch = Mathf.Sin(t * Mathf.PI);
-                PliersPivot.localPosition = _pliersBasePos + new Vector3(0f, -0.02f * punch, 0.14f * punch);
-                PliersPivot.localRotation = Quaternion.Euler(-16f * punch, 0f, 8f * punch);
-            }, Ease.OutCubic, false);
-            PliersPivot.localPosition = _pliersBasePos;
-            PliersPivot.localRotation = Quaternion.identity;
-            _isCuttingAnim = false;
-        }
+            if (ToolRigPivot == null) return;
 
-        private IEnumerator PlayScannerPulseAnim()
-        {
-            if (ScannerPivot == null || _isScanningAnim) yield break;
-            _isScanningAnim = true;
-            yield return Ease.Tween(0.20f, t =>
-            {
-                float punch = Mathf.Sin(t * Mathf.PI);
-                ScannerPivot.localPosition = _scannerBasePos + new Vector3(0f, 0.05f * punch, 0.08f * punch);
-            }, Ease.OutBack, false);
-            ScannerPivot.localPosition = _scannerBasePos;
-            _isScanningAnim = false;
+            _recoilPunch = Mathf.MoveTowards(_recoilPunch, 0f, Time.deltaTime * 6.5f);
+            _toolPopScale = Mathf.MoveTowards(_toolPopScale, 1f, Time.deltaTime * 3.5f);
+
+            float bobY = Mathf.Sin(_stepBobTimer) * 0.015f;
+            float bobX = Mathf.Cos(_stepBobTimer * 0.5f) * 0.012f;
+            float thrustZ = _activeTier <= 2 ? _recoilPunch * 0.14f : -_recoilPunch * 0.07f;
+            float kickPitch = _activeTier <= 2 ? _recoilPunch * 14f : -_recoilPunch * 8f;
+
+            ToolRigPivot.localPosition = _rigBaseLocalPos + new Vector3(bobX, bobY, thrustZ);
+            ToolRigPivot.localRotation = Quaternion.Euler(-4f + kickPitch, -8f, 0f);
+            ToolRigPivot.localScale = Vector3.one * _toolPopScale;
         }
     }
 }

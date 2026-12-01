@@ -104,11 +104,38 @@ namespace TangleUntangler.Editor
 
             var room = new GameObject("FactoryWorkshop");
 
-            // Warehouse Floor (x: -10..10, z: -12..4.2) + Backyard Forest Grass (x: -27..27, z: 4.2..40) + Side Grass Borders!
-            CreateBox("Floor", room.transform, new Vector3(0f, -0.25f, -3.9f), new Vector3(21f, 0.5f, 16.2f), matFloor);
+            // Warm Cozy Oak Workshop Floor + Rug + Warm Sconce Lights!
+            var matWarmFloor = Palette.CreateLitMaterial("M_CozyWoodFloor", new Color(0.54f, 0.37f, 0.24f), 0.42f, 0.02f);
+            CreateBox("Floor", room.transform, new Vector3(0f, -0.25f, -3.9f), new Vector3(21f, 0.5f, 16.2f), matWarmFloor);
             CreateBox("BackForestGround", room.transform, new Vector3(0f, -0.25f, 22.1f), new Vector3(54f, 0.5f, 35.8f), matMeadow);
             CreateBox("SideGrassW", room.transform, new Vector3(-18.2f, -0.25f, -3.9f), new Vector3(15.4f, 0.5f, 16.2f), matMeadow);
             CreateBox("SideGrassE", room.transform, new Vector3(18.2f, -0.25f, -3.9f), new Vector3(15.4f, 0.5f, 16.2f), matMeadow);
+
+            // Cozy central workshop rug under starter crafting benches
+            SpawnTrellisGlb("Assets/Models/CC0/cozy_rug.glb", room.transform, new Vector3(-0.3f, 0.01f, -0.4f), 0.04f, Quaternion.identity, true);
+
+            // Wood skirting trim & warm wall lamps casting cozy amber workshop pools
+            CreateBoxNoCol("TrimS", room.transform, new Vector3(0f, 0.14f, -11.65f), new Vector3(20.4f, 0.28f, 0.08f), matOak);
+            CreateBoxNoCol("TrimW", room.transform, new Vector3(-10.15f, 0.14f, -3.9f), new Vector3(0.08f, 0.28f, 15.6f), matOak);
+            Vector3[] lampSpots =
+            {
+                new Vector3(-6.0f, 3.1f, -11.6f),
+                new Vector3(4.5f, 3.1f, -11.6f),
+                new Vector3(-10.1f, 3.1f, -4.0f),
+                new Vector3(6.8f, 3.1f, 3.85f)
+            };
+            for (int wl = 0; wl < lampSpots.Length; wl++)
+            {
+                SpawnTrellisGlb("Assets/Models/CC0/wall_lamp.glb", room.transform, lampSpots[wl], 0.36f, Quaternion.identity, false);
+                var ptGo = new GameObject($"CozyLampLight_{wl}");
+                ptGo.transform.SetParent(room.transform, false);
+                ptGo.transform.position = lampSpots[wl] + new Vector3(0f, -0.2f, wl == 3 ? -0.6f : (wl == 2 ? 0.6f : 0.6f));
+                var lt = ptGo.AddComponent<Light>();
+                lt.type = LightType.Point;
+                lt.color = new Color(1.0f, 0.82f, 0.52f);
+                lt.range = 12f;
+                lt.intensity = 2.4f;
+            }
 
             // Warehouse Perimeter Walls with Wide Open Back Door (z = 4.2, x: -3.6..3.6 open!) & East Loading Bay!
             CreateBox("SouthWall", room.transform, new Vector3(0f, 3.2f, -12.0f), new Vector3(21f, 6.4f, 0.6f), matWall);
@@ -125,19 +152,26 @@ namespace TangleUntangler.Editor
 
             var stationList = new List<FactoryStation>();
 
-            // STARTER STATION A: Rustic Manual Workbench (Always present in empty starter warehouse!)
+            // STARTER STATION A: Rustic Manual Workbench (with physical log/ore/raw-pencil props!)
             var manualBench = CreateStation("Station_ManualCraftBench", room.transform, new Vector3(-2.6f, 0f, -0.4f), StationType.ManualCraftBench, matOak, matGreenGlow);
             var manualVisual = SpawnTrellisGlb("Assets/Models/CC0/manual_bench.glb", manualBench.transform, Vector3.zero, 1.05f, Quaternion.Euler(0f, 180f, 0f), true);
             AddStationCollider(manualBench.gameObject, new Vector3(0f, 0.55f, 0f), new Vector3(2.2f, 1.1f, 1.4f));
+            var benchLogsVis = SpawnTrellisGlb("Assets/Models/CC0/dropped_log.glb", manualBench.transform, new Vector3(-0.48f, 1.02f, 0.05f), 0.22f, Quaternion.Euler(0f, 90f, 0f), true);
+            benchLogsVis.name = "BenchLogsProp"; benchLogsVis.SetActive(false);
+            var benchOreVis = SpawnTrellisGlb("Assets/Models/CC0/dropped_ore.glb", manualBench.transform, new Vector3(0.42f, 1.02f, 0.08f), 0.22f, Quaternion.identity, true);
+            benchOreVis.name = "BenchOreProp"; benchOreVis.SetActive(false);
+            var benchRawVis = CreateBoxNoCol("BenchRawPencilsProp", manualBench.transform, new Vector3(0f, 1.08f, -0.22f), new Vector3(0.55f, 0.09f, 0.22f), matYellow);
+            benchRawVis.SetActive(false);
             manualBench.AnimatedPart = manualVisual.transform;
             manualBench.BurstParticles = CreateShavingParticles(manualBench.transform, new Vector3(0f, 1.10f, 0f), matShaving);
             stationList.Add(manualBench);
 
-            // STARTER STATION B: Sharpening Bench (with Open 12-Pack Tray of Flat Unsharpened Pencils!)
+            // STARTER STATION B: Sharpening Bench (with Desk Lamp + TRELLIS.2 Crank Sharpener + 12-Pack Tray!)
             var bench = CreateStation("Station_SharpeningBench", room.transform, new Vector3(2.0f, 0f, -0.4f), StationType.SharpeningBench, matOak, matGreenGlow);
             SpawnTrellisGlb("Assets/Models/CC0/bench_table.glb", bench.transform, Vector3.zero, 0.98f, Quaternion.identity, true);
             AddStationCollider(bench.gameObject, new Vector3(0f, 0.52f, 0f), new Vector3(2.0f, 1.05f, 1.15f));
-            var benchSharpener = SpawnTrellisGlb("Assets/Models/Trellis/sharpener_crank.glb", bench.transform, new Vector3(0.48f, 0.98f, 0f), 0.44f, Quaternion.Euler(0f, 130f, 0f), groundAtBottom: true);
+            SpawnTrellisGlb("Assets/Models/CC0/desk_lamp.glb", bench.transform, new Vector3(0.74f, 0.98f, 0.26f), 0.42f, Quaternion.Euler(0f, -135f, 0f), true);
+            var benchSharpener = SpawnTrellisGlb("Assets/Models/Trellis/sharpener_crank.glb", bench.transform, new Vector3(0.45f, 0.98f, -0.02f), 0.44f, Quaternion.Euler(0f, 130f, 0f), groundAtBottom: true);
             CreateBoxNoCol("StaedtlerTray", bench.transform, new Vector3(-0.38f, 1.02f, 0f), new Vector3(0.96f, 0.08f, 0.58f), matWhite);
             for (int rp = 0; rp < 12; rp++)
             {
@@ -149,19 +183,51 @@ namespace TangleUntangler.Editor
                 CreateCylinderNoCol($"FlatBluntDot_{rp}", rawGo.transform, new Vector3(0f, 0.172f, 0f), new Vector3(0.032f, 0.004f, 0.032f), matLead);
             }
             bench.AnimatedPart = benchSharpener.transform;
-            bench.BurstParticles = CreateShavingParticles(bench.transform, new Vector3(0.48f, 1.24f, 0f), matShaving);
+            bench.BurstParticles = CreateShavingParticles(bench.transform, new Vector3(0.45f, 1.24f, 0f), matShaving);
             stationList.Add(bench);
 
-            // STARTER STATION C: Packing & Sell Bay (Simple Pallet at start; Delivery Truck appears outside after buying machines!)
-            var truckBay = CreateStation("Station_PackingTruckBay", room.transform, new Vector3(6.6f, 0f, -3.5f), StationType.PackingTruckBay, matCardboard, matGreenGlow);
-            SpawnTrellisGlb("Assets/Models/CC0/wooden_crate.glb", truckBay.transform, new Vector3(0f, 0f, 0f), 0.72f, Quaternion.identity, true);
-            AddStationCollider(truckBay.gameObject, new Vector3(0f, 0.65f, 0f), new Vector3(1.6f, 1.3f, 1.6f));
-            var boxStack = SpawnTrellisGlb("Assets/Models/CC0/cardboard_box.glb", truckBay.transform, new Vector3(0f, 0.72f, 0f), 0.62f, Quaternion.Euler(0f, 15f, 0f), true);
+            // STARTER STATION C: Cozy Retail Shop Counter + Display Shelf + Cash Register + Customer Queue!
+            var truckBay = CreateStation("Station_PackingTruckBay", room.transform, new Vector3(6.8f, 0f, -4.4f), StationType.PackingTruckBay, matCardboard, matGreenGlow);
+            SpawnTrellisGlb("Assets/Models/CC0/bench_table.glb", truckBay.transform, new Vector3(0f, 0f, 0f), 0.92f, Quaternion.Euler(0f, 90f, 0f), true);
+            SpawnTrellisGlb("Assets/Models/CC0/cash_register.glb", truckBay.transform, new Vector3(0.05f, 0.92f, -0.45f), 0.42f, Quaternion.Euler(0f, -90f, 0f), true);
+            var cashPile = CreateBoxNoCol("CounterCashPile", truckBay.transform, new Vector3(0.18f, 0.96f, 0.25f), new Vector3(0.28f, 0.08f, 0.18f), matBtnGreen);
+            cashPile.SetActive(false);
+            AddStationCollider(truckBay.gameObject, new Vector3(0f, 0.65f, 0f), new Vector3(1.5f, 1.3f, 2.0f));
+            var boxStack = SpawnTrellisGlb("Assets/Models/CC0/cardboard_box.glb", truckBay.transform, new Vector3(-0.08f, 0.92f, 0.55f), 0.42f, Quaternion.Euler(0f, 15f, 0f), true);
             boxStack.name = "CartonStack";
             truckBay.AnimatedPart = boxStack.transform;
             stationList.Add(truckBay);
 
-            var truck = SpawnTrellisGlb("Assets/Models/CC0/delivery_truck.glb", room.transform, new Vector3(13.8f, 0f, -3.5f), 2.35f, Quaternion.Euler(0f, 180f, 0f), true);
+            // Stockable Display Shelf beside the counter (fills physically with pencil packs!)
+            var shelfRoot = SpawnTrellisGlb("Assets/Models/CC0/shop_shelf.glb", room.transform, new Vector3(8.2f, 0f, -7.2f), 1.95f, Quaternion.Euler(0f, -90f, 0f), true);
+            shelfRoot.name = "DisplayShelf";
+            var shelfSlots = new GameObject[12];
+            for (int sh = 0; sh < 12; sh++)
+            {
+                float sx = -0.55f + (sh % 4) * 0.36f;
+                float sy = 0.48f + (sh / 4) * 0.48f;
+                var pack = CreateBoxNoCol($"ShelfPack_{sh}", shelfRoot.transform, new Vector3(sx, sy, 0.05f), new Vector3(0.24f, 0.16f, 0.28f), (sh % 2 == 0) ? matYellow : matCardboard);
+                pack.SetActive(false);
+                shelfSlots[sh] = pack;
+            }
+
+            // 4 CC0 Customer NPCs + Queue & Spawn Anchors
+            var custQueue = new GameObject("CustomerQueueAnchor").transform;
+            custQueue.SetParent(room.transform, false);
+            custQueue.position = new Vector3(8.7f, 0f, -4.4f);
+            var custSpawn = new GameObject("CustomerSpawnAnchor").transform;
+            custSpawn.SetParent(room.transform, false);
+            custSpawn.position = new Vector3(15.2f, 0f, -6.2f);
+            var customerVisuals = new Transform[4];
+            for (int ci = 0; ci < 4; ci++)
+            {
+                var cg = SpawnTrellisGlb($"Assets/Models/CC0/customer_{ci + 1}.glb", room.transform, custSpawn.position, 1.55f, Quaternion.Euler(0f, -90f, 0f), true);
+                cg.name = $"CustomerNPC_{ci + 1}";
+                cg.SetActive(false);
+                customerVisuals[ci] = cg.transform;
+            }
+
+            var truck = SpawnTrellisGlb("Assets/Models/CC0/delivery_truck.glb", room.transform, new Vector3(14.5f, 0f, -2.5f), 2.35f, Quaternion.Euler(0f, 180f, 0f), true);
             truck.name = "DeliveryTruck";
 
             // STARTER STATION D: Workshop Contract Board (beside Sell Bay)
@@ -170,14 +236,14 @@ namespace TangleUntangler.Editor
             AddStationCollider(boardSt.gameObject, new Vector3(0f, 1.0f, 0f), new Vector3(1.4f, 2.0f, 0.9f));
             stationList.Add(boardSt);
 
-            // BACKYARD FOREST (14 Stylized Cedar Trees + 2 Giant Golden Cedar Trees!)
+            // COMPACT BACKYARD FOREST (First trees within 3-5 steps outside back door z=5.8..15!)
             Vector3[] treeSpots =
             {
-                new Vector3(-16.5f, 0f, 8.0f), new Vector3(-11.2f, 0f, 7.6f), new Vector3(-6.4f, 0f, 9.4f),
-                new Vector3(-18.2f, 0f, 14.0f), new Vector3(-12.6f, 0f, 13.8f), new Vector3(-6.2f, 0f, 15.8f),
-                new Vector3(-16.8f, 0f, 21.0f), new Vector3(-10.0f, 0f, 21.5f), new Vector3(-2.5f, 0f, 21.0f),
-                new Vector3(4.2f, 0f, 19.8f), new Vector3(6.8f, 0f, 11.2f), new Vector3(12.8f, 0f, 8.6f),
-                new Vector3(18.6f, 0f, 10.4f), new Vector3(-1.2f, 0f, 13.4f),
+                new Vector3(-11.5f, 0f, 6.8f), new Vector3(-7.4f, 0f, 6.4f), new Vector3(-3.8f, 0f, 7.2f),
+                new Vector3(-13.8f, 0f, 11.4f), new Vector3(-9.2f, 0f, 11.6f), new Vector3(-4.2f, 0f, 12.6f),
+                new Vector3(-12.5f, 0f, 17.5f), new Vector3(-6.4f, 0f, 17.2f), new Vector3(-0.8f, 0f, 16.5f),
+                new Vector3(3.6f, 0f, 14.5f), new Vector3(5.8f, 0f, 8.8f), new Vector3(10.5f, 0f, 6.8f),
+                new Vector3(16.0f, 0f, 8.4f), new Vector3(-0.4f, 0f, 9.8f),
             };
             for (int ti = 0; ti < treeSpots.Length; ti++)
             {
@@ -198,7 +264,7 @@ namespace TangleUntangler.Editor
                 stationList.Add(treeSt);
             }
 
-            Vector3[] goldSpots = { new Vector3(-20.0f, 0f, 23.0f), new Vector3(1.5f, 0f, 25.0f) };
+            Vector3[] goldSpots = { new Vector3(-15.5f, 0f, 17.0f), new Vector3(1.2f, 0f, 18.5f) };
             for (int gi = 0; gi < goldSpots.Length; gi++)
             {
                 var goldTree = CreateStation($"Station_GoldenCedar_{gi}", room.transform, goldSpots[gi], StationType.GoldenCedarTree, matColorGold, matGreenGlow);
@@ -217,10 +283,10 @@ namespace TangleUntangler.Editor
                 stationList.Add(goldTree);
             }
 
-            // 3-TIER DEEP GRAPHITE CAVE (Opening at z = 18.0, running back to z = 35.5!)
+            // 3-TIER DEEP GRAPHITE CAVE (Pulled closer to z = 12.2..28.5 for brisk 4-second run from door!)
             var caveRoot = new GameObject("GraphiteCave");
             caveRoot.transform.SetParent(room.transform, false);
-            caveRoot.transform.position = new Vector3(14.5f, 0f, 21.5f);
+            caveRoot.transform.position = new Vector3(11.8f, 0f, 15.6f);
             SpawnTrellisGlb("Assets/Models/CC0/cave_barrier.glb", caveRoot.transform, new Vector3(0f, 0f, -3.8f), 4.6f, Quaternion.identity, true);
             SpawnTrellisGlb("Assets/Models/CC0/cave_corridor.glb", caveRoot.transform, new Vector3(0f, 0f, 1.8f), 4.6f, Quaternion.identity, true);
             SpawnTrellisGlb("Assets/Models/CC0/cave_corridor.glb", caveRoot.transform, new Vector3(0f, 0f, 10.0f), 4.6f, Quaternion.identity, true);
@@ -239,33 +305,33 @@ namespace TangleUntangler.Editor
             }
 
             // Cave Tier 1: Graphite Ore Pile
-            var orePile = CreateStation("Station_LeadOrePile", room.transform, new Vector3(14.5f, 0f, 20.6f), StationType.LeadOrePile, matSteel, matGreenGlow);
+            var orePile = CreateStation("Station_LeadOrePile", room.transform, new Vector3(11.8f, 0f, 14.8f), StationType.LeadOrePile, matSteel, matGreenGlow);
             var oreVisual = SpawnTrellisGlb("Assets/Models/CC0/ore_lead.glb", orePile.transform, Vector3.zero, 1.25f, Quaternion.identity, true);
             AddStationCollider(orePile.gameObject, new Vector3(0f, 0.7f, 0f), new Vector3(2.4f, 1.5f, 2.2f));
             orePile.AnimatedPart = oreVisual.transform;
             orePile.BurstParticles = CreateShavingParticles(orePile.transform, new Vector3(0f, 0.9f, 0f), matLead);
             stationList.Add(orePile);
 
-            // Barrier Tier 2 (z = 23.8) + Tier 2 Color Ore Vein (z = 27.0)
-            var bar2 = CreateStation("Station_CaveBarrierTier2", room.transform, new Vector3(14.5f, 0f, 23.8f), StationType.CaveBarrierTier2, matCaveRock, matGreenGlow);
+            // Barrier Tier 2 (z = 17.8) + Tier 2 Color Ore Vein (z = 21.0)
+            var bar2 = CreateStation("Station_CaveBarrierTier2", room.transform, new Vector3(11.8f, 0f, 17.8f), StationType.CaveBarrierTier2, matCaveRock, matGreenGlow);
             SpawnTrellisGlb("Assets/Models/CC0/cave_barrier.glb", bar2.transform, Vector3.zero, 3.6f, Quaternion.identity, true);
             AddStationCollider(bar2.gameObject, new Vector3(0f, 1.7f, 0f), new Vector3(4.2f, 3.4f, 1.3f));
             stationList.Add(bar2);
 
-            var colorPile = CreateStation("Station_ColorOrePile", room.transform, new Vector3(14.5f, 0f, 27.0f), StationType.ColorOrePile, matColorPink, matGreenGlow);
+            var colorPile = CreateStation("Station_ColorOrePile", room.transform, new Vector3(11.8f, 0f, 21.0f), StationType.ColorOrePile, matColorPink, matGreenGlow);
             var colorVis = SpawnTrellisGlb("Assets/Models/CC0/ore_color.glb", colorPile.transform, Vector3.zero, 1.55f, Quaternion.identity, true);
             AddStationCollider(colorPile.gameObject, new Vector3(0f, 0.7f, 0f), new Vector3(2.4f, 1.6f, 2.2f));
             colorPile.AnimatedPart = colorVis.transform;
             colorPile.BurstParticles = CreateShavingParticles(colorPile.transform, new Vector3(0f, 0.9f, 0f), matColorPink);
             stationList.Add(colorPile);
 
-            // Barrier Tier 3 (z = 30.2) + Tier 3 Diamond Core Vein (z = 33.4)
-            var bar3 = CreateStation("Station_CaveBarrierTier3", room.transform, new Vector3(14.5f, 0f, 30.2f), StationType.CaveBarrierTier3, matCaveRock, matGreenGlow);
+            // Barrier Tier 3 (z = 24.2) + Tier 3 Diamond Core Vein (z = 27.4)
+            var bar3 = CreateStation("Station_CaveBarrierTier3", room.transform, new Vector3(11.8f, 0f, 24.2f), StationType.CaveBarrierTier3, matCaveRock, matGreenGlow);
             SpawnTrellisGlb("Assets/Models/CC0/cave_barrier.glb", bar3.transform, Vector3.zero, 3.6f, Quaternion.identity, true);
             AddStationCollider(bar3.gameObject, new Vector3(0f, 1.7f, 0f), new Vector3(4.2f, 3.4f, 1.3f));
             stationList.Add(bar3);
 
-            var diamondPile = CreateStation("Station_DiamondOrePile", room.transform, new Vector3(14.5f, 0f, 33.4f), StationType.DiamondOrePile, matDiamondOre, matGreenGlow);
+            var diamondPile = CreateStation("Station_DiamondOrePile", room.transform, new Vector3(11.8f, 0f, 27.4f), StationType.DiamondOrePile, matDiamondOre, matGreenGlow);
             var diamondVis = SpawnTrellisGlb("Assets/Models/CC0/ore_diamond.glb", diamondPile.transform, Vector3.zero, 1.75f, Quaternion.identity, true);
             AddStationCollider(diamondPile.gameObject, new Vector3(0f, 0.8f, 0f), new Vector3(2.4f, 1.8f, 2.2f));
             diamondPile.AnimatedPart = diamondVis.transform;
@@ -275,9 +341,9 @@ namespace TangleUntangler.Editor
             // 3 Grandpa Diary Lore Scrolls (Forest + Cave Tier 2 + Cave Tier 3!)
             Vector3[] loreSpots =
             {
-                new Vector3(-16.0f, 0.35f, 23.5f),
-                new Vector3(13.0f, 0.35f, 25.4f),
-                new Vector3(15.8f, 0.35f, 34.4f),
+                new Vector3(-12.8f, 0.35f, 15.8f),
+                new Vector3(10.6f, 0.35f, 19.6f),
+                new Vector3(13.0f, 0.35f, 28.2f),
             };
             for (int li = 0; li < loreSpots.Length; li++)
             {
@@ -518,15 +584,26 @@ namespace TangleUntangler.Editor
             convSys.TruckRoot = truck.transform;
             convSys.Waypoints = wps;
 
+            var custSys = sysGo.AddComponent<CustomerCounterSystem>();
+            custSys.CustomerVisuals = customerVisuals;
+            custSys.ShelfBoxSlots = shelfSlots;
+            custSys.CounterCashPile = cashPile;
+            custSys.QueueAnchor = custQueue;
+            custSys.SpawnAnchor = custSpawn;
+
             var loop = sysGo.AddComponent<GameLoop>();
             loop.Player = fps;
             loop.Hud = hud;
             loop.Conveyor = convSys;
+            loop.Customers = custSys;
             loop.Stations = stationList.ToArray();
             loop.DroppedLogTemplate = dropLogTpl;
             loop.DroppedOreTemplate = dropOreTpl;
             loop.AutoLoggerVisual = loggerBot;
             loop.AutoMinerVisual = minerBot;
+            loop.BenchLogsVisual = benchLogsVis;
+            loop.BenchOreVisual = benchOreVis;
+            loop.BenchRawPencilsVisual = benchRawVis;
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);

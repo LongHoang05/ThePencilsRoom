@@ -45,7 +45,11 @@ namespace TangleUntangler
         public FirstPersonController Player;
         public GameHudAndShell Hud;
         public SplineConveyorSystem Conveyor;
+        public CustomerCounterSystem Customers;
         public FactoryStation[] Stations;
+        public GameObject BenchLogsVisual;
+        public GameObject BenchOreVisual;
+        public GameObject BenchRawPencilsVisual;
         public GameObject DroppedLogTemplate;
         public GameObject DroppedOreTemplate;
         public GameObject AutoLoggerVisual;
@@ -169,6 +173,9 @@ namespace TangleUntangler
         {
             if (AutoLoggerVisual != null) AutoLoggerVisual.SetActive(Profile.AutoGatherUnlocked);
             if (AutoMinerVisual != null) AutoMinerVisual.SetActive(Profile.AutoGatherUnlocked);
+            if (BenchLogsVisual != null) BenchLogsVisual.SetActive(Profile.WoodLogs > 0 || Profile.WoodSlats > 0);
+            if (BenchOreVisual != null) BenchOreVisual.SetActive(Profile.LeadOre > 0 || Profile.LeadSticks > 0);
+            if (BenchRawPencilsVisual != null) BenchRawPencilsVisual.SetActive(Profile.RawPencils > 0);
         }
 
         private void ResolveReferences()
@@ -176,6 +183,7 @@ namespace TangleUntangler
             if (Player == null) Player = FindAnyObjectByType<FirstPersonController>();
             if (Hud == null) Hud = FindAnyObjectByType<GameHudAndShell>();
             if (Conveyor == null) Conveyor = FindAnyObjectByType<SplineConveyorSystem>();
+            if (Customers == null) Customers = FindAnyObjectByType<CustomerCounterSystem>();
             if (Stations == null || Stations.Length == 0)
                 Stations = FindObjectsByType<FactoryStation>();
         }
@@ -904,6 +912,19 @@ namespace TangleUntangler
                     break;
 
                 case StationType.PackingTruckBay:
+                    if (Customers != null && Customers.HasWaitingCustomer && (Profile.PackedBoxes > 0 || Profile.SharpenedLoose > 0))
+                    {
+                        int served = Customers.TryServeCustomer(this);
+                        if (served > 0)
+                        {
+                            SynthAudio.Instance?.PlayBoxCash();
+                            st.TriggerActionPulse(Palette.AccentGreen);
+                            Hud?.ShowToast($"KHÁCH MUA +{served} BÚT TẠI QUẦY (+25% Tip!)", Palette.AccentGreen);
+                            AdvanceContractOnDelivery(served, (PencilRecipe)Profile.ActiveRecipe);
+                            CheckVictory();
+                            break;
+                        }
+                    }
                     int shipped = DispatchTruck(false);
                     if (shipped > 0)
                         st.TriggerActionPulse(Palette.AccentGreen);

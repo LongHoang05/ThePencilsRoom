@@ -190,8 +190,8 @@ namespace TangleUntangler
             {
                 float ping = Mathf.PingPong(_botPatrolPhase, 1f);
                 Vector3 a = new Vector3(-2.5f, 0f, 5.2f);
-                Vector3 b = new Vector3(-6.4f, 0f, 11.4f);
-                Vector3 c = new Vector3(-11.2f, 0f, 8.4f);
+                Vector3 b = new Vector3(-4.2f, 0f, 8.2f);
+                Vector3 c = new Vector3(-8.4f, 0f, 6.8f);
                 Vector3 pos = ping < 0.5f ? Vector3.Lerp(a, b, ping * 2f) : Vector3.Lerp(b, c, (ping - 0.5f) * 2f);
                 Vector3 prev = g.AutoLoggerVisual.transform.position;
                 Vector3 dir = pos - prev; dir.y = 0f;
@@ -204,9 +204,9 @@ namespace TangleUntangler
             if (g.AutoMinerVisual != null && g.AutoMinerVisual.activeSelf)
             {
                 float ping = Mathf.PingPong(_botPatrolPhase * 0.85f + 0.3f, 1f);
-                Vector3 cavePos = new Vector3(14.5f, 0f, 19.6f);
-                Vector3 midPos = new Vector3(11.6f, 0f, 12.0f);
-                Vector3 bayPos = new Vector3(9.0f, 0f, 5.5f);
+                Vector3 cavePos = new Vector3(11.8f, 0f, 13.8f);
+                Vector3 midPos = new Vector3(10.0f, 0f, 9.2f);
+                Vector3 bayPos = new Vector3(8.5f, 0f, 5.0f);
                 Vector3 pos = ping < 0.5f ? Vector3.Lerp(cavePos, midPos, ping * 2f) : Vector3.Lerp(midPos, bayPos, (ping - 0.5f) * 2f);
                 Vector3 prev = g.AutoMinerVisual.transform.position;
                 Vector3 dir = pos - prev; dir.y = 0f;

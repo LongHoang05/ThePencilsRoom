@@ -304,8 +304,12 @@ namespace TangleUntangler
                     StationType.SandwichPressStation => p.PressUnlocked
                         ? $"[E / Click] MÁY ÉP -> +{g.GetShellsPerLog()} BÚT THÔ (Vỏ:{p.WoodSlats} Ruột:{p.LeadSticks})"
                         : "[Ô Trống] Mua Máy Ép Thủy Lực ($140) trong Cửa Hàng [B]!",
-                    StationType.SharpeningBench => $"[Giữ Chuột Trái] GỌT BÚT CHÌ ({g.GetRecipeName(p.ActiveRecipe)} | Còn {p.RawPencils} cây)",
-                    StationType.PackingTruckBay => $"[E / Click] BÁN BÚT LẤY TIỀN (Hộp:{p.PackedBoxes} Lẻ:{p.SharpenedLoose})",
+                    StationType.SharpeningBench => p.SharpenerTier <= 3
+                        ? $"[Giữ Chuột Trái + Lia Chuột] GỌT VỎ TỪNG LỚP ({g.GetRecipeName(p.ActiveRecipe)} | Còn {p.RawPencils} cây)"
+                        : $"[Giữ Chuột Trái] GỌT CỤM {player.CurrentSharpenBatchSize} BÚT ({g.GetRecipeName(p.ActiveRecipe)} | Còn {p.RawPencils} cây)",
+                    StationType.PackingTruckBay => (g.Customers != null && g.Customers.HasWaitingCustomer && (p.PackedBoxes > 0 || p.SharpenedLoose > 0))
+                        ? $"[E / Click] BÁN CHO KHÁCH TẠI QUẦY (+25% Tip! Khách cần {g.Customers.RequestedCount} cây)"
+                        : $"[E / Click] XUẤT HÀNG QUA QUẦY (Hộp:{p.PackedBoxes} Lẻ:{p.SharpenedLoose})",
                     _ => ""
                 };
             }

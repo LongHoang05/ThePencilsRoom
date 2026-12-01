@@ -250,16 +250,20 @@ namespace TangleUntangler
         {
             if (_worldLabelRoot == null || _worldLabelText == null || g.Profile == null) return;
             var cam = Camera.main;
+            bool visible = false;
             if (cam != null)
             {
                 Vector3 toCam = cam.transform.position - _worldLabelRoot.position;
-                bool near = toCam.sqrMagnitude < 260f;
-                if (_worldLabelText.gameObject.activeSelf != near)
-                    _worldLabelText.gameObject.SetActive(near);
+                bool hovered = g.Player != null && g.Player.HoveredStation == this;
+                bool slicingNow = g.Player != null && (g.Player.IsSharpening || g.Player.IsPerfectFreezing);
+                visible = !slicingNow && (hovered || toCam.sqrMagnitude < 13.5f);
+                if (_worldLabelText.gameObject.activeSelf != visible)
+                    _worldLabelText.gameObject.SetActive(visible);
                 toCam.y = 0f;
                 if (toCam.sqrMagnitude > 0.01f)
                     _worldLabelRoot.rotation = Quaternion.LookRotation(-toCam.normalized, Vector3.up);
             }
+            if (!visible) return;
 
             var p = g.Profile;
             int bars = Mathf.Clamp(Mathf.RoundToInt(g.AutoMachineProgress01 * 5f), 0, 5);

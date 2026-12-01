@@ -77,10 +77,17 @@ namespace TangleUntangler
         private Light _headlampLight;
         private Transform _batchFanRoot;
         private readonly System.Collections.Generic.List<Transform> _batchSlots = new System.Collections.Generic.List<Transform>();
+        private float _strokeSmoothed;
+        private Vector2 _strokeVec;
+        private Camera _mainCam;
+        private GameObject[] _benchCurlPool;
+        private int _benchCurlCursor;
+        private float _benchCurlTimer;
         private readonly Vector3 _camBaseLocalPos = new Vector3(0f, 0.68f, 0f);
 
         public bool IsPerfectFreezing => _perfectFreezeTimer > 0f;
         public int CurrentSharpenBatchSize => _activeTier >= 6 ? 10 : (_activeTier == 5 ? 5 : 1);
+        public bool IsBenchSlicingFocus => IsSharpening && _activeTier <= 3 && HoveredStation != null && HoveredStation.Type == StationType.SharpeningBench;
 
         private Material _matYellow;
         private Material _matRed;
@@ -97,6 +104,7 @@ namespace TangleUntangler
             }
             if (CameraTransform != null)
             {
+                _mainCam = CameraTransform.GetComponent<Camera>();
                 if (ToolRigPivot == null) ToolRigPivot = CameraTransform.Find("ToolRig");
                 if (HeldPencilPivot == null) HeldPencilPivot = CameraTransform.Find("HeldPencil");
             }
@@ -477,7 +485,13 @@ namespace TangleUntangler
                     _shakeIntensity = 0f;
                 }
             }
+            if (_mainCam != null)
+            {
+                float targetFov = IsBenchSlicingFocus || _perfectFreezeTimer > 0f ? 56f : 68f;
+                _mainCam.fieldOfView = Mathf.Lerp(_mainCam.fieldOfView, targetFov, Time.deltaTime * 10f);
+            }
             if (mouse == null || !_cursorLocked) return;
+            if (IsBenchSlicingFocus) return; // Lock FPS camera while slicing at the workbench so mouse strokes slice the pencil!
             Vector2 delta = mouse.delta.ReadValue();
             if (delta.sqrMagnitude > 0.0001f)
             {
@@ -604,7 +618,13 @@ namespace TangleUntangler
             if (holdingTrigger && g.CanSharpenCurrentRecipe(out blockReason))
             {
                 SetHandToolMode(HandToolMode.PencilAndSharpener);
-                StepManualSharpening(Time.deltaTime, g);
+                Vector2 mDelta = mouse.delta.ReadValue();
+                _strokeVec = Vector2.Lerp(_strokeVec, Vector2.ClampMagnitude(mDelta, 35f), Time.deltaTime * 16f);
+                _strokeSmoothed = Mathf.Lerp(_strokeSmoothed, mDelta.magnitude, Time.deltaTime * 14f);
+                float mouseBoost = (HoveredStation != null && HoveredStation.Type == StationType.SharpeningBench && _activeTier <= 3)
+                    ? Mathf.Clamp(_strokeSmoothed / 8f, 0.25f, 2.2f)
+                    : -1f;
+                StepManualSharpening(Time.deltaTime, g, mouseBoost);
             }
             else
             {
@@ -612,6 +632,8 @@ namespace TangleUntangler
                     g.Hud?.ShowToast(blockReason, Palette.AccentAmber);
 
                 IsSharpening = false;
+                _strokeSmoothed = 0f;
+                _strokeVec = Vector2.zero;
                 SharpenHeat = Mathf.MoveTowards(SharpenHeat, 0f, Time.deltaTime * 0.95f);
                 RedOverheatTimer = Mathf.Max(0f, RedOverheatTimer - Time.deltaTime * 1.5f);
             }
@@ -619,8 +641,9 @@ namespace TangleUntangler
 
         /// <summary>
         /// Advances one sharpening step. Public so automated verification can also drive tactile sharpening.
+        /// Pass strokeFactor &lt; 0 for standard cadence, or &gt;= 0 when driven directly by live mouse slicing strokes.
         /// </summary>
-        public void StepManualSharpening(float dt, GameLoop g)
+        public void StepManualSharpening(float dt, GameLoop g, float strokeFactor = -1f)
         {
             if (_perfectFreezeTimer > 0f)
             {
@@ -638,16 +661,19 @@ namespace TangleUntangler
             RefreshSweetSpotZones();
             var recipe = (PencilRecipe)g.Profile.ActiveRecipe;
 
-            // Heat rises while holding mouse; Tiers 5-6 stabilize safely right inside Sweet Spot!
+            float strokeMult = strokeFactor >= 0f ? strokeFactor : 1.0f;
+
+            // Heat rises while slicing; frantic mouse whipping or long holding pushes Heat into Red Zone!
             if (_activeTier >= 5)
             {
                 SharpenHeat = Mathf.MoveTowards(SharpenHeat, 0.62f, dt * 1.5f);
             }
             else
             {
-                float heatRate = recipe == PencilRecipe.Art6B ? 0.50f : 0.34f;
+                float heatRate = (recipe == PencilRecipe.Art6B ? 0.48f : 0.32f) * Mathf.Clamp(strokeMult, 0.4f, 1.85f);
                 float stabDamp = 1f - (g.Profile.StabilityLevel - 1) * 0.12f;
-                SharpenHeat = Mathf.Clamp01(SharpenHeat + heatRate * stabDamp * dt);
+                float heatDelta = strokeMult < 0.35f ? -0.25f * dt : heatRate * stabDamp * dt;
+                SharpenHeat = Mathf.Clamp01(SharpenHeat + heatDelta);
             }
 
             bool inGreen = SharpenHeat >= GreenZoneStart && SharpenHeat < RedZoneStart;
@@ -688,10 +714,13 @@ namespace TangleUntangler
 
             float recipeFactor = recipe == PencilRecipe.Tech2H ? 0.72f : 1.0f;
             float sweetMult = inGreen ? 2.0f : 1.0f;
-            PencilProgress += baseRate * recipeFactor * sweetMult * dt;
+            PencilProgress += baseRate * recipeFactor * sweetMult * Mathf.Clamp(strokeMult, 0.25f, 2.0f) * dt;
 
-            SynthAudio.Instance?.PlaySharpenRasp(inGreen);
-            EmitShavingChip(recipe, dt);
+            if (strokeMult >= 0.30f)
+            {
+                SynthAudio.Instance?.PlaySharpenRasp(inGreen);
+                EmitShavingChip(recipe, dt);
+            }
 
             if (HoveredStation != null && HoveredStation.Type == StationType.SharpeningBench)
                 HoveredStation.TriggerActionPulse();
@@ -760,6 +789,39 @@ namespace TangleUntangler
                 }
                 ShavingParticles.Emit(count);
             }
+
+            // Drop persistent 3D wood shaving curls onto the Sharpening Bench surface!
+            _benchCurlTimer -= dt;
+            if (_benchCurlTimer <= 0f && HoveredStation != null && HoveredStation.Type == StationType.SharpeningBench)
+            {
+                _benchCurlTimer = 0.22f;
+                SpawnBenchShavingCurl(HoveredStation.transform);
+            }
+        }
+
+        private void SpawnBenchShavingCurl(Transform benchTf)
+        {
+            if (benchTf == null || ShavingParticles == null) return;
+            var psr = ShavingParticles.GetComponent<ParticleSystemRenderer>();
+            if (psr == null || psr.mesh == null) return;
+
+            if (_benchCurlPool == null)
+                _benchCurlPool = new GameObject[24];
+
+            GameObject go = _benchCurlPool[_benchCurlCursor];
+            if (go == null)
+            {
+                go = new GameObject($"BenchCurl_{_benchCurlCursor}");
+                go.transform.SetParent(benchTf, false);
+                go.AddComponent<MeshFilter>().sharedMesh = psr.mesh;
+                go.AddComponent<MeshRenderer>().sharedMaterial = psr.sharedMaterial;
+                _benchCurlPool[_benchCurlCursor] = go;
+            }
+            go.SetActive(true);
+            go.transform.localPosition = new Vector3(Random.Range(0.22f, 0.78f), 1.00f + (_benchCurlCursor / 12) * 0.012f, Random.Range(-0.28f, 0.26f));
+            go.transform.localRotation = Quaternion.Euler(Random.Range(-14f, 14f), Random.Range(0f, 360f), Random.Range(-18f, 18f));
+            go.transform.localScale = Vector3.one * Random.Range(1.4f, 2.2f);
+            _benchCurlCursor = (_benchCurlCursor + 1) % _benchCurlPool.Length;
         }
 
         private void AnimateHeldProps(GameLoop g)
@@ -810,11 +872,13 @@ namespace TangleUntangler
 
                 if (IsSharpening && ActiveTool == HandToolMode.PencilAndSharpener)
                 {
-                    // Tactile low-tier knife/mini blade rasp vibration vs steady high-tier machines!
+                    // Tactile low-tier knife/mini blade follows mouse slicing strokes + rasp vibration!
                     float raspMag = _activeTier <= 2 ? 0.022f : 0.010f;
                     float rotVib = _activeTier <= 2 ? Mathf.Sin(Time.time * 52f) * 14f : Mathf.Sin(Time.time * 30f) * 6f;
-                    targetToolPos = new Vector3(0.06f + workShake + Mathf.Cos(Time.time * 48f) * raspMag, -0.17f + Mathf.Sin(Time.time * 56f) * raspMag * 0.5f, 0.46f);
-                    targetRot = Quaternion.Euler(-4f + rotVib, -28f, _activeTier <= 2 ? Mathf.Sin(Time.time * 44f) * 10f : 0f);
+                    float handX = Mathf.Clamp(_strokeVec.x * 0.0024f, -0.055f, 0.055f);
+                    float handY = Mathf.Clamp(-_strokeVec.y * 0.0018f, -0.04f, 0.04f);
+                    targetToolPos = new Vector3(0.06f + handX + workShake + Mathf.Cos(Time.time * 48f) * raspMag, -0.17f + handY + Mathf.Sin(Time.time * 56f) * raspMag * 0.5f, 0.46f);
+                    targetRot = Quaternion.Euler(-4f + rotVib + _strokeVec.y * 0.8f, -28f + _strokeVec.x * 0.9f, _activeTier <= 2 ? Mathf.Sin(Time.time * 44f) * 10f : 0f);
                 }
                 else if (ActiveTool == HandToolMode.WoodAxe)
                 {

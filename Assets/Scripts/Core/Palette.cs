@@ -77,6 +77,26 @@ namespace TangleUntangler
         public static readonly Color SpoonPink = Hex("#FF8FB8");
         public static readonly Color FlagRed = Hex("#F03E3E");
 
+        // Pencil Factory Workshop Palette
+        public static readonly Color WorkshopFloor = Hex("#525A66");
+        public static readonly Color WorkshopWall = Hex("#D8D3C8");
+        public static readonly Color WorkbenchOak = Hex("#A67246");
+        public static readonly Color CedarWood = Hex("#D69B66");
+        public static readonly Color CedarShaving = Hex("#E8BA88");
+        public static readonly Color LeadGraphite = Hex("#2B3038");
+        public static readonly Color ClayGray = Hex("#8E96A3");
+        public static readonly Color KilnOrange = Hex("#FF6E24");
+        public static readonly Color PencilYellow = Hex("#F5BA26");
+        public static readonly Color PencilRed = Hex("#E3473C");
+        public static readonly Color PencilTeal = Hex("#38A3B8");
+        public static readonly Color PencilDiamond = Hex("#70F5FF");
+        public static readonly Color BrassFerrule = Hex("#D9A83B");
+        public static readonly Color EraserPink = Hex("#F2798F");
+        public static readonly Color Cardboard = Hex("#C79E6B");
+        public static readonly Color ConveyorBelt = Hex("#272D36");
+        public static readonly Color MachineBlue = Hex("#367299");
+        public static readonly Color TruckGreen = Hex("#37996B");
+
         private static Material _defaultUrpBase;
 
         public static Color Hex(string hex)

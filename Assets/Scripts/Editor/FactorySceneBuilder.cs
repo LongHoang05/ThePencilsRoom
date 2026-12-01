@@ -1,0 +1,407 @@
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+
+namespace TangleUntangler.Editor
+{
+    /// <summary>
+    /// Procedural 3D Workshop &amp; Automated Pencil Factory Scene Builder:
+    /// - Cozy warm workshop floor &amp; sunlit skylight windows
+    /// - 6 Interactive Stations: Raw Import Crate, Sharpening Bench, Packing &amp; Delivery Truck Bay,
+    ///   Sawmill &amp; Groover, Sandwich Press Table, Graphite+Clay 1000°C Lead Kiln
+    /// - Spline Conveyor Belt line, Electrostatic Paint Booth, Articulated Packing Robot Arm, &amp; Delivery Truck
+    /// - Player with Held 3D Hexagonal Pencil (Left Hand) + 6 Evolving Sharpener Tools (Right Hand) + Wood Shaving Particles
+    /// </summary>
+    public static class FactorySceneBuilder
+    {
+        private const string ScenePath = "Assets/Scenes/SampleScene.unity";
+
+        [MenuItem("Pencil Factory/Build Workshop Scene")]
+        public static void BuildPrototypeScene()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            foreach (var root in scene.GetRootGameObjects())
+                Object.DestroyImmediate(root);
+
+            var skyMat = Palette.CreateSkyMaterial();
+            if (skyMat != null) RenderSettings.skybox = skyMat;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = Palette.SkyHorizon * 0.72f;
+            RenderSettings.ambientEquatorColor = Palette.BuildingCream * 0.55f;
+            RenderSettings.ambientGroundColor = Palette.GroundBounce;
+            RenderSettings.fog = true;
+            RenderSettings.fogColor = Palette.SkyHorizon * 0.85f;
+            RenderSettings.fogDensity = 0.008f;
+
+            // Materials
+            var matFloor = Palette.CreateLitMaterial("M_WorkshopFloor", Palette.WorkshopFloor, 0.35f, 0.05f);
+            var matWall = Palette.CreateLitMaterial("M_WorkshopWall", Palette.WorkshopWall, 0.25f, 0f);
+            var matOak = Palette.CreateLitMaterial("M_WorkbenchOak", Palette.WorkbenchOak, 0.38f, 0f);
+            var matCedar = Palette.CreateLitMaterial("M_CedarWood", Palette.CedarWood, 0.35f, 0f);
+            var matShaving = Palette.CreateLitMaterial("M_CedarShaving", Palette.CedarShaving, 0.35f, 0f);
+            var matSteel = Palette.CreateLitMaterial("M_Steel", Palette.Steel, 0.65f, 0.55f);
+            var matSteelBright = Palette.CreateLitMaterial("M_SteelBright", Palette.SteelBright, 0.80f, 0.75f);
+            var matGrip = Palette.CreateLitMaterial("M_GripBlack", Palette.ToolGripBlack, 0.35f, 0.05f);
+            var matBlue = Palette.CreateLitMaterial("M_MachineBlue", Palette.MachineBlue, 0.50f, 0.20f);
+            var matYellow = Palette.CreateLitMaterial("M_PencilYellow", Palette.PencilYellow, 0.55f, 0.10f);
+            var matCardboard = Palette.CreateLitMaterial("M_Cardboard", Palette.Cardboard, 0.25f, 0f);
+            var matBelt = Palette.CreateLitMaterial("M_ConveyorBelt", Palette.ConveyorBelt, 0.35f, 0.10f);
+            var matKilnGlow = Palette.CreateLitMaterial("M_KilnGlow", Palette.KilnOrange, 0.75f, 0.10f, Palette.KilnOrange * 1.8f);
+            var matCyanGlow = Palette.CreateLitMaterial("M_CyanGlow", Palette.AccentCyan, 0.80f, 0.20f, Palette.AccentCyan * 1.4f);
+            var matGreenGlow = Palette.CreateLitMaterial("M_Beacon", Palette.AccentGreen, 0.75f, 0.10f, Palette.AccentGreen * 1.1f);
+            var matEraser = Palette.CreateLitMaterial("M_EraserPink", Palette.EraserPink, 0.35f, 0f);
+            var matBrass = Palette.CreateLitMaterial("M_Brass", Palette.BrassFerrule, 0.78f, 0.80f);
+            var matLead = Palette.CreateLitMaterial("M_LeadGraphite", Palette.LeadGraphite, 0.30f, 0.15f);
+            var matTruck = Palette.CreateLitMaterial("M_TruckGreen", Palette.TruckGreen, 0.55f, 0.20f);
+
+            // Sun + Fill Light
+            var lightGo = new GameObject("SunLight");
+            var dirLight = lightGo.AddComponent<Light>();
+            dirLight.type = LightType.Directional;
+            dirLight.color = Palette.KeySunWarm;
+            dirLight.intensity = 1.60f;
+            dirLight.shadows = LightShadows.Soft;
+            lightGo.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
+
+            var room = new GameObject("FactoryWorkshop");
+
+            // Floor & Perimeter Walls with Open Loading Dock Bay on East
+            CreateBox("Floor", room.transform, new Vector3(0f, -0.25f, 0f), new Vector3(36f, 0.5f, 32f), matFloor);
+            CreateBox("NorthWall", room.transform, new Vector3(0f, 3.8f, 15.5f), new Vector3(36f, 7.6f, 0.6f), matWall);
+            CreateBox("WestWall", room.transform, new Vector3(-17.5f, 3.8f, 0f), new Vector3(0.6f, 7.6f, 32f), matWall);
+            CreateBox("SouthWall", room.transform, new Vector3(0f, 3.8f, -15.5f), new Vector3(36f, 7.6f, 0.6f), matWall);
+            CreateBox("EastHeader", room.transform, new Vector3(17.5f, 6.2f, 0f), new Vector3(0.6f, 2.8f, 32f), matWall);
+            CreateBox("BayPillarN", room.transform, new Vector3(17.5f, 2.4f, 10f), new Vector3(1f, 4.8f, 10f), matWall);
+            CreateBox("BayPillarS", room.transform, new Vector3(17.5f, 2.4f, -10f), new Vector3(1f, 4.8f, 10f), matWall);
+
+            // Overhead workshop ceiling rafters (keeps open sunlit sky skylights while grounding the room)
+            for (float rz = -10f; rz <= 10f; rz += 5f)
+                CreateBoxNoCol($"RoofBeam_{rz}", room.transform, new Vector3(0f, 7.3f, rz), new Vector3(35f, 0.35f, 0.55f), matSteel);
+
+            // Centerpiece Workstation 1: Main Sharpening Bench (right ahead of spawn!)
+            var bench = CreateStation("Station_SharpeningBench", room.transform, new Vector3(0f, 0f, 1.8f), StationType.SharpeningBench, matOak, matGreenGlow);
+            CreateBox("TableTop", bench.transform, new Vector3(0f, 0.95f, 0f), new Vector3(3.2f, 0.16f, 1.5f), matOak);
+            CreateBox("LegL", bench.transform, new Vector3(-1.35f, 0.45f, 0f), new Vector3(0.18f, 0.9f, 1.2f), matSteel);
+            CreateBox("LegR", bench.transform, new Vector3(1.35f, 0.45f, 0f), new Vector3(0.18f, 0.9f, 1.2f), matSteel);
+            var benchWheel = CreateCylinderNoCol("CrankSharpenerProp", bench.transform, new Vector3(0f, 1.22f, 0f), new Vector3(0.45f, 0.25f, 0.45f), matBlue);
+            CreateBoxNoCol("PencilsPile", bench.transform, new Vector3(-0.95f, 1.12f, 0.1f), new Vector3(0.55f, 0.18f, 0.45f), matYellow);
+            bench.AnimatedPart = benchWheel.transform;
+            bench.BurstParticles = CreateShavingParticles(bench.transform, new Vector3(0f, 1.25f, 0f), matShaving);
+
+            // Station 2: Raw Pencil Import Crate (Left of Sharpening Bench)
+            var crate = CreateStation("Station_RawImportCrate", room.transform, new Vector3(-4.2f, 0f, 1.8f), StationType.RawImportCrate, matCardboard, matGreenGlow);
+            CreateBox("CrateBody", crate.transform, new Vector3(0f, 0.6f, 0f), new Vector3(1.5f, 1.2f, 1.5f), matCardboard);
+            CreateBoxNoCol("TopRim", crate.transform, new Vector3(0f, 1.25f, 0f), new Vector3(1.6f, 0.12f, 1.6f), matCedar);
+            CreateBoxNoCol("RawPencilsBundle", crate.transform, new Vector3(0f, 1.45f, 0f), new Vector3(0.8f, 0.35f, 0.8f), matYellow);
+
+            // Station 3: Packing & Delivery Truck Bay (East side)
+            var truckBay = CreateStation("Station_PackingTruckBay", room.transform, new Vector3(6.8f, 0f, 1.8f), StationType.PackingTruckBay, matCardboard, matGreenGlow);
+            CreateBox("Pallet", truckBay.transform, new Vector3(0f, 0.25f, 0f), new Vector3(2.2f, 0.5f, 2.2f), matOak);
+            var boxStack = CreateBoxNoCol("CartonStack", truckBay.transform, new Vector3(0f, 0.95f, 0f), new Vector3(1.3f, 0.9f, 1.3f), matCardboard);
+            truckBay.AnimatedPart = boxStack.transform;
+
+            // Parked Delivery Truck just outside East Bay
+            var truck = new GameObject("DeliveryTruck");
+            truck.transform.SetParent(room.transform, false);
+            truck.transform.position = new Vector3(12.2f, 0f, 1.8f);
+            CreateBox("CargoBox", truck.transform, new Vector3(-0.6f, 1.65f, 0f), new Vector3(3.6f, 2.2f, 2.4f), matTruck);
+            CreateBox("Cab", truck.transform, new Vector3(2.0f, 1.25f, 0f), new Vector3(1.6f, 1.6f, 2.2f), matYellow);
+            CreateCylinderNoCol("Wheel1", truck.transform, new Vector3(-1.4f, 0.45f, 1.15f), new Vector3(0.85f, 0.25f, 0.85f), matGrip, Quaternion.Euler(90f, 0f, 0f));
+            CreateCylinderNoCol("Wheel2", truck.transform, new Vector3(1.6f, 0.45f, 1.15f), new Vector3(0.85f, 0.25f, 0.85f), matGrip, Quaternion.Euler(90f, 0f, 0f));
+
+            // Station 4: Sawmill & 8/16/32 Groover (Phase 2 — North-Left)
+            var sawmill = CreateStation("Station_Sawmill", room.transform, new Vector3(-6.2f, 0f, 8.2f), StationType.SawmillStation, matBlue, matGreenGlow);
+            CreateBox("MachineBase", sawmill.transform, new Vector3(0f, 0.65f, 0f), new Vector3(3.0f, 1.3f, 1.8f), matBlue);
+            CreateBoxNoCol("CedarLog", sawmill.transform, new Vector3(-0.8f, 1.55f, 0f), new Vector3(1.1f, 0.45f, 0.45f), matCedar);
+            var sawBlade = CreateCylinderNoCol("SawBlade", sawmill.transform, new Vector3(0.2f, 1.55f, 0f), new Vector3(0.95f, 0.06f, 0.95f), matSteelBright, Quaternion.Euler(90f, 0f, 0f));
+            sawmill.AnimatedPart = sawBlade.transform;
+            sawmill.BurstParticles = CreateShavingParticles(sawmill.transform, new Vector3(0.2f, 1.65f, 0f), matShaving);
+
+            // Station 5: Sandwich Press & Cutter (Phase 2 — North-Center)
+            var press = CreateStation("Station_SandwichPress", room.transform, new Vector3(0f, 0f, 8.2f), StationType.SandwichPressStation, matSteel, matGreenGlow);
+            CreateBox("PressBed", press.transform, new Vector3(0f, 0.6f, 0f), new Vector3(2.8f, 1.2f, 1.8f), matSteel);
+            CreateBoxNoCol("LowerSlat", press.transform, new Vector3(0f, 1.26f, 0f), new Vector3(1.6f, 0.12f, 0.9f), matCedar);
+            var platen = CreateBoxNoCol("HydraulicPlaten", press.transform, new Vector3(0f, 1.95f, 0f), new Vector3(1.9f, 0.35f, 1.2f), matBlue);
+            press.AnimatedPart = platen.transform;
+            press.BurstParticles = CreateShavingParticles(press.transform, new Vector3(0f, 1.45f, 0f), matShaving);
+
+            // Station 6: Graphite + Clay 1000°C Lead Kiln (Phase 3 — North-West Back)
+            var kiln = CreateStation("Station_LeadKiln", room.transform, new Vector3(-11.5f, 0f, 8.2f), StationType.LeadKilnStation, matSteel, matGreenGlow);
+            CreateBox("KilnShell", kiln.transform, new Vector3(0f, 1.25f, 0f), new Vector3(2.4f, 2.5f, 2.2f), matSteel);
+            CreateBoxNoCol("FurnaceCore", kiln.transform, new Vector3(0f, 1.15f, -1.12f), new Vector3(1.3f, 0.9f, 0.1f), matKilnGlow);
+            var kilnPtGo = new GameObject("KilnLight");
+            kilnPtGo.transform.SetParent(kiln.transform, false);
+            kilnPtGo.transform.localPosition = new Vector3(0f, 1.2f, -1.8f);
+            var kilnPt = kilnPtGo.AddComponent<Light>();
+            kilnPt.type = LightType.Point;
+            kilnPt.color = Palette.KilnOrange;
+            kilnPt.range = 8f;
+            kilnPt.intensity = 0f;
+            kiln.AccentLight = kilnPt;
+
+            // Phase 4: Spline Conveyor Belt linking Kiln -> Sawmill -> Sandwich Press -> Truck Bay!
+            var convRoot = new GameObject("SplineConveyorRoot");
+            convRoot.transform.SetParent(room.transform, false);
+            CreateBoxNoCol("BeltNorth", convRoot.transform, new Vector3(-2.4f, 0.95f, 6.2f), new Vector3(18f, 0.16f, 0.9f), matBelt);
+            CreateBoxNoCol("BeltEast", convRoot.transform, new Vector3(6.6f, 0.95f, 4.0f), new Vector3(0.9f, 0.16f, 4.8f), matBelt);
+
+            var paintBooth = new GameObject("PaintBooth");
+            paintBooth.transform.SetParent(room.transform, false);
+            paintBooth.transform.position = new Vector3(3.2f, 1.05f, 6.2f);
+            CreateBoxNoCol("ArchL", paintBooth.transform, new Vector3(-0.75f, 0.55f, 0f), new Vector3(0.24f, 1.3f, 1.4f), matBlue);
+            CreateBoxNoCol("ArchR", paintBooth.transform, new Vector3(0.75f, 0.55f, 0f), new Vector3(0.24f, 1.3f, 1.4f), matBlue);
+            CreateBoxNoCol("ArchSprayTop", paintBooth.transform, new Vector3(0f, 1.25f, 0f), new Vector3(1.8f, 0.28f, 1.4f), matCyanGlow);
+
+            var robotRoot = new GameObject("PackingRobotArm");
+            robotRoot.transform.SetParent(room.transform, false);
+            robotRoot.transform.position = new Vector3(6.6f, 1.15f, 2.9f);
+            CreateCylinderNoCol("Pedestal", robotRoot.transform, Vector3.zero, new Vector3(0.45f, 0.5f, 0.45f), matSteel);
+            var armPivot = new GameObject("ArmPivot").transform;
+            armPivot.SetParent(robotRoot.transform, false);
+            armPivot.localPosition = new Vector3(0f, 0.5f, 0f);
+            CreateBoxNoCol("ArmBeam", armPivot, new Vector3(0f, 0.25f, -0.55f), new Vector3(0.22f, 0.22f, 1.25f), matYellow);
+            CreateBoxNoCol("Gripper", armPivot, new Vector3(0f, 0.05f, -1.15f), new Vector3(0.32f, 0.25f, 0.25f), matCyanGlow);
+
+            // Waypoints for Spline Conveyor
+            Transform[] wps = new Transform[3];
+            wps[0] = CreateWaypoint("WP0", convRoot.transform, new Vector3(-11.0f, 1.04f, 6.2f));
+            wps[1] = CreateWaypoint("WP1", convRoot.transform, new Vector3(6.6f, 1.04f, 6.2f));
+            wps[2] = CreateWaypoint("WP2", convRoot.transform, new Vector3(6.6f, 1.04f, 2.2f));
+
+            // Player + Camera + Held Pencil (Left) + 6 Sharpener Tools (Right)
+            var playerGo = new GameObject("Player");
+            playerGo.transform.position = new Vector3(0f, 1.08f, -3.4f);
+            var cc = playerGo.AddComponent<CharacterController>();
+            cc.height = 1.85f;
+            cc.radius = 0.34f;
+            var fps = playerGo.AddComponent<FirstPersonController>();
+
+            var camGo = new GameObject("Main Camera");
+            camGo.tag = "MainCamera";
+            camGo.transform.SetParent(playerGo.transform, false);
+            camGo.transform.localPosition = new Vector3(0f, 0.68f, 0f);
+            var cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 68f;
+            cam.nearClipPlane = 0.08f;
+            cam.farClipPlane = 120f;
+            camGo.AddComponent<AudioListener>();
+            fps.CameraTransform = camGo.transform;
+
+            // Left Hand: Held Hexagonal 3D Pencil
+            var heldPencil = new GameObject("HeldPencil");
+            heldPencil.transform.SetParent(camGo.transform, false);
+            heldPencil.transform.localPosition = new Vector3(-0.26f, -0.22f, 0.48f);
+            heldPencil.transform.localRotation = Quaternion.Euler(28f, 12f, -24f);
+            CreateCylinderNoCol("Body", heldPencil.transform, Vector3.zero, new Vector3(0.055f, 0.22f, 0.055f), matYellow);
+            CreateCylinderNoCol("Ferrule", heldPencil.transform, new Vector3(0f, -0.23f, 0f), new Vector3(0.057f, 0.03f, 0.057f), matBrass);
+            CreateCylinderNoCol("Eraser", heldPencil.transform, new Vector3(0f, -0.27f, 0f), new Vector3(0.053f, 0.025f, 0.053f), matEraser);
+            CreateCylinderNoCol("TipCone", heldPencil.transform, new Vector3(0f, 0.24f, 0f), new Vector3(0.032f, 0.035f, 0.032f), matCedar);
+            CreateCylinderNoCol("LeadPoint", heldPencil.transform, new Vector3(0f, 0.275f, 0f), new Vector3(0.015f, 0.02f, 0.015f), matLead);
+            fps.HeldPencilPivot = heldPencil.transform;
+            fps.HeldPencilBodyRenderer = heldPencil.transform.Find("Body").GetComponent<Renderer>();
+
+            // Wood Shaving Particles attached to camera view
+            fps.ShavingParticles = CreateShavingParticles(camGo.transform, new Vector3(-0.04f, -0.14f, 0.56f), matShaving);
+
+            // Right Hand: 6 Evolving Sharpening Tools
+            var toolRig = new GameObject("ToolRig");
+            toolRig.transform.SetParent(camGo.transform, false);
+            toolRig.transform.localPosition = new Vector3(0.28f, -0.22f, 0.48f);
+            fps.ToolRigPivot = toolRig.transform;
+
+            fps.SharpenerTierPivots = new Transform[6];
+            fps.SharpenerTierPivots[0] = BuildTier1Knife(toolRig.transform, matYellow, matSteelBright);
+            fps.SharpenerTierPivots[1] = BuildTier2MiniSharpener(toolRig.transform, matBlue, matSteelBright);
+            fps.SharpenerTierPivots[2] = BuildTier3CrankSharpener(toolRig.transform, matSteel, matBrass, matGrip);
+            fps.SharpenerTierPivots[3] = BuildTier4RotaryDrill(toolRig.transform, matYellow, matSteel, matGrip);
+            fps.SharpenerTierPivots[4] = BuildTier5Electric10Hole(toolRig.transform, matBlue, matSteelBright, matCyanGlow);
+            fps.SharpenerTierPivots[5] = BuildTier6LaserGate(toolRig.transform, matSteel, matCyanGlow, matGrip);
+
+            // UI Canvas & EventSystem
+            var canvasGo = new GameObject("UI_Canvas");
+            var hud = canvasGo.AddComponent<GameHudAndShell>();
+
+            var esGo = new GameObject("EventSystem");
+            esGo.AddComponent<EventSystem>();
+            esGo.AddComponent<InputSystemUIInputModule>();
+
+            // GameSystem & Conveyor Coordinator
+            var sysGo = new GameObject("GameSystem");
+            sysGo.AddComponent<SynthAudio>();
+
+            var convSys = sysGo.AddComponent<SplineConveyorSystem>();
+            convSys.ConveyorRoot = convRoot.transform;
+            convSys.PaintBoothVisual = paintBooth.transform;
+            convSys.RobotArmPivot = armPivot;
+            convSys.TruckRoot = truck.transform;
+            convSys.Waypoints = wps;
+
+            var loop = sysGo.AddComponent<GameLoop>();
+            loop.Player = fps;
+            loop.Hud = hud;
+            loop.Conveyor = convSys;
+            loop.Stations = new[] { bench, crate, truckBay, sawmill, press, kiln };
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            Debug.Log("[FactorySceneBuilder] Built Pencil Factory Incremental workshop cleanly.");
+        }
+
+        private static FactoryStation CreateStation(string name, Transform parent, Vector3 pos, StationType type, Material baseMat, Material beaconMat)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+
+            var st = go.AddComponent<FactoryStation>();
+            st.Type = type;
+
+            var beacon = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            beacon.name = "StatusBeacon";
+            beacon.transform.SetParent(go.transform, false);
+            beacon.transform.localPosition = new Vector3(0f, 2.25f, 0f);
+            beacon.transform.localScale = Vector3.one * 0.24f;
+            var matCopy = new Material(beaconMat);
+            beacon.GetComponent<Renderer>().sharedMaterial = matCopy;
+            Object.DestroyImmediate(beacon.GetComponent<Collider>());
+            st.StatusBeaconRenderer = beacon.GetComponent<Renderer>();
+            return st;
+        }
+
+        private static ParticleSystem CreateShavingParticles(Transform parent, Vector3 localPos, Material mat)
+        {
+            var go = new GameObject("ShavingParticles");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.duration = 0.4f;
+            main.startLifetime = 0.55f;
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 3.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.07f);
+            main.gravityModifier = 0.9f;
+
+            var em = ps.emission;
+            em.enabled = false;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 32f;
+            shape.radius = 0.08f;
+
+            var psr = go.GetComponent<ParticleSystemRenderer>();
+            psr.sharedMaterial = mat;
+            return ps;
+        }
+
+        private static Transform CreateWaypoint(string name, Transform parent, Vector3 worldPos)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = worldPos;
+            return go.transform;
+        }
+
+        private static Transform BuildTier1Knife(Transform parent, Material matYellow, Material matBlade)
+        {
+            var root = new GameObject("Tier1_UtilityKnife").transform;
+            root.SetParent(parent, false);
+            CreateBoxNoCol("Body", root, new Vector3(0f, 0f, -0.02f), new Vector3(0.045f, 0.075f, 0.22f), matYellow);
+            CreateBoxNoCol("Blade", root, new Vector3(0f, 0.01f, 0.14f), new Vector3(0.015f, 0.055f, 0.12f), matBlade);
+            return root;
+        }
+
+        private static Transform BuildTier2MiniSharpener(Transform parent, Material matBlue, Material matBlade)
+        {
+            var root = new GameObject("Tier2_MiniSharpener").transform;
+            root.SetParent(parent, false);
+            CreateBoxNoCol("Block", root, new Vector3(0f, 0f, 0.05f), new Vector3(0.11f, 0.09f, 0.12f), matBlue);
+            CreateBoxNoCol("Razor", root, new Vector3(0f, 0.048f, 0.05f), new Vector3(0.05f, 0.015f, 0.09f), matBlade);
+            return root;
+        }
+
+        private static Transform BuildTier3CrankSharpener(Transform parent, Material matSteel, Material matBrass, Material matGrip)
+        {
+            var root = new GameObject("Tier3_CrankSharpener").transform;
+            root.SetParent(parent, false);
+            CreateCylinderNoCol("Drum", root, new Vector3(0f, 0f, 0.04f), new Vector3(0.14f, 0.09f, 0.14f), matSteel, Quaternion.Euler(90f, 0f, 0f));
+            CreateBoxNoCol("CrankArm", root, new Vector3(0.09f, 0.04f, -0.02f), new Vector3(0.12f, 0.03f, 0.03f), matBrass);
+            CreateBoxNoCol("Knob", root, new Vector3(0.14f, 0.04f, -0.07f), new Vector3(0.04f, 0.04f, 0.07f), matGrip);
+            return root;
+        }
+
+        private static Transform BuildTier4RotaryDrill(Transform parent, Material matYellow, Material matSteel, Material matGrip)
+        {
+            var root = new GameObject("Tier4_RotaryDrill").transform;
+            root.SetParent(parent, false);
+            CreateBoxNoCol("Motor", root, new Vector3(0f, 0.02f, 0.02f), new Vector3(0.11f, 0.12f, 0.24f), matYellow);
+            CreateCylinderNoCol("Chuck", root, new Vector3(0f, 0.02f, 0.20f), new Vector3(0.08f, 0.08f, 0.08f), matSteel, Quaternion.Euler(90f, 0f, 0f));
+            CreateBoxNoCol("Grip", root, new Vector3(0f, -0.09f, -0.04f), new Vector3(0.05f, 0.12f, 0.06f), matGrip);
+            return root;
+        }
+
+        private static Transform BuildTier5Electric10Hole(Transform parent, Material matBlue, Material matSteel, Material matCyan)
+        {
+            var root = new GameObject("Tier5_Electric10Hole").transform;
+            root.SetParent(parent, false);
+            CreateBoxNoCol("Chassis", root, new Vector3(0f, 0f, 0.05f), new Vector3(0.20f, 0.16f, 0.22f), matBlue);
+            CreateBoxNoCol("FacePlate", root, new Vector3(0f, 0f, 0.165f), new Vector3(0.18f, 0.14f, 0.02f), matSteel);
+            CreateBoxNoCol("LedStrip", root, new Vector3(0f, 0.09f, 0.08f), new Vector3(0.16f, 0.025f, 0.12f), matCyan);
+            return root;
+        }
+
+        private static Transform BuildTier6LaserGate(Transform parent, Material matSteel, Material matCyan, Material matGrip)
+        {
+            var root = new GameObject("Tier6_LaserGate").transform;
+            root.SetParent(parent, false);
+            CreateBoxNoCol("RingL", root, new Vector3(-0.08f, 0f, 0.12f), new Vector3(0.04f, 0.16f, 0.22f), matSteel);
+            CreateBoxNoCol("RingR", root, new Vector3(0.08f, 0f, 0.12f), new Vector3(0.04f, 0.16f, 0.22f), matSteel);
+            CreateBoxNoCol("LaserCore", root, new Vector3(0f, 0f, 0.14f), new Vector3(0.13f, 0.12f, 0.06f), matCyan);
+            CreateBoxNoCol("Grip", root, new Vector3(0f, -0.10f, -0.02f), new Vector3(0.05f, 0.10f, 0.06f), matGrip);
+            return root;
+        }
+
+        private static void CreateBox(string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat, Quaternion? rot = null)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = scale;
+            if (rot.HasValue) go.transform.localRotation = rot.Value;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+        }
+
+        private static GameObject CreateBoxNoCol(string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat, Quaternion? rot = null)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = scale;
+            if (rot.HasValue) go.transform.localRotation = rot.Value;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            return go;
+        }
+
+        private static GameObject CreateCylinderNoCol(string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat, Quaternion? rot = null)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = scale;
+            if (rot.HasValue) go.transform.localRotation = rot.Value;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            return go;
+        }
+    }
+}

@@ -6,10 +6,7 @@ using UnityEngine.UI;
 namespace TangleUntangler
 {
     /// <summary>
-    /// 3-second hook HUD for Flatten Everest:
-    /// - Giant summit altitude tracker (8,848m -> 0m) &amp; % flattened bar
-    /// - Floating $ coins &amp; 6-tier tool switcher (allowing Plastic Spoon challenge runs!)
-    /// - Sleek 1-click Shop &amp; Prestige victory celebration banner
+    /// 3-second hook Workshop HUD + Sweet-Spot Force/Heat Sharpening Gauge + 3-Branch Factory Upgrade Shop.
     /// </summary>
     public class GameHudAndShell : MonoBehaviour
     {
@@ -17,40 +14,45 @@ namespace TangleUntangler
         private GameObject _hudRoot;
         private GameObject _titleRoot;
         private GameObject _shopRoot;
-        private GameObject _clearRoot;
+        private GameObject _victoryRoot;
 
-        // HUD Elements
+        // Top HUD
         private TextMeshProUGUI _coinsText;
-        private TextMeshProUGUI _statsLineText;
-        private TextMeshProUGUI _mountainTitleText;
-        private TextMeshProUGUI _mountainProgressText;
-        private Image _mountainBarFill;
-        private Image _crosshairDot;
-        private TextMeshProUGUI _aimPromptText;
+        private TextMeshProUGUI _inventoryText;
+        private TextMeshProUGUI _goalTitleText;
+        private TextMeshProUGUI _goalBarText;
+        private Image _goalBarFill;
         private Image _shopBadgeBg;
         private TextMeshProUGUI _shopBadgeText;
 
-        // Floating Coin Feed
-        private readonly List<TextMeshProUGUI> _coinPopups = new List<TextMeshProUGUI>();
-        private readonly List<float> _coinPopupTimers = new List<float>();
-        private Transform _popupAnchor;
+        // Center Crosshair + Sweet-Spot Sharpening Bar
+        private Image _crosshairDot;
+        private TextMeshProUGUI _promptText;
+        private GameObject _gaugeRoot;
+        private Image _gaugeHeatFill;
+        private RectTransform _gaugeGreenZone;
+        private RectTransform _gaugeRedZone;
+        private TextMeshProUGUI _gaugeStatusText;
 
-        // Shop Elements
-        private TextMeshProUGUI _shopCoinsHeader;
-        private TextMeshProUGUI _equippedLabelText;
-        private GameObject _equipSwitchRow;
-        private UpgradeCardRefs _toolCard;
-        private UpgradeCardRefs _magnetCard;
-        private UpgradeCardRefs _valueCard;
-        private UpgradeCardRefs _droneCard;
+        // Toast + Floating Coins
+        private TextMeshProUGUI _toastText;
+        private float _toastTimer;
+        private Transform _popupAnchor;
+        private readonly List<TextMeshProUGUI> _coinPopups = new List<TextMeshProUGUI>();
+        private readonly List<float> _coinTimers = new List<float>();
+
+        // Shop UI
+        private TextMeshProUGUI _shopHeaderText;
+        private TextMeshProUGUI _recipeRowText;
+        private UpgradeCardRefs _cardSharpener;
+        private UpgradeCardRefs _cardStability;
+        private UpgradeCardRefs _cardMachinery;
+        private UpgradeCardRefs _cardAutomation;
         private Slider _musicSlider;
         private Slider _sfxSlider;
 
-        // Clear Banner
-        private TextMeshProUGUI _clearTitleText;
-        private TextMeshProUGUI _clearDetailsText;
-        private TextMeshProUGUI _nextMountainBtnText;
-        private long _lastClearBonus;
+        // Victory
+        private TextMeshProUGUI _victoryStatsText;
 
         private struct UpgradeCardRefs
         {
@@ -74,7 +76,7 @@ namespace TangleUntangler
             if (g.State == GameState.Playing)
                 UpdatePlayingHud(g);
 
-            UpdateCoinPopups();
+            UpdatePopupsAndToast();
         }
 
         public void RefreshAll()
@@ -85,26 +87,31 @@ namespace TangleUntangler
             if (_titleRoot != null) _titleRoot.SetActive(g.State == GameState.Title);
             if (_hudRoot != null) _hudRoot.SetActive(g.State == GameState.Playing);
             if (_shopRoot != null) _shopRoot.SetActive(g.State == GameState.ShopPaused);
-            if (_clearRoot != null) _clearRoot.SetActive(g.State == GameState.MountainCleared);
+            if (_victoryRoot != null) _victoryRoot.SetActive(g.State == GameState.FactoryVictory);
 
-            if (g.State == GameState.Playing)
-                UpdatePlayingHud(g);
-            else if (g.State == GameState.ShopPaused)
-                UpdateShopUi(g);
-            else if (g.State == GameState.MountainCleared)
-                UpdateClearBanner(g);
+            if (g.State == GameState.Playing) UpdatePlayingHud(g);
+            else if (g.State == GameState.ShopPaused) UpdateShopUi(g);
+            else if (g.State == GameState.FactoryVictory) UpdateVictoryUi(g);
+        }
+
+        public void ShowToast(string msg, Color col)
+        {
+            if (_toastText == null) return;
+            _toastText.text = msg;
+            _toastText.color = col;
+            _toastText.gameObject.SetActive(true);
+            _toastTimer = 2.4f;
         }
 
         public void PushFloatingCoin(long amount)
         {
             if (_popupAnchor == null) return;
-
             if (_coinPopups.Count >= 5)
             {
-                var oldest = _coinPopups[0];
+                var old = _coinPopups[0];
                 _coinPopups.RemoveAt(0);
-                _coinPopupTimers.RemoveAt(0);
-                if (oldest != null) Destroy(oldest.gameObject);
+                _coinTimers.RemoveAt(0);
+                if (old != null) Destroy(old.gameObject);
             }
 
             var go = new GameObject("CoinPopup");
@@ -113,8 +120,8 @@ namespace TangleUntangler
             rt.anchorMin = new Vector2(0f, 1f);
             rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
-            rt.sizeDelta = new Vector2(220f, 30f);
-            rt.anchoredPosition = new Vector2(Random.Range(0f, 22f), -_coinPopups.Count * 24f);
+            rt.sizeDelta = new Vector2(240f, 30f);
+            rt.anchoredPosition = new Vector2(Random.Range(0f, 18f), -_coinPopups.Count * 24f);
 
             var tmp = go.AddComponent<TextMeshProUGUI>();
             tmp.text = "+$" + GameLoop.FormatCoins(amount);
@@ -124,139 +131,139 @@ namespace TangleUntangler
             tmp.alignment = TextAlignmentOptions.Left;
 
             _coinPopups.Add(tmp);
-            _coinPopupTimers.Add(0.95f);
+            _coinTimers.Add(1.0f);
         }
 
-        private void UpdateCoinPopups()
+        private void UpdatePopupsAndToast()
         {
+            if (_toastTimer > 0f && _toastText != null)
+            {
+                _toastTimer -= Time.deltaTime;
+                if (_toastTimer <= 0f) _toastText.gameObject.SetActive(false);
+            }
+
             for (int i = _coinPopups.Count - 1; i >= 0; i--)
             {
-                _coinPopupTimers[i] -= Time.deltaTime;
+                _coinTimers[i] -= Time.deltaTime;
                 var tmp = _coinPopups[i];
-                if (tmp == null || _coinPopupTimers[i] <= 0f)
+                if (tmp == null || _coinTimers[i] <= 0f)
                 {
                     if (tmp != null) Destroy(tmp.gameObject);
                     _coinPopups.RemoveAt(i);
-                    _coinPopupTimers.RemoveAt(i);
+                    _coinTimers.RemoveAt(i);
                     continue;
                 }
-
-                var rt = tmp.rectTransform;
-                rt.anchoredPosition += Vector2.up * (36f * Time.deltaTime);
+                tmp.rectTransform.anchoredPosition += Vector2.up * (34f * Time.deltaTime);
                 Color c = tmp.color;
-                c.a = Mathf.Clamp01(_coinPopupTimers[i] / 0.55f);
+                c.a = Mathf.Clamp01(_coinTimers[i] / 0.55f);
                 tmp.color = c;
             }
-        }
-
-        public void ShowMountainClearBanner(long bonusCoins)
-        {
-            _lastClearBonus = bonusCoins;
-            RefreshAll();
         }
 
         private void UpdatePlayingHud(GameLoop g)
         {
             var p = g.Profile;
             _coinsText.text = "$ " + GameLoop.FormatCoins(p.Coins);
-            _statsLineText.text = $"Đang cầm: {g.GetToolName(p.EquippedToolTier)}  |  Nam châm: {g.GetMagnetRadius():0.#}m  |  Giá: x{g.GetValueMultiplier()}  |  Drone: {p.DroneCount}/{GameLoop.MaxDroneCount}";
+            _inventoryText.text =
+                $"Phôi thô: {p.RawPencils}  |  Đã gọt: {p.SharpenedLoose}/12  |  Hộp bán: {p.PackedBoxes}  |  Ván: {p.WoodSlats}  |  Chì: {p.LeadSticks}";
 
-            if (g.Everest != null)
-            {
-                float pct = g.Everest.ClearedPercent;
-                int peakM = Mathf.RoundToInt(g.Everest.CurrentPeakMeters);
-                string multBadge = p.MountainRank > 1 ? $"  (x{g.GetMountainMultiplier():0.#} TIỀN)" : "";
-                string peakName = p.MountainRank == 1 ? "ĐỈNH EVEREST" : $"SIÊU ĐỈNH K{p.MountainRank}";
-                _mountainTitleText.text = $"{peakName}{multBadge}   —   ĐỘ CAO: {peakM:N0} m";
-                _mountainProgressText.text = $"ĐÃ SAN PHẲNG: {pct:0.0}%";
-                _mountainBarFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(pct / 100f), 1f);
-            }
+            float goalPct = Mathf.Clamp01((float)p.TotalPencilsShipped / GameLoop.GoalPencils);
+            _goalTitleText.text = $"GIAI ĐOẠN {g.GetCurrentPhase()}/4  —  {g.GetSharpenerName(p.SharpenerTier).ToUpper()}";
+            _goalBarFill.rectTransform.anchorMax = new Vector2(Mathf.Max(0.015f, goalPct), 1f);
+            _goalBarText.text = $"XUẤT XƯỞNG: {p.TotalPencilsShipped:N0} / 1.000.000 BÚT CHÌ";
 
-            bool canBuyAny = CanAffordAny(g);
+            bool canBuy = CanAffordAny(g);
             if (_shopBadgeBg != null)
             {
-                float pulse = canBuyAny ? (0.85f + Mathf.Sin(Time.time * 6f) * 0.15f) : 1f;
-                Color targetBg = canBuyAny ? Palette.AccentGreen * pulse : Palette.UiPanelHeader;
-                targetBg.a = 0.94f;
-                _shopBadgeBg.color = targetBg;
-                _shopBadgeText.color = canBuyAny ? Palette.UiPanelBg : Palette.UiTextMain;
-                _shopBadgeText.text = canBuyAny ? "CÓ NÂNG CẤP MỚI! [B]" : "CỬA HÀNG NÂNG CẤP [B]";
+                float pulse = canBuy ? (0.86f + Mathf.Sin(Time.time * 6f) * 0.14f) : 1f;
+                Color bg = canBuy ? Palette.AccentGreen * pulse : Palette.UiPanelHeader;
+                bg.a = 0.94f;
+                _shopBadgeBg.color = bg;
+                _shopBadgeText.color = canBuy ? Palette.UiPanelBg : Palette.UiTextMain;
+                _shopBadgeText.text = canBuy ? "NÂNG CẤP NHÀ MÁY! [B]" : "XƯỞNG & NÂNG CẤP [B]";
             }
 
             var player = g.Player;
-            if (player != null)
-            {
-                bool aiming = player.IsAimingAtMountain;
-                if (_crosshairDot != null)
-                {
-                    _crosshairDot.color = aiming ? Palette.AccentCyan : new Color(1f, 1f, 1f, 0.78f);
-                    _crosshairDot.rectTransform.localScale = Vector3.one * (aiming ? 1.45f : 1f);
-                }
+            if (player == null) return;
 
-                if (player.CarriedLadder != null)
-                    _aimPromptText.text = "[E] Đặt Thang xuống trước mặt";
-                else if (player.IsClimbing)
-                    _aimPromptText.text = "Đang leo thang  |  [Space] Nhảy ra";
-                else if (player.NearbyLadder != null && !aiming)
-                    _aimPromptText.text = "[W] Leo Thang  |  [E] Nhặt Thang";
-                else if (aiming)
-                    _aimPromptText.text = $"[Giữ Chuột Trái] {g.GetToolName(p.EquippedToolTier).ToUpper()}  (Bán kính {player.CurrentDigRadius:0.0}m)";
-                else
-                    _aimPromptText.text = "Hướng vào sườn núi Everest để san phẳng";
+            var st = player.HoveredStation;
+            if (_crosshairDot != null)
+                _crosshairDot.color = st != null ? Palette.AccentCyan : new Color(1f, 1f, 1f, 0.78f);
+
+            if (st != null)
+            {
+                _promptText.text = st.Type switch
+                {
+                    StationType.RawImportCrate => "[E / Click] Nhập +12 Bút Chì Thô ($15)",
+                    StationType.SharpeningBench => $"[Giữ Chuột Trái] GỌT BÚT CHÌ ({g.GetRecipeName(p.ActiveRecipe)})",
+                    StationType.PackingTruckBay => $"[E / Click] XUẤT XE TẢI BÁN TIỀN (Hộp: {p.PackedBoxes} | Lẻ: {p.SharpenedLoose})",
+                    StationType.SawmillStation => p.SawmillUnlocked ? $"[E / Click] XẺ GỖ & PHAY {g.GetGroovesPerSlat()} RÃNH" : "[B] Mở Xưởng Xẻ Gỗ ($180)",
+                    StationType.SandwichPressStation => p.SawmillUnlocked ? "[E / Click] GHÉP BÁNH MÌ KẸP & CẮT BÚT" : "[B] Cần mở Xưởng Mộc ($180)",
+                    StationType.LeadKilnStation => p.KilnUnlocked ? $"[E / Click] NUNG RUỘT CHÌ  |  [Q] Đổi công thức" : "[B] Mở Mỏ Than & Lò Nung ($950)",
+                    _ => ""
+                };
+            }
+            else
+            {
+                _promptText.text = p.RawPencils > 0
+                    ? $"[Giữ Chuột Trái] Gọt nhanh  |  Công thức: {g.GetRecipeName(p.ActiveRecipe)}"
+                    : "Lại Thùng Hàng [E] để lấy thêm Bút Chì Thô";
+            }
+
+            // Sweet-Spot Sharpening Bar
+            bool showGauge = player.IsSharpening || player.SharpenHeat > 0.02f;
+            if (_gaugeRoot != null) _gaugeRoot.SetActive(showGauge);
+            if (showGauge)
+            {
+                _gaugeGreenZone.anchorMin = new Vector2(player.GreenZoneStart, 0f);
+                _gaugeGreenZone.anchorMax = new Vector2(player.RedZoneStart, 1f);
+                _gaugeRedZone.anchorMin = new Vector2(player.RedZoneStart, 0f);
+                _gaugeRedZone.anchorMax = new Vector2(1f, 1f);
+
+                _gaugeHeatFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(player.SharpenHeat), 1f);
+                bool inRed = player.SharpenHeat >= player.RedZoneStart && p.SharpenerTier < 5 && (PencilRecipe)p.ActiveRecipe != PencilRecipe.Tech2H;
+                bool inGreen = player.SharpenHeat >= player.GreenZoneStart && !inRed;
+
+                _gaugeHeatFill.color = inRed ? Palette.AccentRed : (inGreen ? Palette.AccentGreen : Palette.AccentCyan);
+                _gaugeStatusText.text = inRed
+                    ? "NGUY HIỂM GÃY NGÒI! NHẢ NHẸ CHUỘT!"
+                    : (inGreen ? $"VÙNG XANH x2 TỐC ĐỘ! ({Mathf.RoundToInt(player.PencilProgress * 100)}%)" : $"Đang gọt... ({Mathf.RoundToInt(player.PencilProgress * 100)}%)");
             }
         }
 
         private bool CanAffordAny(GameLoop g)
         {
             var p = g.Profile;
-            if (p.ToolTier < GameLoop.MaxToolTier && p.Coins >= g.GetToolCost(p.ToolTier + 1)) return true;
-            if (p.MagnetLevel < GameLoop.MaxMagnetLevel && p.Coins >= g.GetMagnetCost(p.MagnetLevel + 1)) return true;
-            if (p.ValueLevel < GameLoop.MaxValueLevel && p.Coins >= g.GetValueCost(p.ValueLevel + 1)) return true;
-            if (p.DroneCount < GameLoop.MaxDroneCount && p.Coins >= g.GetDroneCost(p.DroneCount + 1)) return true;
-            return false;
+            long c1 = g.GetNextSharpenerCost();
+            long c2 = g.GetNextStabilityCost();
+            long c3 = g.GetNextMachineryCost(out _);
+            long c4 = g.GetNextAutomationCost(out _);
+            return (c1 > 0 && p.Coins >= c1) || (c2 > 0 && p.Coins >= c2) || (c3 > 0 && p.Coins >= c3) || (c4 > 0 && p.Coins >= c4);
         }
 
         private void UpdateShopUi(GameLoop g)
         {
             var p = g.Profile;
-            _shopCoinsHeader.text = $"TIỀN HIỆN CÓ:  $ {GameLoop.FormatCoins(p.Coins)}   |   KHỐI ĐẤT ĐÁ ĐÃ ĐÀO: {p.TotalChunksCleared:N0}";
+            _shopHeaderText.text = $"TIỀN: $ {GameLoop.FormatCoins(p.Coins)}   |   ĐÃ XUẤT XƯỞNG: {p.TotalPencilsShipped:N0} / 1.000.000 BÚT";
+            _recipeRowText.text = $"Công thức đang pha: {g.GetRecipeName(p.ActiveRecipe)}";
 
-            // 1. Tool Tier
-            bool toolMax = p.ToolTier >= GameLoop.MaxToolTier;
-            long toolCost = toolMax ? 0 : g.GetToolCost(p.ToolTier + 1);
-            string toolDesc = toolMax
-                ? $"Đã mở khóa tối đa: {g.GetToolName(p.ToolTier)} (Bán kính {g.GetToolRadius(p.ToolTier):0.0}m)!"
-                : $"{g.GetToolName(p.ToolTier)} ({g.GetToolRadius(p.ToolTier):0.0}m)  ->  {g.GetToolName(p.ToolTier + 1)} ({g.GetToolRadius(p.ToolTier + 1):0.0}m)";
-            SetCardState(_toolCard, $"[1] CÔNG CỤ PHÁ NÚI (Đã mở Cấp {p.ToolTier}/{GameLoop.MaxToolTier})", toolDesc, toolMax, toolCost, p.Coins >= toolCost);
+            long c1 = g.GetNextSharpenerCost();
+            string d1 = c1 == 0
+                ? $"Đã đạt tối đa: {g.GetSharpenerName(p.SharpenerTier)} (Gọt được Lõi Kim Cương!)"
+                : $"{g.GetSharpenerName(p.SharpenerTier)}  ->  {g.GetSharpenerName(p.SharpenerTier + 1)}";
+            SetCard(_cardSharpener, $"[1] CÔNG CỤ GỌT BÚT (Cấp {p.SharpenerTier}/6)", d1, c1 == 0, c1, p.Coins >= c1);
 
-            if (_equipSwitchRow != null)
-                _equipSwitchRow.SetActive(p.ToolTier > 1);
-            if (_equippedLabelText != null)
-                _equippedLabelText.text = $"Đang cầm: {g.GetToolName(p.EquippedToolTier)} ({p.EquippedToolTier}/{p.ToolTier})  [Q]";
+            long c2 = g.GetNextStabilityCost();
+            string d2 = c2 == 0
+                ? "Vùng Xanh tối đa — Chống gãy ngòi cực cao!"
+                : $"Mở rộng vùng Xanh gọt x2 tốc độ & giảm nóng ngòi (Cấp {p.StabilityLevel} -> {p.StabilityLevel + 1})";
+            SetCard(_cardStability, $"[2] LƯỠI DAO & ĐỘ ỔN ĐỊNH (Cấp {p.StabilityLevel}/5)", d2, c2 == 0, c2, p.Coins >= c2);
 
-            // 2. Magnet
-            bool magMax = p.MagnetLevel >= GameLoop.MaxMagnetLevel;
-            long magCost = magMax ? 0 : g.GetMagnetCost(p.MagnetLevel + 1);
-            string magDesc = magMax
-                ? $"Phạm vi hút: {g.GetMagnetRadius():0.#}m — ĐÃ TỐI ĐA!"
-                : $"Tầm hút tuyết & quặng: {g.GetMagnetRadius():0.#}m  ->  {g.GetMagnetRadiusForLevel(p.MagnetLevel + 1):0.#}m";
-            SetCardState(_magnetCard, $"[2] NAM CHÂM HÚT ĐÁ/TUYẾT (Cấp {p.MagnetLevel}/{GameLoop.MaxMagnetLevel})", magDesc, magMax, magCost, p.Coins >= magCost);
+            long c3 = g.GetNextMachineryCost(out string machLabel);
+            SetCard(_cardMachinery, "[3] DÂY CHUYỀN XẺ GỖ, LÒ NUNG & PHUN SƠN", machLabel, c3 == 0, c3, p.Coins >= c3);
 
-            // 3. Value Multiplier
-            bool valMax = p.ValueLevel >= GameLoop.MaxValueLevel;
-            long valCost = valMax ? 0 : g.GetValueCost(p.ValueLevel + 1);
-            string valDesc = valMax
-                ? $"Giá trị khoáng sản: x{g.GetValueMultiplier()} — ĐÃ TỐI ĐA!"
-                : $"Tiền mỗi mảnh tuyết/vàng: x{g.GetValueMultiplier()}  ->  x{g.GetValueMultForLevel(p.ValueLevel + 1)}";
-            SetCardState(_valueCard, $"[3] TĂNG GIÁ TRỊ KHOÁNG SẢN (Cấp {p.ValueLevel}/{GameLoop.MaxValueLevel})", valDesc, valMax, valCost, p.Coins >= valCost);
-
-            // 4. Drones
-            bool droneMax = p.DroneCount >= GameLoop.MaxDroneCount;
-            long droneCost = droneMax ? 0 : g.GetDroneCost(p.DroneCount + 1);
-            string droneDesc = droneMax
-                ? $"Đội bay: {p.DroneCount}/{GameLoop.MaxDroneCount} Drone khoan tự động — ĐÃ TỐI ĐA!"
-                : $"Thêm Drone tự động bắn Laser vào đỉnh núi ({p.DroneCount}/{GameLoop.MaxDroneCount}  ->  {p.DroneCount + 1}/{GameLoop.MaxDroneCount})";
-            SetCardState(_droneCard, $"[4] DRONE KHOAN TỰ ĐỘNG (Đang có {p.DroneCount}/{GameLoop.MaxDroneCount})", droneDesc, droneMax, droneCost, p.Coins >= droneCost);
+            long c4 = g.GetNextAutomationCost(out string autoLabel);
+            SetCard(_cardAutomation, "[4] TỰ ĐỘNG HÓA (BĂNG CHUYỀN SPLINE & ROBOT)", autoLabel, c4 == 0, c4, p.Coins >= c4);
 
             if (SynthAudio.Instance != null)
             {
@@ -265,11 +272,10 @@ namespace TangleUntangler
             }
         }
 
-        private void SetCardState(UpgradeCardRefs card, string title, string desc, bool isMax, long cost, bool affordable)
+        private void SetCard(UpgradeCardRefs card, string title, string desc, bool isMax, long cost, bool affordable)
         {
             card.Title.text = title;
             card.Desc.text = desc;
-
             if (isMax)
             {
                 card.CostText.text = "TỐI ĐA";
@@ -293,17 +299,11 @@ namespace TangleUntangler
             }
         }
 
-        private void UpdateClearBanner(GameLoop g)
+        private void UpdateVictoryUi(GameLoop g)
         {
-            var p = g.Profile;
-            string name = p.MountainRank == 1 ? "ĐỈNH EVEREST" : $"SIÊU ĐỈNH K{p.MountainRank}";
-            _clearTitleText.text = $"ĐÃ SAN PHẲNG {name} THÀNH ĐỒNG BẰNG!";
-            float nextMult = Mathf.Pow(3.0f, p.MountainRank);
-            _clearDetailsText.text =
-                $"Thưởng san phẳng 100% độ cao (8.848m -> 0m): +$ {GameLoop.FormatCoins(_lastClearBonus)}\n" +
-                $"Chân trời Himalaya đã mở toang thành đồng bằng xanh mướt!\n" +
-                $"Triệu hồi Ngọn Núi Cấp {p.MountainRank + 1} để nhận hệ số giá trị x{nextMult:0.#}!";
-            _nextMountainBtnText.text = $"TRIỆU HỒI NGỌN NÚI CẤP {p.MountainRank + 1} (x{nextMult:0.#} TIỀN) [R]";
+            _victoryStatsText.text =
+                $"Tổng sản lượng xuất xưởng: {g.Profile.TotalPencilsShipped:N0} cây bút chì!\n" +
+                $"Tiền tích lũy: $ {GameLoop.FormatCoins(g.Profile.Coins)}";
         }
 
         private void BuildUiHierarchy()
@@ -328,23 +328,23 @@ namespace TangleUntangler
             BuildHudLayer();
             BuildTitleLayer();
             BuildShopLayer();
-            BuildClearLayer();
+            BuildVictoryLayer();
         }
 
         private void BuildHudLayer()
         {
             _hudRoot = CreateFullRect("HUD_Layer", transform);
 
-            // Top-Left Coins Card
+            // Top-Left Coins & Inventory
             var coinsCard = CreatePanel("CoinsCard", _hudRoot.transform,
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -16f), new Vector2(408f, 82f),
-                new Color(0.09f, 0.13f, 0.20f, 0.88f));
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -16f), new Vector2(430f, 82f),
+                new Color(0.09f, 0.13f, 0.20f, 0.90f));
             coinsCard.GetComponent<RectTransform>().pivot = new Vector2(0f, 1f);
 
-            _coinsText = CreateText("CoinsValue", coinsCard.transform, "$ 0", 34f, FontStyles.Bold, Palette.AccentGreen,
-                TextAlignmentOptions.Left, new Vector2(14f, -6f), new Vector2(380f, 40f), new Vector2(0f, 1f));
-            _statsLineText = CreateText("StatsLine", coinsCard.transform, "Đang cầm: Thìa Nhựa", 13f, FontStyles.Normal, Palette.UiTextMain,
-                TextAlignmentOptions.Left, new Vector2(14f, -48f), new Vector2(382f, 26f), new Vector2(0f, 1f));
+            _coinsText = CreateText("CoinsValue", coinsCard.transform, "$ 0", 32f, FontStyles.Bold, Palette.AccentGreen,
+                TextAlignmentOptions.Left, new Vector2(14f, -6f), new Vector2(400f, 38f), new Vector2(0f, 1f));
+            _inventoryText = CreateText("InvText", coinsCard.transform, "Phôi thô: 12", 12.5f, FontStyles.Normal, Palette.UiTextMain,
+                TextAlignmentOptions.Left, new Vector2(14f, -48f), new Vector2(406f, 26f), new Vector2(0f, 1f));
 
             var popGo = new GameObject("CoinPopupAnchor");
             popGo.transform.SetParent(_hudRoot.transform, false);
@@ -355,65 +355,90 @@ namespace TangleUntangler
             popRt.anchoredPosition = new Vector2(22f, -104f);
             _popupAnchor = popGo.transform;
 
-            // Top-Center Mountain Altitude & Progress Bar
-            var towerCard = CreatePanel("MountainCard", _hudRoot.transform,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(18f, -16f), new Vector2(436f, 76f),
-                new Color(0.09f, 0.13f, 0.20f, 0.88f));
-            towerCard.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
+            // Top-Center 1,000,000 Pencils Goal
+            var goalCard = CreatePanel("GoalCard", _hudRoot.transform,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(28f, -16f), new Vector2(420f, 76f),
+                new Color(0.09f, 0.13f, 0.20f, 0.90f));
+            goalCard.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
 
-            _mountainTitleText = CreateText("MountainTitle", towerCard.transform, "ĐỈNH EVEREST   —   ĐỘ CAO: 8.848 m", 17f, FontStyles.Bold, Palette.AccentAmber,
-                TextAlignmentOptions.Center, new Vector2(0f, -6f), new Vector2(416f, 24f), new Vector2(0.5f, 1f));
+            _goalTitleText = CreateText("GoalTitle", goalCard.transform, "GIAI ĐOẠN 1/4 — DAO RỌC GIẤY", 15.5f, FontStyles.Bold, Palette.AccentAmber,
+                TextAlignmentOptions.Center, new Vector2(0f, -6f), new Vector2(404f, 24f), new Vector2(0.5f, 1f));
 
-            var barBg = CreatePanel("BarBg", towerCard.transform,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -35f), new Vector2(404f, 28f),
+            var barBg = CreatePanel("BarBg", goalCard.transform,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -35f), new Vector2(390f, 28f),
                 Palette.UiPanelBorder);
             barBg.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
 
-            var barFillGo = new GameObject("BarFill");
-            barFillGo.transform.SetParent(barBg.transform, false);
-            var fillRt = barFillGo.AddComponent<RectTransform>();
+            var fillGo = new GameObject("Fill");
+            fillGo.transform.SetParent(barBg.transform, false);
+            var fillRt = fillGo.AddComponent<RectTransform>();
             fillRt.anchorMin = Vector2.zero;
             fillRt.anchorMax = Vector2.one;
             fillRt.offsetMin = new Vector2(2f, 2f);
             fillRt.offsetMax = new Vector2(-2f, -2f);
-            _mountainBarFill = barFillGo.AddComponent<Image>();
-            _mountainBarFill.color = Palette.AccentCyan;
+            _goalBarFill = fillGo.AddComponent<Image>();
+            _goalBarFill.color = Palette.AccentCyan;
 
-            _mountainProgressText = CreateText("MountainProgress", barBg.transform, "ĐÃ SAN PHẲNG: 0,0%", 15f, FontStyles.Bold, Palette.UiTextMain,
-                TextAlignmentOptions.Center, Vector2.zero, new Vector2(396f, 26f), new Vector2(0.5f, 0.5f));
+            _goalBarText = CreateText("GoalBarText", barBg.transform, "XUẤT XƯỞNG: 0 / 1.000.000", 14f, FontStyles.Bold, Palette.UiTextMain,
+                TextAlignmentOptions.Center, Vector2.zero, new Vector2(382f, 24f), new Vector2(0.5f, 0.5f));
 
-            // Top-Right Upgrade Shop Button
-            var shopBtn = CreateButton("ShopBtn", _hudRoot.transform, "CỬA HÀNG NÂNG CẤP [B]",
+            // Top-Right Upgrade Shop Badge
+            var shopBtn = CreateButton("ShopBtn", _hudRoot.transform, "XƯỞNG & NÂNG CẤP [B]",
                 new Vector2(1f, 1f), new Vector2(-16f, -16f), new Vector2(246f, 52f),
-                Palette.UiPanelHeader, Palette.UiTextMain, 16.5f, () => GameLoop.Instance?.ToggleShopPause());
+                Palette.UiPanelHeader, Palette.UiTextMain, 16f, () => GameLoop.Instance?.ToggleShopPause());
             shopBtn.GetComponent<RectTransform>().pivot = new Vector2(1f, 1f);
             _shopBadgeBg = shopBtn.GetComponent<Image>();
             _shopBadgeText = shopBtn.GetComponentInChildren<TextMeshProUGUI>();
 
-            // Center Crosshair
+            // Center Crosshair & Prompt Pill
             var crossGo = new GameObject("Crosshair");
             crossGo.transform.SetParent(_hudRoot.transform, false);
             var crossRt = crossGo.AddComponent<RectTransform>();
             crossRt.anchorMin = new Vector2(0.5f, 0.5f);
             crossRt.anchorMax = new Vector2(0.5f, 0.5f);
-            crossRt.sizeDelta = new Vector2(12f, 12f);
+            crossRt.sizeDelta = new Vector2(10f, 10f);
             _crosshairDot = crossGo.AddComponent<Image>();
             _crosshairDot.color = new Color(1f, 1f, 1f, 0.8f);
 
-            var promptPill = CreatePanel("AimPromptBg", _hudRoot.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -38f), new Vector2(540f, 32f),
-                new Color(0.08f, 0.11f, 0.18f, 0.76f));
-            _aimPromptText = CreateText("AimPrompt", promptPill.transform, "", 16f, FontStyles.Bold, Palette.UiTextMain,
-                TextAlignmentOptions.Center, Vector2.zero, new Vector2(526f, 28f), new Vector2(0.5f, 0.5f));
+            var promptPill = CreatePanel("PromptPill", _hudRoot.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -38f), new Vector2(560f, 32f),
+                new Color(0.08f, 0.11f, 0.18f, 0.80f));
+            _promptText = CreateText("PromptText", promptPill.transform, "", 15.5f, FontStyles.Bold, Palette.UiTextMain,
+                TextAlignmentOptions.Center, Vector2.zero, new Vector2(546f, 28f), new Vector2(0.5f, 0.5f));
+
+            // Sweet-Spot Force/Heat Gauge below prompt
+            _gaugeRoot = CreatePanel("SweetSpotGauge", _hudRoot.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -92f), new Vector2(360f, 44f),
+                new Color(0.08f, 0.11f, 0.18f, 0.88f));
+            var barTrack = CreatePanel("Track", _gaugeRoot.transform,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(336f, 14f),
+                Palette.UiPanelBorder);
+            barTrack.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
+
+            var greenGo = CreatePanel("GreenZone", barTrack.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.18f, 0.72f, 0.40f, 0.45f));
+            _gaugeGreenZone = greenGo.GetComponent<RectTransform>();
+            var redGo = CreatePanel("RedZone", barTrack.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.95f, 0.28f, 0.25f, 0.55f));
+            _gaugeRedZone = redGo.GetComponent<RectTransform>();
+            var heatGo = CreatePanel("HeatFill", barTrack.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Palette.AccentCyan);
+            _gaugeHeatFill = heatGo.GetComponent<Image>();
+
+            _gaugeStatusText = CreateText("GaugeStatus", _gaugeRoot.transform, "VÙNG XANH x2!", 13f, FontStyles.Bold, Palette.UiTextMain,
+                TextAlignmentOptions.Center, new Vector2(0f, -22f), new Vector2(344f, 20f), new Vector2(0.5f, 1f));
+            _gaugeRoot.SetActive(false);
+
+            // Toast Notification
+            _toastText = CreateText("Toast", _hudRoot.transform, "", 17f, FontStyles.Bold, Palette.AccentGreen,
+                TextAlignmentOptions.Center, new Vector2(0f, -110f), new Vector2(760f, 32f), new Vector2(0.5f, 1f));
+            _toastText.gameObject.SetActive(false);
 
             // Bottom Bar
             var bottomBar = CreatePanel("BottomBar", _hudRoot.transform,
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(960f, 34f),
-                new Color(0.08f, 0.11f, 0.18f, 0.84f));
+                new Color(0.08f, 0.11f, 0.18f, 0.86f));
             bottomBar.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f);
             CreateText("ControlsHint", bottomBar.transform,
-                "WASD: Di chuyển   |   Space: Nhảy   |   Giữ Chuột Trái: Đào & San núi   |   Q: Đổi công cụ đã mở   |   E: Thang   |   B: Cửa hàng",
-                14f, FontStyles.Normal, Palette.UiTextMuted, TextAlignmentOptions.Center, Vector2.zero, new Vector2(940f, 30f), new Vector2(0.5f, 0.5f));
+                "WASD: Đi lại   |   Giữ Chuột Trái: Gọt bút (Giữ vùng Xanh x2!)   |   E: Tương tác máy / Xuất xe tải   |   Q: Đổi công thức   |   B: Cửa hàng",
+                13.5f, FontStyles.Normal, Palette.UiTextMuted, TextAlignmentOptions.Center, Vector2.zero, new Vector2(944f, 30f), new Vector2(0.5f, 0.5f));
         }
 
         private void BuildTitleLayer()
@@ -421,21 +446,21 @@ namespace TangleUntangler
             _titleRoot = CreateFullRect("Title_Layer", transform);
 
             var card = CreatePanel("TitleCard", _titleRoot.transform,
-                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(44f, -12f), new Vector2(476f, 348f),
-                new Color(0.09f, 0.13f, 0.21f, 0.92f));
+                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(44f, -10f), new Vector2(490f, 356f),
+                new Color(0.09f, 0.13f, 0.21f, 0.93f));
             card.GetComponent<RectTransform>().pivot = new Vector2(0f, 0.5f);
 
-            CreateText("Tagline", card.transform, "3D FIRST-PERSON INCREMENTAL", 14f, FontStyles.Bold, Palette.AccentCyan,
-                TextAlignmentOptions.Left, new Vector2(28f, -24f), new Vector2(420f, 22f), new Vector2(0f, 1f));
-            CreateText("GameTitle", card.transform, "SAN PHẲNG\nĐỈNH EVEREST", 40f, FontStyles.Bold, Palette.AccentAmber,
-                TextAlignmentOptions.Left, new Vector2(28f, -48f), new Vector2(420f, 102f), new Vector2(0f, 1f));
+            CreateText("Tagline", card.transform, "3D FIRST-PERSON ASMR FACTORY", 14f, FontStyles.Bold, Palette.AccentCyan,
+                TextAlignmentOptions.Left, new Vector2(28f, -24f), new Vector2(430f, 22f), new Vector2(0f, 1f));
+            CreateText("GameTitle", card.transform, "PENCIL FACTORY\nINCREMENTAL", 38f, FontStyles.Bold, Palette.AccentAmber,
+                TextAlignmentOptions.Left, new Vector2(28f, -48f), new Vector2(430f, 96f), new Vector2(0f, 1f));
             CreateText("Desc", card.transform,
-                "Bắt đầu chỉ với một chiếc Thìa Nhựa giữa dãy Himalaya!\nXúc từng muỗng tuyết để nâng cấp lên Xẻng, Máy Khoan, Thuốc Nổ TNT, Xe Ủi Khổng Lồ và Tia Laser Vệ Tinh san ngọn núi 8.848m thành đồng bằng!",
+                "Từ chiếc dao rọc giấy thủ công đến Siêu Nhà Máy sản xuất 1.000.000 cây bút chì!\nXẻ gỗ tuyết tùng, rải ruột chì bánh mì kẹp, gọt bút ASMR và tự động hóa băng chuyền + cánh tay Robot!",
                 15.5f, FontStyles.Normal, Palette.UiTextMain,
-                TextAlignmentOptions.Left, new Vector2(28f, -158f), new Vector2(420f, 92f), new Vector2(0f, 1f));
+                TextAlignmentOptions.Left, new Vector2(28f, -154f), new Vector2(434f, 96f), new Vector2(0f, 1f));
 
-            var playBtn = CreateButton("PlayBtn", card.transform, "BẮT ĐẦU SAN NÚI",
-                new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(416f, 56f),
+            var playBtn = CreateButton("PlayBtn", card.transform, "BẮT ĐẦU SẢN XUẤT",
+                new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(430f, 56f),
                 Palette.AccentGreen, Palette.UiPanelBg, 22f, () => GameLoop.Instance?.StartGame());
             playBtn.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f);
         }
@@ -447,49 +472,45 @@ namespace TangleUntangler
             backdrop.color = new Color(0.04f, 0.07f, 0.12f, 0.72f);
 
             var panel = CreatePanel("ShopPanel", _shopRoot.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(830f, 600f),
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(840f, 606f),
                 Palette.UiPanelBg);
 
-            CreateText("ShopTitle", panel.transform, "CỬA HÀNG CÔNG CỤ SAN PHẲNG EVEREST", 24f, FontStyles.Bold, Palette.AccentAmber,
+            CreateText("ShopTitle", panel.transform, "CÂY NÂNG CẤP NHÀ MÁY BÚT CHÌ", 24f, FontStyles.Bold, Palette.AccentAmber,
                 TextAlignmentOptions.Center, new Vector2(0f, -18f), new Vector2(780f, 34f), new Vector2(0.5f, 1f));
 
-            _shopCoinsHeader = CreateText("ShopCoins", panel.transform, "TIỀN HIỆN CÓ: $ 0", 18.5f, FontStyles.Bold, Palette.AccentGreen,
-                TextAlignmentOptions.Center, new Vector2(0f, -54f), new Vector2(780f, 28f), new Vector2(0.5f, 1f));
+            _shopHeaderText = CreateText("ShopHeader", panel.transform, "TIỀN: $ 0", 18f, FontStyles.Bold, Palette.AccentGreen,
+                TextAlignmentOptions.Center, new Vector2(0f, -54f), new Vector2(790f, 26f), new Vector2(0.5f, 1f));
 
-            _toolCard = CreateUpgradeCard(panel.transform, "CardTool", -94f, () => GameLoop.Instance?.TryUpgradeToolTier());
+            // Recipe Switcher Bar
+            var recipeRow = CreatePanel("RecipeRow", panel.transform,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -90f), new Vector2(760f, 38f),
+                new Color(0.11f, 0.16f, 0.25f, 0.96f));
+            recipeRow.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
+            CreateButton("PrevRec", recipeRow.transform, "< Công thức",
+                new Vector2(0f, 0.5f), new Vector2(74f, 0f), new Vector2(132f, 28f),
+                Palette.UiPanelBorder, Palette.UiTextMain, 13.5f, () => GameLoop.Instance?.CycleRecipe(-1));
+            _recipeRowText = CreateText("RecipeTxt", recipeRow.transform, "Công thức: HB", 15f, FontStyles.Bold, Palette.AccentCyan,
+                TextAlignmentOptions.Center, Vector2.zero, new Vector2(460f, 28f), new Vector2(0.5f, 0.5f));
+            CreateButton("NextRec", recipeRow.transform, "Công thức >",
+                new Vector2(1f, 0.5f), new Vector2(-74f, 0f), new Vector2(132f, 28f),
+                Palette.UiPanelBorder, Palette.UiTextMain, 13.5f, () => GameLoop.Instance?.CycleRecipe(1));
 
-            // Tool Switcher Row right below CardTool (lets player re-equip Plastic Spoon for meme challenges!)
-            _equipSwitchRow = CreatePanel("EquipSwitchRow", panel.transform,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -172f), new Vector2(756f, 36f),
-                new Color(0.10f, 0.15f, 0.24f, 0.95f));
-            _equipSwitchRow.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
-
-            CreateButton("PrevToolBtn", _equipSwitchRow.transform, "< Đổi Thấp Hơn",
-                new Vector2(0f, 0.5f), new Vector2(86f, 0f), new Vector2(156f, 28f),
-                Palette.UiPanelBorder, Palette.UiTextMain, 13.5f, () => GameLoop.Instance?.CycleEquippedTool(-1));
-
-            _equippedLabelText = CreateText("EquippedLbl", _equipSwitchRow.transform, "Đang cầm: Thìa Nhựa", 14.5f, FontStyles.Bold, Palette.AccentCyan,
-                TextAlignmentOptions.Center, Vector2.zero, new Vector2(400f, 28f), new Vector2(0.5f, 0.5f));
-
-            CreateButton("NextToolBtn", _equipSwitchRow.transform, "Đổi Cao Hơn >",
-                new Vector2(1f, 0.5f), new Vector2(-86f, 0f), new Vector2(156f, 28f),
-                Palette.UiPanelBorder, Palette.UiTextMain, 13.5f, () => GameLoop.Instance?.CycleEquippedTool(1));
-
-            _magnetCard = CreateUpgradeCard(panel.transform, "CardMagnet", -218f, () => GameLoop.Instance?.TryUpgradeMagnet());
-            _valueCard = CreateUpgradeCard(panel.transform, "CardValue", -298f, () => GameLoop.Instance?.TryUpgradeValue());
-            _droneCard = CreateUpgradeCard(panel.transform, "CardDrone", -378f, () => GameLoop.Instance?.TryBuyDrone());
+            _cardSharpener = CreateUpgradeCard(panel.transform, "CardSharpener", -138f, () => GameLoop.Instance?.TryUpgradeSharpener());
+            _cardStability = CreateUpgradeCard(panel.transform, "CardStability", -218f, () => GameLoop.Instance?.TryUpgradeStability());
+            _cardMachinery = CreateUpgradeCard(panel.transform, "CardMachinery", -298f, () => GameLoop.Instance?.TryUpgradeMachineryStep());
+            _cardAutomation = CreateUpgradeCard(panel.transform, "CardAutomation", -378f, () => GameLoop.Instance?.TryUpgradeAutomationStep());
 
             CreateText("MusicLbl", panel.transform, "Nhạc nền:", 15f, FontStyles.Bold, Palette.UiTextMain,
-                TextAlignmentOptions.Left, new Vector2(36f, -472f), new Vector2(100f, 26f), new Vector2(0f, 1f));
-            _musicSlider = CreateSlider("MusicSlider", panel.transform, new Vector2(132f, -472f), 190f,
+                TextAlignmentOptions.Left, new Vector2(38f, -474f), new Vector2(100f, 26f), new Vector2(0f, 1f));
+            _musicSlider = CreateSlider("MusicSlider", panel.transform, new Vector2(134f, -474f), 190f,
                 v => SynthAudio.Instance?.SetMusicVolume(v));
 
             CreateText("SfxLbl", panel.transform, "Hiệu ứng:", 15f, FontStyles.Bold, Palette.UiTextMain,
-                TextAlignmentOptions.Left, new Vector2(365f, -472f), new Vector2(100f, 26f), new Vector2(0f, 1f));
-            _sfxSlider = CreateSlider("SfxSlider", panel.transform, new Vector2(460f, -472f), 190f,
+                TextAlignmentOptions.Left, new Vector2(368f, -474f), new Vector2(100f, 26f), new Vector2(0f, 1f));
+            _sfxSlider = CreateSlider("SfxSlider", panel.transform, new Vector2(462f, -474f), 190f,
                 v => SynthAudio.Instance?.SetSFXVolume(v));
 
-            var resumeBtn = CreateButton("ResumeBtn", panel.transform, "TIẾP TỤC SAN NÚI [B]",
+            var resumeBtn = CreateButton("ResumeBtn", panel.transform, "TIẾP TỤC SẢN XUẤT [B]",
                 new Vector2(0.5f, 0f), new Vector2(-115f, 22f), new Vector2(320f, 48f),
                 Palette.AccentCyan, Palette.UiPanelBg, 19f, () => GameLoop.Instance?.ResumePlaying());
             resumeBtn.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f);
@@ -503,7 +524,7 @@ namespace TangleUntangler
         private UpgradeCardRefs CreateUpgradeCard(Transform parent, string name, float yOffset, UnityEngine.Events.UnityAction onClick)
         {
             var cardGo = CreatePanel(name, parent,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, yOffset), new Vector2(756f, 70f),
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, yOffset), new Vector2(760f, 70f),
                 Palette.UiPanelHeader);
             cardGo.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
 
@@ -511,10 +532,10 @@ namespace TangleUntangler
             btn.targetGraphic = cardGo.GetComponent<Image>();
             btn.onClick.AddListener(onClick);
 
-            var title = CreateText("Title", cardGo.transform, "Title", 17.5f, FontStyles.Bold, Palette.UiTextMain,
-                TextAlignmentOptions.Left, new Vector2(18f, -9f), new Vector2(540f, 24f), new Vector2(0f, 1f));
+            var title = CreateText("Title", cardGo.transform, "Title", 17f, FontStyles.Bold, Palette.UiTextMain,
+                TextAlignmentOptions.Left, new Vector2(18f, -9f), new Vector2(545f, 24f), new Vector2(0f, 1f));
             var desc = CreateText("Desc", cardGo.transform, "Desc", 14.5f, FontStyles.Normal, Palette.UiTextMuted,
-                TextAlignmentOptions.Left, new Vector2(18f, -36f), new Vector2(550f, 24f), new Vector2(0f, 1f));
+                TextAlignmentOptions.Left, new Vector2(18f, -36f), new Vector2(555f, 24f), new Vector2(0f, 1f));
 
             var costBox = CreatePanel("CostBox", cardGo.transform,
                 new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-16f, 0f), new Vector2(154f, 46f),
@@ -533,26 +554,25 @@ namespace TangleUntangler
             };
         }
 
-        private void BuildClearLayer()
+        private void BuildVictoryLayer()
         {
-            _clearRoot = CreateFullRect("Clear_Layer", transform);
-            var bg = _clearRoot.AddComponent<Image>();
-            bg.color = new Color(0.05f, 0.09f, 0.14f, 0.65f);
+            _victoryRoot = CreateFullRect("Victory_Layer", transform);
+            var bg = _victoryRoot.AddComponent<Image>();
+            bg.color = new Color(0.05f, 0.09f, 0.14f, 0.70f);
 
-            var card = CreatePanel("ClearCard", _clearRoot.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(670f, 330f),
+            var card = CreatePanel("VictoryCard", _victoryRoot.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(670f, 320f),
                 Palette.UiPanelBg);
 
-            _clearTitleText = CreateText("ClearTitle", card.transform, "ĐÃ SAN PHẲNG ĐỈNH EVEREST!", 28f, FontStyles.Bold, Palette.AccentGreen,
-                TextAlignmentOptions.Center, new Vector2(0f, -26f), new Vector2(630f, 42f), new Vector2(0.5f, 1f));
-            _clearDetailsText = CreateText("ClearDetails", card.transform, "", 17.5f, FontStyles.Normal, Palette.UiTextMain,
-                TextAlignmentOptions.Center, new Vector2(0f, -86f), new Vector2(610f, 118f), new Vector2(0.5f, 1f));
+            CreateText("VicTitle", card.transform, "HOÀN THÀNH SIÊU NHÀ MÁY 1.000.000 BÚT CHÌ!", 26f, FontStyles.Bold, Palette.AccentGreen,
+                TextAlignmentOptions.Center, new Vector2(0f, -28f), new Vector2(630f, 42f), new Vector2(0.5f, 1f));
+            _victoryStatsText = CreateText("VicStats", card.transform, "", 18f, FontStyles.Normal, Palette.UiTextMain,
+                TextAlignmentOptions.Center, new Vector2(0f, -92f), new Vector2(600f, 100f), new Vector2(0.5f, 1f));
 
-            var nextBtn = CreateButton("NextMountainBtn", card.transform, "TRIỆU HỒI NGỌN NÚI MỚI [R]",
-                new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(540f, 60f),
-                Palette.AccentAmber, Palette.UiPanelBg, 20f, () => GameLoop.Instance?.SummonNextMountain());
-            nextBtn.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f);
-            _nextMountainBtnText = nextBtn.GetComponentInChildren<TextMeshProUGUI>();
+            var restartBtn = CreateButton("RestartBtn", card.transform, "XÂY LẠI NHÀ MÁY MỚI [R]",
+                new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(460f, 58f),
+                Palette.AccentAmber, Palette.UiPanelBg, 20f, () => GameLoop.Instance?.ResetSaveAndRestart());
+            restartBtn.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f);
         }
 
         private static GameObject CreateFullRect(string name, Transform parent)

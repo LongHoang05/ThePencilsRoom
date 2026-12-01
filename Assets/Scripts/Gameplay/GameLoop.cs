@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -10,65 +8,57 @@ namespace TangleUntangler
         Title,
         Playing,
         ShopPaused,
-        MountainCleared
+        FactoryVictory
     }
 
     /// <summary>
-    /// Central game loop for Flatten Everest (San Phẳng Đỉnh Everest):
-    /// - 6 Tool Tiers (Plastic Spoon -> Steel Shovel -> Jackhammer -> TNT -> Mega Dozer -> Orbital Satellite Laser)
-    /// - Re-equip any unlocked tool with [Q] or Shop arrows (for Plastic Spoon challenges!)
-    /// - Magnet (4.5m -> 70m), Value Multiplier (x1 -> x128), Autonomous Drones (0..8), &amp; Prestige (MountainRank++)
+    /// Central controller for Pencil Factory Incremental:
+    /// - Goal: Craft &amp; sharpen 1,000,000 pencils across 4 progression phases
+    /// - 5 Crafting Stages: Lead Kiln -> Sawmill Slats -> Sandwich Press -> Paint &amp; Sharpen -> Box &amp; Truck Dispatch
+    /// - 3 Upgrade Branches + 5 Lead Formulas (HB / 2B-6B / 2H / Color / 50x Diamond!)
     /// </summary>
     public class GameLoop : MonoBehaviour
     {
         public static GameLoop Instance { get; private set; }
 
+        public const long GoalPencils = 1_000_000L;
+        public const int MaxSharpenerTier = 6;
+        public const int MaxStabilityLevel = 5;
+        public const int MaxGrooveLevel = 3;
+        public const int MaxKilnSpeedLevel = 4;
+
         [Header("Scene References")]
         public FirstPersonController Player;
-        public EverestMountainTerrain Everest;
         public GameHudAndShell Hud;
+        public SplineConveyorSystem Conveyor;
+        public FactoryStation[] Stations;
 
         public GameState State { get; private set; } = GameState.Title;
-        public EverestSaveProfile Profile { get; private set; } = new EverestSaveProfile();
+        public PencilFactoryProfile Profile { get; private set; } = new PencilFactoryProfile();
 
-        public const int MaxToolTier = 6;
-        public const int MaxMagnetLevel = 6;
-        public const int MaxValueLevel = 8;
-        public const int MaxDroneCount = 8;
-
-        private static readonly string[] ToolNames =
+        private static readonly string[] SharpenerNames =
         {
-            "Thìa Nhựa",
-            "Xẻng Thép",
-            "Máy Khoan Búa",
-            "Thuốc Nổ TNT",
-            "Máy Ủi Khổng Lồ",
-            "Tia Laser Vệ Tinh"
+            "Dao rọc giấy",
+            "Đồ chuốt nhựa mini",
+            "Đồ chuốt quay tay",
+            "Máy khoan lưỡi gọt",
+            "Máy gọt điện 10 lỗ",
+            "Cổng Laser gọt tức thì"
         };
+        private static readonly long[] SharpenerCosts = { 0, 90, 450, 1800, 7500, 35000 };
+        private static readonly long[] StabilityCosts = { 0, 75, 280, 950, 3200 };
 
-        private static readonly long[] ToolCosts = { 0, 120, 650, 2800, 12000, 55000 };
-        private static readonly float[] ToolRadii = { 0.95f, 1.85f, 2.75f, 5.00f, 8.20f, 13.50f };
+        private static readonly string[] RecipeNames =
+        {
+            "HB Tiêu chuẩn (50/50)",
+            "2B/6B Mỹ thuật (80/20)",
+            "2H Kỹ thuật (20/80)",
+            "Bút chì màu (Cầu vồng)",
+            "Lõi Kim Cương (Cần Laser!)"
+        };
+        private static readonly float[] RecipeValueMult = { 1.0f, 3.5f, 2.0f, 5.0f, 50.0f };
 
-        private static readonly long[] MagnetCosts = { 0, 100, 360, 1100, 3500, 11000 };
-        private static readonly float[] MagnetRadii = { 4.5f, 9.0f, 16.0f, 26.0f, 42.0f, 70.0f };
-
-        private static readonly long[] ValueCosts = { 0, 130, 420, 1300, 4000, 12000, 32000, 85000 };
-        private static readonly int[] ValueMultipliers = { 1, 2, 4, 8, 16, 32, 64, 128 };
-
-        private static readonly long[] DroneCosts = { 480, 1100, 2400, 5000, 10500, 21000, 42000, 80000 };
-
-        private readonly List<ExcavatorDrone> _spawnedDrones = new List<ExcavatorDrone>();
-        private Transform _dronesRoot;
-        private Material _droneBodyMat;
-        private Material _droneEyeMat;
-        private Material _droneBeamMat;
-
-        private int _magnetStreak;
-        private float _streakResetTimer;
-
-        // Title looks from Base Camp up toward the 8,848m snowy summit; Playing spawns just outside the snow foot so Spoon hits immediately!
-        private readonly Vector3 _titleViewPos = new Vector3(0f, 1.15f, -34.5f);
-        private readonly Vector3 _defaultSpawnPos = new Vector3(0f, 1.15f, -24.5f);
+        private readonly Vector3 _spawnPos = new Vector3(0f, 1.08f, -3.4f);
 
         private void Awake()
         {
@@ -85,15 +75,12 @@ namespace TangleUntangler
         private void Start()
         {
             ResolveReferences();
-            if (Everest != null)
-                Everest.GenerateMountain(Profile.MountainRank);
-
-            ApplyAllVisualProgression();
+            Player?.SetToolTier(Profile.SharpenerTier);
 
             State = GameState.Title;
             if (Player != null)
             {
-                Player.InitializeAtSpawn(_titleViewPos, 0f, -19f);
+                Player.InitializeAtSpawn(_spawnPos, 0f, -6f);
                 Player.SetCursorLocked(false);
             }
             SynthAudio.Instance?.SetPausedDuck(true);
@@ -103,19 +90,14 @@ namespace TangleUntangler
         private void ResolveReferences()
         {
             if (Player == null) Player = FindAnyObjectByType<FirstPersonController>();
-            if (Everest == null) Everest = FindAnyObjectByType<EverestMountainTerrain>();
             if (Hud == null) Hud = FindAnyObjectByType<GameHudAndShell>();
+            if (Conveyor == null) Conveyor = FindAnyObjectByType<SplineConveyorSystem>();
+            if (Stations == null || Stations.Length == 0)
+                Stations = FindObjectsByType<FactoryStation>();
         }
 
         private void Update()
         {
-            if (_streakResetTimer > 0f)
-            {
-                _streakResetTimer -= Time.deltaTime;
-                if (_streakResetTimer <= 0f)
-                    _magnetStreak = 0;
-            }
-
             var kb = Keyboard.current;
             if (kb == null) return;
 
@@ -130,34 +112,31 @@ namespace TangleUntangler
 
             if (State == GameState.Playing)
             {
-                if (kb.qKey.wasPressedThisFrame && Profile.ToolTier > 1)
-                    CycleEquippedTool(1);
+                if (kb.qKey.wasPressedThisFrame)
+                    CycleRecipe(1);
             }
             else if (State == GameState.ShopPaused)
             {
-                if (kb.digit1Key.wasPressedThisFrame) TryUpgradeToolTier();
-                else if (kb.digit2Key.wasPressedThisFrame) TryUpgradeMagnet();
-                else if (kb.digit3Key.wasPressedThisFrame) TryUpgradeValue();
-                else if (kb.digit4Key.wasPressedThisFrame) TryBuyDrone();
+                if (kb.digit1Key.wasPressedThisFrame) TryUpgradeSharpener();
+                else if (kb.digit2Key.wasPressedThisFrame) TryUpgradeStability();
+                else if (kb.digit3Key.wasPressedThisFrame) TryUpgradeMachineryStep();
+                else if (kb.digit4Key.wasPressedThisFrame) TryUpgradeAutomationStep();
             }
-            else if (State == GameState.MountainCleared)
+            else if (State == GameState.FactoryVictory)
             {
-                if (kb.rKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)
-                    SummonNextMountain();
+                if (kb.rKey.wasPressedThisFrame)
+                    ResetSaveAndRestart();
             }
         }
 
         public void StartGame()
         {
             ResolveReferences();
-            if (Everest != null && Everest.IsFlattened)
-                Everest.GenerateMountain(Profile.MountainRank);
-
-            ApplyAllVisualProgression();
+            Player?.SetToolTier(Profile.SharpenerTier);
             State = GameState.Playing;
             if (Player != null)
             {
-                Player.InitializeAtSpawn(_defaultSpawnPos, 0f, -17f);
+                Player.InitializeAtSpawn(_spawnPos, 0f, -6f);
                 Player.SetCursorLocked(true);
             }
             SynthAudio.Instance?.SetPausedDuck(false);
@@ -190,71 +169,15 @@ namespace TangleUntangler
             Hud?.RefreshAll();
         }
 
-        public void OnMountainCarved(float volumeDug, bool flattened)
-        {
-            Profile.TotalChunksCleared++;
-            if (flattened && State == GameState.Playing)
-            {
-                HandleMountainCleared();
-            }
-        }
-
-        public void CollectChunk(long baseCoinValue)
-        {
-            long gained = Math.Max(1L, (long)Mathf.RoundToInt(baseCoinValue * GetValueMultiplier() * GetMountainMultiplier()));
-            Profile.Coins += gained;
-            _magnetStreak = Mathf.Min(_magnetStreak + 1, 20);
-            _streakResetTimer = 0.75f;
-
-            SynthAudio.Instance?.PlayMagnetTing(_magnetStreak);
-            Hud?.PushFloatingCoin(gained);
-        }
-
-        private void HandleMountainCleared()
-        {
-            State = GameState.MountainCleared;
-            long clearBonus = Math.Max(250L, (long)Mathf.RoundToInt(800f * Profile.MountainRank * GetValueMultiplier()));
-            Profile.Coins += clearBonus;
-            SaveData.Save(Profile);
-
-            if (Player != null) Player.SetCursorLocked(false);
-            SynthAudio.Instance?.SetPausedDuck(true);
-            SynthAudio.Instance?.PlayVictory();
-            Hud?.ShowMountainClearBanner(clearBonus);
-            Hud?.RefreshAll();
-        }
-
-        public void SummonNextMountain()
-        {
-            Profile.MountainRank++;
-            SaveData.Save(Profile);
-
-            if (Everest != null)
-                Everest.GenerateMountain(Profile.MountainRank);
-
-            State = GameState.Playing;
-            if (Player != null)
-            {
-                Player.InitializeAtSpawn(_defaultSpawnPos, 0f, -17f);
-                Player.SetCursorLocked(true);
-            }
-            SynthAudio.Instance?.SetPausedDuck(false);
-            SynthAudio.Instance?.PlayUpgradeFanfare();
-            Hud?.RefreshAll();
-        }
-
         public void ResetSaveAndRestart()
         {
-            Profile = new EverestSaveProfile();
+            Profile = new PencilFactoryProfile();
             SaveData.Save(Profile);
-            if (Everest != null)
-                Everest.GenerateMountain(Profile.MountainRank);
-
-            ApplyAllVisualProgression();
+            Player?.SetToolTier(Profile.SharpenerTier);
             State = GameState.Playing;
             if (Player != null)
             {
-                Player.InitializeAtSpawn(_defaultSpawnPos, 0f, -17f);
+                Player.InitializeAtSpawn(_spawnPos, 0f, -6f);
                 Player.SetCursorLocked(true);
             }
             SynthAudio.Instance?.SetPausedDuck(false);
@@ -262,146 +185,319 @@ namespace TangleUntangler
             Hud?.RefreshAll();
         }
 
-        public bool TryUpgradeToolTier()
+        public bool CanSharpenCurrentRecipe(out string reason)
         {
-            if (Profile.ToolTier >= MaxToolTier) return false;
-            long cost = GetToolCost(Profile.ToolTier + 1);
-            if (Profile.Coins < cost) return false;
+            if (Profile.RawPencils <= 0)
+            {
+                reason = "Hết bút chì thô! Lại Thùng Hàng hoặc Bàn Ghép [E] để lấy thêm!";
+                return false;
+            }
+            if ((PencilRecipe)Profile.ActiveRecipe == PencilRecipe.Diamond && Profile.SharpenerTier < 6)
+            {
+                reason = "Lõi Kim Cương cần Cổng Laser Cấp 6 mới gọt được! Bấm [Q] để đổi công thức!";
+                return false;
+            }
+            reason = null;
+            return true;
+        }
 
-            Profile.Coins -= cost;
-            Profile.ToolTier++;
-            Profile.EquippedToolTier = Profile.ToolTier;
-            SaveData.Save(Profile);
-            Player?.SetToolTier(Profile.EquippedToolTier);
-            SynthAudio.Instance?.PlayUpgradeFanfare();
+        public bool CompleteManualSharpenedPencil()
+        {
+            if (Profile.RawPencils <= 0) return false;
+            Profile.RawPencils--;
+            Profile.SharpenedLoose++;
+            // Auto-pack into 12-pencil Carton Boxes cleanly!
+            while (Profile.SharpenedLoose >= 12)
+            {
+                Profile.SharpenedLoose -= 12;
+                Profile.PackedBoxes++;
+                SynthAudio.Instance?.PlayBoxCash();
+            }
             Hud?.RefreshAll();
             return true;
         }
 
-        public void CycleEquippedTool(int delta)
+        public void InteractWithStation(FactoryStation st)
         {
-            if (Profile.ToolTier <= 1) return;
-            int next = Profile.EquippedToolTier + delta;
-            if (next < 1) next = Profile.ToolTier;
-            if (next > Profile.ToolTier) next = 1;
-            Profile.EquippedToolTier = next;
+            if (st == null) return;
+            switch (st.Type)
+            {
+                case StationType.RawImportCrate:
+                    ImportRawPencils();
+                    st.TriggerActionPulse();
+                    break;
+
+                case StationType.PackingTruckBay:
+                    int shipped = DispatchTruck(false);
+                    if (shipped > 0)
+                        st.TriggerActionPulse(Palette.AccentGreen);
+                    else
+                        Hud?.ShowToast("Cần ít nhất 12 cây đã gọt (1 hộp) hoặc gọt thêm để xuất xe tải!", Palette.AccentAmber);
+                    break;
+
+                case StationType.SawmillStation:
+                    if (!Profile.SawmillUnlocked)
+                    {
+                        Hud?.ShowToast("Xưởng Xẻ Gỗ chưa mở! Bấm [B] để mở khóa ($180).", Palette.AccentAmber);
+                        return;
+                    }
+                    int slats = GetGroovesPerSlat() / 4; // 2 -> 4 -> 8 slats batch
+                    Profile.WoodSlats += slats;
+                    SynthAudio.Instance?.PlaySawmillZing();
+                    st.TriggerActionPulse(Palette.CedarShaving);
+                    Hud?.ShowToast($"+{slats} Tấm Ván Xẻ Rãnh ({GetGroovesPerSlat()} rãnh/ván)!", Palette.AccentGreen);
+                    break;
+
+                case StationType.SandwichPressStation:
+                    if (!Profile.SawmillUnlocked)
+                    {
+                        Hud?.ShowToast("Cần mở Xưởng Mộc [B] trước khi ghép bánh mì kẹp!", Palette.AccentAmber);
+                        return;
+                    }
+                    if (Profile.WoodSlats < 2)
+                    {
+                        Hud?.ShowToast("Cần 2 Tấm Ván rãnh! Tới Máy Xẻ Gỗ [E] trước.", Palette.AccentAmber);
+                        return;
+                    }
+                    int neededLeads = GetGroovesPerSlat();
+                    if (Profile.KilnUnlocked && Profile.LeadSticks < neededLeads)
+                    {
+                        Hud?.ShowToast($"Thiếu ruột chì ({Profile.LeadSticks}/{neededLeads})! Tới Lò Nung [E] để ép thêm.", Palette.AccentAmber);
+                        return;
+                    }
+                    Profile.WoodSlats -= 2;
+                    if (Profile.KilnUnlocked) Profile.LeadSticks -= neededLeads;
+                    Profile.RawPencils += neededLeads;
+                    SynthAudio.Instance?.PlayLeadClack();
+                    SynthAudio.Instance?.PlayPressHiss();
+                    st.TriggerActionPulse(Palette.CedarWood);
+                    Hud?.ShowToast($"ÉP BÁNH MÌ KẸP -> +{neededLeads} Bút Chì Thô!", Palette.AccentCyan);
+                    break;
+
+                case StationType.LeadKilnStation:
+                    if (!Profile.KilnUnlocked)
+                    {
+                        Hud?.ShowToast("Mỏ Than & Lò Nung chưa mở! Bấm [B] để mở khóa ($950).", Palette.AccentAmber);
+                        return;
+                    }
+                    int batchLeads = 16 * Profile.KilnSpeedLevel;
+                    Profile.LeadSticks += batchLeads;
+                    SynthAudio.Instance?.PlayPressHiss();
+                    st.TriggerActionPulse(Palette.KilnOrange);
+                    Hud?.ShowToast($"+{batchLeads} Ruột Chì {GetRecipeName(Profile.ActiveRecipe)} từ Lò 1000°C!", Palette.KilnOrange);
+                    break;
+            }
             SaveData.Save(Profile);
-            Player?.SetToolTier(Profile.EquippedToolTier);
+            Hud?.RefreshAll();
+        }
+
+        public void ImportRawPencils()
+        {
+            const long crateCost = 15;
+            if (Profile.Coins >= crateCost)
+            {
+                Profile.Coins -= crateCost;
+                Profile.RawPencils += 12;
+                SynthAudio.Instance?.PlayBoxCash();
+                Hud?.ShowToast("Nhập +12 Bút Chì Thô (-$15)!", Palette.AccentCyan);
+            }
+            else
+            {
+                // Starter grace bundle so a broke player never gets softlocked
+                Profile.RawPencils += 12;
+                SynthAudio.Instance?.PlayUiClick();
+                Hud?.ShowToast("Nhận hỗ trợ +12 Bút Chì Thô miễn phí!", Palette.AccentGreen);
+            }
+        }
+
+        public int DispatchTruck(bool isAuto)
+        {
+            // Allow shipping full cartons (12) + convert any remaining loose pencils into partial value if player clicks bay manually
+            int boxes = Profile.PackedBoxes;
+            int looseCount = (!isAuto && boxes == 0) ? Profile.SharpenedLoose : 0;
+            int totalUnits = boxes * 12 + looseCount;
+            if (totalUnits <= 0) return 0;
+
+            Profile.PackedBoxes = 0;
+            if (looseCount > 0) Profile.SharpenedLoose = 0;
+
+            long earned = CalculateSaleValue(totalUnits);
+            Profile.Coins += earned;
+            Profile.TotalPencilsShipped += totalUnits;
+
+            SynthAudio.Instance?.PlayTruckHonk();
+            SynthAudio.Instance?.PlayBoxCash();
+            Conveyor?.TriggerTruckDepartureVisual();
+            Hud?.PushFloatingCoin(earned);
+            Hud?.ShowToast($"XUẤT XE TẢI +{totalUnits} BÚT CHÌ -> +${FormatCoins(earned)}!", Palette.AccentGreen);
+
+            CheckVictory();
+            SaveData.Save(Profile);
+            Hud?.RefreshAll();
+            return totalUnits;
+        }
+
+        public void OnConveyorPencilCompleted()
+        {
+            // High-throughput spline line produces finished pencils directly toward packing!
+            int yield = GetGroovesPerSlat() / 2; // 4 -> 8 -> 16 per spline pass
+            Profile.SharpenedLoose += yield;
+            if (Profile.RobotPackerUnlocked)
+                AutoPackFromPipeline();
+            else
+                Hud?.RefreshAll();
+        }
+
+        public void AutoPackFromPipeline()
+        {
+            while (Profile.SharpenedLoose >= 12)
+            {
+                Profile.SharpenedLoose -= 12;
+                Profile.PackedBoxes++;
+            }
+        }
+
+        public long CalculateSaleValue(int pencilCount)
+        {
+            float recipeMult = RecipeValueMult[Mathf.Clamp(Profile.ActiveRecipe, 0, RecipeValueMult.Length - 1)];
+            float paintMult = Profile.PaintBoothUnlocked ? 1.75f : 1.0f;
+            float basePerPencil = 4.0f; // 12-pack HB = $48 -> fast rewarding early loop!
+            return System.Math.Max(1L, (long)Mathf.RoundToInt(pencilCount * basePerPencil * recipeMult * paintMult));
+        }
+
+        private void CheckVictory()
+        {
+            if (Profile.TotalPencilsShipped >= GoalPencils && State == GameState.Playing)
+            {
+                State = GameState.FactoryVictory;
+                Player?.SetCursorLocked(false);
+                SynthAudio.Instance?.SetPausedDuck(true);
+                SynthAudio.Instance?.PlayVictory();
+            }
+        }
+
+        public void CycleRecipe(int delta)
+        {
+            int maxAllowed = Profile.KilnUnlocked ? 4 : 0;
+            if (maxAllowed == 0)
+            {
+                Hud?.ShowToast("Mở Mỏ Than & Lò Nung ($950) để pha các công thức 2B/6B/2H/Màu/Kim Cương!", Palette.AccentAmber);
+                return;
+            }
+            int next = Profile.ActiveRecipe + delta;
+            if (next < 0) next = maxAllowed;
+            if (next > maxAllowed) next = 0;
+            Profile.ActiveRecipe = next;
+            SaveData.Save(Profile);
             SynthAudio.Instance?.PlayUiClick();
+            Hud?.ShowToast($"Công thức: {GetRecipeName(Profile.ActiveRecipe)} (x{RecipeValueMult[Profile.ActiveRecipe]:0.#})", Palette.AccentCyan);
             Hud?.RefreshAll();
         }
 
-        public bool TryUpgradeMagnet()
+        // --- Upgrade Actions ---
+        public bool TryUpgradeSharpener()
         {
-            if (Profile.MagnetLevel >= MaxMagnetLevel) return false;
-            long cost = GetMagnetCost(Profile.MagnetLevel + 1);
+            if (Profile.SharpenerTier >= MaxSharpenerTier) return false;
+            long cost = SharpenerCosts[Profile.SharpenerTier];
             if (Profile.Coins < cost) return false;
 
             Profile.Coins -= cost;
-            Profile.MagnetLevel++;
+            Profile.SharpenerTier++;
+            SaveData.Save(Profile);
+            Player?.SetToolTier(Profile.SharpenerTier);
+            SynthAudio.Instance?.PlayUpgradeFanfare();
+            Hud?.RefreshAll();
+            return true;
+        }
+
+        public bool TryUpgradeStability()
+        {
+            if (Profile.StabilityLevel >= MaxStabilityLevel) return false;
+            long cost = StabilityCosts[Profile.StabilityLevel];
+            if (Profile.Coins < cost) return false;
+
+            Profile.Coins -= cost;
+            Profile.StabilityLevel++;
+            SaveData.Save(Profile);
+            Player?.RefreshSweetSpotZones();
+            SynthAudio.Instance?.PlayUpgradeFanfare();
+            Hud?.RefreshAll();
+            return true;
+        }
+
+        public bool TryUpgradeMachineryStep()
+        {
+            long cost = GetNextMachineryCost(out string _);
+            if (cost <= 0 || Profile.Coins < cost) return false;
+
+            Profile.Coins -= cost;
+            if (!Profile.SawmillUnlocked) Profile.SawmillUnlocked = true;
+            else if (Profile.GrooveCountLevel < MaxGrooveLevel) Profile.GrooveCountLevel++;
+            else if (!Profile.KilnUnlocked) Profile.KilnUnlocked = true;
+            else if (!Profile.PaintBoothUnlocked) Profile.PaintBoothUnlocked = true;
+            else if (Profile.KilnSpeedLevel < MaxKilnSpeedLevel) Profile.KilnSpeedLevel++;
+
             SaveData.Save(Profile);
             SynthAudio.Instance?.PlayUpgradeFanfare();
             Hud?.RefreshAll();
             return true;
         }
 
-        public bool TryUpgradeValue()
+        public bool TryUpgradeAutomationStep()
         {
-            if (Profile.ValueLevel >= MaxValueLevel) return false;
-            long cost = GetValueCost(Profile.ValueLevel + 1);
-            if (Profile.Coins < cost) return false;
+            long cost = GetNextAutomationCost(out string _);
+            if (cost <= 0 || Profile.Coins < cost) return false;
 
             Profile.Coins -= cost;
-            Profile.ValueLevel++;
+            if (!Profile.ConveyorsUnlocked) Profile.ConveyorsUnlocked = true;
+            else if (!Profile.RobotPackerUnlocked) Profile.RobotPackerUnlocked = true;
+            else if (!Profile.AutoTruckUnlocked) Profile.AutoTruckUnlocked = true;
+
             SaveData.Save(Profile);
             SynthAudio.Instance?.PlayUpgradeFanfare();
             Hud?.RefreshAll();
             return true;
         }
 
-        public bool TryBuyDrone()
-        {
-            if (Profile.DroneCount >= MaxDroneCount) return false;
-            long cost = GetDroneCost(Profile.DroneCount + 1);
-            if (Profile.Coins < cost) return false;
+        public long GetNextSharpenerCost() => Profile.SharpenerTier >= MaxSharpenerTier ? 0 : SharpenerCosts[Profile.SharpenerTier];
+        public long GetNextStabilityCost() => Profile.StabilityLevel >= MaxStabilityLevel ? 0 : StabilityCosts[Profile.StabilityLevel];
 
-            Profile.Coins -= cost;
-            Profile.DroneCount++;
-            SaveData.Save(Profile);
-            SyncDrones();
-            SynthAudio.Instance?.PlayUpgradeFanfare();
-            Hud?.RefreshAll();
-            return true;
-        }
-
-        public void ApplyAllVisualProgression()
+        public long GetNextMachineryCost(out string label)
         {
-            Player?.SetToolTier(Profile.EquippedToolTier);
-            SyncDrones();
-        }
-
-        public void SyncDrones()
-        {
-            if (_dronesRoot == null)
+            if (!Profile.SawmillUnlocked) { label = "Mở Xưởng Xẻ Gỗ & Bàn Ghép Sandwich"; return 180; }
+            if (Profile.GrooveCountLevel < MaxGrooveLevel)
             {
-                var existing = GameObject.Find("ExcavatorDronesRoot");
-                _dronesRoot = existing != null ? existing.transform : new GameObject("ExcavatorDronesRoot").transform;
+                int nextG = Profile.GrooveCountLevel == 1 ? 16 : 32;
+                label = $"Nâng Máy Phay lên {nextG} Rãnh/Ván";
+                return Profile.GrooveCountLevel == 1 ? 520 : 2400;
             }
-
-            if (_droneBodyMat == null)
-            {
-                _droneBodyMat = Palette.CreateLitMaterial("M_DroneBody", Palette.DozerYellow, 0.65f, 0.25f);
-                _droneEyeMat = Palette.CreateLitMaterial("M_DroneEye", Palette.AccentCyan, 0.8f, 0.2f, Palette.AccentCyan * 1.4f);
-                _droneBeamMat = Palette.CreateLitMaterial("M_DroneBeam", Palette.AccentCyan, 0.8f, 0.1f, Palette.AccentCyan * 1.8f);
-            }
-
-            while (_spawnedDrones.Count < Profile.DroneCount)
-            {
-                int idx = _spawnedDrones.Count;
-                var go = new GameObject($"ExcavatorDrone_{idx + 1}");
-                go.transform.SetParent(_dronesRoot, false);
-                Vector3 center = Everest != null ? Everest.transform.position : Vector3.zero;
-                go.transform.position = center + new Vector3(Mathf.Cos(idx) * 18f, 20f + idx * 1.5f, Mathf.Sin(idx) * 18f);
-
-                var drone = go.AddComponent<ExcavatorDrone>();
-                drone.Setup(idx, _droneBodyMat, _droneEyeMat, _droneBeamMat);
-                _spawnedDrones.Add(drone);
-            }
-
-            while (_spawnedDrones.Count > Profile.DroneCount)
-            {
-                int last = _spawnedDrones.Count - 1;
-                var d = _spawnedDrones[last];
-                _spawnedDrones.RemoveAt(last);
-                if (d != null) Destroy(d.gameObject);
-            }
+            if (!Profile.KilnUnlocked) { label = "Mở Mỏ Than & Lò Nung 1000°C (5 Công thức!)"; return 950; }
+            if (!Profile.PaintBoothUnlocked) { label = "Mở Buồng Phun Sơn Tĩnh Điện (x1.75 Giá)"; return 3600; }
+            if (Profile.KilnSpeedLevel < MaxKilnSpeedLevel) { label = $"Tăng tốc Lò Nung Cấp {Profile.KilnSpeedLevel + 1}/4"; return 1800 * Profile.KilnSpeedLevel; }
+            label = "Toàn bộ dây chuyền đã ĐẠT TỐI ĐA!";
+            return 0;
         }
 
-        public float GetMagnetRadius()
+        public long GetNextAutomationCost(out string label)
         {
-            int idx = Mathf.Clamp(Profile.MagnetLevel - 1, 0, MagnetRadii.Length - 1);
-            return MagnetRadii[idx];
+            if (!Profile.ConveyorsUnlocked) { label = "Lắp Băng Chuyền Spline Tự Động"; return 4800; }
+            if (!Profile.RobotPackerUnlocked) { label = "Cánh Tay Robot Tự Đóng Hộp"; return 14000; }
+            if (!Profile.AutoTruckUnlocked) { label = "Xe Tải Tự Hành (Xuất hàng mỗi 10s)"; return 32000; }
+            label = "Siêu Nhà Máy Tự Động Hóa 100%!";
+            return 0;
         }
 
-        public int GetValueMultiplier()
+        public int GetCurrentPhase()
         {
-            int idx = Mathf.Clamp(Profile.ValueLevel - 1, 0, ValueMultipliers.Length - 1);
-            return ValueMultipliers[idx];
+            if (Profile.ConveyorsUnlocked) return 4;
+            if (Profile.KilnUnlocked) return 3;
+            if (Profile.SawmillUnlocked) return 2;
+            return 1;
         }
 
-        public float GetMountainMultiplier()
-        {
-            return Mathf.Pow(3.0f, Mathf.Max(0, Profile.MountainRank - 1));
-        }
-
-        public string GetToolName(int tier) => ToolNames[Mathf.Clamp(tier - 1, 0, ToolNames.Length - 1)];
-        public float GetToolRadius(int tier) => ToolRadii[Mathf.Clamp(tier - 1, 0, ToolRadii.Length - 1)];
-        public long GetToolCost(int targetTier) => ToolCosts[Mathf.Clamp(targetTier - 1, 0, ToolCosts.Length - 1)];
-        public long GetMagnetCost(int targetLvl) => MagnetCosts[Mathf.Clamp(targetLvl - 1, 0, MagnetCosts.Length - 1)];
-        public float GetMagnetRadiusForLevel(int lvl) => MagnetRadii[Mathf.Clamp(lvl - 1, 0, MagnetRadii.Length - 1)];
-        public long GetValueCost(int targetLvl) => ValueCosts[Mathf.Clamp(targetLvl - 1, 0, ValueCosts.Length - 1)];
-        public int GetValueMultForLevel(int lvl) => ValueMultipliers[Mathf.Clamp(lvl - 1, 0, ValueMultipliers.Length - 1)];
-        public long GetDroneCost(int targetCount) => DroneCosts[Mathf.Clamp(targetCount - 1, 0, DroneCosts.Length - 1)];
+        public int GetGroovesPerSlat() => Profile.GrooveCountLevel switch { 1 => 8, 2 => 16, _ => 32 };
+        public string GetSharpenerName(int tier) => SharpenerNames[Mathf.Clamp(tier - 1, 0, SharpenerNames.Length - 1)];
+        public string GetRecipeName(int idx) => RecipeNames[Mathf.Clamp(idx, 0, RecipeNames.Length - 1)];
 
         public static string FormatCoins(long amount)
         {

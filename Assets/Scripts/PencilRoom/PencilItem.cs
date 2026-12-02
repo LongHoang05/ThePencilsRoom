@@ -24,6 +24,7 @@ namespace ThePencilRoom
         public float LiveRollStretch;       // 0..1 rolling out from round dough ball -> slender lead rod
         public bool IsKneadingInBowl;       // Hides pouch wrapper & reveals deformable dough mesh
         public bool IsRollingOnBoard;       // Shifts dough onto pastry rolling board
+        public readonly float[] GlueSegFill = new float[10]; // Per-segment 3D glue beads at Station 3
         public float TipSharpness;          // 0..1 physical sharpening at Station 6 (>=0.85 = ready to write/deliver)
         public bool LeadTipSnapped;         // True if excessive feed force snapped lead tip while sharpening
         public bool IsTipSharpened => TipSharpness >= 0.85f;
@@ -104,6 +105,7 @@ namespace ThePencilRoom
         private Transform _leadCore;
         private Transform _topWood;
         private Transform _glueBead;
+        private readonly Transform[] _glueBeadSegs = new Transform[10];
         private Transform _paintCoat;
         private Transform _woodCone;
         private Transform _leadTip;
@@ -318,6 +320,13 @@ namespace ThePencilRoom
                 _grooveCut = SpawnArtPart("Art/SM_Pencil_BaseGrooved", "GrooveCut", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.296f, 0.010f, 0.014f), _matDarkGroove);
                 _leadCore = SpawnArtPart("Art/SM_Pencil_LeadCore", "LeadCore", root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.012f, 0.142f, 0.012f), _matGraphite, true);
                 _glueBead = SpawnArtPart("Art/SM_Pencil_GlueBead", "GlueBead", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.006f, 0.018f), _matGlue);
+                for (int gi = 0; gi < 10; gi++)
+                {
+                    float gx = Mathf.Lerp(-0.128f, 0.128f, gi / 9f);
+                    var seg = CreatePrim(PrimitiveType.Sphere, $"GlueBeadSeg_{gi}", root, new Vector3(gx, 0.0175f, 0.010f), new Vector3(0.034f, 0.008f, 0.014f), _matGlue);
+                    seg.gameObject.SetActive(false);
+                    _glueBeadSegs[gi] = seg;
+                }
                 _topWood = SpawnArtPart("Art/SM_Pencil_TopWood", "TopWood", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.30f, 0.022f, 0.046f), _matWood);
 
                 _paintCoat = SpawnArtPart("Art/SM_Pencil_HexBarrel", "PaintCoat", root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.044f, 0.135f, 0.044f), _matPaintDynamic, true);
@@ -482,8 +491,24 @@ namespace ThePencilRoom
             }
             if (_glueBead != null)
             {
-                _glueBead.gameObject.SetActive(showGlue);
-                if (showGlue)
+                bool anySeg = false;
+                for (int gi = 0; gi < 10; gi++)
+                {
+                    if (_glueBeadSegs[gi] == null && _visualRoot != null)
+                        _glueBeadSegs[gi] = _visualRoot.Find($"GlueBeadSeg_{gi}");
+                    if (_glueBeadSegs[gi] == null) continue;
+                    float f = GlueSegFill[gi];
+                    bool vis = showGlue && f > 0.05f;
+                    if (vis) anySeg = true;
+                    _glueBeadSegs[gi].gameObject.SetActive(vis);
+                    if (vis)
+                    {
+                        float s = Mathf.Clamp(f, 0.45f, 1.55f);
+                        _glueBeadSegs[gi].localScale = new Vector3(0.034f * Mathf.Min(1.25f, s), 0.008f * s, 0.014f * s);
+                    }
+                }
+                _glueBead.gameObject.SetActive(showGlue && !anySeg);
+                if (showGlue && !anySeg)
                 {
                     float fill = Stage >= PencilStage.Glued ? (Quality.GlueOverflow ? 1.25f : 0.85f) : Mathf.Clamp01(LiveGlueFill);
                     float w = Quality.GlueOverflow ? 1.75f : Mathf.Lerp(0.6f, 1.1f, fill);
@@ -493,7 +518,12 @@ namespace ThePencilRoom
             if (_topWood != null)
             {
                 _topWood.gameObject.SetActive(showTop);
-                if (showTop) _topWood.localScale = new Vector3(1f, radScale, radScale);
+                if (showTop)
+                {
+                    _topWood.localPosition = Vector3.zero;
+                    _topWood.localRotation = Quaternion.identity;
+                    _topWood.localScale = new Vector3(1f, radScale, radScale);
+                }
             }
 
             if (_paintCoat != null)
@@ -1272,6 +1302,18 @@ namespace ThePencilRoom
             float zShift = (Quality.LeadMisaligned ? 0.006f : 0f) + pullOutZ;
             _leadCore.localPosition = new Vector3(xShift, liftY, zShift);
             _leadCore.localRotation = Quaternion.Euler(0f, 0f, tiltZDeg);
+        }
+
+        public void SetTopWoodAnimOffset(float liftY, float tiltXDeg)
+        {
+            if (_topWood == null) return;
+            _topWood.localPosition = new Vector3(0f, liftY, 0f);
+            _topWood.localRotation = Quaternion.Euler(tiltXDeg, 0f, 0f);
+        }
+
+        public void ResetGlueSegs()
+        {
+            for (int i = 0; i < GlueSegFill.Length; i++) GlueSegFill[i] = 0f;
         }
 
         private static Transform CreatePrim(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Material mat)

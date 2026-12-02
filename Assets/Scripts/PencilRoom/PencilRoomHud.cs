@@ -389,30 +389,15 @@ namespace ThePencilRoom
                     : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Kéo ngang & xoay [A/D] mài đủ 6 mặt lục giác (Scroll chỉnh lực).";
             else if (glue != null && glue.SlottedItem != null)
             {
-                if (glue.SlottedItem.Stage == PencilStage.Glued)
+                stepMsg = glue.SlottedItem.Stage switch
                 {
-                    if (held != null && held.IsTopWoodHalf)
-                        stepMsg = "HƯỚNG DẪN NGÀY 1: Đem Gỗ đã tạo rãnh về Trạm 3 bấm [E] úp lên phôi!";
-                    else if (vise != null && vise.SlottedItem != null)
-                        stepMsg = vise.SlottedItem.Stage == PencilStage.Grooved
-                            ? "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy Gỗ đã tạo rãnh ở Trạm 1 mang sang Trạm 3 úp lên!"
-                            : (!vise.IsViseClamped
-                                ? "HƯỚNG DẪN NGÀY 1: Bấm [F] khóa cánh tay kẹp giữ chặt gỗ trước khi đục!"
-                                : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Kéo chuột Trái/Phải dọc gỗ để đục rãnh làm nắp úp!");
-                    else if (held != null && held.Stage == PencilStage.RawBlock)
-                        stepMsg = "HƯỚNG DẪN NGÀY 1: Đặt gỗ thô lên Trạm 1 [E] và đục rãnh trước khi úp lên Trạm 3!";
-                    else
-                        stepMsg = "HƯỚNG DẪN NGÀY 1: Lấy [GỖ CEDAR] -> đục rãnh ở Trạm 1 rồi úp lên Trạm 3!";
-                }
-                else
-                {
-                    stepMsg = glue.SlottedItem.Stage switch
-                    {
-                        PencilStage.LeadFitted => "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Di chuột dọc rãnh bôi keo 55–85% rồi nhả / [Space].",
-                        PencilStage.Assembled when glue.GetHudFeedback(gm).Mode == MiniMechanicMode.ScrewPressClamp => "HƯỚNG DẪN NGÀY 1: Giữ [LMB] hoặc [Space] vặn ép nắp gỗ xuống 100%!",
-                        _ => "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy phôi sang Trạm 4 (Trống Mài 360°)."
-                    };
-                }
+                    PencilStage.Grooved => held != null && held.PartKind == RawPartKind.GraphiteRod
+                        ? "HƯỚNG DẪN NGÀY 1: Bấm [E] gắn Lõi Chì đã nung vào rãnh gỗ trên Trạm 3!"
+                        : "HƯỚNG DẪN NGÀY 1: Làm & nung [Lõi Chì] (Trạm 2 -> Lò Nung) rồi mang lại Trạm 3 [E] gắn vào gỗ!",
+                    PencilStage.LeadFitted => "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Di chuột Trái/Phải rải keo phủ đủ 10/10 đốt!",
+                    PencilStage.Assembled when glue.GetHudFeedback(gm).Mode == MiniMechanicMode.ScrewPressClamp => "HƯỚNG DẪN NGÀY 1: Giữ [LMB] ép thủy lực -> THẢ CHUỘT đúng vùng Xanh (65–88%)!",
+                    _ => "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy phôi sang Trạm 4 (Trống Mài 360°)."
+                };
             }
             else if (kiln != null && kiln.SlottedItem != null)
             {
@@ -420,44 +405,34 @@ namespace ThePencilRoom
                     ? (!kiln.IsKilnDoorClosed
                         ? "HƯỚNG DẪN NGÀY 1: Bấm [F] đóng cửa Lò Nung, giữ [LMB]/[Scroll↑] giữ 820–980°C -> [Space]!"
                         : "HƯỚNG DẪN NGÀY 1: Giữ nhiệt lò 820–980°C đến 100%, rồi bấm [Space] mở lò lấy chì!")
-                    : "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy Lõi Chì đã nung lắp vào gỗ có rãnh ở Trạm 1!";
+                    : "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy Lõi Chì đã nung mang sang gắn vào rãnh gỗ ở Trạm 3!";
             }
             else if (mixer != null && mixer.SlottedItem != null)
             {
                 stepMsg = mixer.SlottedItem.PartKind == RawPartKind.PowderPouch
-                    ? "HƯỚNG DẪN NGÀY 1: [A/D] Cân bột, [Scroll] Nước (45–68%), giữ [LMB]+Xoay chuột nhào >=85% -> [Space] nặn!"
+                    ? "HƯỚNG DẪN NGÀY 1: [A/D] Cân bột, [Scroll] Nước (45–68%), giữ [LMB] nhào trong cối rồi cán thành thanh!"
                     : "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy Thanh Chì Sống mang sang [Lò Nung] (bên trái bàn) để nung!";
             }
             else if (vise != null && vise.SlottedItem != null)
             {
                 if (vise.SlottedItem.Stage == PencilStage.RawBlock)
-                    stepMsg = !vise.IsViseClamped
-                        ? "HƯỚNG DẪN NGÀY 1: Bấm [F] khóa cánh tay kẹp giữ chặt gỗ trước khi đục!"
-                        : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Kéo chuột Trái/Phải đục 2–3 nhát -> [Space] rút dao.";
-                else if (vise.SlottedItem.Stage == PencilStage.Grooved)
-                {
-                    if (held != null && held.PartKind == RawPartKind.GraphiteRod)
-                        stepMsg = "HƯỚNG DẪN NGÀY 1: Bấm [E] lắp Lõi Chì đã nung vào rãnh gỗ ở Trạm 1!";
-                    else if (held != null && held.PartKind == RawPartKind.UnfiredLeadRod)
-                        stepMsg = "HƯỚNG DẪN NGÀY 1: Chì chưa nung! Đặt vào [Lò Nung] (bên trái Trạm 1) nung chín trước.";
-                    else
-                        stepMsg = "HƯỚNG DẪN NGÀY 1: Lấy [BỘT CHÌ & ĐẤT SÉT] ở kệ, đem nhào ở Trạm 2 rồi nung ở Lò Nung!";
-                }
+                    stepMsg = "HƯỚNG DẪN NGÀY 1: Giữ [Chuột trái] để tự động đục hết thanh gỗ!";
                 else
-                    stepMsg = "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy phôi đã lắp chì sang Trạm 3 (Keo & Ép).";
+                    stepMsg = "HƯỚNG DẪN NGÀY 1: Đã đục rãnh xong! Bấm [E] lấy gỗ đặt sang Trạm 3 (Keo & Ép) trước rồi mới gắn chì!";
             }
             else if (held != null)
             {
                 stepMsg = held.PartKind switch
                 {
                     RawPartKind.PencilWorkpiece when held.Stage == PencilStage.RawBlock => "HƯỚNG DẪN NGÀY 1: Đặt thanh gỗ vào Trạm 1 (Kẹp) bằng phím [E].",
+                    RawPartKind.PencilWorkpiece when held.Stage == PencilStage.Grooved => "HƯỚNG DẪN NGÀY 1: Đặt gỗ đã đục rãnh sang Trạm 3 (Keo & Ép) bằng [E]!",
                     RawPartKind.PencilWorkpiece when held.Stage == PencilStage.LeadFitted => "HƯỚNG DẪN NGÀY 1: Đặt phôi vào Trạm 3 (Keo & Ép) bằng phím [E].",
                     RawPartKind.PencilWorkpiece when held.Stage == PencilStage.Assembled => "HƯỚNG DẪN NGÀY 1: Đặt phôi vào Trạm 4 (Mài 360°) bằng phím [E].",
                     RawPartKind.PencilWorkpiece when held.Stage >= PencilStage.Sanded && !held.IsTipSharpened => "HƯỚNG DẪN NGÀY 1: Đặt bút lên Bàn 6 [E] để chuốt nhọn đầu chì!",
                     RawPartKind.PencilWorkpiece when held.Stage >= PencilStage.Sanded => "HƯỚNG DẪN NGÀY 1: Đặt bút đã chuốt nhọn lên Cửa Giao Hàng [E] (bên phải).",
                     RawPartKind.PowderPouch => "HƯỚNG DẪN NGÀY 1: Đổ Gói Bột vào cối Trạm 2 (Nhào Bột Chì) bằng phím [E].",
                     RawPartKind.UnfiredLeadRod => "HƯỚNG DẪN NGÀY 1: Đặt Thanh Chì Sống vào [Lò Nung Chì] (bên trái Trạm 1) bằng [E].",
-                    RawPartKind.GraphiteRod => "HƯỚNG DẪN NGÀY 1: Đặt hoặc lắp Lõi Chì đã nung vào rãnh gỗ ở Trạm 1 bằng [E].",
+                    RawPartKind.GraphiteRod => "HƯỚNG DẪN NGÀY 1: Mang Lõi Chì đã nung sang gắn vào rãnh gỗ ở Trạm 3 bằng [E]!",
                     _ => "HƯỚNG DẪN NGÀY 1: Mang vật phẩm tới đúng trạm sáng nhãn."
                 };
             }

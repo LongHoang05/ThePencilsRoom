@@ -2,13 +2,6 @@ using UnityEngine;
 
 namespace ThePencilRoom
 {
-    public enum ChiselProfile
-    {
-        FlatWide = 0,
-        RoundGouge = 1,
-        DetailPoint = 2
-    }
-
     /// <summary>
     /// Physical Rigidbody workpiece in The Pencil Room (Raw Wood Block, Graphite Rod, Cedar Top Half,
     /// or full Assembled Pencil with Blender-authored beveled meshes, baked PBR textures, and 0-100 QualityReport).
@@ -65,9 +58,6 @@ namespace ThePencilRoom
         public float WoodHardness = 1.0f;  // 0.80..1.38
         public bool WoodPropsInitialized;
         public float LiveViseYawOffset;
-        public int GroovePatternId;
-        public float CarveMatch01 { get; private set; }
-        public float OverCarve01 { get; private set; }
 
         public bool HasAnyCarvedSegments
         {
@@ -90,7 +80,6 @@ namespace ThePencilRoom
         private int[] _carveTris;
         private float[,] _heightGrid;
         private bool[,] _splinterGrid;
-        private bool[,] _overCarveGrid;
         private bool _carveGridInitialized;
         private bool _hasHeightGridEdits;
         private const int GridX = 120;
@@ -175,9 +164,6 @@ namespace ThePencilRoom
             WeakSeg = day >= 2 ? (KnotSeg > 6 ? 3 : 16) : -1;
             Knot1Cleared = false;
             Knot2Cleared = false;
-            GroovePatternId = day <= 1 ? 0 : (day == 2 ? Random.Range(0, 2) : Random.Range(0, 3));
-            CarveMatch01 = 0f;
-            OverCarve01 = 0f;
             float maxGrain = Mathf.Lerp(7.5f, 15.5f, Mathf.Clamp01((day - 1) / 6f));
             WoodGrainAngleDeg = (Random.value > 0.5f ? 1f : -1f) * Random.Range(3.5f, maxGrain);
             WoodMoisture = day <= 1
@@ -651,7 +637,6 @@ namespace ThePencilRoom
             _carveGridInitialized = true;
             _heightGrid = new float[GridX + 1, GridZ + 1];
             _splinterGrid = new bool[GridX + 1, GridZ + 1];
-            _overCarveGrid = new bool[GridX + 1, GridZ + 1];
 
             const float botY = 0.0040f;
             const float topY = 0.0145f;
@@ -886,85 +871,28 @@ namespace ThePencilRoom
                 }
             }
 
-            // Wood Turning 3D Blueprint Target Outline & Corridor Shading
-            const float halfW = 0.0260f;
-            for (int x = 6; x < WoodTexW - 6; x++)
+            // Thin subtle carpenter's graphite center guide line
+            int midY = WoodTexH / 2;
+            for (int x = 10; x < WoodTexW - 10; x++)
             {
-                float u = x / (float)(WoodTexW - 1);
-                float targetHalfW = GetTargetBlueprintHalfWidth(u);
-                bool dash = ((x / 10) % 2) == 0;
-                for (int y = 0; y < WoodTexH; y++)
-                {
-                    float v = y / (float)(WoodTexH - 1);
-                    float z = Mathf.Lerp(-halfW, halfW, v);
-                    float absZ = Mathf.Abs(z);
-                    int idx = y * WoodTexW + x;
-
-                    if (Mathf.Abs(absZ - targetHalfW) <= 0.00105f && dash)
-                    {
-                        _woodPixels[idx] = UnityEngine.Color.Lerp(_woodPixels[idx], new UnityEngine.Color(0.24f, 0.86f, 0.92f), 0.82f);
-                    }
-                    else if (absZ < targetHalfW)
-                    {
-                        float centerDist = absZ / Mathf.Max(0.001f, targetHalfW);
-                        float laneShade = (1f - centerDist * centerDist) * 0.16f;
-                        _woodPixels[idx] = UnityEngine.Color.Lerp(_woodPixels[idx], new UnityEngine.Color(0.28f, 0.42f, 0.44f), laneShade);
-                    }
-                }
+                int idx = midY * WoodTexW + x;
+                _woodPixels[idx] = UnityEngine.Color.Lerp(_woodPixels[idx], new Color(0.25f, 0.25f, 0.27f), 0.52f);
             }
 
             _runtimeWoodTex.SetPixels32(_woodPixels);
             _runtimeWoodTex.Apply(true, false);
         }
 
-        public float GetTargetBlueprintHalfWidth(float xNorm)
-        {
-            xNorm = Mathf.Clamp01(xNorm);
-            return GroovePatternId switch
-            {
-                1 => xNorm > 0.70f ? Mathf.Lerp(0.0072f, 0.0114f, Mathf.SmoothStep(0.70f, 0.78f, xNorm)) : 0.0072f,
-                2 => Mathf.Lerp(0.0096f, 0.0058f, xNorm),
-                _ => 0.0072f
-            };
-        }
-
-        public float GetTargetBlueprintDepth(float vx, float vz)
-        {
-            const float halfLen = 0.149f;
-            float u = Mathf.Clamp01((vx + halfLen) / (halfLen * 2f));
-            float tw = GetTargetBlueprintHalfWidth(u);
-            float t = Mathf.Abs(vz) / Mathf.Max(0.001f, tw * 1.24f);
-            if (t >= 1f) return 0f;
-            return 0.88f * (1f - t * t);
-        }
-
-        public bool ApplyCarveBrush(float knifeLocalX, float knifeLocalZ, float addDepth, bool splintered, ChiselProfile profile = ChiselProfile.RoundGouge)
+        public bool ApplyCarveBrush(float knifeLocalX, float knifeLocalZ, float addDepth, bool splintered)
         {
             if (!_carveGridInitialized) EnsureDenseCarveMesh(Resources.Load<Texture2D>("Art/T_CedarWood_Base"));
             if (_heightGrid == null) return false;
-            if (_overCarveGrid == null) _overCarveGrid = new bool[GridX + 1, GridZ + 1];
             _hasHeightGridEdits = true;
 
             const float halfLen = 0.149f;
             const float halfW = 0.0260f;
-            float rx = profile switch
-            {
-                ChiselProfile.FlatWide => 0.0220f,
-                ChiselProfile.DetailPoint => 0.0090f,
-                _ => 0.0145f
-            };
-            float rz = profile switch
-            {
-                ChiselProfile.FlatWide => splintered ? 0.0080f : 0.0068f,
-                ChiselProfile.DetailPoint => splintered ? 0.0048f : 0.0038f,
-                _ => splintered ? 0.0088f : 0.0074f
-            };
-            float cutMult = profile switch
-            {
-                ChiselProfile.FlatWide => 1.35f,
-                ChiselProfile.DetailPoint => 0.85f,
-                _ => 1.00f
-            };
+            float rx = 0.0155f;
+            float rz = splintered ? 0.0094f : 0.0074f;
 
             int ixMin = Mathf.Max(0, Mathf.FloorToInt(((knifeLocalX - rx + halfLen) / (halfLen * 2f)) * GridX));
             int ixMax = Mathf.Min(GridX, Mathf.CeilToInt(((knifeLocalX + rx + halfLen) / (halfLen * 2f)) * GridX));
@@ -984,60 +912,21 @@ namespace ThePencilRoom
                     float vz = Mathf.Lerp(-halfW, halfW, iz / (float)GridZ);
                     float tz = Mathf.Abs(vz - knifeLocalZ) / rz;
                     if (tz >= 1f) continue;
-
-                    float wz = profile switch
-                    {
-                        ChiselProfile.FlatWide => 1f - tz * tz * tz,
-                        ChiselProfile.DetailPoint => Mathf.Pow(1f - tz, 1.35f),
-                        _ => 1f - tz * tz * (3f - 2f * tz)
-                    };
+                    // Concave smooth U-channel cross-section
+                    float wz = 1f - tz * tz * (3f - 2f * tz);
 
                     float prev = _heightGrid[ix, iz];
-                    float next = Mathf.Clamp(prev + addDepth * cutMult * wx * wz, 0f, 1.20f);
-                    float targetD = GetTargetBlueprintDepth(vx, vz);
-                    bool overCut = next > targetD + 0.14f && (targetD < 0.08f || next > 0.98f);
-                    if (next > prev + 0.001f || (splintered && !_splinterGrid[ix, iz]) || (overCut && !_overCarveGrid[ix, iz]))
+                    float next = Mathf.Clamp(prev + addDepth * wx * wz, 0f, 1.20f);
+                    if (next > prev + 0.001f || (splintered && !_splinterGrid[ix, iz]))
                     {
                         _heightGrid[ix, iz] = next;
                         if (splintered) _splinterGrid[ix, iz] = true;
-                        if (overCut) _overCarveGrid[ix, iz] = true;
                         changed = true;
                     }
                 }
             }
 
             if (!changed) return false;
-
-            // Compute live Wood Turning 3D blueprint match % & over-carve penalty across exposed carveable billet
-            float targetSum = 0f;
-            float matchAcc = 0f;
-            float overErr = 0f;
-            int outsideCount = 0;
-            for (int ix = 0; ix <= GridX; ix++)
-            {
-                float vx = Mathf.Lerp(-halfLen, halfLen, ix / (float)GridX);
-                if (vx < -0.108f || vx > 0.138f) continue;
-                for (int iz = 0; iz <= GridZ; iz++)
-                {
-                    float vz = Mathf.Lerp(-halfW, halfW, iz / (float)GridZ);
-                    float td = GetTargetBlueprintDepth(vx, vz);
-                    float ad = _heightGrid[ix, iz];
-                    if (td >= 0.32f)
-                    {
-                        targetSum += td;
-                        float cellErr = Mathf.Abs(ad - td);
-                        matchAcc += Mathf.Max(0f, td - cellErr);
-                    }
-                    else
-                    {
-                        outsideCount++;
-                        if (ad > 0.10f) overErr += ad - 0.10f;
-                    }
-                }
-            }
-            OverCarve01 = outsideCount > 0 ? Mathf.Clamp01((overErr / outsideCount) * 8.5f) : 0f;
-            float rawMatch = targetSum > 0.001f ? Mathf.Clamp01(matchAcc / targetSum) : 0f;
-            CarveMatch01 = Mathf.Clamp01(rawMatch - OverCarve01 * 0.45f);
 
             // Sync logical CarveSegCount (20 segments) from the dense heightmap so all scoring/UI stays 100% intact
             int colsPerSeg = GridX / CarveSegCount;
@@ -1108,18 +997,12 @@ namespace ThePencilRoom
                     if (d <= 0.02f) continue;
 
                     bool sp = _splinterGrid[ix0, iz0] || _splinterGrid[ix0 + 1, iz0] || d > 1.04f;
-                    bool oc = _overCarveGrid != null && (_overCarveGrid[ix0, iz0] || _overCarveGrid[ix0 + 1, iz0]);
                     int idx = y * WoodTexW + x;
                     UnityEngine.Color baseCol = _woodPixels[idx];
                     if (sp)
                     {
                         UnityEngine.Color tearCol = new UnityEngine.Color(0.26f, 0.13f, 0.09f);
                         _woodPixels[idx] = UnityEngine.Color.Lerp(baseCol, tearCol, Mathf.Clamp01(0.55f + (d - 0.5f) * 0.4f));
-                    }
-                    else if (oc)
-                    {
-                        UnityEngine.Color overCol = new UnityEngine.Color(0.58f, 0.18f, 0.13f);
-                        _woodPixels[idx] = UnityEngine.Color.Lerp(baseCol, overCol, Mathf.Clamp01(0.50f + d * 0.35f));
                     }
                     else
                     {

@@ -472,16 +472,6 @@ namespace ThePencilRoom
             bool rDown = kb != null && kb.rKey.wasPressedThisFrame;
             bool spaceDown = kb != null && kb.spaceKey.wasPressedThisFrame;
 
-            if (IsFocusMode && HoveredStation != null && HoveredStation.Kind == StationKind.ViseAndGroove && kb != null)
-            {
-                if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame)
-                    HoveredStation.SelectChiselProfile(ChiselProfile.FlatWide);
-                else if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame)
-                    HoveredStation.SelectChiselProfile(ChiselProfile.RoundGouge);
-                else if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame)
-                    HoveredStation.SelectChiselProfile(ChiselProfile.DetailPoint);
-            }
-
             IsStationZooming = rmbHeld && HoveredStation != null && HoveredStation.SlottedItem != null;
             IsWorkingStation = lmbHeld && HoveredStation != null && HoveredStation.SlottedItem != null;
 

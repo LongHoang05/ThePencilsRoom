@@ -50,6 +50,12 @@ namespace ThePencilRoom
 
         // Right-side Physical Chisel Telemetry UI (keeps center 3D workbench unobstructed!)
         private GameObject _chiselTelPanel;
+        private GameObject _chiselTurnBar;
+        private Image[] _chiselTabBg;
+        private TextMeshProUGUI[] _chiselTabTxt;
+        private TextMeshProUGUI _turnMatchText;
+        private RectTransform _turnMatchFill;
+        private Image _turnMatchFillImg;
         private TextMeshProUGUI _chiselTitleText;
         private TextMeshProUGUI _chiselWoodText;
         private TextMeshProUGUI _chiselPressLabel;
@@ -214,6 +220,7 @@ namespace ThePencilRoom
             {
                 _miniPanel.SetActive(false);
                 if (_chiselTelPanel != null) _chiselTelPanel.SetActive(false);
+                if (_chiselTurnBar != null) _chiselTurnBar.SetActive(false);
                 return;
             }
 
@@ -227,11 +234,14 @@ namespace ThePencilRoom
 
             if (fb.Mode == MiniMechanicMode.PhysicalChisel)
             {
-                // Diegetic 3D analog paper + brass gauge card on the vise shows Pressure, Angle & Depth directly!
+                // Diegetic 3D analog gauge card on vise + slim bottom Wood Turning 3D Chisel & Blueprint Match strip
                 _miniPanel.SetActive(false);
                 if (_chiselTelPanel != null) _chiselTelPanel.SetActive(false);
+                UpdateWoodTurnBar(gm, st);
                 return;
             }
+
+            if (_chiselTurnBar != null) _chiselTurnBar.SetActive(false);
 
             if (_chiselTelPanel != null) _chiselTelPanel.SetActive(false);
             _miniPanel.SetActive(true);
@@ -298,6 +308,41 @@ namespace ThePencilRoom
             _miniStatusText.color = !string.IsNullOrEmpty(fb.StatusWarning) && (fb.StatusWarning.Contains("QUÁ") || fb.StatusWarning.Contains("LỆCH") || fb.StatusWarning.Contains("CHẢY") || fb.StatusWarning.Contains("MỎNG"))
                 ? new Color(0.698f, 0.227f, 0.180f)
                 : new Color(0.165f, 0.165f, 0.173f);
+        }
+
+        private void UpdateWoodTurnBar(PencilRoomGameManager gm, WorkStation st)
+        {
+            if (_chiselTurnBar == null) return;
+            bool show = gm.Player != null && gm.Player.IsFocusMode && st.SlottedItem != null && st.SlottedItem.Stage == PencilStage.RawBlock;
+            _chiselTurnBar.SetActive(show);
+            if (!show) return;
+
+            int activeIdx = (int)st.ActiveChiselProfile;
+            for (int i = 0; i < 3; i++)
+            {
+                bool active = i == activeIdx;
+                if (_chiselTabBg != null && _chiselTabBg[i] != null)
+                    _chiselTabBg[i].color = active ? new Color(0.88f, 0.66f, 0.24f, 0.96f) : new Color(0.20f, 0.22f, 0.25f, 0.90f);
+                if (_chiselTabTxt != null && _chiselTabTxt[i] != null)
+                    _chiselTabTxt[i].color = active ? new Color(0.11f, 0.11f, 0.12f, 1f) : new Color(0.82f, 0.80f, 0.74f, 1f);
+            }
+
+            float match = Mathf.Clamp01(st.SlottedItem.CarveMatch01);
+            float over = Mathf.Clamp01(st.SlottedItem.OverCarve01);
+            if (_turnMatchFill != null)
+                _turnMatchFill.sizeDelta = new Vector2(match * 138f, 12f);
+            if (_turnMatchFillImg != null)
+            {
+                _turnMatchFillImg.color = over > 0.15f
+                    ? new Color(0.88f, 0.30f, 0.22f, 0.95f)
+                    : (match >= 0.75f ? new Color(0.28f, 0.82f, 0.48f, 0.95f) : new Color(0.22f, 0.76f, 0.86f, 0.95f));
+            }
+            if (_turnMatchText != null)
+            {
+                string overStr = over > 0.05f ? $"  (Lẹm {Mathf.RoundToInt(over * 100)}%)" : "";
+                _turnMatchText.text = $"Khớp mẫu: {Mathf.RoundToInt(match * 100)}%{overStr}";
+                _turnMatchText.color = over > 0.15f ? new Color(0.98f, 0.45f, 0.36f) : new Color(0.94f, 0.92f, 0.86f);
+            }
         }
 
         private void UpdatePhysicalChiselHud(StationHudFeedback fb)
@@ -640,6 +685,28 @@ namespace ThePencilRoom
             // 4. Alert / Keybind Footer
             _chiselAlertText = CreateText("ChAlert", _chiselTelPanel.transform, "", 10.6f, FontStyles.Bold, new Color(0.84f, 0.82f, 0.76f), TextAlignmentOptions.Left, new Vector2(16f, -188f), new Vector2(256f, 80f), new Vector2(0f, 1f));
             _chiselTelPanel.SetActive(false);
+
+            // Slim bottom Wood Turning 3D Chisel Switcher & Blueprint Match Bar (Focus Mode only)
+            _chiselTurnBar = CreatePaperPanel("ChiselTurnBar", _hudRoot.transform, new Vector2(0.5f, 0f), new Vector2(0f, 66f), new Vector2(676f, 40f), darkSlate);
+            _chiselTurnBar.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f);
+            _chiselTabBg = new Image[3];
+            _chiselTabTxt = new TextMeshProUGUI[3];
+            string[] chiselNames = { "[1] Dẹt Phá", "[2] Mũi U", "[3] Nhọn Tỉa" };
+            for (int i = 0; i < 3; i++)
+            {
+                var tab = CreatePanel($"ChTab{i}", _chiselTurnBar.transform, new Vector2(0f, 0.5f), new Vector2(10f + i * 114f, 0f), new Vector2(108f, 26f), new Color(0.20f, 0.22f, 0.25f, 0.90f));
+                tab.GetComponent<RectTransform>().pivot = new Vector2(0f, 0.5f);
+                _chiselTabBg[i] = tab.GetComponent<Image>();
+                _chiselTabTxt[i] = CreateText($"ChTabTxt{i}", tab.transform, chiselNames[i], 11.5f, FontStyles.Bold, new Color(0.85f, 0.82f, 0.76f), TextAlignmentOptions.Center, Vector2.zero, new Vector2(104f, 24f), new Vector2(0.5f, 0.5f));
+            }
+            _turnMatchText = CreateText("TurnMatchTxt", _chiselTurnBar.transform, "Khớp mẫu: 0%", 11.5f, FontStyles.Bold, new Color(0.94f, 0.92f, 0.86f), TextAlignmentOptions.Left, new Vector2(360f, 0f), new Vector2(162f, 24f), new Vector2(0f, 0.5f));
+            var mBg = CreatePanel("TurnMatchBg", _chiselTurnBar.transform, new Vector2(0f, 0.5f), new Vector2(526f, 0f), new Vector2(138f, 12f), new Color(0.10f, 0.11f, 0.13f, 0.95f));
+            mBg.GetComponent<RectTransform>().pivot = new Vector2(0f, 0.5f);
+            var mFill = CreatePanel("TurnMatchFill", mBg.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(0f, 12f), new Color(0.22f, 0.76f, 0.86f, 0.95f));
+            _turnMatchFill = mFill.GetComponent<RectTransform>();
+            _turnMatchFill.pivot = new Vector2(0f, 0.5f);
+            _turnMatchFillImg = mFill.GetComponent<Image>();
+            _chiselTurnBar.SetActive(false);
 
             // Day 1 Step-by-step Action Tutorial Strip
             _tutorialBanner = CreatePaperPanel("Day1Tut", _hudRoot.transform, new Vector2(0f, 1f), new Vector2(16f, -106f), new Vector2(420f, 36f), darkSlate);

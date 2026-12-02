@@ -296,11 +296,13 @@ namespace ThePencilRoom
                     float doughRad = Mathf.Lerp(0.042f, 0.0125f, Mathf.SmoothStep(0f, 1f, _rollProgress));
                     float doughTopCutSt = 0.044f + doughRad * 1.72f;
                     float rollSweep = Mathf.Sin(_rollPinPhase);
-                    float pinX = Mathf.Lerp(0.175f, 0.105f + rollSweep * 0.036f, _rollDropT);
-                    float pinY = Mathf.Lerp(0.068f, doughTopCutSt + 0.018f, _rollDropT);
-                    SecondaryAnimatedPart.localPosition = new Vector3(pinX, pinY, -0.035f);
-                    // Barrel lies along Unity Z -> rotate around Z axis to spin cleanly over the dough!
-                    SecondaryAnimatedPart.localRotation = Quaternion.Euler(0f, 0f, isRolling ? -rollSweep * 85f : 0f);
+                    // Oriented horizontally facing the player (handles Left & Right), rolling forward/backward along Z!
+                    float pinZ = Mathf.Lerp(0.032f, -0.035f + rollSweep * 0.036f, _rollDropT);
+                    float pinY = Mathf.Lerp(0.068f, doughTopCutSt + 0.017f, _rollDropT);
+                    SecondaryAnimatedPart.localPosition = new Vector3(0.112f, pinY, pinZ);
+                    SecondaryAnimatedPart.localScale = Vector3.one * 0.86f;
+                    // Yaw 90° aligns barrel along Unity X (facing player); local Z rotation then spins barrel cleanly as it rolls forward/back!
+                    SecondaryAnimatedPart.localRotation = Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(0f, 0f, isRolling ? rollSweep * 110f : 0f);
                 }
             }
             if (Kind == StationKind.InspectionTray)
@@ -733,12 +735,13 @@ namespace ThePencilRoom
             {
                 if (!item.WoodPropsInitialized)
                     item.InitializeWoodPropertiesForDay(gm.Profile.Day);
-                _viseClamped = gm.Profile.HasAutoClamp;
-                item.LiveViseYawOffset = _viseClamped ? 0f : 3.2f;
+                _viseClamped = true;
+                item.WoodGrainAngleDeg = 0f;
+                item.LiveViseYawOffset = 0f;
                 item.RefreshVisuals();
                 if (item.Stage == PencilStage.RawBlock)
                     gm.Player?.EnterFocusMode(this);
-                gm.NotifyToast("Focus Mode: Giữ [Chuột trái] để tự động đục hết thanh gỗ! ([Esc] thoát)", new Color(0.55f, 0.92f, 0.62f));
+                gm.NotifyToast("Đã kẹp gỗ tự động: Giữ [Chuột trái] để đục hết thanh gỗ! ([Esc] thoát)", new Color(0.55f, 0.92f, 0.62f));
             }
             PencilRoomAudio.Instance?.PlayWoodBump(0.45f);
 
@@ -1038,25 +1041,9 @@ namespace ThePencilRoom
             if (ctrlHeld) targetP = Mathf.Clamp(targetP - 0.28f, 0.14f, 0.90f);
             _pressure = Mathf.MoveTowards(_pressure, targetP, dt * 3.6f);
 
-            // [A]/[D] Rotates cedar block gently in the vise to align wood grain with the guide
-            if (Mathf.Abs(rotateAxis) > 0.1f)
-            {
-                float rotSpeed = _viseClamped ? 12f : 22f;
-                SlottedItem.WoodGrainAngleDeg = Mathf.Clamp(SlottedItem.WoodGrainAngleDeg + rotateAxis * rotSpeed * dt, -18f, 18f);
-                SlottedItem.RefreshVisuals();
-            }
-
-            if (rDown)
-            {
-                SlottedItem.VisualRollAngleDeg = (SlottedItem.VisualRollAngleDeg + 180f) % 360f;
-                SlottedItem.RefreshVisuals();
-                PencilRoomAudio.Instance?.PlayWoodBump(0.35f);
-            }
-            else if (rmbHeld)
-            {
-                SlottedItem.VisualRollAngleDeg = (SlottedItem.VisualRollAngleDeg + md.x * 0.35f) % 360f;
-                SlottedItem.RefreshVisuals();
-            }
+            // Auto-aligned straight wood block — no manual [A/D] or [F] required
+            SlottedItem.WoodGrainAngleDeg = 0f;
+            SlottedItem.LiveViseYawOffset = 0f;
 
             // Compute carved segment count from real 20 physical segments
             int deepCount = 0;
@@ -1252,6 +1239,7 @@ namespace ThePencilRoom
                 return;
             }
             _workProgress = 1f;
+            _viseClamped = false;
             float absOff = 0f;
             int carvedCount = 0;
             int splinters = 0;
@@ -1301,7 +1289,7 @@ namespace ThePencilRoom
             }
             else
             {
-                gm.NotifyToast($"Đã đục rãnh xong ({straightPts}/20 thẳng)! Bấm [F] mở Ê-tô -> [E] lấy lắp chì.", new Color(0.32f, 0.90f, 0.55f));
+                gm.NotifyToast($"Đã đục rãnh xong ({straightPts}/20 thẳng)! Bấm [E] lấy gỗ lắp chì hoặc mang úp lên Trạm 3.", new Color(0.32f, 0.90f, 0.55f));
             }
         }
 
@@ -1375,7 +1363,7 @@ namespace ThePencilRoom
                     _pestleAngle += (4.8f * activeRate) * dt;
                     _pestlePlunge = 0.55f + Mathf.Abs(Mathf.Sin(_pestleAngle * 1.3f)) * 0.45f;
                     float wetEff = (_mixMoisture >= 0.42f && _mixMoisture <= 0.72f) ? 1.0f : (_mixMoisture < 0.35f ? 0.55f : 0.78f);
-                    _kneadHomogeneity = Mathf.Clamp01(_kneadHomogeneity + 0.44f * activeRate * wetEff * dt);
+                    _kneadHomogeneity = Mathf.Clamp01(_kneadHomogeneity + 0.16f * activeRate * wetEff * dt);
                     SlottedItem.MixHomogeneity = _kneadHomogeneity;
                     SlottedItem.LiveKneadSquish = _pestlePlunge;
                     SlottedItem.LiveRollStretch = 0f;
@@ -1384,7 +1372,10 @@ namespace ThePencilRoom
                     if (Random.value < 0.35f)
                     {
                         PencilRoomAudio.Instance?.PlayMixSquish(_mixMoisture);
-                        EmitColoredParticles(_mixMoisture < 0.45f ? new Color(0.76f, 0.74f, 0.68f) : new Color(0.36f, 0.36f, 0.38f), 2);
+                        Color dustCol = _kneadHomogeneity < 0.45f
+                            ? (Random.value < _mixGraphiteRatio ? new Color(0.14f, 0.14f, 0.16f) : new Color(0.86f, 0.86f, 0.88f))
+                            : new Color(0.42f, 0.43f, 0.45f);
+                        EmitColoredParticles(dustCol, 2);
                     }
                     if (gm.Player != null && Random.value < 0.18f) gm.Player.AddCameraImpulse(0.0016f);
 
@@ -1419,8 +1410,8 @@ namespace ThePencilRoom
             {
                 float dragBoost = Mathf.Clamp(Mathf.Abs(md.y) * 0.03f, 0f, 0.70f);
                 float rollRate = 1.0f + dragBoost;
-                _rollPinPhase += 6.2f * rollRate * dt;
-                _rollProgress = Mathf.Clamp01(_rollProgress + 0.48f * rollRate * dt);
+                _rollPinPhase += 5.4f * rollRate * dt;
+                _rollProgress = Mathf.Clamp01(_rollProgress + 0.23f * rollRate * dt);
                 SlottedItem.LiveRollStretch = _rollProgress;
                 SlottedItem.LiveKneadSquish = Mathf.Abs(Mathf.Cos(_rollPinPhase));
                 SlottedItem.RefreshVisuals();
@@ -1428,7 +1419,7 @@ namespace ThePencilRoom
                 if (Random.value < 0.35f)
                 {
                     PencilRoomAudio.Instance?.PlayMixSquish(_mixMoisture);
-                    EmitColoredParticles(new Color(0.84f, 0.82f, 0.76f), 2);
+                    EmitColoredParticles(new Color(0.55f, 0.56f, 0.58f), 2);
                 }
 
                 if (_rollProgress >= 1.0f)
@@ -1840,6 +1831,7 @@ namespace ThePencilRoom
             if ((_sectorMask & 0x3F) == 0x3F)
             {
                 _workProgress = 1f;
+            _viseClamped = false;
                 SlottedItem.Stage = PencilStage.Sanded;
                 SlottedItem.Quality.SurfaceSmoothness = SlottedItem.Quality.OverSanded ? 9 : 15;
                 SlottedItem.transform.localPosition = Vector3.zero;
@@ -2211,25 +2203,21 @@ namespace ThePencilRoom
 
                 fb.Active = true;
                 fb.Mode = MiniMechanicMode.PhysicalChisel;
-                fb.Title = _viseClamped ? "ĐỤC RÃNH VẬT LÝ (CÁNH TAY KẸP KHÓA)" : "CHƯA KHÓA KẸP — BẤM [F] TRƯỚC!";
-                fb.VerbHint = "[Giữ LMB + Kéo Chuột Trái/Phải] Đục | [Chuột Lên/Xuống] Góc | [Scroll] Lực | [A/D] Vân | [Space] Rút dao";
+                fb.Title = "ĐỤC RÃNH TỰ ĐỘNG";
+                fb.VerbHint = "Giữ [Chuột trái] để tự đục hết thanh gỗ | [Space] Rút dao | [Esc] Thoát";
                 fb.GaugeValue = _pressure;
                 fb.PrimaryProgress = _workProgress;
                 fb.SweetMin = 0.40f;
                 fb.SweetMax = 0.70f;
                 fb.DangerMin = 0.85f;
-                fb.TrackDeviation = Mathf.Clamp(_bladeAngleDeg / 15f, -1f, 1f);
-                fb.ExtraAngleDeg = _bladeAngleDeg;
-                fb.IsInSweetSpot = _pressure >= 0.40f && _pressure <= 0.70f && Mathf.Abs(_bladeAngleDeg) <= 5.5f;
+                fb.TrackDeviation = 0f;
+                fb.ExtraAngleDeg = 0f;
+                fb.IsInSweetSpot = true;
                 fb.KnotAlert = inKnot;
                 fb.ExtraWoodInfo = $"Tiến độ đục: {Mathf.RoundToInt(_workProgress * 100)}%";
                 fb.StatusWarning = SlottedItem.IsWoodRuined
                     ? "PHÔI ĐÃ NỨT VỠ — [E] VỨT THÙNG PHẾ LIỆU!"
-                    : (!_viseClamped
-                        ? "BẤM [F] SIẾT Ê-TÔ & FOCUS!"
-                        : (_bladeStuck
-                            ? "DAO KẸT MẮT GỖ — HẠ ÁP LỰC [Ctrl/Scroll↓]!"
-                            : (inKnot ? (_pressure > 0.72f ? "NGUY HIỂM MẮT GỖ — HẠ ÁP LỰC [Ctrl]!" : "GẶP MẮT GỖ — GIỮ NHẸ ĐỂ QUA!") : _liveWarning)));
+                    : _liveWarning;
             }
             else if (Kind == StationKind.GraphiteCutter && SlottedItem.PartKind == RawPartKind.PowderPouch)
             {
@@ -2451,19 +2439,6 @@ namespace ThePencilRoom
                     if (gm.Profile.Day >= 7 && gm.Profile.ListenedToOwnRecording_Day6 && SlottedItem != null && SlottedItem.IsFromBox7)
                     {
                         gm.TriggerEndingB_CarveOwnName();
-                    }
-                    else if (SlottedItem != null)
-                    {
-                        _viseClamped = !_viseClamped;
-                        SlottedItem.LiveViseYawOffset = _viseClamped ? 0f : 3.2f;
-                        SlottedItem.RefreshVisuals();
-                        PencilRoomAudio.Instance?.PlayPressClank();
-                        gm.Player?.AddCameraImpulse(0.006f);
-                        if (_viseClamped && SlottedItem.Stage == PencilStage.RawBlock)
-                            player?.EnterFocusMode(this);
-                        gm.NotifyToast(_viseClamped
-                            ? "Focus Mode: Giữ [Chuột trái] để tự động đục hết thanh gỗ! ([Esc] thoát)"
-                            : "Đã mở kẹp Ê-tô.", _viseClamped ? new Color(0.32f, 0.90f, 0.58f) : new Color(0.85f, 0.85f, 0.85f));
                     }
                     break;
                 case StationKind.InspectionTray:

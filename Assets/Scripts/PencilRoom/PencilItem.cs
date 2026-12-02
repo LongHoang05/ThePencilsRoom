@@ -115,6 +115,11 @@ namespace ThePencilRoom
         private Vector3[] _doughBaseDirs;
         private Vector3[] _doughVerts;
         private Material _matDough;
+        private Texture2D _doughTex;
+        private Color32[] _doughTexPixels;
+        private float _lastDoughTexMix = -1f;
+        private float _lastDoughTexGraphite = -1f;
+        private float _lastDoughTexWet = -1f;
         private TextMesh _secretLabel;
 
         private Material _matWood;
@@ -395,10 +400,9 @@ namespace ThePencilRoom
                         float g = Mathf.Clamp01((GraphiteRatio - 0.40f) / 0.50f);
                         if (_matDough != null)
                         {
-                            var dryCol = UnityEngine.Color.Lerp(new UnityEngine.Color(0.56f, 0.53f, 0.48f), new UnityEngine.Color(0.18f, 0.19f, 0.21f), g);
-                            var wetCol = dryCol * Mathf.Lerp(1.0f, 0.65f, wet);
-                            float glossy = Mathf.Lerp(0.08f, 0.28f, wet * Mathf.Lerp(0.35f, 1.0f, MixHomogeneity));
-                            SetMatStyle(_matDough, wetCol, glossy, 0.04f);
+                            UpdateDoughMarbleTexture(g, wet, Mathf.Clamp01(MixHomogeneity));
+                            float glossy = Mathf.Lerp(0.08f, 0.26f, wet * Mathf.Lerp(0.35f, 1.0f, MixHomogeneity));
+                            SetMatStyle(_matDough, UnityEngine.Color.white, glossy, 0.04f);
                         }
                     }
                 }
@@ -1200,6 +1204,64 @@ namespace ThePencilRoom
             _doughMesh.vertices = _doughVerts;
             _doughMesh.RecalculateNormals();
             _doughMesh.RecalculateBounds();
+        }
+
+        private void UpdateDoughMarbleTexture(float g01, float wet01, float mix01)
+        {
+            if (_matDough == null) return;
+            if (_doughTex != null
+                && Mathf.Abs(mix01 - _lastDoughTexMix) < 0.025f
+                && Mathf.Abs(g01 - _lastDoughTexGraphite) < 0.025f
+                && Mathf.Abs(wet01 - _lastDoughTexWet) < 0.04f)
+                return;
+
+            const int size = 64;
+            if (_doughTex == null)
+            {
+                _doughTex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+                {
+                    name = "DoughMarbleTex",
+                    wrapMode = TextureWrapMode.Repeat,
+                    filterMode = FilterMode.Bilinear
+                };
+                _doughTexPixels = new Color32[size * size];
+                if (_matDough.HasProperty("_BaseMap")) _matDough.SetTexture("_BaseMap", _doughTex);
+                if (_matDough.HasProperty("_MainTex")) _matDough.SetTexture("_MainTex", _doughTex);
+            }
+
+            _lastDoughTexMix = mix01;
+            _lastDoughTexGraphite = g01;
+            _lastDoughTexWet = wet01;
+
+            // Unmixed: distinct black charcoal graphite + white kaolin clay swirls
+            // Mixed (mix01 -> 1): smoothly blends into uniform cool graphite-clay GREY (no warm yellow tint!)
+            float greyBase = Mathf.Lerp(0.54f, 0.23f, g01) * Mathf.Lerp(1.0f, 0.74f, wet01);
+            float blackVal = 0.07f * Mathf.Lerp(1.0f, 0.75f, wet01);
+            float whiteVal = 0.88f * Mathf.Lerp(1.0f, 0.80f, wet01);
+            float splitThreshold = Mathf.Lerp(0.38f, 0.68f, g01);
+            float blendToGrey = Mathf.SmoothStep(0f, 1f, mix01);
+
+            for (int y = 0; y < size; y++)
+            {
+                float v = (float)y / size;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (float)x / size;
+                    float swirl = Mathf.Sin((u * 3.0f + Mathf.Sin(v * 6.283f) * 0.45f) * 6.283f) * 0.5f + 0.5f;
+                    float fine = Mathf.Sin((u * 9.0f - v * 7.0f) * 6.283f) * 0.22f
+                               + Mathf.Cos((u * 13.0f + v * 11.0f) * 6.283f) * 0.14f;
+                    float n = Mathf.Clamp01(swirl + fine);
+                    float rawBW = n < splitThreshold ? blackVal : whiteVal;
+                    float streak = Mathf.Lerp(rawBW, greyBase, blendToGrey);
+                    // Subtle cool-neutral graphite grey (tiny blue bias so warm workshop light keeps it crisp grey!)
+                    byte r = (byte)Mathf.Clamp(Mathf.RoundToInt(streak * 246f), 0, 255);
+                    byte gr = (byte)Mathf.Clamp(Mathf.RoundToInt(streak * 250f), 0, 255);
+                    byte b = (byte)Mathf.Clamp(Mathf.RoundToInt(streak * 255f), 0, 255);
+                    _doughTexPixels[y * size + x] = new Color32(r, gr, b, 255);
+                }
+            }
+            _doughTex.SetPixels32(_doughTexPixels);
+            _doughTex.Apply(false, false);
         }
 
         private static Transform CreatePrim(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Material mat)

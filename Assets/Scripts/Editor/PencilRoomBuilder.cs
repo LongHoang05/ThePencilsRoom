@@ -342,7 +342,9 @@ namespace ThePencilRoom.Editor
             cutSt.AnimatedLeverOrHead = pestlePivot;
             var rollingPinPivot = new GameObject("RollingPinPivot").transform;
             rollingPinPivot.SetParent(cutSt.transform, false);
-            rollingPinPivot.localPosition = new Vector3(0.105f, 0.072f, -0.035f);
+            rollingPinPivot.localPosition = new Vector3(0.112f, 0.068f, 0.032f);
+            rollingPinPivot.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            rollingPinPivot.localScale = Vector3.one * 0.86f;
             SpawnRawGlb("Assets/Art/Models/SM_Tool_RollingPin.glb", rollingPinPivot, Vector3.zero, 1.0f, Quaternion.identity);
             cutSt.SecondaryAnimatedPart = rollingPinPivot;
             var mixerCardAnchor = new GameObject("MixerGaugeAnchor").transform;

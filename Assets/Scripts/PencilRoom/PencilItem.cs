@@ -21,7 +21,9 @@ namespace ThePencilRoom
         public float GraphiteRatio = 0.60f; // ~0.60 HB, ~0.71 2B, ~0.81 4B
         public bool LeadBurnedOrCracked;    // True if kiln overheated or clay-mix cracked
         public float LiveKneadSquish;       // Live knead pulse while mixing inside mortar bowl
-        public bool IsKneadingInBowl;       // Hides pouch wrapper & reveals dough blob in mortar bowl
+        public float LiveRollStretch;       // 0..1 rolling out from round dough ball -> slender lead rod
+        public bool IsKneadingInBowl;       // Hides pouch wrapper & reveals deformable dough mesh
+        public bool IsRollingOnBoard;       // Shifts dough onto pastry rolling board
         public float TipSharpness;          // 0..1 physical sharpening at Station 6 (>=0.85 = ready to write/deliver)
         public bool LeadTipSnapped;         // True if excessive feed force snapped lead tip while sharpening
         public bool IsTipSharpened => TipSharpness >= 0.85f;
@@ -109,6 +111,9 @@ namespace ThePencilRoom
         private Transform _eraser;
         private Transform _visualRoot;
         private Transform _doughBlob;
+        private Mesh _doughMesh;
+        private Vector3[] _doughBaseDirs;
+        private Vector3[] _doughVerts;
         private Material _matDough;
         private TextMesh _secretLabel;
 
@@ -241,7 +246,14 @@ namespace ThePencilRoom
             {
                 _baseWood = SpawnArtPart("Art/SM_Part_PowderPouch", "BaseWood", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.13f, 0.045f, 0.09f), _matWood);
                 _matDough = CreateMat(new Color(0.28f, 0.27f, 0.26f), 0.22f, 0.12f);
-                _doughBlob = CreatePrim(PrimitiveType.Sphere, "DoughBlob", root, new Vector3(0f, 0.018f, 0f), new Vector3(0.11f, 0.055f, 0.11f), _matDough);
+                var doughGo = new GameObject("DoughBlob");
+                doughGo.transform.SetParent(root, false);
+                doughGo.transform.localPosition = Vector3.zero;
+                var mf = doughGo.AddComponent<MeshFilter>();
+                var mr = doughGo.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = _matDough;
+                BuildDeformableDoughMesh(mf);
+                _doughBlob = doughGo.transform;
                 _doughBlob.gameObject.SetActive(false);
                 EnsureBoxCollider(new Vector3(0.16f, 0.06f, 0.12f));
             }
@@ -378,15 +390,15 @@ namespace ThePencilRoom
                     _doughBlob.gameObject.SetActive(IsKneadingInBowl);
                     if (IsKneadingInBowl)
                     {
-                        float sq = Mathf.Clamp(LiveKneadSquish, 0f, 1f);
+                        UpdateDoughDeformation();
                         float wet = Mathf.Clamp01(MixMoisture);
                         float g = Mathf.Clamp01((GraphiteRatio - 0.40f) / 0.50f);
-                        _doughBlob.localScale = new Vector3(0.105f + sq * 0.028f, 0.056f - sq * 0.018f, 0.105f + sq * 0.028f);
                         if (_matDough != null)
                         {
-                            var dryCol = UnityEngine.Color.Lerp(new UnityEngine.Color(0.56f, 0.53f, 0.47f), new UnityEngine.Color(0.18f, 0.19f, 0.21f), g);
-                            var wetCol = dryCol * Mathf.Lerp(1.0f, 0.62f, wet);
-                            SetMatStyle(_matDough, wetCol, Mathf.Lerp(0.12f, 0.68f, wet), Mathf.Lerp(0.05f, 0.24f, g));
+                            var dryCol = UnityEngine.Color.Lerp(new UnityEngine.Color(0.56f, 0.53f, 0.48f), new UnityEngine.Color(0.18f, 0.19f, 0.21f), g);
+                            var wetCol = dryCol * Mathf.Lerp(1.0f, 0.65f, wet);
+                            float glossy = Mathf.Lerp(0.08f, 0.28f, wet * Mathf.Lerp(0.35f, 1.0f, MixHomogeneity));
+                            SetMatStyle(_matDough, wetCol, glossy, 0.04f);
                         }
                     }
                 }
@@ -1095,6 +1107,99 @@ namespace ThePencilRoom
             }
 
             ApplyHeightGridToMeshVertices();
+        }
+
+        private void BuildDeformableDoughMesh(MeshFilter mf)
+        {
+            const int rings = 16;
+            const int sectors = 24;
+            int vertCount = (rings + 1) * (sectors + 1);
+            _doughBaseDirs = new Vector3[vertCount];
+            _doughVerts = new Vector3[vertCount];
+            var uvs = new Vector2[vertCount];
+            var tris = new System.Collections.Generic.List<int>(rings * sectors * 6);
+
+            for (int r = 0; r <= rings; r++)
+            {
+                float v = r / (float)rings;
+                float phi = v * Mathf.PI;
+                for (int s = 0; s <= sectors; s++)
+                {
+                    float u = s / (float)sectors;
+                    float theta = u * Mathf.PI * 2f;
+                    // Unit sphere direction (aligned along X for rolling elongation!)
+                    float nx = Mathf.Cos(phi);
+                    float sinPhi = Mathf.Sin(phi);
+                    float ny = sinPhi * Mathf.Sin(theta);
+                    float nz = sinPhi * Mathf.Cos(theta);
+                    int idx = r * (sectors + 1) + s;
+                    _doughBaseDirs[idx] = new Vector3(nx, ny, nz);
+                    _doughVerts[idx] = _doughBaseDirs[idx] * 0.045f;
+                    uvs[idx] = new Vector2(u, v);
+                }
+            }
+            for (int r = 0; r < rings; r++)
+            {
+                for (int s = 0; s < sectors; s++)
+                {
+                    int v00 = r * (sectors + 1) + s;
+                    int v01 = v00 + 1;
+                    int v10 = (r + 1) * (sectors + 1) + s;
+                    int v11 = v10 + 1;
+                    tris.Add(v00); tris.Add(v11); tris.Add(v10);
+                    tris.Add(v00); tris.Add(v01); tris.Add(v11);
+                }
+            }
+
+            _doughMesh = new Mesh { name = "BakeryDoughSoftMesh" };
+            _doughMesh.MarkDynamic();
+            _doughMesh.vertices = _doughVerts;
+            _doughMesh.uv = uvs;
+            _doughMesh.triangles = tris.ToArray();
+            _doughMesh.RecalculateNormals();
+            _doughMesh.RecalculateBounds();
+            mf.sharedMesh = _doughMesh;
+        }
+
+        private void UpdateDoughDeformation()
+        {
+            if (_doughMesh == null || _doughBaseDirs == null || _doughVerts == null) return;
+            float sq = Mathf.Clamp01(LiveKneadSquish);
+            float roll = Mathf.Clamp01(LiveRollStretch);
+            float lumpAmt = (1f - Mathf.Clamp01(MixHomogeneity)) * (1f - roll);
+            float phase = Time.time * 5.2f;
+
+            // Morph smoothly from chubby baker's dough ball (radius ~0.044) -> slender cylindrical lead rod (halfLen 0.128, rad 0.0115)
+            float cyl = Mathf.SmoothStep(0f, 1f, roll);
+            float halfLenX = Mathf.Lerp(0.046f, 0.126f, cyl);
+            float radYZ = Mathf.Lerp(0.042f, 0.0125f, cyl);
+            float sqY = 1f - sq * (roll > 0.05f ? 0.22f : 0.36f);
+            float sqZ = 1f / Mathf.Sqrt(Mathf.Max(0.50f, sqY));
+
+            for (int i = 0; i < _doughBaseDirs.Length; i++)
+            {
+                Vector3 d = _doughBaseDirs[i];
+                float lump = lumpAmt > 0.01f
+                    ? (Mathf.Sin(d.x * 9f + phase) * Mathf.Cos(d.z * 8f - phase * 0.7f) + Mathf.Sin(d.y * 11f)) * 0.0048f * lumpAmt
+                    : 0f;
+
+                // Clean pinch-free capsule puff along X during rolling (no singularity at poles!)
+                float barrelPuff = Mathf.Lerp(1f, 1f + 0.28f * (1f - d.x * d.x), cyl);
+                float endPush = Mathf.Lerp(d.x, Mathf.Sign(d.x) * Mathf.Sqrt(Mathf.Abs(d.x)), cyl * 0.55f);
+
+                float vx = endPush * halfLenX * Mathf.Lerp(1f, sqZ, 1f - cyl) + lump;
+                float vy = d.y * radYZ * barrelPuff * sqY + lump * 0.6f;
+                float vz = d.z * radYZ * barrelPuff * sqZ + lump;
+
+                // Ground bottom cleanly onto bowl/pastry board surface
+                float floorY = -radYZ * 0.80f;
+                if (vy < floorY) vy = Mathf.Lerp(vy, floorY, 0.75f);
+                _doughVerts[i] = new Vector3(vx, vy, vz);
+            }
+
+            _doughMesh.vertices = _doughVerts;
+            _doughMesh.RecalculateNormals();
+            _doughMesh.RecalculateBounds();
         }
 
         private static Transform CreatePrim(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Material mat)

@@ -176,7 +176,7 @@ namespace ThePencilRoom
                 {
                     Vector3 offset = FocusedStation.Kind switch
                     {
-                        StationKind.GraphiteCutter => new Vector3(0f, 0.25f, -0.28f),
+                        StationKind.GraphiteCutter => new Vector3(0.115f, 0.30f, -0.37f),
                         StationKind.LeadKiln => FocusedStation.transform.TransformDirection(new Vector3(-0.08f, 0.14f, -0.92f)),
                         StationKind.GlueAndPress => new Vector3(0f, 0.24f, -0.34f),
                         StationKind.TrimAndSand => new Vector3(0f, 0.26f, -0.36f),
@@ -221,7 +221,7 @@ namespace ThePencilRoom
             {
                 Vector3 lookOffset = FocusedStation.Kind switch
                 {
-                    StationKind.GraphiteCutter => new Vector3(0f, -0.02f, 0.01f),
+                    StationKind.GraphiteCutter => new Vector3(0.115f, -0.055f, -0.02f),
                     StationKind.LeadKiln => FocusedStation.transform.TransformDirection(new Vector3(-0.04f, 0.04f, 0f)),
                     StationKind.GlueAndPress => new Vector3(0f, -0.01f, 0.02f),
                     StationKind.TrimAndSand => new Vector3(0f, 0.01f, 0.03f),

@@ -111,9 +111,13 @@ namespace ThePencilRoom
         private Vector3 _baseSecondaryPos;
         private bool _capturedSecondaryOrigin;
 
-        private float _mixGraphiteRatio = 0.56f;
-        private float _mixMoisture = 0.30f;
+        private float _mixGraphiteRatio = 0.60f;
+        private float _mixMoisture = 0.50f;
         private float _kneadHomogeneity;
+        private int _bakeryStage; // 0 = Knead dough in bowl, 1 = Roll rod with rolling pin on board
+        private float _rollProgress;
+        private float _rollPinPhase;
+        private float _rollDropT;
         private float _pestleAngle;
         private float _pestlePlunge;
 
@@ -271,15 +275,32 @@ namespace ThePencilRoom
 
             if (Kind == StationKind.GraphiteCutter)
             {
-                if (DiegeticAngleNeedle != null)
+                bool isPowder = SlottedItem != null && SlottedItem.PartKind == RawPartKind.PowderPouch;
+                bool isRolling = isPowder && _bakeryStage == 1;
+                if (SlottedItem != null && isPowder)
                 {
-                    float rPos = Mathf.Lerp(-0.044f, 0.044f, Mathf.InverseLerp(0.40f, 0.90f, _mixGraphiteRatio));
-                    DiegeticAngleNeedle.localPosition = new Vector3(rPos, 0.015f, -0.002f);
+                    // SlottedItem is parented under SlotAnchor (-0.115, 0.055, -0.005)!
+                    // In Bowl = local (0, 0.003, 0); On PastryBoard FlourMat (cutSt y=0.044) lift by dough radius so bottom sits on mat.
+                    float doughRad = Mathf.Lerp(0.042f, 0.0125f, Mathf.SmoothStep(0f, 1f, _rollProgress));
+                    float boardTargetY = -0.011f + doughRad * 0.82f;
+                    Vector3 doughTarget = isRolling ? new Vector3(0.220f, boardTargetY, -0.030f) : new Vector3(0f, 0.003f, 0f);
+                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, doughTarget, Time.deltaTime * 14f);
                 }
-                if (DiegeticPressNeedle != null)
+                else if (SlottedItem != null && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)
                 {
-                    float mPos = Mathf.Lerp(-0.044f, 0.044f, Mathf.InverseLerp(0.10f, 0.95f, _mixMoisture));
-                    DiegeticPressNeedle.localPosition = new Vector3(mPos, -0.014f, -0.002f);
+                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(0.220f, -0.002f, -0.030f), Time.deltaTime * 14f);
+                }
+                if (SecondaryAnimatedPart != null)
+                {
+                    _rollDropT = Mathf.MoveTowards(_rollDropT, isRolling ? 1f : 0f, Time.deltaTime * 6f);
+                    float doughRad = Mathf.Lerp(0.042f, 0.0125f, Mathf.SmoothStep(0f, 1f, _rollProgress));
+                    float doughTopCutSt = 0.044f + doughRad * 1.72f;
+                    float rollSweep = Mathf.Sin(_rollPinPhase);
+                    float pinX = Mathf.Lerp(0.175f, 0.105f + rollSweep * 0.036f, _rollDropT);
+                    float pinY = Mathf.Lerp(0.068f, doughTopCutSt + 0.018f, _rollDropT);
+                    SecondaryAnimatedPart.localPosition = new Vector3(pinX, pinY, -0.035f);
+                    // Barrel lies along Unity Z -> rotate around Z axis to spin cleanly over the dough!
+                    SecondaryAnimatedPart.localRotation = Quaternion.Euler(0f, 0f, isRolling ? -rollSweep * 85f : 0f);
                 }
             }
             if (Kind == StationKind.InspectionTray)
@@ -317,19 +338,29 @@ namespace ThePencilRoom
 
             if (Kind == StationKind.GraphiteCutter)
             {
-                bool kneading = SlottedItem != null && SlottedItem.PartKind == RawPartKind.PowderPouch;
+                if (DiegeticAngleNeedle != null)
+                {
+                    float rPos = Mathf.Lerp(-0.044f, 0.044f, Mathf.InverseLerp(0.40f, 0.90f, _mixGraphiteRatio));
+                    DiegeticAngleNeedle.localPosition = new Vector3(rPos, 0.015f, -0.002f);
+                }
+                if (DiegeticPressNeedle != null)
+                {
+                    float mPos = Mathf.Lerp(-0.044f, 0.044f, Mathf.InverseLerp(0.10f, 0.95f, _mixMoisture));
+                    DiegeticPressNeedle.localPosition = new Vector3(mPos, -0.014f, -0.002f);
+                }
+                bool kneading = SlottedItem != null && SlottedItem.PartKind == RawPartKind.PowderPouch && _bakeryStage == 0;
                 if (kneading)
                 {
-                    float r = 0.036f * (1f - _pestlePlunge * 0.3f);
+                    float r = 0.032f * (1f - _pestlePlunge * 0.25f);
                     float px = Mathf.Cos(_pestleAngle) * r;
                     float pz = Mathf.Sin(_pestleAngle) * r;
-                    float py = -_pestlePlunge * 0.028f;
+                    float py = -_pestlePlunge * 0.026f;
                     AnimatedLeverOrHead.localPosition = Vector3.Lerp(AnimatedLeverOrHead.localPosition, _baseToolLocalPos + new Vector3(px, py, pz), Time.deltaTime * 18f);
                     AnimatedLeverOrHead.localRotation = Quaternion.Slerp(AnimatedLeverOrHead.localRotation, _baseToolLocalRot * Quaternion.Euler(Mathf.Sin(_pestleAngle) * 14f, 0f, -Mathf.Cos(_pestleAngle) * 14f), Time.deltaTime * 16f);
                 }
                 else
                 {
-                    AnimatedLeverOrHead.localPosition = Vector3.Lerp(AnimatedLeverOrHead.localPosition, _baseToolLocalPos, Time.deltaTime * 10f);
+                    AnimatedLeverOrHead.localPosition = Vector3.Lerp(AnimatedLeverOrHead.localPosition, _baseToolLocalPos + new Vector3(0f, 0.055f, 0f), Time.deltaTime * 10f);
                     AnimatedLeverOrHead.localRotation = Quaternion.Slerp(AnimatedLeverOrHead.localRotation, _baseToolLocalRot, Time.deltaTime * 10f);
                 }
             }
@@ -752,9 +783,13 @@ namespace ThePencilRoom
             _curlAccum = 0f;
             _knotPosX = Random.Range(-0.04f, 0.05f);
 
-            _mixGraphiteRatio = 0.56f;
-            _mixMoisture = 0.30f;
+            _mixGraphiteRatio = 0.60f;
+            _mixMoisture = 0.50f;
             _kneadHomogeneity = 0f;
+            _bakeryStage = 0;
+            _rollProgress = 0f;
+            _rollPinPhase = 0f;
+            _rollDropT = 0f;
             _pestleAngle = 0f;
             _pestlePlunge = 0f;
 
@@ -1291,80 +1326,117 @@ namespace ThePencilRoom
             if (SlottedItem.PartKind != RawPartKind.PowderPouch) return;
 
             SlottedItem.IsKneadingInBowl = true;
+            SlottedItem.IsRollingOnBoard = _bakeryStage == 1;
 
-            // [A/D]: adjust Charcoal Graphite vs Kaolin Clay powder mix ratio
-            if (Mathf.Abs(rotateAxis) > 0.05f)
+            if (lmbDown && player != null && !player.IsFocusMode)
+                player.EnterFocusMode(this);
+
+            // Phase 1: Balance Charcoal Graphite vs Clay [A/D] & Water moisture [Scroll]
+            if (_bakeryStage == 0)
             {
-                _mixGraphiteRatio = Mathf.Clamp(_mixGraphiteRatio + rotateAxis * 0.16f * dt, 0.40f, 0.90f);
-                SlottedItem.GraphiteRatio = _mixGraphiteRatio;
-            }
-
-            // [Scroll] or [Shift/Ctrl]: add / blot water moisture (ideal 45%..68%)
-            float wetDelta = 0f;
-            if (Mathf.Abs(scrollSteps) > 0.1f) wetDelta += scrollSteps * 0.045f;
-            if (player != null && player.ShiftHeld) wetDelta += 0.22f * dt;
-            if (player != null && player.CtrlHeld) wetDelta -= 0.22f * dt;
-            if (Mathf.Abs(wetDelta) > 0.0005f)
-            {
-                _mixMoisture = Mathf.Clamp(_mixMoisture + wetDelta, 0.10f, 0.95f);
-                SlottedItem.MixMoisture = _mixMoisture;
-                if (Mathf.Abs(scrollSteps) > 0.1f)
-                    PencilRoomAudio.Instance?.PlayScrollTick(0.75f + _mixMoisture * 0.55f);
-            }
-
-            if (_mixMoisture < 0.35f)
-                SetWarning("BỘT QUÁ KHÔ — Cuộn [Scroll↑ / Shift] thêm nước để nhào mịn!", 0.4f);
-            else if (_mixMoisture > 0.78f)
-                SetWarning("BỘT QUÁ NHÃO — Cuộn [Scroll↓ / Ctrl] bớt ẩm kẻo cong khi nung!", 0.4f);
-
-            // Finish kneading -> extrude/roll into UnfiredLeadRod when Homogeneity >= 85%
-            if (spaceDown)
-            {
-                if (_kneadHomogeneity < 0.85f)
+                if (Mathf.Abs(rotateAxis) > 0.05f)
                 {
-                    gm.NotifyToast($"Bột mới nhào {Mathf.RoundToInt(_kneadHomogeneity * 100)}% — giữ [LMB] + Xoay chuột nhào tới >= 85%!", new Color(0.95f, 0.65f, 0.28f));
+                    _mixGraphiteRatio = Mathf.Clamp(_mixGraphiteRatio + rotateAxis * 0.18f * dt, 0.40f, 0.90f);
+                    SlottedItem.GraphiteRatio = _mixGraphiteRatio;
+                }
+
+                float wetDelta = 0f;
+                if (Mathf.Abs(scrollSteps) > 0.1f) wetDelta += scrollSteps * 0.045f;
+                if (player != null && player.ShiftHeld) wetDelta += 0.22f * dt;
+                if (player != null && player.CtrlHeld) wetDelta -= 0.22f * dt;
+                if (Mathf.Abs(wetDelta) > 0.0005f)
+                {
+                    _mixMoisture = Mathf.Clamp(_mixMoisture + wetDelta, 0.10f, 0.95f);
+                    SlottedItem.MixMoisture = _mixMoisture;
+                    if (Mathf.Abs(scrollSteps) > 0.1f)
+                        PencilRoomAudio.Instance?.PlayScrollTick(0.75f + _mixMoisture * 0.55f);
+                }
+
+                if (_mixMoisture < 0.35f)
+                    SetWarning("BỘT QUÁ KHÔ — Cuộn [Scroll↑] thêm nước để nhào mịn!", 0.4f);
+                else if (_mixMoisture > 0.78f)
+                    SetWarning("BỘT QUÁ NHÃO — Cuộn [Scroll↓] bớt ẩm kẻo dính thớt!", 0.4f);
+
+                // Allow jumping to Rolling Board early once kneaded >= 85%
+                if (spaceDown && _kneadHomogeneity >= 0.85f)
+                {
+                    _bakeryStage = 1;
+                    _rollProgress = 0f;
+                    SlottedItem.IsRollingOnBoard = true;
+                    PencilRoomAudio.Instance?.PlayConfirmSpace();
+                    gm.NotifyToast("Bột đã mịn dẻo! Giữ [LMB] để cây lăn cán bột thành thanh chì!", new Color(0.32f, 0.90f, 0.58f));
                     return;
                 }
+
+                if (lmbHeld)
+                {
+                    float mouseBoost = Mathf.Clamp(md.magnitude * 0.02f, 0f, 0.65f);
+                    float activeRate = 1.0f + mouseBoost;
+                    _pestleAngle += (4.8f * activeRate) * dt;
+                    _pestlePlunge = 0.55f + Mathf.Abs(Mathf.Sin(_pestleAngle * 1.3f)) * 0.45f;
+                    float wetEff = (_mixMoisture >= 0.42f && _mixMoisture <= 0.72f) ? 1.0f : (_mixMoisture < 0.35f ? 0.55f : 0.78f);
+                    _kneadHomogeneity = Mathf.Clamp01(_kneadHomogeneity + 0.44f * activeRate * wetEff * dt);
+                    SlottedItem.MixHomogeneity = _kneadHomogeneity;
+                    SlottedItem.LiveKneadSquish = _pestlePlunge;
+                    SlottedItem.LiveRollStretch = 0f;
+                    SlottedItem.RefreshVisuals();
+
+                    if (Random.value < 0.35f)
+                    {
+                        PencilRoomAudio.Instance?.PlayMixSquish(_mixMoisture);
+                        EmitColoredParticles(_mixMoisture < 0.45f ? new Color(0.76f, 0.74f, 0.68f) : new Color(0.36f, 0.36f, 0.38f), 2);
+                    }
+                    if (gm.Player != null && Random.value < 0.18f) gm.Player.AddCameraImpulse(0.0016f);
+
+                    if (_kneadHomogeneity >= 1.0f)
+                    {
+                        _bakeryStage = 1;
+                        _rollProgress = 0f;
+                        SlottedItem.IsRollingOnBoard = true;
+                        PencilRoomAudio.Instance?.PlayConfirmSpace();
+                        gm.Player?.AddCameraImpulse(0.006f);
+                        gm.TriggerImpactStamp("BỘT NHUYỄN MỊN! LÊN THỚT LĂN", new Color(0.35f, 0.90f, 0.58f), true);
+                        gm.NotifyToast("Pha 2: Giữ [LMB] để cây cán bột lăn dài thành Thanh Chì Sống!", new Color(0.95f, 0.84f, 0.34f));
+                    }
+                }
+                else
+                {
+                    _pestlePlunge = Mathf.MoveTowards(_pestlePlunge, 0f, dt * 8f);
+                    SlottedItem.LiveKneadSquish = Mathf.MoveTowards(SlottedItem.LiveKneadSquish, 0.08f, dt * 4f);
+                    SlottedItem.RefreshVisuals();
+                }
+                return;
+            }
+
+            // Phase 2: Bakery Rolling Pin on Pastry Board — hold LMB (or roll mouse Y) to stretch dough ball into lead rod!
+            if (spaceDown && _rollProgress >= 0.70f)
+            {
                 CompleteKneadIntoUnfiredRod(gm, player);
                 return;
             }
 
-            // Physical kneading requires actual mouse swirl/drag while holding LMB
             if (lmbHeld)
             {
-                float motion = md.magnitude + (player != null ? Mathf.Abs(player.MoveForwardAxis) * 8f : 0f);
-                _pestlePlunge = Mathf.Lerp(_pestlePlunge, motion > 0.4f ? 1f : 0.45f, dt * 14f);
-                if (motion > 0.35f)
-                {
-                    _pestleAngle += (Mathf.Abs(md.x) + Mathf.Abs(md.y) + 1.5f) * 0.11f;
-                    float wetEff = (_mixMoisture >= 0.42f && _mixMoisture <= 0.72f)
-                        ? 1.0f
-                        : (_mixMoisture < 0.35f ? 0.38f : 0.72f);
-                    float gain = Mathf.Clamp(motion * 0.0055f, 0.004f, 0.042f) * wetEff;
-                    _kneadHomogeneity = Mathf.Clamp01(_kneadHomogeneity + gain);
-                    SlottedItem.MixHomogeneity = _kneadHomogeneity;
-                    SlottedItem.LiveKneadSquish = 0.55f + Mathf.Sin(_pestleAngle * 2f) * 0.45f;
-                    SlottedItem.RefreshVisuals();
+                float dragBoost = Mathf.Clamp(Mathf.Abs(md.y) * 0.03f, 0f, 0.70f);
+                float rollRate = 1.0f + dragBoost;
+                _rollPinPhase += 6.2f * rollRate * dt;
+                _rollProgress = Mathf.Clamp01(_rollProgress + 0.48f * rollRate * dt);
+                SlottedItem.LiveRollStretch = _rollProgress;
+                SlottedItem.LiveKneadSquish = Mathf.Abs(Mathf.Cos(_rollPinPhase));
+                SlottedItem.RefreshVisuals();
 
+                if (Random.value < 0.35f)
+                {
                     PencilRoomAudio.Instance?.PlayMixSquish(_mixMoisture);
-                    EmitColoredParticles(_mixMoisture < 0.45f ? new Color(0.22f, 0.23f, 0.25f) : new Color(0.45f, 0.44f, 0.42f), 2);
-                    if (gm.Player != null && Random.value < 0.25f) gm.Player.AddCameraImpulse(0.002f);
+                    EmitColoredParticles(new Color(0.84f, 0.82f, 0.76f), 2);
+                }
 
-                    if (_kneadHomogeneity >= 1f)
-                        SetWarning("BỘT ĐÃ NHUYỄN DẺO 100%! Bấm [Space] nặn thành Thanh Chì Sống!", 1.0f);
-                }
-                else
-                {
-                    SlottedItem.LiveKneadSquish = Mathf.MoveTowards(SlottedItem.LiveKneadSquish, 0.2f, dt * 2f);
-                    SlottedItem.RefreshVisuals();
-                    if (lmbDown)
-                        SetWarning("Hãy xoay/kéo chuột qua lại để chày nhào trộn đều bột!", 1.2f);
-                }
+                if (_rollProgress >= 1.0f)
+                    CompleteKneadIntoUnfiredRod(gm, player);
             }
             else
             {
-                _pestlePlunge = Mathf.MoveTowards(_pestlePlunge, 0f, dt * 8f);
-                SlottedItem.LiveKneadSquish = Mathf.MoveTowards(SlottedItem.LiveKneadSquish, 0.1f, dt * 4f);
+                SlottedItem.LiveKneadSquish = Mathf.MoveTowards(SlottedItem.LiveKneadSquish, 0.05f, dt * 4f);
                 SlottedItem.RefreshVisuals();
             }
         }
@@ -1382,6 +1454,8 @@ namespace ThePencilRoom
             bool crackedDry = _mixMoisture < 0.30f;
 
             SlottedItem.IsKneadingInBowl = false;
+            SlottedItem.IsRollingOnBoard = false;
+            SlottedItem.LiveRollStretch = 0f;
             SlottedItem.PartKind = RawPartKind.UnfiredLeadRod;
             SlottedItem.Grade = finalGrade;
             SlottedItem.GraphiteRatio = _mixGraphiteRatio;
@@ -2168,20 +2242,37 @@ namespace ThePencilRoom
                 int cPct = 100 - gPct;
                 int mPct = Mathf.RoundToInt(_mixMoisture * 100f);
                 int hPct = Mathf.RoundToInt(_kneadHomogeneity * 100f);
+                int rPct = Mathf.RoundToInt(_rollProgress * 100f);
                 fb.Active = true;
                 fb.Mode = MiniMechanicMode.KneadAndExtrude;
-                fb.Title = $"TRẠM 2: NHÀO BỘT [{_selectedGrade} mục tiêu {Mathf.RoundToInt(targetR * 100)}% Than] — Mịn: {hPct}%";
-                fb.VerbHint = $"[A/D] Cân Than/Sét | [Scroll] Nước ({Mathf.RoundToInt(wMin * 100)}–{Mathf.RoundToInt(wMax * 100)}%) | [LMB+Xoay] Nhào | [Space] Nặn";
-                fb.GaugeValue = _mixMoisture;
-                fb.PrimaryProgress = _kneadHomogeneity;
-                fb.SweetMin = wMin;
-                fb.SweetMax = wMax;
-                fb.DangerMin = 0.80f;
-                fb.TrackDeviation = Mathf.Clamp((_mixGraphiteRatio - targetR) * 6.5f, -1f, 1f);
-                fb.IsInSweetSpot = _mixMoisture >= wMin && _mixMoisture <= wMax && Mathf.Abs(_mixGraphiteRatio - targetR) <= rTol;
-                fb.StatusWarning = !string.IsNullOrEmpty(_liveWarning)
-                    ? _liveWarning
-                    : $"Tỷ lệ: {gPct}% Than / {cPct}% Sét (=>{ClassifyGradeFromRatio(_mixGraphiteRatio)}) | Ẩm: {mPct}% | Nhào: {hPct}%";
+                if (_bakeryStage == 0)
+                {
+                    fb.Title = $"PHA 1 — NHÀO BỘT BÁNH [{_selectedGrade} mục tiêu {Mathf.RoundToInt(targetR * 100)}% Than] — Mịn: {hPct}%";
+                    fb.VerbHint = $"[A/D] Cân Than/Sét | [Scroll] Nước ({Mathf.RoundToInt(wMin * 100)}–{Mathf.RoundToInt(wMax * 100)}%) | Giữ [LMB] nhào dẻo";
+                    fb.GaugeValue = _mixMoisture;
+                    fb.PrimaryProgress = _kneadHomogeneity;
+                    fb.SweetMin = wMin;
+                    fb.SweetMax = wMax;
+                    fb.DangerMin = 0.80f;
+                    fb.TrackDeviation = Mathf.Clamp((_mixGraphiteRatio - targetR) * 6.5f, -1f, 1f);
+                    fb.IsInSweetSpot = _mixMoisture >= wMin && _mixMoisture <= wMax && Mathf.Abs(_mixGraphiteRatio - targetR) <= rTol;
+                    fb.StatusWarning = !string.IsNullOrEmpty(_liveWarning)
+                        ? _liveWarning
+                        : $"Tỷ lệ: {gPct}% Than / {cPct}% Sét (=>{ClassifyGradeFromRatio(_mixGraphiteRatio)}) | Ẩm: {mPct}% | Nhào: {hPct}%";
+                }
+                else
+                {
+                    fb.Title = $"PHA 2 — CÁN & LĂN BỘT THÀNH THANH [{ClassifyGradeFromRatio(_mixGraphiteRatio)}] — Dài: {rPct}%";
+                    fb.VerbHint = "Giữ [LMB] để cây cán gỗ lăn dài khối bột thành Thanh Chì Sống!";
+                    fb.GaugeValue = _rollProgress;
+                    fb.PrimaryProgress = _rollProgress;
+                    fb.SweetMin = 0.85f;
+                    fb.SweetMax = 1.00f;
+                    fb.DangerMin = 1.0f;
+                    fb.TrackDeviation = Mathf.Sin(_rollPinPhase) * 0.45f;
+                    fb.IsInSweetSpot = true;
+                    fb.StatusWarning = !string.IsNullOrEmpty(_liveWarning) ? _liveWarning : $"Đang lăn cán thành thanh chì... {rPct}%";
+                }
             }
             else if (Kind == StationKind.LeadKiln && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)
             {
@@ -2433,7 +2524,9 @@ namespace ThePencilRoom
                 StationKind.GraphiteCutter => SlottedItem == null
                     ? "Trạm 2: Nhào Bột & Nặn Ruột Chì ([E] đổ gói bột vào cối)"
                     : (SlottedItem.PartKind == RawPartKind.PowderPouch
-                        ? $"[A/D] Than {Mathf.RoundToInt(_mixGraphiteRatio * 100)}% | [Scroll] Nước {Mathf.RoundToInt(_mixMoisture * 100)}% | [LMB+Xoay] Nhào {Mathf.RoundToInt(_kneadHomogeneity * 100)}% | [Space] Nặn"
+                        ? (_bakeryStage == 0
+                            ? $"[Pha 1: Nhào bột {Mathf.RoundToInt(_kneadHomogeneity * 100)}%] Giữ [LMB] nhào | [A/D] Than {Mathf.RoundToInt(_mixGraphiteRatio * 100)}% | [Scroll] Nước {Mathf.RoundToInt(_mixMoisture * 100)}%"
+                            : $"[Pha 2: Cán bột {Mathf.RoundToInt(_rollProgress * 100)}%] Giữ [LMB] để cây cán gỗ lăn dài thành Thanh Chì")
                         : "[E] Lấy Thanh Chì Sống (chưa nung) đem qua [Lò Nung]"),
                 StationKind.LeadKiln => SlottedItem == null
                     ? "Lò Nung Ruột Chì: Đặt [Thanh Chì Sống] vào lò bằng [E]"

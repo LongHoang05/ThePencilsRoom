@@ -334,15 +334,20 @@ namespace ThePencilRoom.Editor
 
             var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-1.45f, 0.92f, -2.0f), StationKind.GraphiteCutter, "2. NHÀO & NẶN CHÌ");
             SpawnRawGlb("Assets/Art/Models/SM_Station_LeadMixer.glb", cutSt.transform, Vector3.zero, 1.0f, Quaternion.identity);
-            cutSt.SlotAnchor.localPosition = new Vector3(-0.05f, 0.055f, 0.01f);
+            cutSt.SlotAnchor.localPosition = new Vector3(-0.115f, 0.055f, -0.005f);
             var pestlePivot = new GameObject("KneadPestlePivot").transform;
             pestlePivot.SetParent(cutSt.transform, false);
-            pestlePivot.localPosition = new Vector3(-0.05f, 0.055f, 0.01f);
+            pestlePivot.localPosition = new Vector3(-0.115f, 0.075f, -0.005f);
             SpawnRawGlb("Assets/Art/Models/SM_Tool_KneadPestle.glb", pestlePivot, Vector3.zero, 1.0f, Quaternion.identity);
             cutSt.AnimatedLeverOrHead = pestlePivot;
+            var rollingPinPivot = new GameObject("RollingPinPivot").transform;
+            rollingPinPivot.SetParent(cutSt.transform, false);
+            rollingPinPivot.localPosition = new Vector3(0.105f, 0.072f, -0.035f);
+            SpawnRawGlb("Assets/Art/Models/SM_Tool_RollingPin.glb", rollingPinPivot, Vector3.zero, 1.0f, Quaternion.identity);
+            cutSt.SecondaryAnimatedPart = rollingPinPivot;
             var mixerCardAnchor = new GameObject("MixerGaugeAnchor").transform;
             mixerCardAnchor.SetParent(cutSt.transform, false);
-            mixerCardAnchor.localPosition = new Vector3(-0.05f, 0.055f, -0.132f);
+            mixerCardAnchor.localPosition = new Vector3(-0.115f, 0.053f, -0.140f);
             mixerCardAnchor.localRotation = Quaternion.Euler(-25.8f, 0f, 0f);
             var ratioSlider = SpawnRawGlb("Assets/Art/Models/SM_Mixer_Slider.glb", mixerCardAnchor, new Vector3(0f, 0.015f, -0.002f), 1.0f, Quaternion.identity);
             var moistSlider = SpawnRawGlb("Assets/Art/Models/SM_Mixer_Slider.glb", mixerCardAnchor, new Vector3(0f, -0.014f, -0.002f), 1.0f, Quaternion.identity);

@@ -477,6 +477,7 @@ namespace ThePencilRoom
                 {
                     float xShift = Quality.LeadMisaligned ? 0.018f : 0f;
                     _leadCore.localPosition = new Vector3(xShift, 0f, Quality.LeadMisaligned ? 0.006f : 0f);
+                    _leadCore.localRotation = Quaternion.identity;
                 }
             }
             if (_glueBead != null)
@@ -1262,6 +1263,15 @@ namespace ThePencilRoom
             }
             _doughTex.SetPixels32(_doughTexPixels);
             _doughTex.Apply(false, false);
+        }
+
+        public void SetLeadCoreAnimOffset(float liftY, float pullOutZ, float tiltZDeg)
+        {
+            if (_leadCore == null) return;
+            float xShift = Quality.LeadMisaligned ? 0.018f : 0f;
+            float zShift = (Quality.LeadMisaligned ? 0.006f : 0f) + pullOutZ;
+            _leadCore.localPosition = new Vector3(xShift, liftY, zShift);
+            _leadCore.localRotation = Quaternion.Euler(0f, 0f, tiltZDeg);
         }
 
         private static Transform CreatePrim(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Material mat)

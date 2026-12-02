@@ -303,7 +303,7 @@ namespace ThePencilRoom.Editor
             viseSt.LiveBladeCurl = liveCurl.transform;
             viseSt.AnimatedLeverOrHead = viseChiselPivot;
             viseSt.WoodCurlPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Part_WoodCurl.glb");
-            CreatePointLight("ViseWorkLight", viseSt.transform, new Vector3(0.04f, 0.34f, -0.32f), new Color(1.0f, 0.92f, 0.78f), 1.9f, 1.25f);
+            CreatePointLight("ViseWorkLight", viseSt.transform, new Vector3(0.02f, 0.24f, -0.38f), new Color(1.0f, 0.91f, 0.76f), 2.4f, 2.65f);
 
             // Diegetic Torn Craft-Paper + Brass Analog Gauge Card hanging right under the suspended wood billet
             var diegeticBoard = SpawnRawGlb("Assets/Art/Models/SM_Vise_DiegeticBoard.glb", viseSt.transform, new Vector3(0.065f, 0.106f, -0.012f), 1.0f, Quaternion.Euler(12f, 0f, 0f));
@@ -499,6 +499,8 @@ namespace ThePencilRoom.Editor
             cam.fieldOfView = 74f; cam.nearClipPlane = 0.05f; cam.farClipPlane = 60f; // Art Bible Section 8: FOV 70-80
             var uac = camGo.AddComponent<UniversalAdditionalCameraData>();
             uac.renderPostProcessing = true;
+            uac.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            uac.antialiasingQuality = AntialiasingQuality.High;
             camGo.AddComponent<AudioListener>();
             pc.CameraTransform = camGo.transform;
 
@@ -524,24 +526,24 @@ namespace ThePencilRoom.Editor
             split.balance.value = -12f;
             AssetDatabase.AddObjectToAsset(split, profile);
             var bloom = profile.Add<Bloom>(true);
-            bloom.intensity.value = 0.35f; bloom.threshold.value = 0.92f; bloom.scatter.value = 0.68f;
+            bloom.intensity.value = 0.24f; bloom.threshold.value = 1.05f; bloom.scatter.value = 0.52f;
             bloom.tint.value = new Color(1.0f, 0.96f, 0.88f);
             AssetDatabase.AddObjectToAsset(bloom, profile);
             var vignette = profile.Add<Vignette>(true);
-            vignette.intensity.value = 0.18f; vignette.smoothness.value = 0.40f; vignette.color.value = new Color(0.08f, 0.11f, 0.14f);
+            vignette.intensity.value = 0.16f; vignette.smoothness.value = 0.42f; vignette.color.value = new Color(0.08f, 0.11f, 0.14f);
             AssetDatabase.AddObjectToAsset(vignette, profile);
             var grain = profile.Add<FilmGrain>(true);
-            grain.intensity.value = 0.12f; grain.type.value = FilmGrainLookup.Thin2;
+            grain.intensity.value = 0.05f; grain.type.value = FilmGrainLookup.Thin2;
             AssetDatabase.AddObjectToAsset(grain, profile);
             var colAdj = profile.Add<ColorAdjustments>(true);
-            colAdj.postExposure.value = 0.75f; colAdj.contrast.value = 10f; colAdj.saturation.value = 6f;
+            colAdj.postExposure.value = 0.88f; colAdj.contrast.value = 16f; colAdj.saturation.value = 12f;
             AssetDatabase.AddObjectToAsset(colAdj, profile);
             var dof = profile.Add<DepthOfField>(true);
-            dof.mode.value = DepthOfFieldMode.Gaussian; dof.gaussianStart.value = 0.65f; dof.gaussianEnd.value = 2.4f;
+            dof.mode.value = DepthOfFieldMode.Gaussian; dof.gaussianStart.value = 0.90f; dof.gaussianEnd.value = 3.10f; dof.gaussianMaxRadius.value = 0.55f;
             dof.active = false;
             AssetDatabase.AddObjectToAsset(dof, profile);
             var chrom = profile.Add<ChromaticAberration>(true);
-            chrom.intensity.value = 0.055f;
+            chrom.intensity.value = 0.015f;
             AssetDatabase.AddObjectToAsset(chrom, profile);
             EditorUtility.SetDirty(profile);
             AssetDatabase.SaveAssets();

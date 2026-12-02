@@ -337,26 +337,29 @@ namespace ThePencilRoom
             Color warmFog = new Color(0.32f, 0.39f, 0.45f);
             RenderSettings.fogColor = Color.Lerp(coldFog, warmFog, mem01);
 
+            bool inFocus = Player != null && Player.IsFocusMode;
             if (_colorAdj != null)
             {
-                Color coldTint = new Color(0.98f, 0.99f, 1.01f);
+                Color coldTint = new Color(0.99f, 1.00f, 1.01f);
                 Color warmTint = new Color(1.05f, 0.99f, 0.92f);
                 _colorAdj.colorFilter.value = Color.Lerp(coldTint, warmTint, mem01);
-                _colorAdj.saturation.value = Mathf.Lerp(5f, 16f, mem01);
+                _colorAdj.postExposure.value = Mathf.Lerp(_colorAdj.postExposure.value, inFocus ? 1.04f : 0.88f, Time.deltaTime * 6f);
+                _colorAdj.contrast.value = inFocus ? 18f : 15f;
+                _colorAdj.saturation.value = Mathf.Lerp(10f, 18f, mem01) + (inFocus ? 4f : 0f);
             }
             if (_vignette != null)
             {
-                _vignette.intensity.value = Profile.PowerBreakerOn ? Mathf.Lerp(0.18f, 0.14f, mem01) : 0.32f;
+                _vignette.intensity.value = Profile.PowerBreakerOn ? Mathf.Lerp(0.16f, 0.12f, mem01) : 0.30f;
             }
             if (_dof != null)
             {
-                bool inFocus = Player != null && Player.IsFocusMode;
                 bool closeFocus = inFocus || (Player != null && Player.IsInspecting) || ScreenState == RoomScreenState.LorePopup;
                 _dof.active = closeFocus;
                 if (closeFocus)
                 {
-                    _dof.gaussianStart.value = inFocus ? 0.65f : 0.45f;
-                    _dof.gaussianEnd.value = inFocus ? 2.60f : 1.85f;
+                    _dof.gaussianStart.value = inFocus ? 0.90f : 0.65f;
+                    _dof.gaussianEnd.value = inFocus ? 3.10f : 2.30f;
+                    _dof.gaussianMaxRadius.value = 0.55f;
                 }
             }
         }

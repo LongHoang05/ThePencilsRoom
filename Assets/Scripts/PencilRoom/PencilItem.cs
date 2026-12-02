@@ -88,8 +88,8 @@ namespace ThePencilRoom
         private Texture2D _runtimeWoodTex;
         private Color32[] _woodPixels;
         private Color32[] _woodBaseClean;
-        private const int WoodTexW = 512;
-        private const int WoodTexH = 128;
+        private const int WoodTexW = 1024;
+        private const int WoodTexH = 256;
 
         private Transform _guideLine;
         private Transform _knotMarker;
@@ -740,12 +740,13 @@ namespace ThePencilRoom
             _carveMf.sharedMesh = _carveMesh;
             if (_carveCol != null) _carveCol.sharedMesh = _carveMesh;
 
-            // Runtime 512x128 wood wear texture (knots, grain slant, moisture, center pencil guide, freshly carved wood)
+            // Runtime 1024x256 wood wear texture (knots, grain slant, moisture, center pencil guide, freshly carved wood)
             _runtimeWoodTex = new Texture2D(WoodTexW, WoodTexH, TextureFormat.RGBA32, true)
             {
-                filterMode = FilterMode.Bilinear,
+                filterMode = FilterMode.Trilinear,
                 wrapMode = TextureWrapMode.Clamp,
-                anisoLevel = 8
+                anisoLevel = 16,
+                mipMapBias = -0.35f
             };
             _woodPixels = new Color32[WoodTexW * WoodTexH];
             _woodBaseClean = new Color32[WoodTexW * WoodTexH];

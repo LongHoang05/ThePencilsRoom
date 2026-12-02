@@ -64,12 +64,16 @@ namespace ThePencilRoom
         }
 
         public void PlayWoodBump(float power) => Play(_clipBump, 0.3f + power * 0.55f, 0.9f + power * 0.2f);
-        public void PlayKnifeCarve(float pressure = 0.55f)
+        public void PlayKnifeCarve(float pressure = 0.55f, float moisture = 0.4f, float crossGrain01 = 0f)
         {
             if (Time.unscaledTime - _lastRasp < 0.08f) return;
             _lastRasp = Time.unscaledTime;
-            Play(_clipKnife, Mathf.Lerp(0.42f, 0.92f, pressure), Mathf.Lerp(0.86f, 1.25f, pressure), 0.06f);
+            float pitch = Mathf.Lerp(0.86f, 1.24f, pressure) * Mathf.Lerp(1.08f, 0.80f, moisture) * (1f + crossGrain01 * 0.16f);
+            Play(_clipKnife, Mathf.Lerp(0.42f, 0.92f, pressure), pitch, 0.06f);
         }
+        public void PlayKnotTick() => Play(_clipTick, 0.55f, 1.48f, 0.03f);
+        public void PlayKnotPop() => Play(_clipBell, 0.55f, 1.42f, 0.02f);
+        public void PlayBladeWithdraw() => Play(_clipSand, 0.62f, 1.38f, 0.03f);
         public void PlaySandRasp(float pressure = 0.55f)
         {
             if (Time.unscaledTime - _lastRasp < 0.09f) return;

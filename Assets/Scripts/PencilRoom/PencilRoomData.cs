@@ -111,7 +111,8 @@ namespace ThePencilRoom
         GlueJustRight = 3,
         RotateSand360 = 4,
         PaintRotateTiming = 5,
-        ScrewPressClamp = 6
+        ScrewPressClamp = 6,
+        PhysicalChisel = 7
     }
 
     public struct StationHudFeedback
@@ -120,17 +121,20 @@ namespace ThePencilRoom
         public MiniMechanicMode Mode;
         public string Title;
         public string VerbHint;
-        public float PrimaryProgress;   // 0..1 overall completion or coverage
+        public float PrimaryProgress;   // 0..1 overall completion or depth
         public float GaugeValue;        // 0..1 pressure / cut pos / glue level / paint load
         public float SweetMin;          // 0..1 target zone min
         public float SweetMax;          // 0..1 target zone max
         public float DangerMin;         // 0..1 danger threshold
-        public float TrackDeviation;    // -1..1 for steady hand or alignment delta
+        public float TrackDeviation;    // -1..1 for steady hand or angle/alignment delta
         public int SectorMask;          // 8-bit bitmask for 360 degree coverage
         public int SubStepDone;         // e.g. 2/3 groove passes
         public int SubStepTotal;
         public string StatusWarning;
         public bool IsInSweetSpot;
+        public float ExtraAngleDeg;     // -15..+15 blade angle for PhysicalChisel
+        public string ExtraWoodInfo;    // Grain / Moisture / Hardness summary
+        public bool KnotAlert;          // True when near wood knot
     }
 
     [Serializable]

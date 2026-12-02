@@ -48,6 +48,20 @@ namespace ThePencilRoom
         private GameObject _miniSectorRow;
         private Image[] _miniSectorDots;
 
+        // Right-side Physical Chisel Telemetry UI (keeps center 3D workbench unobstructed!)
+        private GameObject _chiselTelPanel;
+        private TextMeshProUGUI _chiselTitleText;
+        private TextMeshProUGUI _chiselWoodText;
+        private TextMeshProUGUI _chiselPressLabel;
+        private RectTransform _chiselPressFill;
+        private Image _chiselPressFillImg;
+        private TextMeshProUGUI _chiselAngleLabel;
+        private RectTransform _chiselAngleNeedle;
+        private Image _chiselAngleNeedleImg;
+        private TextMeshProUGUI _chiselDepthLabel;
+        private RectTransform _chiselDepthFill;
+        private TextMeshProUGUI _chiselAlertText;
+
         private GameObject _tutorialBanner;
         private TextMeshProUGUI _tutorialText;
         private WorkStation[] _cachedStations;
@@ -194,12 +208,27 @@ namespace ThePencilRoom
             if (st == null)
             {
                 _miniPanel.SetActive(false);
+                if (_chiselTelPanel != null) _chiselTelPanel.SetActive(false);
                 return;
             }
 
             var fb = st.GetHudFeedback(gm);
-            _miniPanel.SetActive(fb.Active);
-            if (!fb.Active) return;
+            if (!fb.Active)
+            {
+                _miniPanel.SetActive(false);
+                if (_chiselTelPanel != null) _chiselTelPanel.SetActive(false);
+                return;
+            }
+
+            if (fb.Mode == MiniMechanicMode.PhysicalChisel)
+            {
+                _miniPanel.SetActive(false);
+                UpdatePhysicalChiselHud(fb);
+                return;
+            }
+
+            if (_chiselTelPanel != null) _chiselTelPanel.SetActive(false);
+            _miniPanel.SetActive(true);
 
             string stepStr = fb.SubStepTotal > 0 ? $"  [{fb.SubStepDone}/{fb.SubStepTotal}]" : "";
             _miniTitleText.text = fb.Title + stepStr;
@@ -258,6 +287,55 @@ namespace ThePencilRoom
             _miniStatusText.color = !string.IsNullOrEmpty(fb.StatusWarning) && (fb.StatusWarning.Contains("QUÁ") || fb.StatusWarning.Contains("LỆCH") || fb.StatusWarning.Contains("CHẢY") || fb.StatusWarning.Contains("MỎNG"))
                 ? new Color(0.698f, 0.227f, 0.180f)
                 : new Color(0.165f, 0.165f, 0.173f);
+        }
+
+        private void UpdatePhysicalChiselHud(StationHudFeedback fb)
+        {
+            if (_chiselTelPanel == null) return;
+            _chiselTelPanel.SetActive(true);
+
+            _chiselTitleText.text = fb.Title;
+            _chiselWoodText.text = fb.ExtraWoodInfo ?? "";
+
+            float p = Mathf.Clamp01(fb.GaugeValue);
+            const float barW = 248f;
+            _chiselPressFill.sizeDelta = new Vector2(p * barW, 12f);
+            string pZone = p < 0.40f ? "Nhẹ" : (p <= 0.70f ? "An toàn" : (p <= 0.85f ? "Rủi ro!" : "NGUY HIỂM NỨT!"));
+            Color pCol = p < 0.40f
+                ? new Color(0.55f, 0.70f, 0.85f)
+                : (p <= 0.70f ? new Color(0.30f, 0.84f, 0.48f) : (p <= 0.85f ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.92f, 0.26f, 0.22f)));
+            _chiselPressFillImg.color = pCol;
+            _chiselPressLabel.text = $"Áp lực: {Mathf.RoundToInt(p * 100f)}%  [{pZone}]";
+
+            float ang = fb.ExtraAngleDeg;
+            float absA = Mathf.Abs(ang);
+            float normA = Mathf.Clamp(ang / 15f, -1f, 1f);
+            _chiselAngleNeedle.anchoredPosition = new Vector2(normA * (barW * 0.46f), 0f);
+            string aZone = absA <= 5.5f ? "Chuẩn" : (absA <= 10.5f ? "Tạm được" : "TRƯỢT DAO!");
+            _chiselAngleNeedleImg.color = absA <= 5.5f
+                ? new Color(0.30f, 0.90f, 0.50f)
+                : (absA <= 10.5f ? new Color(0.96f, 0.78f, 0.24f) : new Color(0.95f, 0.25f, 0.20f));
+            _chiselAngleLabel.text = $"Góc dao: {ang:+0.0;-0.0;0.0}°  [{aZone}]";
+
+            float d = Mathf.Clamp01(fb.PrimaryProgress);
+            _chiselDepthFill.sizeDelta = new Vector2(d * barW, 12f);
+            _chiselDepthLabel.text = $"Độ sâu rãnh: {Mathf.RoundToInt(d * 100f)}%  (Mục tiêu >= 75%)";
+
+            if (fb.KnotAlert)
+            {
+                _chiselAlertText.text = !string.IsNullOrEmpty(fb.StatusWarning) ? fb.StatusWarning : "CẢNH BÁO MẮT GỖ — HẠ ÁP LỰC [Ctrl]!";
+                _chiselAlertText.color = p > 0.72f ? new Color(0.98f, 0.30f, 0.22f) : new Color(0.98f, 0.82f, 0.26f);
+            }
+            else if (!string.IsNullOrEmpty(fb.StatusWarning))
+            {
+                _chiselAlertText.text = fb.StatusWarning;
+                _chiselAlertText.color = new Color(0.96f, 0.65f, 0.26f);
+            }
+            else
+            {
+                _chiselAlertText.text = "[LMB]+Y/W-S Đẩy | X Góc | A/D Vân\n[Ctrl/Shift/Scroll] Lực | [Space] Rút dao";
+                _chiselAlertText.color = new Color(0.84f, 0.82f, 0.76f);
+            }
         }
 
         private void UpdateDay1TutorialHud(PencilRoomGameManager gm)
@@ -487,6 +565,46 @@ namespace ThePencilRoom
 
             _miniStatusText = CreateText("MiniStat", _miniPanel.transform, "", 11.5f, FontStyles.Bold, inkFg, TextAlignmentOptions.Center, new Vector2(0f, -90f), new Vector2(486f, 20f), new Vector2(0.5f, 1f));
             _miniPanel.SetActive(false);
+
+            // Right-Side Craftsman Telemetry Card for Physical Chisel (keeps center wood slab 100% clear)
+            _chiselTelPanel = CreatePaperPanel("ChiselTelemetry", _hudRoot.transform, new Vector2(1f, 0.5f), new Vector2(-16f, 20f), new Vector2(288f, 282f), darkSlate);
+            _chiselTelPanel.GetComponent<RectTransform>().pivot = new Vector2(1f, 0.5f);
+            _chiselTitleText = CreateText("ChTitle", _chiselTelPanel.transform, "ĐỤC RÃNH VẬT LÝ", 13f, FontStyles.Bold, new Color(0.95f, 0.84f, 0.42f), TextAlignmentOptions.Left, new Vector2(16f, -10f), new Vector2(256f, 22f), new Vector2(0f, 1f));
+            _chiselWoodText = CreateText("ChWood", _chiselTelPanel.transform, "", 10.8f, FontStyles.Normal, new Color(0.86f, 0.82f, 0.74f), TextAlignmentOptions.Left, new Vector2(16f, -34f), new Vector2(256f, 28f), new Vector2(0f, 1f));
+
+            // 1. Pressure Bar (0..100%, sweet 40-70%, danger >85%)
+            _chiselPressLabel = CreateText("ChPressLbl", _chiselTelPanel.transform, "Áp lực: 55%", 11f, FontStyles.Bold, new Color(0.94f, 0.92f, 0.86f), TextAlignmentOptions.Left, new Vector2(16f, -66f), new Vector2(256f, 18f), new Vector2(0f, 1f));
+            var pBg = CreatePanel("ChPressBg", _chiselTelPanel.transform, new Vector2(0f, 1f), new Vector2(16f, -86f), new Vector2(248f, 12f), new Color(0.10f, 0.11f, 0.13f, 0.95f));
+            pBg.GetComponent<RectTransform>().pivot = new Vector2(0f, 1f);
+            CreatePanel("PSafe", pBg.transform, new Vector2(0f, 0.5f), new Vector2(248f * 0.40f, 0f), new Vector2(248f * 0.30f, 12f), new Color(0.28f, 0.68f, 0.38f, 0.35f)).GetComponent<RectTransform>().pivot = new Vector2(0f, 0.5f);
+            CreatePanel("PDanger", pBg.transform, new Vector2(0f, 0.5f), new Vector2(248f * 0.85f, 0f), new Vector2(248f * 0.15f, 12f), new Color(0.82f, 0.22f, 0.18f, 0.42f)).GetComponent<RectTransform>().pivot = new Vector2(0f, 0.5f);
+            var pFillGo = CreatePanel("PFill", pBg.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(120f, 12f), new Color(0.30f, 0.84f, 0.48f));
+            _chiselPressFill = pFillGo.GetComponent<RectTransform>();
+            _chiselPressFill.pivot = new Vector2(0f, 0.5f);
+            _chiselPressFillImg = pFillGo.GetComponent<Image>();
+
+            // 2. Blade Angle Bar (-15..0..+15 deg)
+            _chiselAngleLabel = CreateText("ChAngLbl", _chiselTelPanel.transform, "Góc dao: 0.0°", 11f, FontStyles.Bold, new Color(0.94f, 0.92f, 0.86f), TextAlignmentOptions.Left, new Vector2(16f, -106f), new Vector2(256f, 18f), new Vector2(0f, 1f));
+            var aBg = CreatePanel("ChAngBg", _chiselTelPanel.transform, new Vector2(0f, 1f), new Vector2(16f, -126f), new Vector2(248f, 12f), new Color(0.10f, 0.11f, 0.13f, 0.95f));
+            aBg.GetComponent<RectTransform>().pivot = new Vector2(0f, 1f);
+            CreatePanel("ASweet", aBg.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(82f, 12f), new Color(0.28f, 0.68f, 0.38f, 0.38f)).GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
+            var aNeedleGo = CreatePanel("ANeedle", aBg.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(8f, 16f), Color.green);
+            _chiselAngleNeedle = aNeedleGo.GetComponent<RectTransform>();
+            _chiselAngleNeedle.pivot = new Vector2(0.5f, 0.5f);
+            _chiselAngleNeedleImg = aNeedleGo.GetComponent<Image>();
+
+            // 3. Groove Depth Bar
+            _chiselDepthLabel = CreateText("ChDepLbl", _chiselTelPanel.transform, "Độ sâu: 0%", 11f, FontStyles.Bold, new Color(0.94f, 0.92f, 0.86f), TextAlignmentOptions.Left, new Vector2(16f, -146f), new Vector2(256f, 18f), new Vector2(0f, 1f));
+            var dBg = CreatePanel("ChDepBg", _chiselTelPanel.transform, new Vector2(0f, 1f), new Vector2(16f, -166f), new Vector2(248f, 12f), new Color(0.10f, 0.11f, 0.13f, 0.95f));
+            dBg.GetComponent<RectTransform>().pivot = new Vector2(0f, 1f);
+            var dFillGo = CreatePanel("DFill", dBg.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(0f, 12f), new Color(0.88f, 0.68f, 0.28f));
+            _chiselDepthFill = dFillGo.GetComponent<RectTransform>();
+            _chiselDepthFill.pivot = new Vector2(0f, 0.5f);
+            CreatePanel("DTargetMark", dBg.transform, new Vector2(0f, 0.5f), new Vector2(248f * 0.75f, 0f), new Vector2(3f, 16f), new Color(0.96f, 0.94f, 0.88f, 0.95f)).GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
+
+            // 4. Alert / Keybind Footer
+            _chiselAlertText = CreateText("ChAlert", _chiselTelPanel.transform, "", 10.6f, FontStyles.Bold, new Color(0.84f, 0.82f, 0.76f), TextAlignmentOptions.Left, new Vector2(16f, -188f), new Vector2(256f, 80f), new Vector2(0f, 1f));
+            _chiselTelPanel.SetActive(false);
 
             // Day 1 Step-by-step Action Tutorial Strip
             _tutorialBanner = CreatePaperPanel("Day1Tut", _hudRoot.transform, new Vector2(0f, 1f), new Vector2(16f, -106f), new Vector2(420f, 36f), darkSlate);

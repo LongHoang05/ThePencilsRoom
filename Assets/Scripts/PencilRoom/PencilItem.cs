@@ -39,6 +39,13 @@ namespace ThePencilRoom
         public float[] SegOffsetZ = new float[CarveSegCount];
         public bool[] SegSplintered = new bool[CarveSegCount];
         public int KnotSeg = 11;
+        public int KnotSeg2 = -1;
+        public bool Knot1Cleared;
+        public bool Knot2Cleared;
+        public float WoodGrainAngleDeg; // -16..+16 deg; 0 deg = aligned with groove cut
+        public float WoodMoisture = 0.40f; // 0..1 (<0.25 dry/brittle, 0.25..0.60 ideal, >0.62 damp/sticky, >0.80 bad glue)
+        public float WoodHardness = 1.0f;  // 0.80..1.38
+        public bool WoodPropsInitialized;
         public float LiveViseYawOffset;
 
         public bool HasAnyCarvedSegments
@@ -57,6 +64,11 @@ namespace ThePencilRoom
         private MeshRenderer _carveMr;
         private Transform _guideLine;
         private Transform _knotMarker;
+        private Transform _knotMarker2;
+        private Transform _knotWarningRing;
+        private Transform _moisturePatch;
+        private Transform _grainStreakA;
+        private Transform _grainStreakB;
         private Transform _leadCore;
         private Transform _topWood;
         private Transform _glueBead;
@@ -72,6 +84,9 @@ namespace ThePencilRoom
         private Material _matCedarMatch;
         private Material _matDarkGroove;
         private Material _matCrack;
+        private Material _matKnotWarn;
+        private Material _matMoisture;
+        private Material _matGrainThread;
         private Material _matGlue;
         private Material _matBrass;
         private Material _matEraser;
@@ -99,11 +114,27 @@ namespace ThePencilRoom
                 Quality.PaintCoverage = 0;
                 Quality.LengthAccuracy = 6;
                 Quality.FerruleAndEraser = 0;
-                KnotSeg = Random.Range(6, 15);
+                int day = PencilRoomGameManager.Instance != null ? PencilRoomGameManager.Instance.Profile.Day : 1;
+                InitializeWoodPropertiesForDay(day);
             }
 
             EnsureVisualHierarchy();
             RefreshVisuals();
+        }
+
+        public void InitializeWoodPropertiesForDay(int day)
+        {
+            WoodPropsInitialized = true;
+            KnotSeg = Random.Range(5, 11);
+            KnotSeg2 = day >= 3 ? Random.Range(12, 17) : -1;
+            Knot1Cleared = false;
+            Knot2Cleared = false;
+            float maxGrain = Mathf.Lerp(8.5f, 15.5f, Mathf.Clamp01((day - 1) / 6f));
+            WoodGrainAngleDeg = (Random.value > 0.5f ? 1f : -1f) * Random.Range(4.0f, maxGrain);
+            WoodMoisture = day <= 1
+                ? Random.Range(0.28f, 0.54f)
+                : Mathf.Clamp(Random.Range(0.16f, 0.70f + (day - 1) * 0.03f), 0.14f, 0.88f);
+            WoodHardness = Mathf.Clamp(Random.Range(0.84f, 1.06f + (day - 1) * 0.05f), 0.80f, 1.38f);
         }
 
         private void OnCollisionEnter(Collision col)
@@ -148,6 +179,9 @@ namespace ThePencilRoom
             _matWood = CreateMat(new Color(0.76f, 0.56f, 0.36f), 0.25f);
             _matDarkGroove = CreateMat(new Color(0.46f, 0.29f, 0.16f), 0.14f);
             _matCrack = CreateMat(new Color(0.32f, 0.13f, 0.10f), 0.10f);
+            _matKnotWarn = CreateMat(new Color(0.95f, 0.62f, 0.14f), 0.35f);
+            _matMoisture = CreateMat(new Color(0.28f, 0.32f, 0.30f), 0.72f);
+            _matGrainThread = CreateMat(new Color(0.55f, 0.38f, 0.22f), 0.18f);
             _matGlue = CreateMat(new Color(0.94f, 0.94f, 0.88f), 0.72f);
             _matBrass = CreateMat(new Color(0.64f, 0.68f, 0.72f), 0.75f, 0.85f);
             _matEraser = CreateMat(new Color(0.79f, 0.48f, 0.42f), 0.22f);
@@ -188,6 +222,13 @@ namespace ThePencilRoom
                 _guideLine = CreatePrim(PrimitiveType.Cube, "GuideLine", root, new Vector3(0f, 0.0146f, 0f), new Vector3(0.296f, 0.0008f, 0.0018f), _matGraphite);
                 float knotX = -0.149f + (KnotSeg + 0.5f) * (0.298f / CarveSegCount);
                 _knotMarker = CreatePrim(PrimitiveType.Cylinder, "KnotMarker", root, new Vector3(knotX, 0.0146f, 0.002f), new Vector3(0.020f, 0.0007f, 0.014f), _matCrack);
+                _knotMarker2 = CreatePrim(PrimitiveType.Cylinder, "KnotMarker2", root, new Vector3(0.05f, 0.0146f, -0.002f), new Vector3(0.019f, 0.0007f, 0.013f), _matCrack);
+                _knotWarningRing = CreatePrim(PrimitiveType.Cylinder, "KnotWarningRing", root, new Vector3(knotX, 0.0148f, 0.002f), new Vector3(0.036f, 0.0006f, 0.026f), _matKnotWarn);
+                _knotWarningRing.gameObject.SetActive(false);
+                _moisturePatch = CreatePrim(PrimitiveType.Cube, "MoisturePatch", root, new Vector3(0.01f, 0.0144f, 0f), new Vector3(0.24f, 0.0006f, 0.036f), _matMoisture);
+                _moisturePatch.gameObject.SetActive(false);
+                _grainStreakA = CreatePrim(PrimitiveType.Cube, "GrainStreakA", root, new Vector3(0f, 0.0146f, 0.011f), new Vector3(0.285f, 0.0005f, 0.0014f), _matGrainThread);
+                _grainStreakB = CreatePrim(PrimitiveType.Cube, "GrainStreakB", root, new Vector3(0f, 0.0146f, -0.011f), new Vector3(0.285f, 0.0005f, 0.0014f), _matGrainThread);
 
                 _grooveCut = SpawnArtPart("Art/SM_Pencil_BaseGrooved", "GrooveCut", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.296f, 0.010f, 0.014f), _matDarkGroove);
                 _leadCore = SpawnArtPart("Art/SM_Pencil_LeadCore", "LeadCore", root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.012f, 0.142f, 0.012f), _matGraphite, true);
@@ -233,6 +274,11 @@ namespace ThePencilRoom
             if (cm != null) { _carveMf = cm.GetComponent<MeshFilter>(); _carveMr = cm.GetComponent<MeshRenderer>(); }
             _guideLine = root.Find("GuideLine");
             _knotMarker = root.Find("KnotMarker");
+            _knotMarker2 = root.Find("KnotMarker2");
+            _knotWarningRing = root.Find("KnotWarningRing");
+            _moisturePatch = root.Find("MoisturePatch");
+            _grainStreakA = root.Find("GrainStreakA");
+            _grainStreakB = root.Find("GrainStreakB");
             _grooveCut = root.Find("GrooveCut");
             _leadCore = root.Find("LeadCore");
             _glueBead = root.Find("GlueBead");
@@ -259,7 +305,10 @@ namespace ThePencilRoom
             if (_mpb == null) _mpb = new MaterialPropertyBlock();
 
             if (_visualRoot != null)
-                _visualRoot.localRotation = Quaternion.Euler(VisualRollAngleDeg, LiveViseYawOffset, 0f);
+            {
+                float grainVisualYaw = Stage == PencilStage.RawBlock ? WoodGrainAngleDeg * 0.55f : 0f;
+                _visualRoot.localRotation = Quaternion.Euler(VisualRollAngleDeg, LiveViseYawOffset + grainVisualYaw, 0f);
+            }
 
             bool hasGroove = Stage >= PencilStage.Grooved || LiveGrooveProgress > 0.12f;
             if (Stage >= PencilStage.Grooved && !HasAnyCarvedSegments)
@@ -298,6 +347,28 @@ namespace ThePencilRoom
                 _knotMarker.gameObject.SetActive(showCarveBody && Stage < PencilStage.Assembled);
                 float knotX = -0.149f + (KnotSeg + 0.5f) * (0.298f / CarveSegCount);
                 _knotMarker.localPosition = new Vector3(knotX, 0.0146f, 0.002f);
+            }
+            if (_knotMarker2 != null)
+            {
+                bool showK2 = showCarveBody && Stage < PencilStage.Assembled && KnotSeg2 >= 0;
+                _knotMarker2.gameObject.SetActive(showK2);
+                if (showK2)
+                {
+                    float knotX2 = -0.149f + (KnotSeg2 + 0.5f) * (0.298f / CarveSegCount);
+                    _knotMarker2.localPosition = new Vector3(knotX2, 0.0146f, -0.002f);
+                }
+            }
+            if (_grainStreakA != null) _grainStreakA.gameObject.SetActive(showCarveBody && Stage < PencilStage.Assembled);
+            if (_grainStreakB != null) _grainStreakB.gameObject.SetActive(showCarveBody && Stage < PencilStage.Assembled);
+            if (_moisturePatch != null)
+            {
+                bool showDamp = showCarveBody && Stage < PencilStage.Assembled && WoodMoisture > 0.58f;
+                _moisturePatch.gameObject.SetActive(showDamp);
+                if (showDamp)
+                {
+                    float patchScale = Mathf.Lerp(0.45f, 1.0f, Mathf.InverseLerp(0.58f, 0.90f, WoodMoisture));
+                    _moisturePatch.localScale = new Vector3(0.24f * patchScale, 0.0006f, 0.036f);
+                }
             }
             if (_grooveCut != null)
                 _grooveCut.gameObject.SetActive(false);
@@ -377,6 +448,29 @@ namespace ThePencilRoom
             }
         }
 
+        public void SetKnotAlertVisual(bool active, int seg, bool danger)
+        {
+            if (_knotWarningRing == null) return;
+            _knotWarningRing.gameObject.SetActive(active && Stage == PencilStage.RawBlock);
+            if (!active) return;
+
+            float kx = -0.149f + (seg + 0.5f) * (0.298f / CarveSegCount);
+            float kz = seg == KnotSeg2 ? -0.002f : 0.002f;
+            float pulse = 1.0f + 0.14f * Mathf.Sin(Time.time * 16f);
+            _knotWarningRing.localPosition = new Vector3(kx, 0.0147f, kz);
+            _knotWarningRing.localScale = new Vector3(0.036f * pulse, 0.0006f, 0.026f * pulse);
+            if (_matKnotWarn != null)
+                SetMatStyle(_matKnotWarn, danger ? new Color(0.95f, 0.24f, 0.14f) : new Color(0.98f, 0.72f, 0.16f), 0.45f, 0f);
+        }
+
+        public string GetMoistureShortLabel()
+        {
+            if (WoodMoisture < 0.25f) return "Khô giòn";
+            if (WoodMoisture <= 0.60f) return "Chuẩn khô";
+            if (WoodMoisture <= 0.78f) return "Ẩm nhẹ";
+            return "ẨM CAO (KÉM KEO!)";
+        }
+
         public string GetDisplayLabel()
         {
             if (IsReturnedEvidence) return $"[VẬT TRẢ VỀ] Bút {GetColorName(Color)} {Grade} — Soi [Chuột phải] / Đọc [E]";
@@ -387,7 +481,7 @@ namespace ThePencilRoom
 
             return Stage switch
             {
-                PencilStage.RawBlock => "Thanh Gỗ Cedar thô",
+                PencilStage.RawBlock => $"Gỗ Cedar thô [Vân {WoodGrainAngleDeg:+0.0;-0.0;0.0}° | {GetMoistureShortLabel()} | Cứng {WoodHardness:0.0}x]",
                 PencilStage.Grooved => "Gỗ đã tạo rãnh (Lắp chì / Làm nắp úp)",
                 PencilStage.LeadFitted => $"Gỗ đã lắp lõi ({Grade})",
                 PencilStage.Glued => "Gỗ đã bôi keo",

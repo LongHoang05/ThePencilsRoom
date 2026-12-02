@@ -29,6 +29,9 @@ namespace ThePencilRoom
         public bool IsInspecting { get; private set; }
         public bool IsWorkingStation { get; private set; }
         public bool IsStationZooming { get; private set; }
+        public float MoveForwardAxis { get; private set; }
+        public bool ShiftHeld { get; private set; }
+        public bool CtrlHeld { get; private set; }
 
         private CharacterController _cc;
         private float _yaw;
@@ -365,11 +368,17 @@ namespace ThePencilRoom
             Vector2 md = mouse != null && _cursorLocked ? mouse.delta.ReadValue() : Vector2.zero;
 
             float rotAxis = 0f;
+            float pushAxis = 0f;
             if (kb != null)
             {
                 if (kb.dKey.isPressed) rotAxis += 1f;
                 if (kb.aKey.isPressed) rotAxis -= 1f;
+                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) pushAxis += 1f;
+                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) pushAxis -= 1f;
             }
+            MoveForwardAxis = pushAxis;
+            ShiftHeld = kb != null && kb.leftShiftKey.isPressed;
+            CtrlHeld = kb != null && kb.leftCtrlKey.isPressed;
             bool rDown = kb != null && kb.rKey.wasPressedThisFrame;
             bool spaceDown = kb != null && kb.spaceKey.wasPressedThisFrame;
 

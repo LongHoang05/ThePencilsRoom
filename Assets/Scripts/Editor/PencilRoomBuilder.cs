@@ -219,7 +219,7 @@ namespace ThePencilRoom.Editor
 
             var flowerProp = new GameObject("MemoryFlowerProp");
             flowerProp.transform.SetParent(room.transform, false);
-            flowerProp.transform.position = new Vector3(-7.65f, 0.0f, 0.5f);
+            flowerProp.transform.position = new Vector3(-7.65f, 0.0f, 0.90f);
             SpawnGlb("Assets/Art/Models/SM_Memory_Flower.glb", flowerProp.transform, Vector3.zero, 0.34f, Quaternion.identity);
 
             // Dorm & Archive Wall Details (Poster Boards, Bunker Clock)
@@ -453,11 +453,11 @@ namespace ThePencilRoom.Editor
             delivSt.SlotAnchor.localPosition = new Vector3(-0.1f, 0.96f, 0f);
             SpawnGlb("Assets/Art/Models/SM_Quota_Board.glb", room.transform, new Vector3(7.92f, 1.35f, -0.60f), 1.42f, Quaternion.Euler(0f, 180f, 0f));
 
-            // West Wall: Master Circuit Breaker (between Zone A and Sleeping Bunk)
-            var breakerSt = SpawnStation("Station_Breaker", room.transform, new Vector3(-7.90f, 0f, -0.80f), StationKind.WallBreaker, "CẦU DAO TỔNG [F]", new Vector3(0.6f, 1.6f, 0.8f));
+            // West Wall: Master Circuit Breaker (clear open bay between -0.9 pillar and +1.2 painting, facing +X into room!)
+            var breakerSt = SpawnStation("Station_Breaker", room.transform, new Vector3(-7.88f, 0f, 0.05f), StationKind.WallBreaker, "CẦU DAO TỔNG [F]", new Vector3(0.6f, 1.6f, 0.8f));
             SpawnGlb("Assets/Art/Models/SM_Wall_BreakerBox.glb", breakerSt.transform, new Vector3(0f, 1.15f, 0f), 0.73f, Quaternion.identity);
-            SpawnGlb("Assets/Art/Models/SM_Wall_Conduit.glb", room.transform, new Vector3(-7.94f, 1.45f, -0.80f), 1.68f, Quaternion.Euler(0f, 90f, 0f));
-            var bLamp = CreateLampBead("BreakerLed", breakerSt.transform, new Vector3(0.15f, 1.65f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Wall_Conduit.glb", room.transform, new Vector3(-7.94f, 1.45f, 0.05f), 1.68f, Quaternion.Euler(0f, 90f, 0f));
+            var bLamp = CreateLampBead("BreakerLed", breakerSt.transform, new Vector3(0.18f, 1.65f, 0f));
             breakerSt.StatusLampRenderer = bLamp;
 
             // North Wall Industrial Exhaust Fan + Spinning Blades

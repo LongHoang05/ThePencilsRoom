@@ -332,21 +332,21 @@ namespace ThePencilRoom
             EnsurePostRefs();
             float mem01 = Mathf.Clamp01(Profile.MemoryLevel / 100f);
 
-            // Fog subtly shifts from cool industrial #1F272E to warmer rain-slate #4D606E as memories surface
-            Color coldFog = new Color(0.122f, 0.153f, 0.180f);
-            Color warmFog = new Color(0.302f, 0.376f, 0.431f);
+            // Fog subtly shifts from cool industrial #2E3842 to warmer rain-slate #526373 as memories surface
+            Color coldFog = new Color(0.18f, 0.22f, 0.26f);
+            Color warmFog = new Color(0.32f, 0.39f, 0.45f);
             RenderSettings.fogColor = Color.Lerp(coldFog, warmFog, mem01);
 
             if (_colorAdj != null)
             {
-                Color coldTint = new Color(0.96f, 0.98f, 1.02f);
-                Color warmTint = new Color(1.06f, 0.98f, 0.89f);
+                Color coldTint = new Color(0.98f, 0.99f, 1.01f);
+                Color warmTint = new Color(1.05f, 0.99f, 0.92f);
                 _colorAdj.colorFilter.value = Color.Lerp(coldTint, warmTint, mem01);
-                _colorAdj.saturation.value = Mathf.Lerp(4f, 18f, mem01);
+                _colorAdj.saturation.value = Mathf.Lerp(5f, 16f, mem01);
             }
             if (_vignette != null)
             {
-                _vignette.intensity.value = Profile.PowerBreakerOn ? Mathf.Lerp(0.26f, 0.18f, mem01) : 0.36f;
+                _vignette.intensity.value = Profile.PowerBreakerOn ? Mathf.Lerp(0.18f, 0.14f, mem01) : 0.32f;
             }
             if (_dof != null)
             {
@@ -381,7 +381,7 @@ namespace ThePencilRoom
                 // Art Bible Section 7: Rare purposeful flicker (corridor Day 5+, or machine jam)
                 bool eerieCorridor = Profile.Day >= 5 && i == CeilingFluorescents.Length - 1;
                 bool jamFlicker = anyJam && i == CeilingFluorescents.Length - 2;
-                lt.intensity = (eerieCorridor || jamFlicker) && Random.value < 0.25f ? Random.Range(0.55f, 1.45f) : 2.75f;
+                lt.intensity = (eerieCorridor || jamFlicker) && Random.value < 0.25f ? Random.Range(1.2f, 3.0f) : 6.5f;
             }
         }
 

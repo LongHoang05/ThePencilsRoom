@@ -178,27 +178,32 @@ namespace ThePencilRoom.Editor
             MakeBox("MainWorkbench", room.transform, new Vector3(0f, 0.46f, -2.0f), new Vector3(9.4f, 0.92f, 1.25f), matOak);
 
             var viseSt = CreateBenchStation("Station_ViseGroove", room.transform, new Vector3(-3.6f, 0.92f, -2.0f), StationKind.ViseAndGroove, "1. KẸP & DAO RÃNH");
-            var viseKnife = SpawnGlb("Assets/Models/CC0/tool_knife.glb", viseSt.transform, new Vector3(-0.12f, 0.10f, 0f), 0.22f, Quaternion.Euler(70f, 0f, -90f));
+            SpawnGlb("Assets/Art/Models/SM_Station_Vise.glb", viseSt.transform, new Vector3(0f, 0.02f, 0f), 0.38f, Quaternion.identity);
+            viseSt.SlotAnchor.localPosition = new Vector3(0f, 0.072f, 0f);
+            var viseKnife = SpawnGlb("Assets/Models/CC0/tool_knife.glb", viseSt.transform, new Vector3(-0.12f, 0.145f, 0f), 0.22f, Quaternion.Euler(70f, 0f, -90f));
             if (viseKnife != null) viseSt.AnimatedLeverOrHead = viseKnife.transform;
 
             var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-1.8f, 0.92f, -2.0f), StationKind.GraphiteCutter, "2. CẮT GRAPHITE");
-            MakeBoxNoCol("CutTargetLine", cutSt.transform, new Vector3(0.068f, 0.025f, 0f), new Vector3(0.012f, 0.012f, 0.22f), matRed);
-            var cutBlade = MakeBoxNoCol("CutBlade", cutSt.transform, new Vector3(0f, 0.09f, 0f), new Vector3(0.015f, 0.09f, 0.14f), matSteel);
+            SpawnGlb("Assets/Art/Models/SM_Station_GraphiteCutter.glb", cutSt.transform, new Vector3(0f, 0.02f, 0f), 0.44f, Quaternion.identity);
+            cutSt.SlotAnchor.localPosition = new Vector3(0f, 0.052f, 0f);
+            var cutBlade = MakeBoxNoCol("CutBlade", cutSt.transform, new Vector3(0f, 0.10f, 0f), new Vector3(0.015f, 0.09f, 0.14f), matSteel);
             cutSt.AnimatedLeverOrHead = cutBlade.transform;
 
             var glueSt = CreateBenchStation("Station_GluePress", room.transform, new Vector3(0.0f, 0.92f, -2.0f), StationKind.GlueAndPress, "3. KEO & ÉP NẮP");
-            var glueNozzle = MakeBoxNoCol("GlueNozzle", glueSt.transform, new Vector3(0f, 0.14f, 0.08f), new Vector3(0.05f, 0.14f, 0.05f), matYellow);
+            SpawnGlb("Assets/Art/Models/SM_Station_GluePress.glb", glueSt.transform, new Vector3(0f, 0.02f, 0.03f), 0.42f, Quaternion.identity);
+            glueSt.SlotAnchor.localPosition = new Vector3(0f, 0.062f, 0.02f);
+            var glueNozzle = MakeBoxNoCol("GlueNozzle", glueSt.transform, new Vector3(0f, 0.15f, 0.08f), new Vector3(0.04f, 0.12f, 0.04f), matYellow);
             glueSt.AnimatedLeverOrHead = glueNozzle.transform;
 
             var sandSt = CreateBenchStation("Station_TrimSand", room.transform, new Vector3(1.8f, 0.92f, -2.0f), StationKind.TrimAndSand, "4. CẮT & MÀI 360°");
-            var sandWheel = MakeBoxNoCol("SandWheel", sandSt.transform, new Vector3(0f, 0.10f, 0.22f), new Vector3(0.14f, 0.14f, 0.06f), matSteel);
+            SpawnGlb("Assets/Art/Models/SM_Station_SandWheel.glb", sandSt.transform, new Vector3(0f, 0.02f, 0.06f), 0.44f, Quaternion.identity);
+            sandSt.SlotAnchor.localPosition = new Vector3(0f, 0.072f, -0.03f);
+            var sandWheel = MakeBoxNoCol("SandWheel", sandSt.transform, new Vector3(0f, 0.12f, 0.24f), new Vector3(0.10f, 0.10f, 0.04f), matSteel);
             sandSt.AnimatedLeverOrHead = sandWheel.transform;
 
             var paintSt = CreateBenchStation("Station_PaintFerrule", room.transform, new Vector3(3.6f, 0.92f, -2.0f), StationKind.PaintAndFerrule, "5. SƠN & GẮN TẨY");
-            MakeBoxNoCol("PotY", paintSt.transform, new Vector3(-0.24f, 0.08f, 0.25f), new Vector3(0.13f, 0.16f, 0.13f), matYellow);
-            MakeBoxNoCol("PotR", paintSt.transform, new Vector3(-0.08f, 0.08f, 0.25f), new Vector3(0.13f, 0.16f, 0.13f), matRed);
-            MakeBoxNoCol("PotB", paintSt.transform, new Vector3(0.08f, 0.08f, 0.25f), new Vector3(0.13f, 0.16f, 0.13f), matGraphite);
-            MakeBoxNoCol("PotT", paintSt.transform, new Vector3(0.24f, 0.08f, 0.25f), new Vector3(0.13f, 0.16f, 0.13f), matTeal);
+            SpawnGlb("Assets/Art/Models/SM_Station_PaintTray.glb", paintSt.transform, new Vector3(0f, 0.02f, 0.18f), 0.56f, Quaternion.identity);
+            paintSt.SlotAnchor.localPosition = new Vector3(0f, 0.075f, 0.08f);
 
             // Inspection Desk (Warm Desk Lamp + Quality Tray + Scrap Bin)
             MakeBox("InspectDesk", room.transform, new Vector3(5.6f, 0.46f, -4.4f), new Vector3(2.2f, 0.92f, 1.2f), matOak);
@@ -269,12 +274,11 @@ namespace ThePencilRoom.Editor
             camGo.AddComponent<AudioListener>();
             pc.CameraTransform = camGo.transform;
 
-            // Worker Glove Right Hand (Art Bible Section 12: brown/grey industrial glove)
+            // Worker Glove Right Hand (Art Bible Section 12: Blender-modeled brown/grey industrial glove)
             var gloveGo = new GameObject("WorkerGloveHand");
             gloveGo.transform.SetParent(camGo.transform, false);
             gloveGo.transform.localPosition = new Vector3(0.24f, -0.24f, 0.38f);
-            MakeBoxNoCol("GlovePalm", gloveGo.transform, Vector3.zero, new Vector3(0.08f, 0.05f, 0.12f), matOak);
-            MakeBoxNoCol("GloveCuff", gloveGo.transform, new Vector3(0f, -0.01f, -0.08f), new Vector3(0.085f, 0.055f, 0.07f), matSteel);
+            SpawnGlb("Assets/Art/Models/SM_WorkerGloveHand.glb", gloveGo.transform, Vector3.zero, 0.24f, Quaternion.Euler(-10f, 0f, 0f));
             pc.GloveHandTransform = gloveGo.transform;
 
             // URP Global Post-Processing Volume (Bloom, Vignette, Film Grain, ColorAdjustments, DoF)

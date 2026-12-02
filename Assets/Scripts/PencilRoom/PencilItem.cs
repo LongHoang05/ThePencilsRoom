@@ -34,8 +34,29 @@ namespace ThePencilRoom
         public float LivePaintFill;      // 0..1 live paint coat preview
         public float VisualRollAngleDeg; // 0..360 rotation while sanding/painting
 
+        public const int CarveSegCount = 20;
+        public float[] SegDepth = new float[CarveSegCount];
+        public float[] SegOffsetZ = new float[CarveSegCount];
+        public bool[] SegSplintered = new bool[CarveSegCount];
+        public int KnotSeg = 11;
+        public float LiveViseYawOffset;
+
+        public bool HasAnyCarvedSegments
+        {
+            get
+            {
+                for (int i = 0; i < CarveSegCount; i++)
+                    if (SegDepth[i] > 0.02f) return true;
+                return false;
+            }
+        }
+
         private Transform _baseWood;
         private Transform _grooveCut;
+        private MeshFilter _carveMf;
+        private MeshRenderer _carveMr;
+        private Transform _guideLine;
+        private Transform _knotMarker;
         private Transform _leadCore;
         private Transform _topWood;
         private Transform _glueBead;
@@ -48,7 +69,9 @@ namespace ThePencilRoom
         private TextMesh _secretLabel;
 
         private Material _matWood;
+        private Material _matCedarMatch;
         private Material _matDarkGroove;
+        private Material _matCrack;
         private Material _matGlue;
         private Material _matBrass;
         private Material _matEraser;
@@ -76,6 +99,7 @@ namespace ThePencilRoom
                 Quality.PaintCoverage = 0;
                 Quality.LengthAccuracy = 6;
                 Quality.FerruleAndEraser = 0;
+                KnotSeg = Random.Range(6, 15);
             }
 
             EnsureVisualHierarchy();
@@ -122,7 +146,8 @@ namespace ThePencilRoom
             if (_mpb == null) _mpb = new MaterialPropertyBlock();
 
             _matWood = CreateMat(new Color(0.76f, 0.56f, 0.36f), 0.25f);
-            _matDarkGroove = CreateMat(new Color(0.45f, 0.30f, 0.18f), 0.15f);
+            _matDarkGroove = CreateMat(new Color(0.46f, 0.29f, 0.16f), 0.14f);
+            _matCrack = CreateMat(new Color(0.32f, 0.13f, 0.10f), 0.10f);
             _matGlue = CreateMat(new Color(0.94f, 0.94f, 0.88f), 0.72f);
             _matBrass = CreateMat(new Color(0.64f, 0.68f, 0.72f), 0.75f, 0.85f);
             _matEraser = CreateMat(new Color(0.79f, 0.48f, 0.42f), 0.22f);
@@ -151,6 +176,19 @@ namespace ThePencilRoom
             else
             {
                 _baseWood = SpawnArtPart("Art/SM_Pencil_BaseWood", "BaseWood", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.30f, 0.028f, 0.046f), _matWood);
+                var baseRend = _baseWood.GetComponentInChildren<Renderer>(true);
+                _matCedarMatch = (baseRend != null && baseRend.sharedMaterial != null) ? baseRend.sharedMaterial : _matWood;
+
+                var carveGo = new GameObject("CarveTopSlab");
+                carveGo.transform.SetParent(root, false);
+                _carveMf = carveGo.AddComponent<MeshFilter>();
+                _carveMr = carveGo.AddComponent<MeshRenderer>();
+                _carveMr.sharedMaterials = new[] { _matCedarMatch, _matDarkGroove, _matCrack };
+
+                _guideLine = CreatePrim(PrimitiveType.Cube, "GuideLine", root, new Vector3(0f, 0.0146f, 0f), new Vector3(0.296f, 0.0008f, 0.0018f), _matGraphite);
+                float knotX = -0.149f + (KnotSeg + 0.5f) * (0.298f / CarveSegCount);
+                _knotMarker = CreatePrim(PrimitiveType.Cylinder, "KnotMarker", root, new Vector3(knotX, 0.0146f, 0.002f), new Vector3(0.020f, 0.0007f, 0.014f), _matCrack);
+
                 _grooveCut = SpawnArtPart("Art/SM_Pencil_BaseGrooved", "GrooveCut", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.296f, 0.010f, 0.014f), _matDarkGroove);
                 _leadCore = SpawnArtPart("Art/SM_Pencil_LeadCore", "LeadCore", root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.012f, 0.142f, 0.012f), _matGraphite, true);
                 _glueBead = SpawnArtPart("Art/SM_Pencil_GlueBead", "GlueBead", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.006f, 0.018f), _matGlue);
@@ -191,6 +229,10 @@ namespace ThePencilRoom
             if (root == null) return;
             _visualRoot = root;
             _baseWood = root.Find("BaseWood");
+            var cm = root.Find("CarveTopSlab");
+            if (cm != null) { _carveMf = cm.GetComponent<MeshFilter>(); _carveMr = cm.GetComponent<MeshRenderer>(); }
+            _guideLine = root.Find("GuideLine");
+            _knotMarker = root.Find("KnotMarker");
             _grooveCut = root.Find("GrooveCut");
             _leadCore = root.Find("LeadCore");
             _glueBead = root.Find("GlueBead");
@@ -217,12 +259,15 @@ namespace ThePencilRoom
             if (_mpb == null) _mpb = new MaterialPropertyBlock();
 
             if (_visualRoot != null)
-                _visualRoot.localRotation = Quaternion.Euler(VisualRollAngleDeg, 0f, 0f);
+                _visualRoot.localRotation = Quaternion.Euler(VisualRollAngleDeg, LiveViseYawOffset, 0f);
 
             bool hasGroove = Stage >= PencilStage.Grooved || LiveGrooveProgress > 0.12f;
+            if (Stage >= PencilStage.Grooved && !HasAnyCarvedSegments)
+            {
+                for (int i = 0; i < CarveSegCount; i++) { SegDepth[i] = 1f; SegOffsetZ[i] = 0f; }
+            }
             bool isShapedPencil = Stage >= PencilStage.Trimmed; // Trimmed / Sanded / Painted / Completed use sharpened hex pencil geometry!
-            bool showBaseRaw = !hasGroove && !isShapedPencil;
-            bool showGrooveSlat = hasGroove && !isShapedPencil;
+            bool showCarveBody = !isShapedPencil;
             bool showLead = Stage >= PencilStage.LeadFitted && !isShapedPencil;
             bool showGlue = (Stage >= PencilStage.Glued || LiveGlueFill > 0.04f) && Stage < PencilStage.Assembled;
             bool showTop = Stage == PencilStage.Assembled;
@@ -233,19 +278,29 @@ namespace ThePencilRoom
 
             if (_baseWood != null)
             {
-                _baseWood.gameObject.SetActive(showBaseRaw);
-                if (showBaseRaw)
-                    ApplyCrackTint(_baseWood, Quality.WoodCracked || ShowLiveCrackScar);
-            }
-            if (_grooveCut != null)
-            {
-                _grooveCut.gameObject.SetActive(showGrooveSlat);
-                if (showGrooveSlat)
+                _baseWood.gameObject.SetActive(showCarveBody);
+                if (showCarveBody)
                 {
-                    _grooveCut.localScale = new Vector3(1f, radScale, radScale);
-                    ApplyCrackTint(_grooveCut, Quality.WoodCracked || ShowLiveCrackScar);
+                    _baseWood.localPosition = new Vector3(0f, -0.005f, 0f);
+                    _baseWood.localScale = new Vector3(1f, 0.65f, 1f);
+                    ApplyCrackTint(_baseWood, Quality.WoodCracked || ShowLiveCrackScar);
                 }
             }
+            if (_carveMr != null)
+            {
+                _carveMr.gameObject.SetActive(showCarveBody);
+                if (showCarveBody) RebuildCarvedMesh();
+            }
+            if (_guideLine != null)
+                _guideLine.gameObject.SetActive(showCarveBody && Stage == PencilStage.RawBlock && !HasAnyCarvedSegments);
+            if (_knotMarker != null)
+            {
+                _knotMarker.gameObject.SetActive(showCarveBody && Stage < PencilStage.Assembled);
+                float knotX = -0.149f + (KnotSeg + 0.5f) * (0.298f / CarveSegCount);
+                _knotMarker.localPosition = new Vector3(knotX, 0.0146f, 0.002f);
+            }
+            if (_grooveCut != null)
+                _grooveCut.gameObject.SetActive(false);
             if (_leadCore != null)
             {
                 _leadCore.gameObject.SetActive(showLead);
@@ -380,6 +435,89 @@ namespace ThePencilRoom
             var tr = CreatePrim(fallbackType, name, parent, fallbackPos, fallbackScale, fallbackMat);
             if (rotZ90) tr.localRotation = Quaternion.Euler(0f, 0f, 90f);
             return tr;
+        }
+
+        public void RebuildCarvedMesh()
+        {
+            if (_carveMf == null) return;
+            var mesh = _carveMf.sharedMesh;
+            if (mesh == null) { mesh = new Mesh { name = "CarvedWoodSlab" }; _carveMf.sharedMesh = mesh; }
+            mesh.Clear();
+
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var uvs = new System.Collections.Generic.List<Vector2>();
+            var tWood = new System.Collections.Generic.List<int>();
+            var tGroove = new System.Collections.Generic.List<int>();
+            var tSplinter = new System.Collections.Generic.List<int>();
+
+            void AddQuad(System.Collections.Generic.List<int> tris, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+            {
+                int v = verts.Count;
+                verts.Add(a); verts.Add(b); verts.Add(c); verts.Add(d);
+                uvs.Add(new Vector2(a.x + 0.5f, a.z + 0.5f));
+                uvs.Add(new Vector2(b.x + 0.5f, b.z + 0.5f));
+                uvs.Add(new Vector2(c.x + 0.5f, c.z + 0.5f));
+                uvs.Add(new Vector2(d.x + 0.5f, d.z + 0.5f));
+                tris.Add(v); tris.Add(v + 1); tris.Add(v + 2);
+                tris.Add(v); tris.Add(v + 2); tris.Add(v + 3);
+            }
+
+            float len = 0.298f;
+            float dx = len / CarveSegCount;
+            float botY = 0.0040f;
+            float topY = 0.0145f;
+            float halfW = 0.0230f;
+
+            for (int i = 0; i < CarveSegCount; i++)
+            {
+                float x0 = -0.149f + i * dx;
+                float x1 = x0 + dx;
+                float d = Mathf.Clamp01(SegDepth[i]);
+                bool sp = SegSplintered[i];
+
+                // Outer Z side skirts
+                AddQuad(tWood, new Vector3(x0, botY, -halfW), new Vector3(x0, topY, -halfW), new Vector3(x1, topY, -halfW), new Vector3(x1, botY, -halfW));
+                AddQuad(tWood, new Vector3(x1, botY, halfW), new Vector3(x1, topY, halfW), new Vector3(x0, topY, halfW), new Vector3(x0, botY, halfW));
+
+                if (d <= 0.02f)
+                {
+                    AddQuad(tWood, new Vector3(x0, topY, -halfW), new Vector3(x0, topY, halfW), new Vector3(x1, topY, halfW), new Vector3(x1, topY, -halfW));
+                    continue;
+                }
+
+                float cz = Mathf.Clamp(SegOffsetZ[i], -0.013f, 0.013f);
+                float hw = 0.0068f + (sp ? 0.0026f : 0f);
+                float zl = Mathf.Max(-halfW + 0.0018f, cz - hw);
+                float zr = Mathf.Min(halfW - 0.0018f, cz + hw);
+                float fl = zl + 0.0016f;
+                float fr = zr - 0.0016f;
+                float fy = Mathf.Lerp(0.0138f, 0.0050f, d);
+
+                var chTris = sp ? tSplinter : tGroove;
+                // Left & right flat cedar rims
+                AddQuad(tWood, new Vector3(x0, topY, -halfW), new Vector3(x0, topY, zl), new Vector3(x1, topY, zl), new Vector3(x1, topY, -halfW));
+                AddQuad(tWood, new Vector3(x0, topY, zr), new Vector3(x0, topY, halfW), new Vector3(x1, topY, halfW), new Vector3(x1, topY, zr));
+                // Carved sloped side walls + flat channel floor
+                AddQuad(chTris, new Vector3(x0, topY, zl), new Vector3(x0, fy, fl), new Vector3(x1, fy, fl), new Vector3(x1, topY, zl));
+                AddQuad(chTris, new Vector3(x0, fy, fl), new Vector3(x0, fy, fr), new Vector3(x1, fy, fr), new Vector3(x1, fy, fl));
+                AddQuad(chTris, new Vector3(x0, fy, fr), new Vector3(x0, topY, zr), new Vector3(x1, topY, zr), new Vector3(x1, fy, fr));
+                // Close trench ends smoothly against adjacent segments
+                float dPrev = i > 0 ? Mathf.Clamp01(SegDepth[i - 1]) : 0f;
+                float dNext = i < CarveSegCount - 1 ? Mathf.Clamp01(SegDepth[i + 1]) : 0f;
+                if (d > dPrev + 0.02f)
+                    AddQuad(chTris, new Vector3(x0, fy, fl), new Vector3(x0, topY, fl), new Vector3(x0, topY, fr), new Vector3(x0, fy, fr));
+                if (d > dNext + 0.02f)
+                    AddQuad(chTris, new Vector3(x1, fy, fr), new Vector3(x1, topY, fr), new Vector3(x1, topY, fl), new Vector3(x1, fy, fl));
+            }
+
+            mesh.subMeshCount = 3;
+            mesh.SetVertices(verts);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tWood, 0);
+            mesh.SetTriangles(tGroove, 1);
+            mesh.SetTriangles(tSplinter, 2);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
         }
 
         private static Transform CreatePrim(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Material mat)

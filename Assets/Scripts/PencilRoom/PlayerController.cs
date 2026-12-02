@@ -133,7 +133,8 @@ namespace ThePencilRoom
             float bobX = isMoving ? Mathf.Cos(_headBobTimer * 0.5f) * 0.014f : 0f;
 
             bool leaningAtBench = (IsWorkingStation || IsStationZooming) && HoveredStation != null && HoveredStation.LocksCameraWhileWorking;
-            Vector3 targetLean = leaningAtBench ? new Vector3(0f, -0.09f, 0.22f) : Vector3.zero;
+            bool closeVise = leaningAtBench && HoveredStation.Kind == StationKind.ViseAndGroove;
+            Vector3 targetLean = closeVise ? new Vector3(0f, -0.22f, 0.28f) : (leaningAtBench ? new Vector3(0f, -0.09f, 0.22f) : Vector3.zero);
             _leanOffset = Vector3.Lerp(_leanOffset, targetLean, Time.deltaTime * 9f);
 
             _shakeIntensity = Mathf.MoveTowards(_shakeIntensity, 0f, Time.deltaTime * 0.085f);
@@ -165,7 +166,14 @@ namespace ThePencilRoom
             }
             if (mouse == null || !_cursorLocked) return;
             if (IsInspecting || (HoveredStation != null && HoveredStation.LocksCameraWhileWorking && (IsWorkingStation || IsStationZooming)))
+            {
+                if (HoveredStation != null && HoveredStation.Kind == StationKind.ViseAndGroove && IsWorkingStation && CameraTransform != null)
+                {
+                    _pitch = Mathf.Lerp(_pitch, 40f, Time.deltaTime * 6f);
+                    CameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+                }
                 return;
+            }
 
             Vector2 d = mouse.delta.ReadValue();
             float sens = PencilRoomGameManager.Instance != null && PencilRoomGameManager.Instance.Profile.AssistMode

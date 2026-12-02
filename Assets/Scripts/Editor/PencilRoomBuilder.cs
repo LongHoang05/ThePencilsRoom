@@ -251,10 +251,19 @@ namespace ThePencilRoom.Editor
             CreateAmbientDustMotes("BenchDustMotes", room.transform, new Vector3(0.0f, 1.38f, -1.95f), new Vector3(5.6f, 0.7f, 1.1f));
 
             var viseSt = CreateBenchStation("Station_ViseGroove", room.transform, new Vector3(-2.90f, 0.92f, -2.0f), StationKind.ViseAndGroove, "1. KẸP & DAO RÃNH");
-            SpawnGlb("Assets/Art/Models/SM_Station_Vise.glb", viseSt.transform, new Vector3(0f, 0.02f, 0f), 0.38f, Quaternion.identity);
-            viseSt.SlotAnchor.localPosition = new Vector3(0f, 0.072f, 0f);
-            var viseKnife = SpawnGlb("Assets/Art/Models/SM_Tool_GrooveKnife.glb", viseSt.transform, new Vector3(-0.08f, 0.135f, 0f), 0.22f, Quaternion.identity);
-            if (viseKnife != null) viseSt.AnimatedLeverOrHead = viseKnife.transform;
+            SpawnGlb("Assets/Art/Models/SM_Station_Vise.glb", viseSt.transform, new Vector3(0f, 0.02f, 0f), 0.38f, Quaternion.Euler(0f, 180f, 0f));
+            var jawPivot = new GameObject("ViseFrontJawPivot").transform;
+            jawPivot.SetParent(viseSt.transform, false);
+            jawPivot.localPosition = new Vector3(0f, 0.024f, -0.085f);
+            SpawnGlb("Assets/Art/Models/SM_Vise_FrontJaw.glb", jawPivot, Vector3.zero, 0.34f, Quaternion.Euler(0f, 180f, 0f));
+            viseSt.SecondaryAnimatedPart = jawPivot;
+            viseSt.SlotAnchor.localPosition = new Vector3(0f, 0.074f, 0f);
+            var viseChiselPivot = new GameObject("ViseChiselTipPivot").transform;
+            viseChiselPivot.SetParent(viseSt.transform, false);
+            viseChiselPivot.localPosition = new Vector3(0f, 0.088f, 0f);
+            SpawnGlb("Assets/Art/Models/SM_Tool_GrooveKnife.glb", viseChiselPivot, new Vector3(0.105f, 0f, 0f), 0.24f, Quaternion.identity);
+            viseSt.AnimatedLeverOrHead = viseChiselPivot;
+            viseSt.WoodCurlPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Part_WoodCurl.glb");
 
             var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-1.45f, 0.92f, -2.0f), StationKind.GraphiteCutter, "2. CẮT GRAPHITE");
             SpawnGlb("Assets/Art/Models/SM_Station_GraphiteCutter.glb", cutSt.transform, new Vector3(0f, 0.02f, 0f), 0.44f, Quaternion.identity);

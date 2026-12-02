@@ -300,7 +300,9 @@ namespace ThePencilRoom
                     else if (vise != null && vise.SlottedItem != null)
                         stepMsg = vise.SlottedItem.Stage == PencilStage.Grooved
                             ? "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy Gỗ đã tạo rãnh ở Trạm 1 mang sang Trạm 3 úp lên!"
-                            : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Kéo chuột cắt 3 nhát rãnh để làm nắp úp!";
+                            : (!vise.IsViseClamped
+                                ? "HƯỚNG DẪN NGÀY 1: Bấm [F] siết hàm kẹp Ê-tô giữ chặt gỗ trước khi đục!"
+                                : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Kéo dọc đường chì để đục rãnh làm nắp úp!");
                     else if (held != null && held.Stage == PencilStage.RawBlock)
                         stepMsg = "HƯỚNG DẪN NGÀY 1: Đặt gỗ thô lên Trạm 1 [E] và cắt rãnh trước khi úp lên Trạm 3!";
                     else
@@ -319,7 +321,9 @@ namespace ThePencilRoom
             else if (vise != null && vise.SlottedItem != null)
             {
                 if (vise.SlottedItem.Stage == PencilStage.RawBlock)
-                    stepMsg = "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Kéo chuột dọc thân gỗ 3 lần cắt rãnh (Scroll chỉnh áp lực).";
+                    stepMsg = !vise.IsViseClamped
+                        ? "HƯỚNG DẪN NGÀY 1: Bấm [F] siết hàm kẹp Ê-tô giữ chặt gỗ trước khi đục!"
+                        : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Kéo dọc đường chì để đục rãnh (Scroll chỉnh lực).";
                 else if (vise.SlottedItem.Stage == PencilStage.Grooved)
                 {
                     if (held != null && held.PartKind == RawPartKind.GraphiteRod && Mathf.Abs(held.CutLengthRatio - 0.80f) < 0.08f)

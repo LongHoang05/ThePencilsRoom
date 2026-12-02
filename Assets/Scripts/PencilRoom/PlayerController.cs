@@ -106,7 +106,7 @@ namespace ThePencilRoom
                 return;
             }
 
-            if (FocusedStation != null && (FocusedStation.SlottedItem == null || FocusedStation.SlottedItem.Stage != PencilStage.RawBlock))
+            if (FocusedStation != null && !FocusedStation.KeepsFocusActive)
                 FocusedStation = null;
 
             HandleMovementAndCrouch(kb);
@@ -174,7 +174,13 @@ namespace ThePencilRoom
             {
                 if (IsFocusMode && FocusedStation != null && FocusedStation.SlotAnchor != null)
                 {
-                    Vector3 targetFocusWorld = FocusedStation.SlotAnchor.position + new Vector3(-0.02f, 0.025f, -0.35f);
+                    Vector3 offset = FocusedStation.Kind switch
+                    {
+                        StationKind.GraphiteCutter => new Vector3(0f, 0.25f, -0.28f),
+                        StationKind.LeadKiln => FocusedStation.transform.TransformDirection(new Vector3(-0.08f, 0.14f, -0.92f)),
+                        _ => new Vector3(-0.02f, 0.025f, -0.35f)
+                    };
+                    Vector3 targetFocusWorld = FocusedStation.SlotAnchor.position + offset;
                     CameraTransform.position = Vector3.Lerp(CameraTransform.position, targetFocusWorld, Time.deltaTime * 9f) + shakeVec;
                 }
                 else
@@ -208,7 +214,13 @@ namespace ThePencilRoom
             if (mouse == null || !_cursorLocked) return;
             if (IsFocusMode && FocusedStation != null && FocusedStation.SlotAnchor != null && CameraTransform != null)
             {
-                Vector3 toSlot = (FocusedStation.SlotAnchor.position + new Vector3(-0.02f, -0.016f, 0f)) - CameraTransform.position;
+                Vector3 lookOffset = FocusedStation.Kind switch
+                {
+                    StationKind.GraphiteCutter => new Vector3(0f, -0.02f, 0.01f),
+                    StationKind.LeadKiln => FocusedStation.transform.TransformDirection(new Vector3(-0.04f, 0.04f, 0f)),
+                    _ => new Vector3(-0.02f, -0.016f, 0f)
+                };
+                Vector3 toSlot = (FocusedStation.SlotAnchor.position + lookOffset) - CameraTransform.position;
                 if (toSlot.sqrMagnitude > 0.001f)
                 {
                     Vector3 flat = new Vector3(toSlot.x, 0f, toSlot.z);
@@ -219,7 +231,8 @@ namespace ThePencilRoom
                         transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
                     }
                     Vector3 dir = toSlot.normalized;
-                    float targetPitch = Mathf.Clamp(-Mathf.Asin(Mathf.Clamp(dir.y, -0.95f, 0.95f)) * Mathf.Rad2Deg, 4f, 35f);
+                    float maxPitch = FocusedStation.Kind == StationKind.GraphiteCutter ? 52f : 35f;
+                    float targetPitch = Mathf.Clamp(-Mathf.Asin(Mathf.Clamp(dir.y, -0.95f, 0.95f)) * Mathf.Rad2Deg, 2f, maxPitch);
                     _pitch = Mathf.Lerp(_pitch, targetPitch, Time.deltaTime * 10f);
                     CameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
                 }

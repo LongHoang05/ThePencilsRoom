@@ -260,7 +260,9 @@ namespace ThePencilRoom
             }
             _miniNeedle.anchoredPosition = new Vector2(g * barW - 2f, 0f);
 
-            bool showTrack = fb.Mode == MiniMechanicMode.SteadyDragPressure || fb.Mode == MiniMechanicMode.AlignSnapClick;
+            bool showTrack = fb.Mode == MiniMechanicMode.SteadyDragPressure
+                          || fb.Mode == MiniMechanicMode.AlignSnapClick
+                          || fb.Mode == MiniMechanicMode.KneadAndExtrude;
             _miniSteadyTrack.gameObject.SetActive(showTrack);
             if (showTrack)
             {
@@ -357,7 +359,8 @@ namespace ThePencilRoom
             }
 
             var vise = FindSt(StationKind.ViseAndGroove);
-            var cutter = FindSt(StationKind.GraphiteCutter);
+            var mixer = FindSt(StationKind.GraphiteCutter);
+            var kiln = FindSt(StationKind.LeadKiln);
             var glue = FindSt(StationKind.GlueAndPress);
             var sand = FindSt(StationKind.TrimAndSand);
             var deliv = FindSt(StationKind.DeliveryHatch);
@@ -380,12 +383,12 @@ namespace ThePencilRoom
                         stepMsg = vise.SlottedItem.Stage == PencilStage.Grooved
                             ? "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy Gỗ đã tạo rãnh ở Trạm 1 mang sang Trạm 3 úp lên!"
                             : (!vise.IsViseClamped
-                                ? "HƯỚNG DẪN NGÀY 1: Bấm [F] siết hàm kẹp Ê-tô giữ chặt gỗ trước khi đục!"
-                                : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Kéo dọc đường chì để đục rãnh làm nắp úp!");
+                                ? "HƯỚNG DẪN NGÀY 1: Bấm [F] khóa cánh tay kẹp giữ chặt gỗ trước khi đục!"
+                                : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Kéo chuột Trái/Phải dọc gỗ để đục rãnh làm nắp úp!");
                     else if (held != null && held.Stage == PencilStage.RawBlock)
-                        stepMsg = "HƯỚNG DẪN NGÀY 1: Đặt gỗ thô lên Trạm 1 [E] và cắt rãnh trước khi úp lên Trạm 3!";
+                        stepMsg = "HƯỚNG DẪN NGÀY 1: Đặt gỗ thô lên Trạm 1 [E] và đục rãnh trước khi úp lên Trạm 3!";
                     else
-                        stepMsg = "HƯỚNG DẪN NGÀY 1: Lấy [GỖ CEDAR] -> cắt rãnh ở Trạm 1 rồi úp lên Trạm 3!";
+                        stepMsg = "HƯỚNG DẪN NGÀY 1: Lấy [GỖ CEDAR] -> đục rãnh ở Trạm 1 rồi úp lên Trạm 3!";
                 }
                 else
                 {
@@ -397,20 +400,34 @@ namespace ThePencilRoom
                     };
                 }
             }
+            else if (kiln != null && kiln.SlottedItem != null)
+            {
+                stepMsg = kiln.SlottedItem.PartKind == RawPartKind.UnfiredLeadRod
+                    ? (!kiln.IsKilnDoorClosed
+                        ? "HƯỚNG DẪN NGÀY 1: Bấm [F] đóng cửa Lò Nung, giữ [LMB]/[Scroll↑] giữ 820–980°C -> [Space]!"
+                        : "HƯỚNG DẪN NGÀY 1: Giữ nhiệt lò 820–980°C đến 100%, rồi bấm [Space] mở lò lấy chì!")
+                    : "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy Lõi Chì đã nung lắp vào gỗ có rãnh ở Trạm 1!";
+            }
+            else if (mixer != null && mixer.SlottedItem != null)
+            {
+                stepMsg = mixer.SlottedItem.PartKind == RawPartKind.PowderPouch
+                    ? "HƯỚNG DẪN NGÀY 1: [A/D] Cân bột, [Scroll] Nước (45–68%), giữ [LMB]+Xoay chuột nhào >=85% -> [Space] nặn!"
+                    : "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy Thanh Chì Sống mang sang [Lò Nung] (bên trái bàn) để nung!";
+            }
             else if (vise != null && vise.SlottedItem != null)
             {
                 if (vise.SlottedItem.Stage == PencilStage.RawBlock)
                     stepMsg = !vise.IsViseClamped
-                        ? "HƯỚNG DẪN NGÀY 1: Bấm [F] siết hàm kẹp Ê-tô giữ chặt gỗ trước khi đục!"
-                        : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Kéo dọc đường chì để đục rãnh (Scroll chỉnh lực).";
+                        ? "HƯỚNG DẪN NGÀY 1: Bấm [F] khóa cánh tay kẹp giữ chặt gỗ trước khi đục!"
+                        : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Kéo chuột Trái/Phải đục 2–3 nhát -> [Space] rút dao.";
                 else if (vise.SlottedItem.Stage == PencilStage.Grooved)
                 {
-                    if (held != null && held.PartKind == RawPartKind.GraphiteRod && Mathf.Abs(held.CutLengthRatio - 0.80f) < 0.08f)
-                        stepMsg = "HƯỚNG DẪN NGÀY 1: Bấm [E] lắp Thanh Graphite đã cắt vào gỗ ở Trạm 1.";
-                    else if (cutter != null && cutter.SlottedItem != null)
-                        stepMsg = "HƯỚNG DẪN NGÀY 1: Di chuột căn vạch 80% trên Trạm 2 rồi CLICK [LMB] để cắt.";
+                    if (held != null && held.PartKind == RawPartKind.GraphiteRod)
+                        stepMsg = "HƯỚNG DẪN NGÀY 1: Bấm [E] lắp Lõi Chì đã nung vào rãnh gỗ ở Trạm 1!";
+                    else if (held != null && held.PartKind == RawPartKind.UnfiredLeadRod)
+                        stepMsg = "HƯỚNG DẪN NGÀY 1: Chì chưa nung! Đặt vào [Lò Nung] (bên trái Trạm 1) nung chín trước.";
                     else
-                        stepMsg = "HƯỚNG DẪN NGÀY 1: Lấy [GRAPHITE] ở thùng, đặt lên Trạm 2 [E] cắt chuẩn 80%.";
+                        stepMsg = "HƯỚNG DẪN NGÀY 1: Lấy [BỘT CHÌ & ĐẤT SÉT] ở kệ, đem nhào ở Trạm 2 rồi nung ở Lò Nung!";
                 }
                 else
                     stepMsg = "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy phôi đã lắp chì sang Trạm 3 (Keo & Ép).";
@@ -419,11 +436,13 @@ namespace ThePencilRoom
             {
                 stepMsg = held.PartKind switch
                 {
-                    RawPartKind.PencilWorkpiece when held.Stage == PencilStage.RawBlock => "HƯỚNG DẪN NGÀY 1: Đặt thanh gỗ vào Trạm 1 (Kẹp Ê-tô) bằng phím [E].",
+                    RawPartKind.PencilWorkpiece when held.Stage == PencilStage.RawBlock => "HƯỚNG DẪN NGÀY 1: Đặt thanh gỗ vào Trạm 1 (Kẹp) bằng phím [E].",
                     RawPartKind.PencilWorkpiece when held.Stage == PencilStage.LeadFitted => "HƯỚNG DẪN NGÀY 1: Đặt phôi vào Trạm 3 (Keo & Ép) bằng phím [E].",
                     RawPartKind.PencilWorkpiece when held.Stage == PencilStage.Assembled => "HƯỚNG DẪN NGÀY 1: Đặt phôi vào Trạm 4 (Mài 360°) bằng phím [E].",
                     RawPartKind.PencilWorkpiece when held.Stage >= PencilStage.Sanded => "HƯỚNG DẪN NGÀY 1: Đặt bút đã mài lên Cửa Giao Hàng [E] (Ngày 1 dùng gỗ mộc).",
-                    RawPartKind.GraphiteRod => "HƯỚNG DẪN NGÀY 1: Đặt thanh chì vào Trạm 2 [E] cắt chuẩn 80%, rồi lắp vào gỗ ở Trạm 1.",
+                    RawPartKind.PowderPouch => "HƯỚNG DẪN NGÀY 1: Đổ Gói Bột vào cối Trạm 2 (Nhào Bột Chì) bằng phím [E].",
+                    RawPartKind.UnfiredLeadRod => "HƯỚNG DẪN NGÀY 1: Đặt Thanh Chì Sống vào [Lò Nung Chì] (bên trái Trạm 1) bằng [E].",
+                    RawPartKind.GraphiteRod => "HƯỚNG DẪN NGÀY 1: Đặt hoặc lắp Lõi Chì đã nung vào rãnh gỗ ở Trạm 1 bằng [E].",
                     _ => "HƯỚNG DẪN NGÀY 1: Mang vật phẩm tới đúng trạm sáng nhãn."
                 };
             }
@@ -650,7 +669,7 @@ namespace ThePencilRoom
             CreateShopBtn(panel.transform, "Kẹp Tự Giữ (Ổn định) — 300 Cr", new Vector2(210f, -182f), () => PencilRoomGameManager.Instance?.TryBuyUpgrade("AutoClamp"));
             CreateShopBtn(panel.transform, "Thước Đo Graphite (Vạch chuẩn) — 250 Cr", new Vector2(-210f, -228f), () => PencilRoomGameManager.Instance?.TryBuyUpgrade("GraphiteRuler"));
             CreateShopBtn(panel.transform, "Máy Cắt Rãnh Tự Động — 800 Cr", new Vector2(210f, -228f), () => PencilRoomGameManager.Instance?.TryBuyUpgrade("GrooveMachine"));
-            CreateShopBtn(panel.transform, "Máy Cắt Graphite Tự Động — 650 Cr", new Vector2(-210f, -274f), () => PencilRoomGameManager.Instance?.TryBuyUpgrade("GraphiteMachine"));
+            CreateShopBtn(panel.transform, "Máy Nhào & Nung Chì Tự Động — 650 Cr", new Vector2(-210f, -274f), () => PencilRoomGameManager.Instance?.TryBuyUpgrade("GraphiteMachine"));
             CreateShopBtn(panel.transform, "Mua Thêm Keo (+12) & Sơn (+16) — 40/50 Cr", new Vector2(210f, -274f), () => { PencilRoomGameManager.Instance?.TryBuyUpgrade("GluePack"); PencilRoomGameManager.Instance?.TryBuyUpgrade("PaintPack"); });
 
             _clipLoreText = CreateText("LoreLog", panel.transform, "", 11.3f, FontStyles.Normal, new Color(0.165f, 0.165f, 0.173f), TextAlignmentOptions.TopLeft, new Vector2(28f, -310f), new Vector2(824f, 194f), new Vector2(0f, 1f));

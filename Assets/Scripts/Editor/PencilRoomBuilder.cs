@@ -213,7 +213,7 @@ namespace ThePencilRoom.Editor
 
             CreateSupplyCrate("Supply_Box7_Sealed", room.transform, new Vector3(-4.4f, 0f, 3.25f), StationKind.SealedBox7, "HỘP #07 [NIÊM PHONG]", "Assets/Art/Models/SM_Box07_Sealed.glb", Quaternion.Euler(0f, 180f, 0f));
             CreateSupplyCrate("Supply_Wood", room.transform, new Vector3(-2.6f, 0f, 3.25f), StationKind.SupplyWood, "GỖ CEDAR [E]", "Assets/Art/Models/SM_Supply_WoodCrate.glb", Quaternion.Euler(0f, 180f, 0f));
-            CreateSupplyCrate("Supply_Graphite", room.transform, new Vector3(-0.8f, 0f, 3.25f), StationKind.SupplyGraphite, "GRAPHITE [E/F]", "Assets/Art/Models/SM_Supply_GraphiteCrate.glb", Quaternion.Euler(0f, 180f, 0f));
+            CreateSupplyCrate("Supply_Graphite", room.transform, new Vector3(-0.8f, 0f, 3.25f), StationKind.SupplyGraphite, "BỘT CHÌ & ĐẤT SÉT [E/F]", "Assets/Art/Models/SM_Supply_GraphiteCrate.glb", Quaternion.Euler(0f, 180f, 0f));
             CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(1.0f, 0f, 3.25f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Art/Models/SM_Supply_FerruleBox.glb", Quaternion.Euler(0f, 180f, 0f));
 
             var drawerSt = SpawnStation("Archive_RedTapeDrawer", room.transform, new Vector3(-3.8f, 0f, 8.8f), StationKind.RedTapeDrawer, "NGĂN KÉO TEM ĐỎ [E/F]", new Vector3(1.1f, 1.3f, 0.9f));
@@ -222,7 +222,7 @@ namespace ThePencilRoom.Editor
             // Chained Extra Chairs at MainWorkbench (#01-#03 historical seats) + Tool Cart at West end
             SpawnGlb("Assets/Art/Models/SM_Chair_Industrial.glb", room.transform, new Vector3(-1.45f, 0f, -3.05f), 0.87f, Quaternion.Euler(0f, 180f, 0f));
             SpawnGlb("Assets/Art/Models/SM_Chair_Industrial.glb", room.transform, new Vector3(1.45f, 0f, -3.05f), 0.87f, Quaternion.Euler(0f, 180f, 0f));
-            SpawnGlb("Assets/Art/Models/SM_Tool_Cart.glb", room.transform, new Vector3(-4.35f, 0f, -2.10f), 0.86f, Quaternion.identity);
+            SpawnGlb("Assets/Art/Models/SM_Tool_Cart.glb", room.transform, new Vector3(-5.35f, 0f, -0.65f), 0.86f, Quaternion.Euler(0f, 90f, 0f));
 
             // Main Carpenter's Assembly Workbench (7.4m x 1.25m, ergonomic 1.45m spacing for 5 Tactile Stations!)
             var benchColGo = MakeBox("MainWorkbench", room.transform, new Vector3(0f, 0.46f, -2.0f), new Vector3(7.4f, 0.92f, 1.25f), matOak);
@@ -283,11 +283,38 @@ namespace ThePencilRoom.Editor
             viseSt.DiegeticPressNeedle = pressNeedle.transform;
             viseSt.DiegeticDepthSlider = depthSlider.transform;
 
-            var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-1.45f, 0.92f, -2.0f), StationKind.GraphiteCutter, "2. CẮT GRAPHITE");
-            SpawnGlb("Assets/Art/Models/SM_Station_GraphiteCutter.glb", cutSt.transform, new Vector3(0f, 0.02f, 0f), 0.44f, Quaternion.identity);
-            cutSt.SlotAnchor.localPosition = new Vector3(0f, 0.052f, 0f);
-            var cutBlade = SpawnGlb("Assets/Art/Models/SM_Tool_GuillotineBlade.glb", cutSt.transform, new Vector3(0f, 0.085f, 0f), 0.15f, Quaternion.identity);
-            cutSt.AnimatedLeverOrHead = cutBlade.transform;
+            var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-1.45f, 0.92f, -2.0f), StationKind.GraphiteCutter, "2. NHÀO & NẶN CHÌ");
+            SpawnRawGlb("Assets/Art/Models/SM_Station_LeadMixer.glb", cutSt.transform, Vector3.zero, 1.0f, Quaternion.identity);
+            cutSt.SlotAnchor.localPosition = new Vector3(-0.05f, 0.055f, 0.01f);
+            var pestlePivot = new GameObject("KneadPestlePivot").transform;
+            pestlePivot.SetParent(cutSt.transform, false);
+            pestlePivot.localPosition = new Vector3(-0.05f, 0.055f, 0.01f);
+            SpawnRawGlb("Assets/Art/Models/SM_Tool_KneadPestle.glb", pestlePivot, Vector3.zero, 1.0f, Quaternion.identity);
+            cutSt.AnimatedLeverOrHead = pestlePivot;
+
+            // Industrial Lead Sintering Kiln right beside Station 1 on the left side of the main bench
+            var kilnSt = SpawnStation("Station_LeadKiln", room.transform, new Vector3(-4.55f, 0f, -1.95f), StationKind.LeadKiln, "LÒ NUNG CHÌ [E/F]", new Vector3(0.84f, 1.55f, 0.72f));
+            kilnSt.transform.localRotation = Quaternion.Euler(0f, 28f, 0f);
+            var kilnSign = kilnSt.transform.Find("Sign_LÒ NUNG CHÌ [E/F]");
+            if (kilnSign != null) kilnSign.localPosition = new Vector3(0f, 1.38f, -0.34f);
+            SpawnRawGlb("Assets/Art/Models/SM_Station_LeadKiln.glb", kilnSt.transform, Vector3.zero, 1.0f, Quaternion.identity);
+            kilnSt.SlotAnchor.localPosition = new Vector3(0.06f, 0.935f, -0.05f);
+            var kilnDoorPivot = new GameObject("KilnDoorPivot").transform;
+            kilnDoorPivot.SetParent(kilnSt.transform, false);
+            kilnDoorPivot.localPosition = new Vector3(0.22f, 0.99f, -0.24f);
+            SpawnRawGlb("Assets/Art/Models/SM_Kiln_Door.glb", kilnDoorPivot, Vector3.zero, 1.0f, Quaternion.identity);
+            kilnSt.AnimatedLeverOrHead = kilnDoorPivot;
+            var kilnNeedlePivot = new GameObject("KilnTempNeedlePivot").transform;
+            kilnNeedlePivot.SetParent(kilnSt.transform, false);
+            kilnNeedlePivot.localPosition = new Vector3(-0.265f, 1.04f, -0.236f);
+            SpawnRawGlb("Assets/Art/Models/SM_Kiln_TempNeedle.glb", kilnNeedlePivot, Vector3.zero, 1.0f, Quaternion.identity);
+            kilnSt.SecondaryAnimatedPart = kilnNeedlePivot;
+            var kilnGlowGo = new GameObject("KilnGlowLight");
+            kilnGlowGo.transform.SetParent(kilnSt.transform, false);
+            kilnGlowGo.transform.localPosition = new Vector3(0.06f, 1.02f, -0.06f);
+            var kl = kilnGlowGo.AddComponent<Light>();
+            kl.type = LightType.Point; kl.color = new Color(1.0f, 0.45f, 0.14f); kl.range = 2.8f; kl.intensity = 1.2f;
+            kilnSt.KilnGlowLight = kl;
 
             var glueSt = CreateBenchStation("Station_GluePress", room.transform, new Vector3(0.0f, 0.92f, -2.0f), StationKind.GlueAndPress, "3. KEO & ÉP NẮP");
             SpawnGlb("Assets/Art/Models/SM_Station_GluePress.glb", glueSt.transform, new Vector3(0f, 0.02f, 0.03f), 0.42f, Quaternion.identity);
@@ -378,7 +405,7 @@ namespace ThePencilRoom.Editor
             grooveMachSt.AnimatedLeverOrHead = sawSpinPivot;
             grooveMachSt.StatusLampRenderer = CreateLampBead("GrooveLed", grooveVis.transform, new Vector3(0f, 1.50f, -0.36f));
 
-            var graphMachSt = SpawnStation("Station_GraphiteMachine", room.transform, new Vector3(3.4f, 0f, 1.5f), StationKind.GraphiteMachine, "MÁY CẮT GRAPHITE", new Vector3(1.5f, 1.5f, 1.4f));
+            var graphMachSt = SpawnStation("Station_GraphiteMachine", room.transform, new Vector3(3.4f, 0f, 1.5f), StationKind.GraphiteMachine, "MÁY ÉP & NUNG CHÌ", new Vector3(1.5f, 1.5f, 1.4f));
             SpawnGlb("Assets/Art/Models/SM_Machine_Platform.glb", graphMachSt.transform, Vector3.zero, 1.48f, Quaternion.identity);
             var graphVis = SpawnGlb("Assets/Art/Models/SM_Machine_GraphitePress.glb", graphMachSt.transform, new Vector3(0f, 0.11f, 0f), 1.88f, Quaternion.Euler(0f, 180f, 0f));
             graphMachSt.StatusLampRenderer = CreateLampBead("GraphiteLed", graphVis.transform, new Vector3(-0.34f, 1.66f, 0.22f));

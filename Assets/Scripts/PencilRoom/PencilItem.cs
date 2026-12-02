@@ -16,6 +16,12 @@ namespace ThePencilRoom
         public QualityReport Quality;
 
         public float CutLengthRatio = 1f; // 0..1 target ~0.80 when cut cleanly
+        public float MixHomogeneity = 1f;   // 0..1 kneading smoothness
+        public float MixMoisture = 0.55f;   // 0..1 water ratio during kneading
+        public float GraphiteRatio = 0.60f; // ~0.60 HB, ~0.71 2B, ~0.81 4B
+        public bool LeadBurnedOrCracked;    // True if kiln overheated or clay-mix cracked
+        public float LiveKneadSquish;       // Live knead pulse while mixing inside mortar bowl
+        public bool IsKneadingInBowl;       // Hides pouch wrapper & reveals dough blob in mortar bowl
         public bool HasSecretText;
         public string SecretCarvedText = "";
         public bool IsReturnedEvidence;
@@ -81,6 +87,8 @@ namespace ThePencilRoom
         private Transform _ferrule;
         private Transform _eraser;
         private Transform _visualRoot;
+        private Transform _doughBlob;
+        private Material _matDough;
         private TextMesh _secretLabel;
 
         private Material _matWood;
@@ -205,6 +213,19 @@ namespace ThePencilRoom
                 _baseWood = SpawnArtPart("Art/SM_Part_GraphiteRod", "BaseWood", root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.022f, 0.16f, 0.022f), _matGraphite, true);
                 EnsureBoxCollider(new Vector3(0.32f, 0.036f, 0.036f));
             }
+            else if (PartKind == RawPartKind.PowderPouch)
+            {
+                _baseWood = SpawnArtPart("Art/SM_Part_PowderPouch", "BaseWood", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.13f, 0.045f, 0.09f), _matWood);
+                _matDough = CreateMat(new Color(0.28f, 0.27f, 0.26f), 0.22f, 0.12f);
+                _doughBlob = CreatePrim(PrimitiveType.Sphere, "DoughBlob", root, new Vector3(0f, 0.018f, 0f), new Vector3(0.11f, 0.055f, 0.11f), _matDough);
+                _doughBlob.gameObject.SetActive(false);
+                EnsureBoxCollider(new Vector3(0.16f, 0.06f, 0.12f));
+            }
+            else if (PartKind == RawPartKind.UnfiredLeadRod)
+            {
+                _baseWood = SpawnArtPart("Art/SM_Part_UnfiredLeadRod", "BaseWood", root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.024f, 0.13f, 0.024f), _matWood, true);
+                EnsureBoxCollider(new Vector3(0.28f, 0.038f, 0.038f));
+            }
             else if (PartKind == RawPartKind.CedarTopHalf)
             {
                 _baseWood = SpawnArtPart("Art/SM_Pencil_TopWood", "BaseWood", root, PrimitiveType.Cube, new Vector3(0f, -0.02f, 0f), new Vector3(0.30f, 0.024f, 0.044f), _matWood);
@@ -282,6 +303,7 @@ namespace ThePencilRoom
             if (root == null) return;
             _visualRoot = root;
             _baseWood = root.Find("BaseWood");
+            _doughBlob = root.Find("DoughBlob");
             var cm = root.Find("CarveTopSlab");
             if (cm != null) { _carveMf = cm.GetComponent<MeshFilter>(); _carveMr = cm.GetComponent<MeshRenderer>(); }
             _guideLine = root.Find("GuideLine");
@@ -307,6 +329,35 @@ namespace ThePencilRoom
 
         public void RefreshVisuals()
         {
+            EnsureVisualHierarchy();
+            if (PartKind == RawPartKind.PowderPouch)
+            {
+                if (_baseWood != null) _baseWood.gameObject.SetActive(!IsKneadingInBowl);
+                if (_doughBlob != null)
+                {
+                    _doughBlob.gameObject.SetActive(IsKneadingInBowl);
+                    if (IsKneadingInBowl)
+                    {
+                        float sq = Mathf.Clamp(LiveKneadSquish, 0f, 1f);
+                        float wet = Mathf.Clamp01(MixMoisture);
+                        float g = Mathf.Clamp01((GraphiteRatio - 0.40f) / 0.50f);
+                        _doughBlob.localScale = new Vector3(0.105f + sq * 0.028f, 0.056f - sq * 0.018f, 0.105f + sq * 0.028f);
+                        if (_matDough != null)
+                        {
+                            var dryCol = UnityEngine.Color.Lerp(new UnityEngine.Color(0.56f, 0.53f, 0.47f), new UnityEngine.Color(0.18f, 0.19f, 0.21f), g);
+                            var wetCol = dryCol * Mathf.Lerp(1.0f, 0.62f, wet);
+                            SetMatStyle(_matDough, wetCol, Mathf.Lerp(0.12f, 0.68f, wet), Mathf.Lerp(0.05f, 0.24f, g));
+                        }
+                    }
+                }
+                return;
+            }
+            if (PartKind == RawPartKind.UnfiredLeadRod)
+            {
+                if (_baseWood != null)
+                    _baseWood.localScale = new Vector3(Mathf.Clamp(CutLengthRatio, 0.55f, 1.05f), 1f, 1f);
+                return;
+            }
             if (PartKind == RawPartKind.GraphiteRod)
             {
                 if (_baseWood != null)
@@ -314,7 +365,6 @@ namespace ThePencilRoom
                 return;
             }
             if (PartKind != RawPartKind.PencilWorkpiece) return;
-            EnsureVisualHierarchy();
             if (_mpb == null) _mpb = new MaterialPropertyBlock();
 
             if (_visualRoot != null)
@@ -498,7 +548,13 @@ namespace ThePencilRoom
         {
             if (IsReturnedEvidence) return $"[VẬT TRẢ VỀ] Bút {GetColorName(Color)} {Grade} — Soi [Chuột phải] / Đọc [E]";
             string boxTag = IsFromBox7 ? " [HỘP #07]" : "";
-            if (PartKind == RawPartKind.GraphiteRod) return $"Thanh Graphite ({Grade}){boxTag}";
+            if (PartKind == RawPartKind.PowderPouch) return $"Gói Bột Than Chì & Đất Sét ({Grade})";
+            if (PartKind == RawPartKind.UnfiredLeadRod) return LeadBurnedOrCracked
+                ? $"[CHÌ SỨT MẺ] Thanh Chì Sống ({Grade}) — Vứt Phế Liệu [E]"
+                : $"Thanh Chì Sống Chưa Nung ({Grade}) — Đem Nung Lò";
+            if (PartKind == RawPartKind.GraphiteRod) return LeadBurnedOrCracked
+                ? $"Thanh Graphite ({Grade}) [BỊ CHÁY/CONG]{boxTag}"
+                : $"Thanh Graphite Đã Nung ({Grade}){boxTag}";
             if (PartKind == RawPartKind.CedarTopHalf) return "Nắp Gỗ Cedar (Đã duỗi phẳng)";
             if (PartKind == RawPartKind.FerruleKit) return "Bộ Vòng Kim Loại & Tẩy";
 

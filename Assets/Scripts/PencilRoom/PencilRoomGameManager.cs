@@ -298,7 +298,7 @@ namespace ThePencilRoom
                 var fs = _fadeSigns[i];
                 if (fs.Tm == null) continue;
                 bool hideUnbought = (fs.Tm.text.Contains("MÁY CẮT RÃNH") && !Profile.HasGrooveMachine)
-                    || (fs.Tm.text.Contains("MÁY CẮT GRAPHITE") && !Profile.HasGraphiteMachine);
+                    || ((fs.Tm.text.Contains("MÁY ÉP & NUNG CHÌ") || fs.Tm.text.Contains("MÁY CẮT GRAPHITE")) && !Profile.HasGraphiteMachine);
                 if (hideUnbought)
                 {
                     var hc = fs.BaseCol; hc.a = 0f; fs.Tm.color = hc;

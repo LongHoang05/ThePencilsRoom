@@ -91,6 +91,18 @@ namespace ThePencilRoom
         public void PlayPaintShine() => Play(_clipBell, 0.72f, 1.28f, 0.02f);
         public void PlayPaintDrip() => Play(_clipDrip, 0.78f, 0.92f, 0.04f);
         public void PlayCrackError() => Play(_clipEchoCrack, 0.92f, 0.85f, 0.04f);
+        public void PlayMixSquish(float moisture = 0.55f)
+        {
+            if (Time.unscaledTime - _lastRasp < 0.11f) return;
+            _lastRasp = Time.unscaledTime;
+            Play(_clipGlue, Mathf.Lerp(0.38f, 0.72f, moisture), Mathf.Lerp(0.75f, 1.15f, moisture), 0.06f);
+        }
+        public void PlayKilnCrackle(float heat01 = 0.5f)
+        {
+            if (Time.unscaledTime - _lastRasp < 0.22f) return;
+            _lastRasp = Time.unscaledTime;
+            Play(_clipSand, Mathf.Lerp(0.22f, 0.55f, heat01), Mathf.Lerp(0.65f, 1.05f, heat01), 0.08f);
+        }
         public void PlayConfirmSpace() => Play(_clipClank, 0.75f, 1.18f, 0.02f);
         public void PlayGraphiteSnap() => Play(_clipSnap, 0.90f, 1.0f, 0.05f);
         public void PlayPressClank() => Play(_clipClank, 0.85f, 0.95f, 0.03f);

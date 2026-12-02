@@ -39,7 +39,9 @@ namespace ThePencilRoom
         GraphiteRod = 1,
         CedarTopHalf = 2,
         FerruleKit = 3,
-        FinishedBox = 4
+        FinishedBox = 4,
+        PowderPouch = 5,
+        UnfiredLeadRod = 6
     }
 
     public enum QualityGrade
@@ -112,7 +114,9 @@ namespace ThePencilRoom
         RotateSand360 = 4,
         PaintRotateTiming = 5,
         ScrewPressClamp = 6,
-        PhysicalChisel = 7
+        PhysicalChisel = 7,
+        KneadAndExtrude = 8,
+        KilnFiring = 9
     }
 
     public struct StationHudFeedback

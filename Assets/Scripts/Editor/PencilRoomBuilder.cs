@@ -291,6 +291,14 @@ namespace ThePencilRoom.Editor
             pestlePivot.localPosition = new Vector3(-0.05f, 0.055f, 0.01f);
             SpawnRawGlb("Assets/Art/Models/SM_Tool_KneadPestle.glb", pestlePivot, Vector3.zero, 1.0f, Quaternion.identity);
             cutSt.AnimatedLeverOrHead = pestlePivot;
+            var mixerCardAnchor = new GameObject("MixerGaugeAnchor").transform;
+            mixerCardAnchor.SetParent(cutSt.transform, false);
+            mixerCardAnchor.localPosition = new Vector3(-0.05f, 0.055f, -0.132f);
+            mixerCardAnchor.localRotation = Quaternion.Euler(-25.8f, 0f, 0f);
+            var ratioSlider = SpawnRawGlb("Assets/Art/Models/SM_Mixer_Slider.glb", mixerCardAnchor, new Vector3(0f, 0.015f, -0.002f), 1.0f, Quaternion.identity);
+            var moistSlider = SpawnRawGlb("Assets/Art/Models/SM_Mixer_Slider.glb", mixerCardAnchor, new Vector3(0f, -0.014f, -0.002f), 1.0f, Quaternion.identity);
+            cutSt.DiegeticAngleNeedle = ratioSlider.transform;
+            cutSt.DiegeticPressNeedle = moistSlider.transform;
 
             // Industrial Lead Sintering Kiln right beside Station 1 on the left side of the main bench
             var kilnSt = SpawnStation("Station_LeadKiln", room.transform, new Vector3(-4.55f, 0f, -1.95f), StationKind.LeadKiln, "LÒ NUNG CHÌ [E/F]", new Vector3(0.84f, 1.55f, 0.72f));
@@ -350,7 +358,15 @@ namespace ThePencilRoom.Editor
             var inspDeskCol = MakeBox("InspectDesk", room.transform, new Vector3(5.2f, 0.46f, -3.4f), new Vector3(2.1f, 0.92f, 1.15f), matOak);
             inspDeskCol.GetComponent<Renderer>().enabled = false;
             SpawnGlb("Assets/Art/Models/SM_Inspect_Desk.glb", room.transform, new Vector3(5.2f, 0f, -3.4f), 2.10f, Quaternion.Euler(0f, 180f, 0f));
-            var inspSt = CreateBenchStation("Station_InspectTray", room.transform, new Vector3(5.1f, 0.92f, -3.4f), StationKind.InspectionTray, "6. SOI KIỂM TRA 0-100");
+            var inspSt = CreateBenchStation("Station_InspectTray", room.transform, new Vector3(5.1f, 0.92f, -3.4f), StationKind.InspectionTray, "6. CHUỐT & SOI 0-100");
+            inspSt.SlotAnchor.localPosition = new Vector3(0f, 0.070f, 0.04f);
+            inspSt.DustParticles = CreateDustEmitter(inspSt.transform);
+            SpawnRawGlb("Assets/Art/Models/SM_Station_DeskSharpener.glb", inspSt.transform, new Vector3(-0.26f, 0.0f, 0.04f), 1.0f, Quaternion.identity);
+            var crankPivot = new GameObject("SharpenerCrankPivot").transform;
+            crankPivot.SetParent(inspSt.transform, false);
+            crankPivot.localPosition = new Vector3(-0.32f, 0.095f, 0.04f);
+            SpawnRawGlb("Assets/Art/Models/SM_Tool_SharpenerCrank.glb", crankPivot, Vector3.zero, 1.0f, Quaternion.identity);
+            inspSt.AnimatedLeverOrHead = crankPivot;
             SpawnGlb("Assets/Art/Models/SM_Inspect_Lamp.glb", inspSt.transform, new Vector3(0.50f, 0.0f, 0.35f), 0.44f, Quaternion.Euler(0f, -130f, 0f));
             SpawnGlb("Assets/Art/Models/SM_Inspect_Loupe.glb", inspSt.transform, new Vector3(-0.34f, 0.02f, 0.24f), 0.25f, Quaternion.Euler(0f, 24f, 0f));
             var inspLightGo = new GameObject("InspectSpot");

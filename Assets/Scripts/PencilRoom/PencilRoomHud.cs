@@ -164,7 +164,12 @@ namespace ThePencilRoom
 
             bool showToast = gm.ToastTimer > 0f && !string.IsNullOrEmpty(gm.ToastMessage);
             _toastText.gameObject.SetActive(showToast);
-            if (showToast) { _toastText.text = gm.ToastMessage; _toastText.color = gm.ToastColor; }
+            if (showToast)
+            {
+                _toastText.text = gm.ToastMessage;
+                _toastText.color = gm.ToastColor;
+                _toastText.rectTransform.anchoredPosition = new Vector2(0f, showForeman ? -78f : -24f);
+            }
 
             if (_impactStampText != null)
             {
@@ -347,7 +352,8 @@ namespace ThePencilRoom
         private void UpdateDay1TutorialHud(PencilRoomGameManager gm)
         {
             if (_tutorialBanner == null) return;
-            bool show = gm.Profile.Day == 1 && !gm.Profile.OrderCompletedToday;
+            bool inFocus = gm.Player != null && gm.Player.IsFocusMode;
+            bool show = gm.Profile.Day == 1 && !gm.Profile.OrderCompletedToday && !inFocus;
             _tutorialBanner.SetActive(show);
             if (!show) return;
 
@@ -366,16 +372,21 @@ namespace ThePencilRoom
             var kiln = FindSt(StationKind.LeadKiln);
             var glue = FindSt(StationKind.GlueAndPress);
             var sand = FindSt(StationKind.TrimAndSand);
+            var insp = FindSt(StationKind.InspectionTray);
             var deliv = FindSt(StationKind.DeliveryHatch);
             var held = gm.Player != null ? gm.Player.HeldItem : null;
 
             string stepMsg;
             if (deliv != null && deliv.TrayItems.Count > 0)
                 stepMsg = $"HƯỚNG DẪN NGÀY 1: Đã có {deliv.TrayItems.Count} bút trên khay — bấm [F] vào Cửa Giao Hàng để nộp đơn!";
+            else if (insp != null && insp.SlottedItem != null)
+                stepMsg = !insp.SlottedItem.IsTipSharpened
+                    ? "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Xoay chuột/[A-D] quay tay gọt chuốt nhọn đầu chì!"
+                    : "HƯỚNG DẪN NGÀY 1: Bút đã chuốt nhọn! Bấm [E] lấy đặt lên Cửa Giao Hàng (bên phải).";
             else if (sand != null && sand.SlottedItem != null)
                 stepMsg = sand.SlottedItem.Stage >= PencilStage.Sanded
-                    ? "HƯỚNG DẪN NGÀY 1: Bút đã mài xong! Bấm [E] lấy đặt lên Cửa Giao Hàng (bên phải)."
-                    : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Xoay chuột hoặc [A/D] để mài đều 360° (Scroll chỉnh áp lực).";
+                    ? "HƯỚNG DẪN NGÀY 1: Bút đã mài xong! Bấm [E] lấy đặt lên Bàn 6 (Chuốt nhọn & Soi)."
+                    : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Kéo ngang & xoay [A/D] mài đủ 6 mặt lục giác (Scroll chỉnh lực).";
             else if (glue != null && glue.SlottedItem != null)
             {
                 if (glue.SlottedItem.Stage == PencilStage.Glued)
@@ -442,7 +453,8 @@ namespace ThePencilRoom
                     RawPartKind.PencilWorkpiece when held.Stage == PencilStage.RawBlock => "HƯỚNG DẪN NGÀY 1: Đặt thanh gỗ vào Trạm 1 (Kẹp) bằng phím [E].",
                     RawPartKind.PencilWorkpiece when held.Stage == PencilStage.LeadFitted => "HƯỚNG DẪN NGÀY 1: Đặt phôi vào Trạm 3 (Keo & Ép) bằng phím [E].",
                     RawPartKind.PencilWorkpiece when held.Stage == PencilStage.Assembled => "HƯỚNG DẪN NGÀY 1: Đặt phôi vào Trạm 4 (Mài 360°) bằng phím [E].",
-                    RawPartKind.PencilWorkpiece when held.Stage >= PencilStage.Sanded => "HƯỚNG DẪN NGÀY 1: Đặt bút đã mài lên Cửa Giao Hàng [E] (Ngày 1 dùng gỗ mộc).",
+                    RawPartKind.PencilWorkpiece when held.Stage >= PencilStage.Sanded && !held.IsTipSharpened => "HƯỚNG DẪN NGÀY 1: Đặt bút lên Bàn 6 [E] để chuốt nhọn đầu chì!",
+                    RawPartKind.PencilWorkpiece when held.Stage >= PencilStage.Sanded => "HƯỚNG DẪN NGÀY 1: Đặt bút đã chuốt nhọn lên Cửa Giao Hàng [E] (bên phải).",
                     RawPartKind.PowderPouch => "HƯỚNG DẪN NGÀY 1: Đổ Gói Bột vào cối Trạm 2 (Nhào Bột Chì) bằng phím [E].",
                     RawPartKind.UnfiredLeadRod => "HƯỚNG DẪN NGÀY 1: Đặt Thanh Chì Sống vào [Lò Nung Chì] (bên trái Trạm 1) bằng [E].",
                     RawPartKind.GraphiteRod => "HƯỚNG DẪN NGÀY 1: Đặt hoặc lắp Lõi Chì đã nung vào rãnh gỗ ở Trạm 1 bằng [E].",
@@ -530,7 +542,7 @@ namespace ThePencilRoom
             _toastText = CreateText("Toast", _hudRoot.transform, "", 15.5f, FontStyles.Bold, rustCol, TextAlignmentOptions.Center, new Vector2(0f, -104f), new Vector2(780f, 34f), new Vector2(0.5f, 1f));
             _toastText.gameObject.SetActive(false);
 
-            _impactStampText = CreateText("ImpactStamp", _hudRoot.transform, "", 22f, FontStyles.Bold, rustCol, TextAlignmentOptions.Center, new Vector2(0f, 56f), new Vector2(680f, 38f), new Vector2(0.5f, 0.5f));
+            _impactStampText = CreateText("ImpactStamp", _hudRoot.transform, "", 22f, FontStyles.Bold, rustCol, TextAlignmentOptions.Center, new Vector2(0f, 92f), new Vector2(680f, 38f), new Vector2(0.5f, 0.5f));
             _impactStampText.gameObject.SetActive(false);
 
             _promptPanel = CreatePaperPanel("PromptBg", _hudRoot.transform, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(720f, 34f), darkSlate);
@@ -670,7 +682,7 @@ namespace ThePencilRoom
             // Upgrade Shop Buttons Grid
             CreateShopBtn(panel.transform, "Dao Sắc (-20% lỗi rãnh) — 150 Cr", new Vector2(-210f, -182f), () => PencilRoomGameManager.Instance?.TryBuyUpgrade("SharpKnife"));
             CreateShopBtn(panel.transform, "Kẹp Tự Giữ (Ổn định) — 300 Cr", new Vector2(210f, -182f), () => PencilRoomGameManager.Instance?.TryBuyUpgrade("AutoClamp"));
-            CreateShopBtn(panel.transform, "Thước Đo Graphite (Vạch chuẩn) — 250 Cr", new Vector2(-210f, -228f), () => PencilRoomGameManager.Instance?.TryBuyUpgrade("GraphiteRuler"));
+            CreateShopBtn(panel.transform, "Cân & Nhiệt Kế Chuẩn (Mở rộng vùng bột/lò) — 250 Cr", new Vector2(-210f, -228f), () => PencilRoomGameManager.Instance?.TryBuyUpgrade("GraphiteRuler"));
             CreateShopBtn(panel.transform, "Máy Cắt Rãnh Tự Động — 800 Cr", new Vector2(210f, -228f), () => PencilRoomGameManager.Instance?.TryBuyUpgrade("GrooveMachine"));
             CreateShopBtn(panel.transform, "Máy Nhào & Nung Chì Tự Động — 650 Cr", new Vector2(-210f, -274f), () => PencilRoomGameManager.Instance?.TryBuyUpgrade("GraphiteMachine"));
             CreateShopBtn(panel.transform, "Mua Thêm Keo (+12) & Sơn (+16) — 40/50 Cr", new Vector2(210f, -274f), () => { PencilRoomGameManager.Instance?.TryBuyUpgrade("GluePack"); PencilRoomGameManager.Instance?.TryBuyUpgrade("PaintPack"); });

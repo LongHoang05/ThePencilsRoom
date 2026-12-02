@@ -22,6 +22,9 @@ namespace ThePencilRoom
         public bool LeadBurnedOrCracked;    // True if kiln overheated or clay-mix cracked
         public float LiveKneadSquish;       // Live knead pulse while mixing inside mortar bowl
         public bool IsKneadingInBowl;       // Hides pouch wrapper & reveals dough blob in mortar bowl
+        public float TipSharpness;          // 0..1 physical sharpening at Station 6 (>=0.85 = ready to write/deliver)
+        public bool LeadTipSnapped;         // True if excessive feed force snapped lead tip while sharpening
+        public bool IsTipSharpened => TipSharpness >= 0.85f;
         public bool HasSecretText;
         public string SecretCarvedText = "";
         public bool IsReturnedEvidence;
@@ -487,15 +490,17 @@ namespace ThePencilRoom
                         mr.sharedMaterial = _matPaintDynamic;
                 }
             }
+            bool showTipCone = isShapedPencil && TipSharpness >= 0.20f;
+            float tipLen = showTipCone ? Mathf.Lerp(0.32f, 1.0f, Mathf.InverseLerp(0.20f, 1.0f, TipSharpness)) : 0f;
             if (_woodCone != null)
             {
-                _woodCone.gameObject.SetActive(isShapedPencil);
-                if (isShapedPencil) _woodCone.localScale = new Vector3(1f, radScale, radScale);
+                _woodCone.gameObject.SetActive(showTipCone);
+                if (showTipCone) _woodCone.localScale = new Vector3(tipLen, radScale, radScale);
             }
             if (_leadTip != null)
             {
-                _leadTip.gameObject.SetActive(isShapedPencil);
-                if (isShapedPencil) _leadTip.localScale = new Vector3(1f, radScale, radScale);
+                _leadTip.gameObject.SetActive(showTipCone && !LeadTipSnapped);
+                if (showTipCone) _leadTip.localScale = new Vector3(tipLen, radScale, radScale);
             }
 
             if (_ferrule != null) _ferrule.gameObject.SetActive(showCompleted);
@@ -570,9 +575,9 @@ namespace ThePencilRoom
                 PencilStage.Glued => "Gỗ đã bôi keo",
                 PencilStage.Assembled => "Phôi bút vừa ghép",
                 PencilStage.Trimmed => "Phôi bút đang mài thân",
-                PencilStage.Sanded => "Bút gỗ mộc đã gọt nhẵn",
+                PencilStage.Sanded => IsTipSharpened ? "Bút gỗ mộc đã chuốt nhọn" : "Bút gỗ mộc đã mài (Chưa chuốt nhọn)",
                 PencilStage.Painted => $"Bút đã sơn ({GetColorName(Color)})",
-                _ => $"Bút chì {GetColorName(Color)} {Grade}{boxTag} [Điểm {Quality.TotalScore} - Hạng {Quality.Grade}]"
+                _ => $"Bút chì {GetColorName(Color)} {Grade}{boxTag}{(IsTipSharpened ? "" : " (Chưa chuốt)")} [Điểm {Quality.TotalScore} - Hạng {Quality.Grade}]"
             };
         }
 

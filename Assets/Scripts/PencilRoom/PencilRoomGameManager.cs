@@ -561,7 +561,7 @@ namespace ThePencilRoom
                 item.Quality.WrongColorOrGrade = (item.Color != ord.RequiredColor || item.Grade != ord.RequiredGrade);
                 QualityGrade g = item.Quality.Grade;
                 bool passQuality = g >= ord.MinQualityGrade;
-                bool passStage = item.Stage >= PencilStage.Completed || (ord.RequiredColor == PencilColor.Natural && item.Stage >= PencilStage.Sanded);
+                bool passStage = (item.Stage >= PencilStage.Completed || (ord.RequiredColor == PencilColor.Natural && item.Stage >= PencilStage.Sanded)) && item.IsTipSharpened;
                 bool passBox7 = Profile.Day != 7 || item.IsFromBox7;
                 bool passRule = !item.Quality.WrongColorOrGrade && !(ord.ForbidMachines && item.Quality.BuiltByMachine) && passBox7;
 

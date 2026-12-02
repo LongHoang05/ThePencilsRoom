@@ -222,8 +222,9 @@ namespace ThePencilRoom
 
             if (fb.Mode == MiniMechanicMode.PhysicalChisel)
             {
+                // Diegetic 3D analog paper + brass gauge card on the vise shows Pressure, Angle & Depth directly!
                 _miniPanel.SetActive(false);
-                UpdatePhysicalChiselHud(fb);
+                if (_chiselTelPanel != null) _chiselTelPanel.SetActive(false);
                 return;
             }
 
@@ -504,7 +505,7 @@ namespace ThePencilRoom
             var ch = CreatePanel("Crosshair", _hudRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(5f, 5f), new Color(0.937f, 0.902f, 0.824f, 0.85f));
             ch.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
 
-            _toastText = CreateText("Toast", _hudRoot.transform, "", 16.5f, FontStyles.Bold, rustCol, TextAlignmentOptions.Center, new Vector2(0f, -174f), new Vector2(780f, 34f), new Vector2(0.5f, 1f));
+            _toastText = CreateText("Toast", _hudRoot.transform, "", 15.5f, FontStyles.Bold, rustCol, TextAlignmentOptions.Center, new Vector2(0f, -104f), new Vector2(780f, 34f), new Vector2(0.5f, 1f));
             _toastText.gameObject.SetActive(false);
 
             _impactStampText = CreateText("ImpactStamp", _hudRoot.transform, "", 22f, FontStyles.Bold, rustCol, TextAlignmentOptions.Center, new Vector2(0f, 56f), new Vector2(680f, 38f), new Vector2(0.5f, 0.5f));

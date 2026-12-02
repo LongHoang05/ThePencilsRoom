@@ -182,11 +182,12 @@ namespace ThePencilRoom
             if (Rb != null) Rb.mass = PartKind == RawPartKind.GraphiteRod ? 0.08f : 0.16f;
             if (_mpb == null) _mpb = new MaterialPropertyBlock();
 
-            _matWood = CreateMat(new Color(0.76f, 0.56f, 0.36f), 0.25f);
-            _matDarkGroove = CreateMat(new Color(0.46f, 0.29f, 0.16f), 0.14f);
-            _matCrack = CreateMat(new Color(0.32f, 0.13f, 0.10f), 0.10f);
+            var cedarTex = Resources.Load<Texture2D>("Art/T_CedarWood_Base");
+            _matWood = CreateMat(cedarTex != null ? new Color(0.96f, 0.90f, 0.84f) : new Color(0.76f, 0.56f, 0.36f), 0.28f, 0f, cedarTex);
+            _matDarkGroove = CreateMat(cedarTex != null ? new Color(0.58f, 0.42f, 0.30f) : new Color(0.46f, 0.29f, 0.16f), 0.16f, 0f, cedarTex);
+            _matCrack = CreateMat(new Color(0.28f, 0.11f, 0.09f), 0.10f);
             _matKnotWarn = CreateMat(new Color(0.95f, 0.62f, 0.14f), 0.35f);
-            _matWeakSpot = CreateMat(new Color(0.90f, 0.78f, 0.56f), 0.16f);
+            _matWeakSpot = CreateMat(new Color(0.88f, 0.74f, 0.52f), 0.18f);
             _matMoisture = CreateMat(new Color(0.28f, 0.32f, 0.30f), 0.72f);
             _matGrainThread = CreateMat(new Color(0.55f, 0.38f, 0.22f), 0.18f);
             _matGlue = CreateMat(new Color(0.94f, 0.94f, 0.88f), 0.72f);
@@ -218,7 +219,9 @@ namespace ThePencilRoom
             {
                 _baseWood = SpawnArtPart("Art/SM_Pencil_BaseWood", "BaseWood", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.30f, 0.028f, 0.046f), _matWood);
                 var baseRend = _baseWood.GetComponentInChildren<Renderer>(true);
-                _matCedarMatch = (baseRend != null && baseRend.sharedMaterial != null) ? baseRend.sharedMaterial : _matWood;
+                if (cedarTex != null && baseRend != null && baseRend.sharedMaterial != null && baseRend.sharedMaterial.HasProperty("_BaseMap"))
+                    baseRend.sharedMaterial.SetTexture("_BaseMap", cedarTex);
+                _matCedarMatch = _matWood;
 
                 var carveGo = new GameObject("CarveTopSlab");
                 carveGo.transform.SetParent(root, false);
@@ -572,10 +575,10 @@ namespace ThePencilRoom
             {
                 int v = verts.Count;
                 verts.Add(a); verts.Add(b); verts.Add(c); verts.Add(d);
-                uvs.Add(new Vector2(a.x + 0.5f, a.z + 0.5f));
-                uvs.Add(new Vector2(b.x + 0.5f, b.z + 0.5f));
-                uvs.Add(new Vector2(c.x + 0.5f, c.z + 0.5f));
-                uvs.Add(new Vector2(d.x + 0.5f, d.z + 0.5f));
+                uvs.Add(new Vector2(a.x * 3.3f + 0.5f, (a.z + a.y * 0.4f) * 8.5f + 0.5f));
+                uvs.Add(new Vector2(b.x * 3.3f + 0.5f, (b.z + b.y * 0.4f) * 8.5f + 0.5f));
+                uvs.Add(new Vector2(c.x * 3.3f + 0.5f, (c.z + c.y * 0.4f) * 8.5f + 0.5f));
+                uvs.Add(new Vector2(d.x * 3.3f + 0.5f, (d.z + d.y * 0.4f) * 8.5f + 0.5f));
                 tris.Add(v); tris.Add(v + 1); tris.Add(v + 2);
                 tris.Add(v); tris.Add(v + 2); tris.Add(v + 3);
             }
@@ -661,10 +664,15 @@ namespace ThePencilRoom
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metal);
         }
 
-        private static Material CreateMat(Color col, float smooth = 0.3f, float metal = 0f)
+        private static Material CreateMat(Color col, float smooth = 0.3f, float metal = 0f, Texture2D tex = null)
         {
             Shader s = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             var m = new Material(s);
+            if (tex != null)
+            {
+                if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+                m.mainTexture = tex;
+            }
             SetMatStyle(m, col, smooth, metal);
             return m;
         }

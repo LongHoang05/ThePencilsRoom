@@ -171,7 +171,20 @@ namespace ThePencilRoom
                 : Vector3.zero;
 
             if (CameraTransform != null)
-                CameraTransform.localPosition = new Vector3(bobX, _eyeHeight - 0.9f + bobY, 0f) + _leanOffset + shakeVec;
+            {
+                if (IsFocusMode && FocusedStation != null && FocusedStation.SlotAnchor != null)
+                {
+                    Vector3 targetFocusWorld = FocusedStation.SlotAnchor.position + new Vector3(-0.02f, 0.025f, -0.35f);
+                    CameraTransform.position = Vector3.Lerp(CameraTransform.position, targetFocusWorld, Time.deltaTime * 9f) + shakeVec;
+                }
+                else
+                {
+                    CameraTransform.localPosition = Vector3.Lerp(
+                        CameraTransform.localPosition,
+                        new Vector3(bobX, _eyeHeight - 0.9f + bobY, 0f) + _leanOffset,
+                        Time.deltaTime * 12f) + shakeVec;
+                }
+            }
 
             // Lock WASD while in Focus Mode or actively holding a station tool
             if (IsFocusMode || ((IsWorkingStation || IsStationZooming) && HoveredStation != null && HoveredStation.LocksCameraWhileWorking))
@@ -189,25 +202,25 @@ namespace ThePencilRoom
         {
             if (_cam != null)
             {
-                float targetFov = (IsFocusMode || IsInspecting || IsStationZooming) ? (_baseFov - 13f) : _baseFov;
+                float targetFov = IsFocusMode ? 44f : ((IsInspecting || IsStationZooming) ? (_baseFov - 13f) : _baseFov);
                 _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, targetFov, Time.deltaTime * 10f);
             }
             if (mouse == null || !_cursorLocked) return;
             if (IsFocusMode && FocusedStation != null && FocusedStation.SlotAnchor != null && CameraTransform != null)
             {
-                Vector3 toSlot = FocusedStation.SlotAnchor.position - CameraTransform.position;
+                Vector3 toSlot = (FocusedStation.SlotAnchor.position + new Vector3(-0.02f, -0.016f, 0f)) - CameraTransform.position;
                 if (toSlot.sqrMagnitude > 0.001f)
                 {
                     Vector3 flat = new Vector3(toSlot.x, 0f, toSlot.z);
                     if (flat.sqrMagnitude > 0.001f)
                     {
                         float targetYaw = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
-                        _yaw = Mathf.LerpAngle(_yaw, targetYaw, Time.deltaTime * 8f);
+                        _yaw = Mathf.LerpAngle(_yaw, targetYaw, Time.deltaTime * 10f);
                         transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
                     }
                     Vector3 dir = toSlot.normalized;
-                    float targetPitch = Mathf.Clamp(-Mathf.Asin(Mathf.Clamp(dir.y, -0.95f, 0.95f)) * Mathf.Rad2Deg, 22f, 52f);
-                    _pitch = Mathf.Lerp(_pitch, targetPitch, Time.deltaTime * 8f);
+                    float targetPitch = Mathf.Clamp(-Mathf.Asin(Mathf.Clamp(dir.y, -0.95f, 0.95f)) * Mathf.Rad2Deg, 4f, 35f);
+                    _pitch = Mathf.Lerp(_pitch, targetPitch, Time.deltaTime * 10f);
                     CameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
                 }
                 return;
@@ -485,6 +498,7 @@ namespace ThePencilRoom
         {
             if (GloveHandTransform != null)
             {
+                GloveHandTransform.gameObject.SetActive(!IsFocusMode);
                 Vector3 handTarget = IsInspecting
                     ? new Vector3(0.05f, -0.18f, 0.36f)
                     : (HeldItem != null ? new Vector3(0.20f, -0.17f, 0.42f) : new Vector3(0.24f, -0.24f, 0.38f));

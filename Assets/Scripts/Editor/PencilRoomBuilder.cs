@@ -251,19 +251,37 @@ namespace ThePencilRoom.Editor
             CreateAmbientDustMotes("BenchDustMotes", room.transform, new Vector3(0.0f, 1.38f, -1.95f), new Vector3(5.6f, 0.7f, 1.1f));
 
             var viseSt = CreateBenchStation("Station_ViseGroove", room.transform, new Vector3(-2.90f, 0.92f, -2.0f), StationKind.ViseAndGroove, "1. KẸP & DAO RÃNH");
-            SpawnGlb("Assets/Art/Models/SM_Station_Vise.glb", viseSt.transform, new Vector3(0f, 0.02f, 0f), 0.38f, Quaternion.Euler(0f, 180f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Station_Vise.glb", viseSt.transform, Vector3.zero, 1.0f, Quaternion.identity);
             var jawPivot = new GameObject("ViseFrontJawPivot").transform;
             jawPivot.SetParent(viseSt.transform, false);
-            jawPivot.localPosition = new Vector3(0f, 0.024f, -0.085f);
-            SpawnGlb("Assets/Art/Models/SM_Vise_FrontJaw.glb", jawPivot, Vector3.zero, 0.34f, Quaternion.Euler(0f, 180f, 0f));
+            jawPivot.localPosition = new Vector3(-0.148f, 0.200f, 0f);
+            SpawnRawGlb("Assets/Art/Models/SM_Vise_FrontJaw.glb", jawPivot, Vector3.zero, 1.0f, Quaternion.identity);
             viseSt.SecondaryAnimatedPart = jawPivot;
-            viseSt.SlotAnchor.localPosition = new Vector3(0f, 0.074f, 0f);
+            viseSt.SlotAnchor.localPosition = new Vector3(0.045f, 0.175f, 0f);
+            viseSt.SlotAnchor.localRotation = Quaternion.Euler(-82f, 0f, 0f);
             var viseChiselPivot = new GameObject("ViseChiselTipPivot").transform;
             viseChiselPivot.SetParent(viseSt.transform, false);
-            viseChiselPivot.localPosition = new Vector3(0f, 0.088f, 0f);
-            SpawnGlb("Assets/Art/Models/SM_Tool_GrooveKnife.glb", viseChiselPivot, new Vector3(0.105f, 0f, 0f), 0.24f, Quaternion.identity);
+            viseChiselPivot.localPosition = new Vector3(0.045f, 0.175f, -0.015f);
+            SpawnRawGlb("Assets/Art/Models/SM_Tool_GrooveKnife.glb", viseChiselPivot, Vector3.zero, 1.0f, Quaternion.identity);
+            var knifeGlove = SpawnRawGlb("Assets/Art/Models/SM_Tool_KnifeGloveHand.glb", viseChiselPivot, Vector3.zero, 1.0f, Quaternion.identity);
+            knifeGlove.SetActive(false);
+            viseSt.FocusGloveHand = knifeGlove;
+            var liveCurl = SpawnRawGlb("Assets/Art/Models/SM_Tool_LiveCurlCluster.glb", viseChiselPivot, new Vector3(0f, 0.002f, 0.002f), 1.0f, Quaternion.identity);
+            liveCurl.SetActive(false);
+            viseSt.LiveBladeCurl = liveCurl.transform;
             viseSt.AnimatedLeverOrHead = viseChiselPivot;
             viseSt.WoodCurlPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Part_WoodCurl.glb");
+
+            // Diegetic Torn Craft-Paper + Brass Analog Gauge Card hanging right under the suspended wood billet
+            var diegeticBoard = SpawnRawGlb("Assets/Art/Models/SM_Vise_DiegeticBoard.glb", viseSt.transform, new Vector3(0.065f, 0.106f, -0.012f), 1.0f, Quaternion.Euler(12f, 0f, 0f));
+            var angNeedle = SpawnRawGlb("Assets/Art/Models/SM_Vise_DialNeedle.glb", diegeticBoard.transform, new Vector3(-0.00612f, -0.00512f, 0f), 1.0f, Quaternion.identity);
+            var pressNeedle = SpawnRawGlb("Assets/Art/Models/SM_Vise_DialNeedle.glb", diegeticBoard.transform, new Vector3(0.02754f, 0f, 0f), 1.0f, Quaternion.identity);
+            var depthSlider = SpawnRawGlb("Assets/Art/Models/SM_Vise_DepthSlider.glb", diegeticBoard.transform, new Vector3(-0.03468f, -0.02176f, 0f), 1.0f, Quaternion.identity);
+            diegeticBoard.SetActive(false);
+            viseSt.DiegeticBoardRoot = diegeticBoard;
+            viseSt.DiegeticAngleNeedle = angNeedle.transform;
+            viseSt.DiegeticPressNeedle = pressNeedle.transform;
+            viseSt.DiegeticDepthSlider = depthSlider.transform;
 
             var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-1.45f, 0.92f, -2.0f), StationKind.GraphiteCutter, "2. CẮT GRAPHITE");
             SpawnGlb("Assets/Art/Models/SM_Station_GraphiteCutter.glb", cutSt.transform, new Vector3(0f, 0.02f, 0f), 0.44f, Quaternion.identity);
@@ -524,7 +542,21 @@ namespace ThePencilRoom.Editor
             ws.DustParticles = CreateDustEmitter(go.transform);
             var benchSign = CreateSign(go.transform, new Vector3(0f, 0.10f, -0.45f), label, 0.011f);
             benchSign.transform.localRotation = Quaternion.Euler(32f, 0f, 0f);
+            ws.StationSign = benchSign.gameObject;
             return ws;
+        }
+
+        private static GameObject SpawnRawGlb(string path, Transform parent, Vector3 localPos, float scale, Quaternion rot)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (prefab == null) return MakeBoxNoCol("FallbackRaw", parent, localPos, Vector3.one * 0.02f, MakeMat(Color.gray));
+            var holder = new GameObject(System.IO.Path.GetFileNameWithoutExtension(path));
+            holder.transform.SetParent(parent, false);
+            holder.transform.localPosition = localPos;
+            holder.transform.localRotation = rot;
+            holder.transform.localScale = Vector3.one * scale;
+            PrefabUtility.InstantiatePrefab(prefab, holder.transform);
+            return holder;
         }
 
         private static void CreateSupplyCrate(string name, Transform parent, Vector3 pos, StationKind kind, string label, string glbPath, Quaternion? rot = null)

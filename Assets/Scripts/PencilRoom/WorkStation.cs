@@ -47,6 +47,13 @@ namespace ThePencilRoom
         public GameObject WoodCurlPrefab;
         public Renderer StatusLampRenderer;
         public ParticleSystem DustParticles;
+        public GameObject StationSign;
+        public GameObject DiegeticBoardRoot;
+        public Transform DiegeticAngleNeedle;
+        public Transform DiegeticPressNeedle;
+        public Transform DiegeticDepthSlider;
+        public GameObject FocusGloveHand;
+        public Transform LiveBladeCurl;
 
         public PencilItem SlottedItem { get; private set; }
         public bool IsViseClamped => _viseClamped;
@@ -167,12 +174,41 @@ namespace ThePencilRoom
 
         private void StepToolAnimations()
         {
-            if (Kind == StationKind.ViseAndGroove && SecondaryAnimatedPart != null && _capturedSecondaryOrigin)
+            if (Kind == StationKind.ViseAndGroove)
             {
-                float targetZ = (_viseClamped && SlottedItem != null) ? _baseSecondaryPos.z + 0.044f : _baseSecondaryPos.z;
-                var lp = SecondaryAnimatedPart.localPosition;
-                lp.z = Mathf.Lerp(lp.z, targetZ, Time.deltaTime * 14f);
-                SecondaryAnimatedPart.localPosition = lp;
+                if (SecondaryAnimatedPart != null && _capturedSecondaryOrigin)
+                {
+                    float targetJawDeg = (_viseClamped && SlottedItem != null) ? -2f : 16f;
+                    SecondaryAnimatedPart.localRotation = Quaternion.Slerp(
+                        SecondaryAnimatedPart.localRotation,
+                        Quaternion.Euler(0f, 0f, targetJawDeg),
+                        Time.deltaTime * 14f);
+                }
+
+                var gm = PencilRoomGameManager.Instance;
+                var pl = gm != null ? gm.Player : null;
+                bool inFocus = pl != null && pl.IsFocusMode && pl.FocusedStation == this && SlottedItem != null && SlottedItem.Stage == PencilStage.RawBlock;
+                if (FocusGloveHand != null) FocusGloveHand.SetActive(inFocus);
+                if (StationSign != null) StationSign.SetActive(!inFocus);
+                if (DiegeticBoardRoot != null) DiegeticBoardRoot.SetActive(SlottedItem != null && SlottedItem.Stage == PencilStage.RawBlock);
+
+                if (DiegeticAngleNeedle != null)
+                    DiegeticAngleNeedle.localRotation = Quaternion.Euler(0f, 0f, -_bladeAngleDeg * 3.2f);
+                if (DiegeticPressNeedle != null)
+                    DiegeticPressNeedle.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(120f, -120f, _pressure));
+                if (DiegeticDepthSlider != null)
+                    DiegeticDepthSlider.localPosition = new Vector3(-0.03468f, Mathf.Lerp(-0.02176f, 0.02176f, Mathf.Clamp01(_workProgress)), 0f);
+
+                if (LiveBladeCurl != null)
+                {
+                    bool showCurl = inFocus && _curlAccum > 0.015f;
+                    LiveBladeCurl.gameObject.SetActive(showCurl);
+                    if (showCurl)
+                    {
+                        float s = Mathf.Lerp(0.35f, 1.15f, Mathf.Clamp01(_curlAccum / 0.24f));
+                        LiveBladeCurl.localScale = Vector3.one * s;
+                    }
+                }
             }
 
             if (AnimatedLeverOrHead == null || !_capturedToolOrigin) return;
@@ -818,7 +854,7 @@ namespace ThePencilRoom
                 PencilRoomAudio.Instance?.PlayBladeWithdraw();
                 _bladeStuck = false;
                 if (AnimatedLeverOrHead != null && _capturedToolOrigin)
-                    AnimatedLeverOrHead.localPosition = new Vector3(_knifePosX, _baseToolLocalPos.y + 0.026f, _knifePosZ);
+                    AnimatedLeverOrHead.localPosition = new Vector3(_baseToolLocalPos.x + _knifePosX, _baseToolLocalPos.y - _knifePosZ, _baseToolLocalPos.z - 0.024f);
 
                 if (deepCount >= 14)
                 {
@@ -859,11 +895,11 @@ namespace ThePencilRoom
 
                 if (AnimatedLeverOrHead != null && _capturedToolOrigin)
                 {
-                    Vector3 hoverPos = new Vector3(_knifePosX, _baseToolLocalPos.y + 0.018f, _knifePosZ);
+                    Vector3 hoverPos = new Vector3(_baseToolLocalPos.x + _knifePosX, _baseToolLocalPos.y - _knifePosZ, _baseToolLocalPos.z - 0.014f);
                     AnimatedLeverOrHead.localPosition = Vector3.Lerp(AnimatedLeverOrHead.localPosition, hoverPos, dt * 16f);
                     AnimatedLeverOrHead.localRotation = Quaternion.Slerp(
                         AnimatedLeverOrHead.localRotation,
-                        _baseToolLocalRot * Quaternion.Euler(_bladeAngleDeg * 0.7f, _bladeAngleDeg, 0f),
+                        _baseToolLocalRot * Quaternion.Euler(_bladeAngleDeg * 0.6f, -_bladeAngleDeg * 0.5f, 0f),
                         dt * 14f);
                 }
                 return;
@@ -932,16 +968,16 @@ namespace ThePencilRoom
                 + (angleSlip ? 0.40f : 0f)
                 + crossGrain01 * 0.18f;
 
-            // Update 3D Paring Chisel pose with live blade angle & deterministic harmonic chatter
+            // Update horizontal carving knife & gloved hand plunge depth on the front face
             if (AnimatedLeverOrHead != null && _capturedToolOrigin)
             {
                 float currentDepth = Mathf.Min(1f, SlottedItem.SegDepth[hoverSeg]);
-                float biteY = _baseToolLocalPos.y - 0.006f - currentDepth * 0.006f - _pressure * 0.005f;
+                float plungeZ = _baseToolLocalPos.z + currentDepth * 0.005f + _pressure * 0.005f;
                 float vibAmp = _bladeVibration * 0.0022f;
-                float vibZ = Mathf.Sin(Time.time * 68f) * vibAmp;
-                float vibY = Mathf.Cos(Time.time * 54f) * vibAmp * 0.35f;
-                AnimatedLeverOrHead.localPosition = new Vector3(_knifePosX, biteY + vibY, _knifePosZ + vibZ);
-                AnimatedLeverOrHead.localRotation = _baseToolLocalRot * Quaternion.Euler(_bladeAngleDeg * 0.7f, _bladeAngleDeg, _knifeDir * 7f);
+                float vibY = Mathf.Sin(Time.time * 68f) * vibAmp;
+                float vibZ = Mathf.Cos(Time.time * 54f) * vibAmp * 0.35f;
+                AnimatedLeverOrHead.localPosition = new Vector3(_baseToolLocalPos.x + _knifePosX, _baseToolLocalPos.y - _knifePosZ + vibY, plungeZ + vibZ);
+                AnimatedLeverOrHead.localRotation = _baseToolLocalRot * Quaternion.Euler(_bladeAngleDeg * 0.6f, -_bladeAngleDeg * 0.5f, _knifeDir * 5f);
             }
 
             if (_slipWarnCooldown > 0f) _slipWarnCooldown -= dt;
@@ -1118,11 +1154,11 @@ namespace ThePencilRoom
         {
             if (WoodCurlPrefab == null || SlotAnchor == null) return;
             var go = Instantiate(WoodCurlPrefab, transform, false);
-            float side = Random.value > 0.5f ? 1f : -1f;
+            float xOff = _capturedToolOrigin ? _baseToolLocalPos.x : 0.045f;
             go.transform.localPosition = new Vector3(
-                Mathf.Clamp(_knifePosX + Random.Range(-0.04f, 0.04f), -0.35f, 0.35f),
+                Mathf.Clamp(xOff + _knifePosX + Random.Range(-0.04f, 0.04f), -0.35f, 0.35f),
                 0.022f,
-                side * Random.Range(0.11f, 0.24f) + Random.Range(-0.04f, 0.04f));
+                Random.Range(-0.12f, 0.08f));
             go.transform.localRotation = Quaternion.Euler(Random.Range(-12f, 12f), Random.Range(0f, 360f), Random.Range(-10f, 10f));
             go.transform.localScale = Vector3.one * Random.Range(0.9f, 1.35f);
             _curlPool.Enqueue(go);

@@ -216,14 +216,6 @@ namespace ThePencilRoom.Editor
             CreateSupplyCrate("Supply_Graphite", room.transform, new Vector3(-0.8f, 0f, 3.25f), StationKind.SupplyGraphite, "GRAPHITE [E/F]", "Assets/Art/Models/SM_Supply_GraphiteCrate.glb", Quaternion.Euler(0f, 180f, 0f));
             CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(1.0f, 0f, 3.25f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Art/Models/SM_Supply_FerruleBox.glb", Quaternion.Euler(0f, 180f, 0f));
 
-            // Dedicated Wood Straightening & Planing Bench between Supply Bay and Workbench
-            var planerSt = SpawnStation("Station_WoodPlaner", room.transform, new Vector3(-2.6f, 0f, 0.75f), StationKind.WoodPlaner, "BÀN DUỖI GỖ [E]", new Vector3(1.45f, 1.25f, 0.95f));
-            SpawnGlb("Assets/Art/Models/SM_Station_WoodPlaner.glb", planerSt.transform, Vector3.zero, 1.26f, Quaternion.Euler(0f, 180f, 0f));
-            planerSt.SlotAnchor.localPosition = new Vector3(0f, 0.968f, -0.03f);
-            if (planerSt.DustParticles != null) planerSt.DustParticles.transform.localPosition = new Vector3(0f, 0.99f, -0.03f);
-            var handPlane = SpawnGlb("Assets/Art/Models/SM_Tool_HandPlane.glb", planerSt.transform, new Vector3(-0.14f, 0.985f, -0.03f), 0.24f, Quaternion.Euler(0f, 180f, 0f));
-            if (handPlane != null) planerSt.AnimatedLeverOrHead = handPlane.transform;
-
             var drawerSt = SpawnStation("Archive_RedTapeDrawer", room.transform, new Vector3(-3.8f, 0f, 8.8f), StationKind.RedTapeDrawer, "NGĂN KÉO TEM ĐỎ [E/F]", new Vector3(1.1f, 1.3f, 0.9f));
             SpawnGlb("Assets/Art/Models/SM_Archive_Drawer.glb", drawerSt.transform, Vector3.zero, 1.20f, Quaternion.Euler(0f, 180f, 0f));
 

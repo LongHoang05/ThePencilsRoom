@@ -280,7 +280,6 @@ namespace ThePencilRoom
             var vise = FindSt(StationKind.ViseAndGroove);
             var cutter = FindSt(StationKind.GraphiteCutter);
             var glue = FindSt(StationKind.GlueAndPress);
-            var planer = FindSt(StationKind.WoodPlaner);
             var sand = FindSt(StationKind.TrimAndSand);
             var deliv = FindSt(StationKind.DeliveryHatch);
             var held = gm.Player != null ? gm.Player.HeldItem : null;
@@ -297,15 +296,15 @@ namespace ThePencilRoom
                 if (glue.SlottedItem.Stage == PencilStage.Glued)
                 {
                     if (held != null && held.IsTopWoodHalf)
-                        stepMsg = "HƯỚNG DẪN NGÀY 1: Đem Nắp Gỗ đã duỗi về Trạm 3 bấm [E] úp lên phôi!";
-                    else if (planer != null && planer.SlottedItem != null)
-                        stepMsg = planer.SlottedItem.IsTopWoodHalf
-                            ? "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy Nắp Gỗ đã duỗi ở Bàn Duỗi mang sang Trạm 3!"
-                            : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Đẩy/Kéo chuột qua lại 3 lần duỗi phẳng thanh gỗ!";
+                        stepMsg = "HƯỚNG DẪN NGÀY 1: Đem Gỗ đã tạo rãnh về Trạm 3 bấm [E] úp lên phôi!";
+                    else if (vise != null && vise.SlottedItem != null)
+                        stepMsg = vise.SlottedItem.Stage == PencilStage.Grooved
+                            ? "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy Gỗ đã tạo rãnh ở Trạm 1 mang sang Trạm 3 úp lên!"
+                            : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Kéo chuột cắt 3 nhát rãnh để làm nắp úp!";
                     else if (held != null && held.Stage == PencilStage.RawBlock)
-                        stepMsg = "HƯỚNG DẪN NGÀY 1: Đặt thanh gỗ lên [BÀN DUỖI GỖ] bấm [E] rồi kéo duỗi phẳng làm nắp!";
+                        stepMsg = "HƯỚNG DẪN NGÀY 1: Đặt gỗ thô lên Trạm 1 [E] và cắt rãnh trước khi úp lên Trạm 3!";
                     else
-                        stepMsg = "HƯỚNG DẪN NGÀY 1: Lấy [GỖ CEDAR] ở thùng -> đưa qua [BÀN DUỖI GỖ] làm nắp úp!";
+                        stepMsg = "HƯỚNG DẪN NGÀY 1: Lấy [GỖ CEDAR] -> cắt rãnh ở Trạm 1 rồi úp lên Trạm 3!";
                 }
                 else
                 {

@@ -300,17 +300,16 @@ namespace ThePencilRoom
             if (HeldItem.IsTopWoodHalf && HoveredItem.Stage == PencilStage.Glued)
             {
                 HoveredItem.Stage = PencilStage.Assembled;
-                HoveredItem.Quality.Straightness = Mathf.Clamp(HeldItem.PlanedFlatness, 12, 20);
                 HoveredItem.RefreshVisuals();
                 PencilRoomAudio.Instance?.PlayPressClank();
-                gm.NotifyToast("Đã úp nắp gỗ đã duỗi lên thân bút! Bấm [E] đặt Trạm 3 ép chặt hoặc qua Trạm 4.", new Color(0.30f, 0.90f, 0.55f));
+                gm.NotifyToast("Đã úp khối gỗ có rãnh lên thân bút! Bấm [E] đặt Trạm 3 ép chặt hoặc qua Trạm 4.", new Color(0.30f, 0.90f, 0.55f));
                 Destroy(HeldItem.gameObject);
                 HeldItem = null;
                 return true;
             }
             if (HeldItem.PartKind == RawPartKind.PencilWorkpiece && HeldItem.Stage == PencilStage.RawBlock && HoveredItem.Stage == PencilStage.Glued)
             {
-                gm.NotifyToast("Gỗ còn thô cong! Mang qua [BÀN DUỖI GỖ] duỗi phẳng trước rồi mới úp lên!", new Color(0.95f, 0.65f, 0.28f));
+                gm.NotifyToast("Khối gỗ chưa tạo rãnh! Mang qua Trạm 1 (Kẹp Ê-tô) cắt rãnh trước rồi mới úp lên!", new Color(0.95f, 0.65f, 0.28f));
                 return true;
             }
 
@@ -436,9 +435,9 @@ namespace ThePencilRoom
                 if (HeldItem.PartKind == RawPartKind.GraphiteRod && HoveredItem.Stage == PencilStage.Grooved)
                     return "[E] Nhét lõi Graphite vào rãnh gỗ";
                 if (HeldItem.IsTopWoodHalf && HoveredItem.Stage == PencilStage.Glued)
-                    return "[E] Úp nắp gỗ đã duỗi lên thân đã bôi keo";
+                    return "[E] Úp khối gỗ có rãnh lên thân đã bôi keo";
                 if (HeldItem.PartKind == RawPartKind.PencilWorkpiece && HeldItem.Stage == PencilStage.RawBlock && HoveredItem.Stage == PencilStage.Glued)
-                    return "Gỗ còn thô — cần qua [BÀN DUỖI GỖ] duỗi phẳng trước khi úp!";
+                    return "Gỗ thô chưa tạo rãnh — mang qua Trạm 1 cắt rãnh trước khi úp!";
                 if (HeldItem.PartKind == RawPartKind.FerruleKit && HoveredItem.Stage == PencilStage.Painted)
                     return "[E] Gắn vòng kim loại & tẩy hoàn thiện bút";
             }

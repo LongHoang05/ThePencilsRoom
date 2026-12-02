@@ -155,6 +155,7 @@ namespace ThePencilRoom
         private float _rollAngleDeg;
         private int _sectorMask;
         private float _sandSlideX;
+        private bool _latheEngaged;
         private float _idleSpotTime;
         private float _sandTotalLoad;
 
@@ -474,10 +475,12 @@ namespace ThePencilRoom
             }
             if (Kind == StationKind.TrimAndSand && SlottedItem != null && SlottedItem.Stage < PencilStage.Sanded)
             {
+                float zPush = _latheEngaged ? 0.036f : 0f;
                 SlottedItem.transform.localPosition = Vector3.Lerp(
                     SlottedItem.transform.localPosition,
-                    new Vector3(_sandSlideX, 0f, 0f),
+                    new Vector3(_sandSlideX, 0f, zPush),
                     Time.deltaTime * 16f);
+                _latheEngaged = false;
             }
 
             if (AnimatedLeverOrHead == null || !_capturedToolOrigin) return;
@@ -634,6 +637,7 @@ namespace ThePencilRoom
                 }
                 var outItem = SlottedItem;
                 outItem.IsKneadingInBowl = false;
+                outItem.IsLatheRounding = false;
                 outItem.RefreshVisuals();
                 SlottedItem = null;
                 ResetMiniState();
@@ -781,28 +785,36 @@ namespace ThePencilRoom
                         Destroy(item.gameObject);
                         SlottedItem.Stage = PencilStage.Assembled;
                         SlottedItem.LiveGlueFill = 0f;
+                        SlottedItem.ResetGlueSegs();
                         SlottedItem.RefreshVisuals();
+                        SlottedItem.SetTopWoodAnimOffset(0.072f, 14f);
                         if (gm.Profile.HasAutoClamp)
                         {
                             _pressClampPending = false;
+                            _lidDropT = 1f;
+                            SlottedItem.SetTopWoodAnimOffset(0f, 0f);
                             PencilRoomAudio.Instance?.PlayPressClank();
                             gm.Player?.AddCameraImpulse(0.015f);
                             gm.TriggerImpactStamp("KẸP TỰ ĐỘNG ÉP KHÍT!", new Color(0.30f, 0.92f, 0.55f), true);
-                            gm.NotifyToast("ÉP NẮP GỖ XONG! Lấy phôi [E] qua Trạm 4 (Mài 360°).", new Color(0.30f, 0.92f, 0.55f));
+                            gm.NotifyToast("ÉP NẮP GỖ XONG! Lấy phôi [E] qua Trạm 4 (Tiện tròn bút chì).", new Color(0.30f, 0.92f, 0.55f));
                         }
                         else
                         {
                             _pressClampPending = true;
                             _pressClampProgress = 0f;
+                            _pressWasHeld = false;
+                            _lidDropT = 0f;
+                            _lidDroppedFx = false;
                             gm.Player?.EnterFocusMode(this);
-                            PencilRoomAudio.Instance?.PlayWoodBump(0.45f);
-                            gm.NotifyToast("Đã úp nắp gỗ! Focus Mode: Giữ [LMB]+Xoay chuột/A-D (hoặc [Space]) vặn ép!", new Color(0.95f, 0.80f, 0.28f));
+                            PencilRoomAudio.Instance?.PlayWoodBump(0.55f);
+                            gm.TriggerImpactStamp("ÚP NẮP GỖ! ÉP THỦY LỰC", new Color(0.32f, 0.92f, 0.58f), true);
+                            gm.NotifyToast("Pha 3: Giữ [Chuột trái] nén bàn ép -> THẢ CHUỘT đúng vùng XANH (65–88%)!", new Color(0.95f, 0.84f, 0.34f));
                         }
                         return true;
                     }
                     if (SlottedItem.Stage == PencilStage.LeadFitted)
                     {
-                        gm.NotifyToast("Chưa bôi keo! Giữ [LMB] + Kéo vòi keo dọc rãnh trước.", new Color(0.96f, 0.72f, 0.25f));
+                        gm.NotifyToast("Chưa bôi keo! Giữ [LMB] + Di chuột Trái/Phải rải keo dọc rãnh trước.", new Color(0.96f, 0.72f, 0.25f));
                         return false;
                     }
                 }
@@ -893,8 +905,12 @@ namespace ThePencilRoom
             }
             else if (Kind == StationKind.TrimAndSand && (item.Stage == PencilStage.Assembled || item.Stage == PencilStage.Trimmed))
             {
+                item.IsLatheRounding = true;
+                item.ResetLatheSegs();
+                item.RefreshVisuals();
+                _sandSlideX = -0.11f;
                 gm.Player?.EnterFocusMode(this);
-                gm.NotifyToast("Focus Mode: Giữ [LMB] + Trượt Trái/Phải & Xoay [A/D / Chuột Y] mài 6 mặt lục giác!", new Color(0.95f, 0.84f, 0.34f));
+                gm.NotifyToast("Trạm 4 (Tiện tròn): Giữ [Chuột trái] quay bút + Di chuột Trái/Phải bào tròn hết thân gỗ!", new Color(0.95f, 0.84f, 0.34f));
             }
             else if (Kind == StationKind.PaintAndFerrule && item.Stage == PencilStage.Sanded)
             {
@@ -1893,20 +1909,20 @@ namespace ThePencilRoom
             }
 
             int gSeg = Mathf.Clamp(Mathf.FloorToInt(Mathf.InverseLerp(-0.132f, 0.132f, _glueNozzleX) * 10f), 0, 9);
-            float flowRate = Mathf.Lerp(2.4f, 4.0f, _pressure);
+            float flowRate = Mathf.Lerp(3.2f, 4.8f, _pressure);
             SlottedItem.GlueSegFill[gSeg] = Mathf.Clamp(SlottedItem.GlueSegFill[gSeg] + flowRate * dt, 0f, 1.45f);
-            if (SlottedItem.GlueSegFill[gSeg] >= 0.28f)
+            if (SlottedItem.GlueSegFill[gSeg] >= 0.18f)
                 _glueSegMask |= (1 << gSeg);
             // Soft brush feathering so a brisk continuous mouse sweep leaves no accidental gaps
-            if (gSeg > 0 && SlottedItem.GlueSegFill[gSeg - 1] < 0.45f)
+            if (gSeg > 0 && SlottedItem.GlueSegFill[gSeg - 1] < 0.55f)
             {
-                SlottedItem.GlueSegFill[gSeg - 1] = Mathf.Min(0.65f, SlottedItem.GlueSegFill[gSeg - 1] + flowRate * 0.35f * dt);
-                if (SlottedItem.GlueSegFill[gSeg - 1] >= 0.28f) _glueSegMask |= (1 << (gSeg - 1));
+                SlottedItem.GlueSegFill[gSeg - 1] = Mathf.Min(0.75f, SlottedItem.GlueSegFill[gSeg - 1] + flowRate * 0.45f * dt);
+                if (SlottedItem.GlueSegFill[gSeg - 1] >= 0.18f) _glueSegMask |= (1 << (gSeg - 1));
             }
-            if (gSeg < 9 && SlottedItem.GlueSegFill[gSeg + 1] < 0.45f)
+            if (gSeg < 9 && SlottedItem.GlueSegFill[gSeg + 1] < 0.55f)
             {
-                SlottedItem.GlueSegFill[gSeg + 1] = Mathf.Min(0.65f, SlottedItem.GlueSegFill[gSeg + 1] + flowRate * 0.35f * dt);
-                if (SlottedItem.GlueSegFill[gSeg + 1] >= 0.28f) _glueSegMask |= (1 << (gSeg + 1));
+                SlottedItem.GlueSegFill[gSeg + 1] = Mathf.Min(0.75f, SlottedItem.GlueSegFill[gSeg + 1] + flowRate * 0.45f * dt);
+                if (SlottedItem.GlueSegFill[gSeg + 1] >= 0.18f) _glueSegMask |= (1 << (gSeg + 1));
             }
 
             int covered = CountBits(_glueSegMask);
@@ -1943,48 +1959,32 @@ namespace ThePencilRoom
             if (gm.Profile.GlueStock <= 0) return;
             gm.Profile.GlueStock--;
 
+            // Keep Stage = Glued & white glue beads visible so player brings the 2nd grooved wood half to cap it!
+            SlottedItem.Stage = PencilStage.Glued;
+            SlottedItem.LiveGlueFill = Mathf.Max(0.75f, _glueLevel);
+            SlottedItem.RefreshVisuals();
+            player?.ExitFocusMode();
+
             if (SlottedItem.Quality.GlueOverflow)
             {
                 SlottedItem.Quality.SurfaceSmoothness = Mathf.Max(4, SlottedItem.Quality.SurfaceSmoothness - 2);
                 PencilRoomAudio.Instance?.PlayPaintDrip();
+                gm.TriggerImpactStamp("KEO HƠI TRÀN MÉP!", new Color(0.95f, 0.48f, 0.25f), false, true);
+                gm.NotifyToast("Đã bôi keo! Lấy thêm 1 [GỖ CEDAR] -> đục rãnh ở Trạm 1 rồi mang sang Trạm 3 [E] úp nắp lên!", new Color(0.95f, 0.65f, 0.28f));
             }
             else if (_glueCoverage < 0.80f)
             {
                 SlottedItem.Quality.Intactness = Mathf.Max(4, SlottedItem.Quality.Intactness - 2);
+                PencilRoomAudio.Instance?.PlayWoodBump(0.45f);
+                gm.TriggerImpactStamp("KEO HƠI THIẾU!", new Color(0.95f, 0.72f, 0.28f), false);
+                gm.NotifyToast("Đã bôi keo! Lấy thêm 1 [GỖ CEDAR] -> đục rãnh ở Trạm 1 rồi mang sang Trạm 3 [E] úp nắp lên!", new Color(0.95f, 0.72f, 0.28f));
             }
             else
             {
                 gm.Profile.Credits += 10;
                 PencilRoomAudio.Instance?.PlayConfirmSpace();
-            }
-
-            // Transition seamlessly into Phase 3 right here: drop top cedar lid & start hydraulic sweet-spot press!
-            SlottedItem.Stage = PencilStage.Assembled;
-            SlottedItem.LiveGlueFill = 0f;
-            SlottedItem.ResetGlueSegs();
-            SlottedItem.RefreshVisuals();
-            SlottedItem.SetTopWoodAnimOffset(0.072f, 14f);
-
-            if (gm.Profile.HasAutoClamp)
-            {
-                _pressClampPending = false;
-                _lidDropT = 1f;
-                SlottedItem.SetTopWoodAnimOffset(0f, 0f);
-                PencilRoomAudio.Instance?.PlayPressClank();
-                gm.Player?.AddCameraImpulse(0.015f);
-                player?.ExitFocusMode();
-                gm.TriggerImpactStamp("KEO ĐỀU + ÉP TỰ ĐỘNG!", new Color(0.30f, 0.92f, 0.55f), true);
-                gm.NotifyToast("ÉP NẮP GỖ XONG! Bấm [E] lấy phôi qua Trạm 4 (Mài 6 mặt).", new Color(0.30f, 0.92f, 0.55f));
-            }
-            else
-            {
-                _pressClampPending = true;
-                _pressClampProgress = 0f;
-                _pressWasHeld = false;
-                _lidDropT = 0f;
-                _lidDroppedFx = false;
-                gm.TriggerImpactStamp("KEO ĐỀU! ÚP NẮP & ÉP THỦY LỰC", new Color(0.32f, 0.92f, 0.58f), true);
-                gm.NotifyToast("Pha 3: Giữ [LMB] ép máy xuống -> THẢ CHUỘT đúng vùng XANH (65–88%)!", new Color(0.95f, 0.84f, 0.34f));
+                gm.TriggerImpactStamp("RẢI KEO ĐỀU CHUẨN! +10 Cr", new Color(0.32f, 0.92f, 0.58f), true);
+                gm.NotifyToast("Keo đã rải đều! Lấy thêm 1 [GỖ CEDAR] -> đục rãnh ở Trạm 1 rồi đem về Trạm 3 [E] úp nắp!", new Color(0.32f, 0.92f, 0.58f));
             }
         }
 
@@ -1995,100 +1995,89 @@ namespace ThePencilRoom
             if (SlottedItem.Stage >= PencilStage.Sanded)
             {
                 if (lmbDown)
-                    gm.NotifyToast("Đã mài nhẵn 6 mặt lục giác xong! Bấm [E] lấy qua Trạm 5 (Sơn & Dập tẩy).", new Color(0.95f, 0.78f, 0.30f));
+                    gm.NotifyToast("Đã tiện tròn bút chì xong! Bấm [E] lấy qua Trạm 5 (Sơn & Dập tẩy).", new Color(0.95f, 0.78f, 0.30f));
                 return;
             }
 
-            if (Mathf.Abs(scrollSteps) > 0.1f)
+            if (!SlottedItem.IsLatheRounding)
             {
-                _pressure = Mathf.Clamp(_pressure + scrollSteps * 0.06f, 0.25f, 1.00f);
-                PencilRoomAudio.Instance?.PlayScrollTick(0.75f + _pressure * 0.5f);
-            }
-
-            // Mouse X slides pencil longitudinally across abrasive drum; [A/D] or Mouse Y rotates across 6 hex faces!
-            float prevSlideX = _sandSlideX;
-            if (lmbHeld || (player != null && player.IsFocusMode))
-                _sandSlideX = Mathf.Clamp(_sandSlideX + md.x * 0.00085f + (player != null ? player.MoveForwardAxis * 0.20f * dt : 0f), -0.085f, 0.085f);
-            float slideDist = Mathf.Abs(_sandSlideX - prevSlideX);
-
-            float rotInput = (Mathf.Abs(rotateAxis) > 0.05f ? rotateAxis * 220f * dt : 0f)
-                + ((lmbHeld || rmbHeld || (player != null && player.IsFocusMode)) ? md.y * 0.85f : 0f)
-                + (rmbHeld && Mathf.Abs(md.y) < 0.2f ? 115f * dt : 0f);
-
-            if (Mathf.Abs(rotInput) > 0.05f)
-            {
-                _rollAngleDeg = (_rollAngleDeg + rotInput + 360f) % 360f;
-                SlottedItem.VisualRollAngleDeg = _rollAngleDeg;
+                SlottedItem.IsLatheRounding = true;
                 SlottedItem.RefreshVisuals();
             }
 
-            if (!lmbHeld) return;
+            // Simple tactile wood-lathe rounding: move Mouse X (or A/D) to slide pencil along the spinning drum; hold [LMB] to press & shave square wood into a sleek round pencil!
+            _sandSlideX = Mathf.Clamp(_sandSlideX + md.x * 0.0011f + rotateAxis * 0.26f * dt, -0.132f, 0.132f);
 
-            // High-RPM drum spin & subtle mechanical vibration!
+            if (!lmbHeld)
+            {
+                _latheEngaged = false;
+                return;
+            }
+
+            _latheEngaged = true;
+            // High-RPM lathe spin on both sanding drum & pencil workpiece!
             if (AnimatedLeverOrHead != null)
-                AnimatedLeverOrHead.Rotate(1650f * dt, 0f, 0f, Space.Self);
-            gm.Player?.AddCameraImpulse(0.003f * _pressure);
+                AnimatedLeverOrHead.Rotate(1800f * dt, 0f, 0f, Space.Self);
+            _rollAngleDeg = (_rollAngleDeg + 780f * dt) % 360f;
+            SlottedItem.VisualRollAngleDeg = _rollAngleDeg;
 
-            bool overPressure = _pressure > 0.85f;
-            bool underPressure = _pressure < 0.35f;
-            float spinMag = Mathf.Abs(rotInput);
-            if (!underPressure && (spinMag > 0.9f || slideDist > 0.0012f))
-            {
-                _idleSpotTime = 0f;
-                int face = Mathf.Clamp(Mathf.FloorToInt((_rollAngleDeg % 360f) / 60f), 0, 5);
-                _sectorMask |= (1 << face);
-            }
-            else
-            {
-                _idleSpotTime += dt;
-                SetWarning(underPressure
-                    ? "ÉP QUÁ NHẸ (<35%) — Cuộn [Scroll↑] tăng lực ép vào trống mài!"
-                    : "Đừng ấn lì 1 chỗ! Kéo chuột Trái/Phải & Xoay [A/D / Chuột Y] 6 mặt!", 0.45f);
-            }
+            // Map drum contact position (-_sandSlideX on the sliding pencil) across 16 live deformable segments!
+            float contactLocalX = Mathf.Clamp(-_sandSlideX, -0.140f, 0.140f);
+            int seg = Mathf.Clamp(Mathf.FloorToInt(Mathf.InverseLerp(-0.140f, 0.140f, contactLocalX) * 16f), 0, 15);
 
-            _sandTotalLoad += dt * Mathf.Lerp(0.45f, 1.35f, _pressure);
-            if (overPressure || _idleSpotTime > 0.95f || _sandTotalLoad > 7.5f)
+            float shaveRate = 2.6f * dt;
+            SlottedItem.LatheSegRound[seg] = Mathf.Clamp(SlottedItem.LatheSegRound[seg] + shaveRate, 0f, 1.45f);
+            if (seg > 0) SlottedItem.LatheSegRound[seg - 1] = Mathf.Clamp(SlottedItem.LatheSegRound[seg - 1] + shaveRate * 0.65f, 0f, 1.35f);
+            if (seg < 15) SlottedItem.LatheSegRound[seg + 1] = Mathf.Clamp(SlottedItem.LatheSegRound[seg + 1] + shaveRate * 0.65f, 0f, 1.35f);
+
+            int roundedCount = 0;
+            bool overShaved = false;
+            float sum = 0f;
+            for (int i = 0; i < 16; i++)
+            {
+                float v = SlottedItem.LatheSegRound[i];
+                sum += Mathf.Min(1f, v);
+                if (v >= 0.88f) roundedCount++;
+                if (v >= 1.38f) overShaved = true;
+            }
+            _workProgress = sum / 16f;
+            SlottedItem.RefreshVisuals();
+
+            gm.Player?.AddCameraImpulse(0.0022f);
+            PencilRoomAudio.Instance?.PlaySandRasp(0.60f);
+            EmitColoredParticles(new Color(0.86f, 0.68f, 0.44f), 4);
+
+            if (overShaved)
             {
                 if (!SlottedItem.Quality.OverSanded)
                 {
                     SlottedItem.Quality.OverSanded = true;
-                    SlottedItem.Quality.Intactness = Mathf.Max(4, SlottedItem.Quality.Intactness - 3);
+                    SlottedItem.Quality.Intactness = Mathf.Max(5, SlottedItem.Quality.Intactness - 2);
                     PencilRoomAudio.Instance?.PlayCrackError();
-                    gm.Player?.AddCameraImpulse(0.015f);
-                    gm.TriggerImpactStamp("CHÁY XÉM / LÕM THÂN!", new Color(0.95f, 0.35f, 0.25f), false, true);
-                    gm.NotifyToast("ÉP QUÁ MẠNH HOẶC ĐỨNG LÌ 1 CHỖ! Bút bị mài lõm (-3 Nguyên vẹn)", new Color(0.95f, 0.35f, 0.25f));
+                    gm.TriggerImpactStamp("MÀI HƠI MỎNG 1 ĐOẠN!", new Color(0.95f, 0.48f, 0.25f), false);
                 }
-                SetWarning(overPressure ? "ÁP LỰC >85%! Giảm bằng Scroll!" : "Đang cháy xém 1 mặt — TRƯỢT & XOAY BÚT!", 0.7f);
+                SetWarning("Đừng giữ lì 1 đoạn quá lâu — di chuột lướt sang đoạn gỗ còn vuông!", 0.45f);
             }
 
-            int covered = CountBits(_sectorMask & 0x3F);
-            _workProgress = covered / 6f;
-
-            if (covered >= 3 && SlottedItem.Stage == PencilStage.Assembled)
-            {
-                SlottedItem.Stage = PencilStage.Trimmed;
-                SlottedItem.RefreshVisuals();
-                PencilRoomAudio.Instance?.PlayConfirmSpace();
-            }
-
-            PencilRoomAudio.Instance?.PlaySandRasp(_pressure);
-            EmitColoredParticles(new Color(0.86f, 0.68f, 0.44f), _pressure > 0.7f ? 6 : 3);
-
-            if ((_sectorMask & 0x3F) == 0x3F)
+            if (roundedCount >= 15)
             {
                 _workProgress = 1f;
-            _viseClamped = false;
+                _latheEngaged = false;
+                SlottedItem.IsLatheRounding = false;
                 SlottedItem.Stage = PencilStage.Sanded;
-                SlottedItem.Quality.SurfaceSmoothness = SlottedItem.Quality.OverSanded ? 9 : 15;
+                SlottedItem.Quality.SurfaceSmoothness = SlottedItem.Quality.OverSanded ? 10 : 15;
                 SlottedItem.transform.localPosition = Vector3.zero;
                 SlottedItem.RefreshVisuals();
                 player?.ExitFocusMode();
                 PencilRoomAudio.Instance?.PlayPaintShine();
                 if (!SlottedItem.Quality.OverSanded)
-                    gm.TriggerImpactStamp("MÀI LỤC GIÁC 6 MẶT!", new Color(0.32f, 0.92f, 0.58f), true);
+                {
+                    gm.Profile.Credits += 15;
+                    gm.TriggerImpactStamp("TIỆN TRÒN MƯỢT HOÀN HẢO! +15 Cr", new Color(0.32f, 0.94f, 0.60f), true);
+                }
                 gm.NotifyToast(SlottedItem.Quality.OverSanded
-                    ? "Mài xong 6 mặt nhưng thân hơi mỏng! Bấm [E] qua Trạm 5 (Sơn)."
-                    : "GỌT & MÀI 6 MẶT LỤC GIÁC HOÀN HẢO! Bấm [E] mang qua Trạm 5 (Sơn).", new Color(0.32f, 0.92f, 0.58f));
+                    ? "Tiện tròn xong (hơi mỏng 1 đoạn)! Bấm [E] lấy qua Trạm 5 (Sơn)."
+                    : "TIỆN TRÒN BÚT CHÌ HOÀN HẢO! Bấm [E] mang qua Trạm 5 (Sơn & Dập tẩy).", new Color(0.32f, 0.92f, 0.58f));
             }
         }
 
@@ -2418,7 +2407,7 @@ namespace ThePencilRoom
         private static int CountBits(int mask)
         {
             int c = 0;
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < 16; i++)
                 if ((mask & (1 << i)) != 0) c++;
             return c;
         }
@@ -2592,21 +2581,21 @@ namespace ThePencilRoom
             }
             else if (Kind == StationKind.TrimAndSand && (SlottedItem.Stage == PencilStage.Assembled || SlottedItem.Stage == PencilStage.Trimmed))
             {
-                int hexCovered = CountBits(_sectorMask & 0x3F);
+                int roundedSegs = 0;
+                for (int i = 0; i < 16; i++) if (SlottedItem.LatheSegRound[i] >= 0.88f) roundedSegs++;
                 fb.Active = true;
                 fb.Mode = MiniMechanicMode.RotateSand360;
-                fb.Title = $"TRẠM 4: GỌT & MÀI 6 MẶT LỤC GIÁC ({hexCovered}/6)";
-                fb.VerbHint = "Giữ [LMB] + Kéo Trái/Phải mài & [A/D / Chuột Y] xoay 6 mặt | [Scroll] Lực 40–70%";
-                fb.PrimaryProgress = hexCovered / 6f;
-                fb.GaugeValue = _pressure;
-                fb.SweetMin = 0.40f;
-                fb.SweetMax = 0.70f;
-                fb.DangerMin = 0.85f;
-                fb.SectorMask = _sectorMask & 0x3F;
-                fb.SubStepDone = hexCovered;
-                fb.SubStepTotal = 6;
-                fb.IsInSweetSpot = _pressure >= 0.40f && _pressure <= 0.70f;
-                fb.StatusWarning = _liveWarning;
+                fb.Title = $"TRẠM 4: TIỆN TRÒN THÂN BÚT ({roundedSegs}/16 ĐOẠN)";
+                fb.VerbHint = "Giữ [Chuột trái] quay & áp vào trống mài + Di chuột Trái/Phải (hoặc [A/D]) bào tròn hết thân gỗ!";
+                fb.PrimaryProgress = _workProgress;
+                fb.GaugeValue = _workProgress;
+                fb.SweetMin = 0.85f;
+                fb.SweetMax = 1.00f;
+                fb.DangerMin = 1.00f;
+                fb.IsInSweetSpot = true;
+                fb.StatusWarning = !string.IsNullOrEmpty(_liveWarning)
+                    ? _liveWarning
+                    : $"Đã tiện tròn {roundedSegs}/16 đoạn thân gỗ";
             }
             else if (Kind == StationKind.PaintAndFerrule && SlottedItem.Stage == PencilStage.Sanded)
             {
@@ -2789,17 +2778,18 @@ namespace ThePencilRoom
                     : SlottedItem.Stage switch
                     {
                         PencilStage.Grooved => "Gỗ đã đục rãnh — Cầm [Lõi Chì đã nung] bấm [E] gắn vào rãnh!",
-                        PencilStage.LeadFitted => $"[Pha 2: Rải keo {CountBits(_glueSegMask)}/10 đốt] Giữ [LMB] + Trái/Phải (hoặc [A/D])",
+                        PencilStage.LeadFitted => $"[Pha 2: Bôi keo {CountBits(_glueSegMask)}/10 đốt] Di chuột Trái/Phải + Giữ [Chuột trái] bóp keo",
+                        PencilStage.Glued => "Đã bôi keo — Lấy thêm 1 [Gỗ đã đục rãnh] mang lại bấm [E] úp làm nắp trên!",
                         PencilStage.Assembled => _pressClampPending
                             ? $"[Pha 3: Ép thủy lực {Mathf.RoundToInt(_pressClampProgress * 100)}%] Giữ [LMB] -> THẢ đúng vùng Xanh (65–88%)!"
-                            : "ĐÃ ÉP KHÍT NẮP!  |  Tay không bấm [E] lấy qua Trạm 4 (Mài 6 mặt)",
+                            : "ĐÃ ÉP KHÍT NẮP!  |  Tay không bấm [E] lấy qua Trạm 4 (Tiện tròn)",
                         _ => "[E] Nhấc phôi ra"
                     },
                 StationKind.TrimAndSand => SlottedItem == null
-                    ? "Trạm 4: Gọt & Mài Lục Giác 6 Mặt ([E] đặt phôi mới ghép)"
+                    ? "Trạm 4: Máy Tiện Tròn Thân Bút ([E] đặt phôi mới ép)"
                     : (SlottedItem.Stage < PencilStage.Sanded
-                        ? $"[Giữ LMB + Trượt X & A/D/Y] Mài {CountBits(_sectorMask & 0x3F)}/6 mặt | [Scroll] Lực {Mathf.RoundToInt(_pressure * 100)}%"
-                        : "[E] Thân bút đã mài 6 mặt lục giác — Lấy ra mang đi Sơn"),
+                        ? $"[Tiện tròn {Mathf.RoundToInt(_workProgress * 100)}%] Giữ [Chuột trái] + Di chuột Trái/Phải bào tròn thân gỗ"
+                        : "[E] Thân bút đã tiện tròn mượt — Lấy ra mang đi Sơn"),
                 StationKind.PaintAndFerrule => SlottedItem == null
                     ? $"Trạm 5: Quét Sơn & Dập Tẩy [{PencilItem.GetColorName(_selectedPaint)}] (Còn {gm.Profile.PaintStock}) | [F / Scroll] Đổi màu"
                     : (SlottedItem.Stage == PencilStage.Sanded

@@ -25,6 +25,8 @@ namespace ThePencilRoom
         public bool IsKneadingInBowl;       // Hides pouch wrapper & reveals deformable dough mesh
         public bool IsRollingOnBoard;       // Shifts dough onto pastry rolling board
         public readonly float[] GlueSegFill = new float[10]; // Per-segment 3D glue beads at Station 3
+        public bool IsLatheRounding;        // Live 16-segment square-to-round wood lathe mesh at Station 4
+        public readonly float[] LatheSegRound = new float[16]; // 0 = square block, 1 = rounded pencil barrel
         public float TipSharpness;          // 0..1 physical sharpening at Station 6 (>=0.85 = ready to write/deliver)
         public bool LeadTipSnapped;         // True if excessive feed force snapped lead tip while sharpening
         public bool IsTipSharpened => TipSharpness >= 0.85f;
@@ -116,6 +118,9 @@ namespace ThePencilRoom
         private Mesh _doughMesh;
         private Vector3[] _doughBaseDirs;
         private Vector3[] _doughVerts;
+        private Transform _latheBody;
+        private Mesh _latheMesh;
+        private Vector3[] _latheVerts;
         private Material _matDough;
         private Texture2D _doughTex;
         private Color32[] _doughTexPixels;
@@ -328,6 +333,7 @@ namespace ThePencilRoom
                     _glueBeadSegs[gi] = seg;
                 }
                 _topWood = SpawnArtPart("Art/SM_Pencil_TopWood", "TopWood", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.30f, 0.022f, 0.046f), _matWood);
+                BuildLatheBodyMesh(root);
 
                 _paintCoat = SpawnArtPart("Art/SM_Pencil_HexBarrel", "PaintCoat", root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.044f, 0.135f, 0.044f), _matPaintDynamic, true);
                 _woodCone = SpawnArtPart("Art/SM_Pencil_WoodCone", "WoodCone", root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.032f, 0.032f, 0.032f), _matWood, true);
@@ -444,12 +450,19 @@ namespace ThePencilRoom
                 for (int i = 0; i < CarveSegCount; i++) { SegDepth[i] = 1f; SegOffsetZ[i] = 0f; }
             }
             bool isShapedPencil = Stage >= PencilStage.Trimmed; // Trimmed / Sanded / Painted / Completed use sharpened hex pencil geometry!
-            bool showCarveBody = !isShapedPencil;
-            bool showLead = Stage >= PencilStage.LeadFitted && !isShapedPencil;
+            bool showLathe = IsLatheRounding && (Stage == PencilStage.Assembled || Stage == PencilStage.Trimmed);
+            bool showCarveBody = !isShapedPencil && !showLathe;
+            bool showLead = Stage >= PencilStage.LeadFitted && !isShapedPencil && !showLathe;
             bool showGlue = (Stage >= PencilStage.Glued || LiveGlueFill > 0.04f) && Stage < PencilStage.Assembled;
-            bool showTop = Stage == PencilStage.Assembled;
-            bool showCoat = isShapedPencil || LivePaintFill > 0.05f;
+            bool showTop = Stage == PencilStage.Assembled && !showLathe;
+            bool showCoat = (isShapedPencil || LivePaintFill > 0.05f) && !showLathe;
             bool showCompleted = Stage >= PencilStage.Completed;
+
+            if (_latheBody != null)
+            {
+                _latheBody.gameObject.SetActive(showLathe);
+                if (showLathe) UpdateLatheDeformation();
+            }
 
             float radScale = Quality.OverSanded ? 0.80f : 1.0f;
 
@@ -1314,6 +1327,115 @@ namespace ThePencilRoom
         public void ResetGlueSegs()
         {
             for (int i = 0; i < GlueSegFill.Length; i++) GlueSegFill[i] = 0f;
+        }
+
+        public void ResetLatheSegs()
+        {
+            for (int i = 0; i < LatheSegRound.Length; i++) LatheSegRound[i] = 0f;
+        }
+
+        private void BuildLatheBodyMesh(Transform parent)
+        {
+            var go = new GameObject("LatheBody");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = Vector3.zero;
+            var mf = go.AddComponent<MeshFilter>();
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = _matCedarMatch != null ? _matCedarMatch : _matWood;
+
+            const int segsX = 16;
+            const int segsR = 20;
+            int ringStride = segsR + 1;
+            int bodyVerts = (segsX + 1) * ringStride;
+            // +2 center cap vertices + 2 cap rings so both ends are solid
+            _latheVerts = new Vector3[bodyVerts + 2];
+            var uvs = new Vector2[bodyVerts + 2];
+            var tris = new System.Collections.Generic.List<int>();
+
+            for (int ix = 0; ix <= segsX; ix++)
+            {
+                float u = (float)ix / segsX;
+                for (int ir = 0; ir <= segsR; ir++)
+                {
+                    float v = (float)ir / segsR;
+                    uvs[ix * ringStride + ir] = new Vector2(u * 2f, v);
+                }
+            }
+            uvs[bodyVerts] = new Vector2(0.5f, 0.5f);
+            uvs[bodyVerts + 1] = new Vector2(0.5f, 0.5f);
+
+            for (int ix = 0; ix < segsX; ix++)
+            {
+                for (int ir = 0; ir < segsR; ir++)
+                {
+                    int v00 = ix * ringStride + ir;
+                    int v01 = v00 + 1;
+                    int v10 = (ix + 1) * ringStride + ir;
+                    int v11 = v10 + 1;
+                    tris.Add(v00); tris.Add(v10); tris.Add(v11);
+                    tris.Add(v00); tris.Add(v11); tris.Add(v01);
+                }
+            }
+            // Left cap (-X) and Right cap (+X)
+            int leftCenter = bodyVerts;
+            int rightCenter = bodyVerts + 1;
+            int rightRingStart = segsX * ringStride;
+            for (int ir = 0; ir < segsR; ir++)
+            {
+                tris.Add(leftCenter); tris.Add(ir); tris.Add(ir + 1);
+                tris.Add(rightCenter); tris.Add(rightRingStart + ir + 1); tris.Add(rightRingStart + ir);
+            }
+
+            _latheMesh = new Mesh { name = "LatheBodyMesh" };
+            _latheMesh.MarkDynamic();
+            _latheMesh.vertices = _latheVerts;
+            _latheMesh.uv = uvs;
+            _latheMesh.triangles = tris.ToArray();
+            mf.sharedMesh = _latheMesh;
+            _latheBody = go.transform;
+            _latheBody.gameObject.SetActive(false);
+            UpdateLatheDeformation();
+        }
+
+        private void UpdateLatheDeformation()
+        {
+            if (_latheMesh == null || _latheVerts == null) return;
+            const int segsX = 16;
+            const int segsR = 20;
+            int ringStride = segsR + 1;
+            int bodyVerts = (segsX + 1) * ringStride;
+            const float halfLen = 0.150f;
+
+            for (int ix = 0; ix <= segsX; ix++)
+            {
+                float x = Mathf.Lerp(-halfLen, halfLen, (float)ix / segsX);
+                float rLeft = LatheSegRound[Mathf.Clamp(ix - 1, 0, segsX - 1)];
+                float rRight = LatheSegRound[Mathf.Clamp(ix, 0, segsX - 1)];
+                float roundT = Mathf.Clamp01(0.5f * (rLeft + rRight));
+                float overThin = Mathf.Max(0f, 0.5f * (rLeft + rRight) - 1f);
+                float targetRad = Mathf.Max(0.013f, 0.0175f - overThin * 0.006f);
+
+                for (int ir = 0; ir <= segsR; ir++)
+                {
+                    float ang = ((float)ir / segsR) * Mathf.PI * 2f;
+                    float ca = Mathf.Cos(ang);
+                    float sa = Mathf.Sin(ang);
+                    // Square cross-section (0.023 x 0.021) morphing smoothly into a sleek round pencil barrel!
+                    float maxAxis = Mathf.Max(Mathf.Abs(ca), Mathf.Abs(sa));
+                    float sqY = (sa / Mathf.Max(0.001f, maxAxis)) * 0.021f;
+                    float sqZ = (ca / Mathf.Max(0.001f, maxAxis)) * 0.023f;
+                    float rdY = sa * targetRad;
+                    float rdZ = ca * targetRad;
+                    float smoothT = Mathf.SmoothStep(0f, 1f, roundT);
+                    _latheVerts[ix * ringStride + ir] = new Vector3(x, Mathf.Lerp(sqY, rdY, smoothT), Mathf.Lerp(sqZ, rdZ, smoothT));
+                }
+            }
+            _latheVerts[bodyVerts] = new Vector3(-halfLen, 0f, 0f);
+            _latheVerts[bodyVerts + 1] = new Vector3(halfLen, 0f, 0f);
+
+            _latheMesh.vertices = _latheVerts;
+            _latheMesh.RecalculateNormals();
+            _latheMesh.RecalculateBounds();
         }
 
         private static Transform CreatePrim(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Material mat)

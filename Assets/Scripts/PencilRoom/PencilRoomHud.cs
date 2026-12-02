@@ -385,8 +385,8 @@ namespace ThePencilRoom
                     : "HƯỚNG DẪN NGÀY 1: Bút đã chuốt nhọn! Bấm [E] lấy đặt lên Cửa Giao Hàng (bên phải).";
             else if (sand != null && sand.SlottedItem != null)
                 stepMsg = sand.SlottedItem.Stage >= PencilStage.Sanded
-                    ? "HƯỚNG DẪN NGÀY 1: Bút đã mài xong! Bấm [E] lấy đặt lên Bàn 6 (Chuốt nhọn & Soi)."
-                    : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Kéo ngang & xoay [A/D] mài đủ 6 mặt lục giác (Scroll chỉnh lực).";
+                    ? "HƯỚNG DẪN NGÀY 1: Bút đã tiện tròn xong! Bấm [E] lấy đặt lên Bàn 6 (Chuốt nhọn & Soi)."
+                    : "HƯỚNG DẪN NGÀY 1: Giữ [Chuột trái] + Di chuột Trái/Phải bào tròn mượt hết thân bút!";
             else if (glue != null && glue.SlottedItem != null)
             {
                 stepMsg = glue.SlottedItem.Stage switch
@@ -394,9 +394,12 @@ namespace ThePencilRoom
                     PencilStage.Grooved => held != null && held.PartKind == RawPartKind.GraphiteRod
                         ? "HƯỚNG DẪN NGÀY 1: Bấm [E] gắn Lõi Chì đã nung vào rãnh gỗ trên Trạm 3!"
                         : "HƯỚNG DẪN NGÀY 1: Làm & nung [Lõi Chì] (Trạm 2 -> Lò Nung) rồi mang lại Trạm 3 [E] gắn vào gỗ!",
-                    PencilStage.LeadFitted => "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Di chuột Trái/Phải rải keo phủ đủ 10/10 đốt!",
-                    PencilStage.Assembled when glue.GetHudFeedback(gm).Mode == MiniMechanicMode.ScrewPressClamp => "HƯỚNG DẪN NGÀY 1: Giữ [LMB] ép thủy lực -> THẢ CHUỘT đúng vùng Xanh (65–88%)!",
-                    _ => "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy phôi sang Trạm 4 (Trống Mài 360°)."
+                    PencilStage.LeadFitted => "HƯỚNG DẪN NGÀY 1: Di chuột Trái/Phải đưa vòi keo + Giữ [Chuột trái] bóp keo dọc 10 đốt!",
+                    PencilStage.Glued => held != null && held.IsTopWoodHalf
+                        ? "HƯỚNG DẪN NGÀY 1: Cầm gỗ đã đục rãnh bấm [E] vào Trạm 3 để úp làm nắp trên!"
+                        : "HƯỚNG DẪN NGÀY 1: Lấy thêm 1 [GỖ CEDAR] -> đục rãnh ở Trạm 1 rồi đem về Trạm 3 [E] úp nắp!",
+                    PencilStage.Assembled when glue.GetHudFeedback(gm).Mode == MiniMechanicMode.ScrewPressClamp => "HƯỚNG DẪN NGÀY 1: Giữ [Chuột trái] ép thủy lực -> THẢ CHUỘT đúng vùng Xanh (65–88%)!",
+                    _ => "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy phôi sang Trạm 4 (Máy Tiện Tròn)."
                 };
             }
             else if (kiln != null && kiln.SlottedItem != null)

@@ -40,8 +40,10 @@ namespace ThePencilRoom
         public bool[] SegSplintered = new bool[CarveSegCount];
         public int KnotSeg = 11;
         public int KnotSeg2 = -1;
+        public int WeakSeg = -1; // Fiber weak spot (Day 2+)
         public bool Knot1Cleared;
         public bool Knot2Cleared;
+        public bool IsWoodRuined;
         public float WoodGrainAngleDeg; // -16..+16 deg; 0 deg = aligned with groove cut
         public float WoodMoisture = 0.40f; // 0..1 (<0.25 dry/brittle, 0.25..0.60 ideal, >0.62 damp/sticky, >0.80 bad glue)
         public float WoodHardness = 1.0f;  // 0.80..1.38
@@ -65,6 +67,7 @@ namespace ThePencilRoom
         private Transform _guideLine;
         private Transform _knotMarker;
         private Transform _knotMarker2;
+        private Transform _weakMarker;
         private Transform _knotWarningRing;
         private Transform _moisturePatch;
         private Transform _grainStreakA;
@@ -85,6 +88,7 @@ namespace ThePencilRoom
         private Material _matDarkGroove;
         private Material _matCrack;
         private Material _matKnotWarn;
+        private Material _matWeakSpot;
         private Material _matMoisture;
         private Material _matGrainThread;
         private Material _matGlue;
@@ -125,16 +129,18 @@ namespace ThePencilRoom
         public void InitializeWoodPropertiesForDay(int day)
         {
             WoodPropsInitialized = true;
-            KnotSeg = Random.Range(5, 11);
+            IsWoodRuined = false;
+            KnotSeg = day <= 1 ? Random.Range(7, 13) : Random.Range(5, 11);
             KnotSeg2 = day >= 3 ? Random.Range(12, 17) : -1;
+            WeakSeg = day >= 2 ? (KnotSeg > 6 ? 3 : 16) : -1;
             Knot1Cleared = false;
             Knot2Cleared = false;
-            float maxGrain = Mathf.Lerp(8.5f, 15.5f, Mathf.Clamp01((day - 1) / 6f));
-            WoodGrainAngleDeg = (Random.value > 0.5f ? 1f : -1f) * Random.Range(4.0f, maxGrain);
+            float maxGrain = Mathf.Lerp(7.5f, 15.5f, Mathf.Clamp01((day - 1) / 6f));
+            WoodGrainAngleDeg = (Random.value > 0.5f ? 1f : -1f) * Random.Range(3.5f, maxGrain);
             WoodMoisture = day <= 1
-                ? Random.Range(0.28f, 0.54f)
+                ? Random.Range(0.30f, 0.52f)
                 : Mathf.Clamp(Random.Range(0.16f, 0.70f + (day - 1) * 0.03f), 0.14f, 0.88f);
-            WoodHardness = Mathf.Clamp(Random.Range(0.84f, 1.06f + (day - 1) * 0.05f), 0.80f, 1.38f);
+            WoodHardness = Mathf.Clamp(Random.Range(0.86f, 1.05f + (day - 1) * 0.05f), 0.82f, 1.38f);
         }
 
         private void OnCollisionEnter(Collision col)
@@ -180,6 +186,7 @@ namespace ThePencilRoom
             _matDarkGroove = CreateMat(new Color(0.46f, 0.29f, 0.16f), 0.14f);
             _matCrack = CreateMat(new Color(0.32f, 0.13f, 0.10f), 0.10f);
             _matKnotWarn = CreateMat(new Color(0.95f, 0.62f, 0.14f), 0.35f);
+            _matWeakSpot = CreateMat(new Color(0.90f, 0.78f, 0.56f), 0.16f);
             _matMoisture = CreateMat(new Color(0.28f, 0.32f, 0.30f), 0.72f);
             _matGrainThread = CreateMat(new Color(0.55f, 0.38f, 0.22f), 0.18f);
             _matGlue = CreateMat(new Color(0.94f, 0.94f, 0.88f), 0.72f);
@@ -223,6 +230,8 @@ namespace ThePencilRoom
                 float knotX = -0.149f + (KnotSeg + 0.5f) * (0.298f / CarveSegCount);
                 _knotMarker = CreatePrim(PrimitiveType.Cylinder, "KnotMarker", root, new Vector3(knotX, 0.0146f, 0.002f), new Vector3(0.020f, 0.0007f, 0.014f), _matCrack);
                 _knotMarker2 = CreatePrim(PrimitiveType.Cylinder, "KnotMarker2", root, new Vector3(0.05f, 0.0146f, -0.002f), new Vector3(0.019f, 0.0007f, 0.013f), _matCrack);
+                _weakMarker = CreatePrim(PrimitiveType.Cube, "WeakMarker", root, new Vector3(-0.08f, 0.0145f, 0f), new Vector3(0.022f, 0.0005f, 0.032f), _matWeakSpot);
+                _weakMarker.gameObject.SetActive(false);
                 _knotWarningRing = CreatePrim(PrimitiveType.Cylinder, "KnotWarningRing", root, new Vector3(knotX, 0.0148f, 0.002f), new Vector3(0.036f, 0.0006f, 0.026f), _matKnotWarn);
                 _knotWarningRing.gameObject.SetActive(false);
                 _moisturePatch = CreatePrim(PrimitiveType.Cube, "MoisturePatch", root, new Vector3(0.01f, 0.0144f, 0f), new Vector3(0.24f, 0.0006f, 0.036f), _matMoisture);
@@ -275,6 +284,7 @@ namespace ThePencilRoom
             _guideLine = root.Find("GuideLine");
             _knotMarker = root.Find("KnotMarker");
             _knotMarker2 = root.Find("KnotMarker2");
+            _weakMarker = root.Find("WeakMarker");
             _knotWarningRing = root.Find("KnotWarningRing");
             _moisturePatch = root.Find("MoisturePatch");
             _grainStreakA = root.Find("GrainStreakA");
@@ -356,6 +366,16 @@ namespace ThePencilRoom
                 {
                     float knotX2 = -0.149f + (KnotSeg2 + 0.5f) * (0.298f / CarveSegCount);
                     _knotMarker2.localPosition = new Vector3(knotX2, 0.0146f, -0.002f);
+                }
+            }
+            if (_weakMarker != null)
+            {
+                bool showWeak = showCarveBody && Stage == PencilStage.RawBlock && WeakSeg >= 0;
+                _weakMarker.gameObject.SetActive(showWeak);
+                if (showWeak)
+                {
+                    float wx = -0.149f + (WeakSeg + 0.5f) * (0.298f / CarveSegCount);
+                    _weakMarker.localPosition = new Vector3(wx, 0.0145f, 0f);
                 }
             }
             if (_grainStreakA != null) _grainStreakA.gameObject.SetActive(showCarveBody && Stage < PencilStage.Assembled);
@@ -481,8 +501,12 @@ namespace ThePencilRoom
 
             return Stage switch
             {
-                PencilStage.RawBlock => $"Gỗ Cedar thô [Vân {WoodGrainAngleDeg:+0.0;-0.0;0.0}° | {GetMoistureShortLabel()} | Cứng {WoodHardness:0.0}x]",
-                PencilStage.Grooved => "Gỗ đã tạo rãnh (Lắp chì / Làm nắp úp)",
+                PencilStage.RawBlock => IsWoodRuined
+                    ? "[PHÔI NỨT VỠ - HỎNG] Vứt vào Thùng Phế Liệu [E]"
+                    : $"Gỗ Cedar thô [Vân {WoodGrainAngleDeg:+0.0;-0.0;0.0}° | {GetMoistureShortLabel()} | Cứng {WoodHardness:0.0}x]",
+                PencilStage.Grooved => IsWoodRuined
+                    ? "[PHÔI NỨT VỠ - HỎNG] Vứt vào Thùng Phế Liệu [E]"
+                    : "Gỗ đã tạo rãnh (Lắp chì / Làm nắp úp)",
                 PencilStage.LeadFitted => $"Gỗ đã lắp lõi ({Grade})",
                 PencilStage.Glued => "Gỗ đã bôi keo",
                 PencilStage.Assembled => "Phôi bút vừa ghép",
@@ -566,8 +590,8 @@ namespace ThePencilRoom
             {
                 float x0 = -0.149f + i * dx;
                 float x1 = x0 + dx;
-                float d = Mathf.Clamp01(SegDepth[i]);
-                bool sp = SegSplintered[i];
+                float d = Mathf.Clamp(SegDepth[i], 0f, 1.20f);
+                bool sp = SegSplintered[i] || d > 1.05f;
 
                 // Outer Z side skirts
                 AddQuad(tWood, new Vector3(x0, botY, -halfW), new Vector3(x0, topY, -halfW), new Vector3(x1, topY, -halfW), new Vector3(x1, botY, -halfW));
@@ -580,12 +604,14 @@ namespace ThePencilRoom
                 }
 
                 float cz = Mathf.Clamp(SegOffsetZ[i], -0.013f, 0.013f);
-                float hw = 0.0068f + (sp ? 0.0026f : 0f);
+                float hw = 0.0068f + (sp ? 0.0028f : 0f);
                 float zl = Mathf.Max(-halfW + 0.0018f, cz - hw);
                 float zr = Mathf.Min(halfW - 0.0018f, cz + hw);
                 float fl = zl + 0.0016f;
                 float fr = zr - 0.0016f;
-                float fy = Mathf.Lerp(0.0138f, 0.0050f, d);
+                float fy = d > 1f
+                    ? Mathf.Lerp(0.0050f, 0.0026f, Mathf.Clamp01((d - 1f) * 5f))
+                    : Mathf.Lerp(0.0138f, 0.0050f, d);
 
                 var chTris = sp ? tSplinter : tGroove;
                 // Left & right flat cedar rims

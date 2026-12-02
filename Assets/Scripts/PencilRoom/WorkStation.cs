@@ -74,6 +74,10 @@ namespace ThePencilRoom
         private int _warnedKnotSeg = -1;
         private float _lastKnotTickTime;
         private float _knotOverload;
+        private float _weakOverload;
+        private float _dampTearAccum;
+        private float _slipWarnCooldown;
+        private bool _bladeStuck;
         private int _groovePassesDone;
         private int _deviationCount;
         private float _knotPosX = 0.02f;
@@ -383,17 +387,28 @@ namespace ThePencilRoom
             {
                 if (item.PartKind == RawPartKind.GraphiteRod && SlottedItem.Stage == PencilStage.Grooved)
                 {
+                    if (SlottedItem.IsWoodRuined)
+                    {
+                        gm.NotifyToast("Phôi gỗ đã nứt vỡ — hãy lấy ra vứt vào Thùng Phế Liệu [E]!", new Color(0.95f, 0.30f, 0.25f));
+                        return false;
+                    }
                     float diff = Mathf.Abs(item.CutLengthRatio - 0.80f);
+                    bool badGroove = SlottedItem.Quality.Straightness < 14 || SlottedItem.Quality.WoodCracked;
                     SlottedItem.Quality.LengthAccuracy = Mathf.Clamp(Mathf.RoundToInt(10f - diff * 24f), 2, 10);
-                    SlottedItem.Quality.LeadMisaligned = diff > 0.14f;
-                    SlottedItem.Quality.CoreAlignment = SlottedItem.Quality.LeadMisaligned ? 11 : 19;
+                    SlottedItem.Quality.LeadMisaligned = diff > 0.14f || badGroove;
+                    SlottedItem.Quality.CoreAlignment = badGroove
+                        ? Mathf.Min(12, SlottedItem.Quality.CoreAlignment)
+                        : (SlottedItem.Quality.LeadMisaligned ? 11 : 19);
                     SlottedItem.Grade = item.Grade;
                     SlottedItem.IsFromBox7 = SlottedItem.IsFromBox7 || item.IsFromBox7;
                     SlottedItem.Stage = PencilStage.LeadFitted;
                     SlottedItem.RefreshVisuals();
                     Destroy(item.gameObject);
-                    PencilRoomAudio.Instance?.PlayWoodBump(0.6f);
-                    gm.NotifyToast($"Lắp lõi {SlottedItem.Grade} khít rãnh! Đem sang Trạm 3 (Keo & Ép).", new Color(0.30f, 0.88f, 0.95f));
+                    PencilRoomAudio.Instance?.PlayWoodBump(badGroove ? 0.85f : 0.6f);
+                    if (badGroove)
+                        gm.NotifyToast("RÃNH BỊ LỆCH/NỨT — Lắp chì bị kênh & lỏng! Mang sang Trạm 3.", new Color(0.96f, 0.55f, 0.25f));
+                    else
+                        gm.NotifyToast($"Lắp lõi {SlottedItem.Grade} khít rãnh! Đem sang Trạm 3 (Keo & Ép).", new Color(0.30f, 0.88f, 0.95f));
                     return true;
                 }
                 if (item.IsTopWoodHalf)
@@ -475,10 +490,12 @@ namespace ThePencilRoom
                 _viseClamped = gm.Profile.HasAutoClamp;
                 item.LiveViseYawOffset = _viseClamped ? 0f : 3.2f;
                 item.RefreshVisuals();
+                if (item.Stage == PencilStage.RawBlock)
+                    gm.Player?.EnterFocusMode(this);
                 if (!_viseClamped)
-                    gm.NotifyToast($"Gỗ đặt vào Ê-tô [Vân {item.WoodGrainAngleDeg:+0.0;-0.0;0.0}° | {item.GetMoistureShortLabel()}]. [A/D] căn vân -> [F] siết kẹp!", new Color(0.95f, 0.82f, 0.32f));
+                    gm.NotifyToast($"Focus Mode: Gỗ [Vân {item.WoodGrainAngleDeg:+0.0;-0.0;0.0}° | {item.GetMoistureShortLabel()}]. [A/D] căn vân -> [F] siết Ê-tô! ([Esc] thoát)", new Color(0.95f, 0.82f, 0.32f));
                 else
-                    gm.NotifyToast($"Đã tự kẹp Ê-tô [Vân {item.WoodGrainAngleDeg:+0.0;-0.0;0.0}° | {item.GetMoistureShortLabel()}]. [A/D] căn vân -> giữ [LMB] đục!", new Color(0.55f, 0.92f, 0.62f));
+                    gm.NotifyToast($"Focus Mode: Ê-tô đã siết [Vân {item.WoodGrainAngleDeg:+0.0;-0.0;0.0}° | {item.GetMoistureShortLabel()}]. Di chuột đục rãnh! ([Esc] thoát)", new Color(0.55f, 0.92f, 0.62f));
             }
             PencilRoomAudio.Instance?.PlayWoodBump(0.45f);
 
@@ -502,6 +519,10 @@ namespace ThePencilRoom
             _warnedKnotSeg = -1;
             _lastKnotTickTime = 0f;
             _knotOverload = 0f;
+            _weakOverload = 0f;
+            _dampTearAccum = 0f;
+            _slipWarnCooldown = 0f;
+            _bladeStuck = false;
             _groovePassesDone = 0;
             _deviationCount = 0;
             _viseClamped = false;
@@ -691,14 +712,30 @@ namespace ThePencilRoom
                 SlottedItem.SetKnotAlertVisual(false, -1, false);
                 if (lmbDown)
                 {
-                    gm.NotifyToast(SlottedItem.Stage == PencilStage.Grooved
-                        ? "Đã đục rãnh xong! Bấm [E] lấy gỗ lắp chì hoặc mang úp lên Trạm 3."
-                        : "Phôi này xong bước Trạm 1 rồi! Bấm [E] lấy sang Trạm 3.", new Color(0.95f, 0.78f, 0.30f));
+                    gm.NotifyToast(SlottedItem.IsWoodRuined
+                        ? "Phôi gỗ đã nứt vỡ — bấm [E] nhấc vứt Thùng Phế Liệu!"
+                        : (SlottedItem.Stage == PencilStage.Grooved
+                            ? "Đã đục rãnh xong! Bấm [E] lấy gỗ lắp chì hoặc mang úp lên Trạm 3."
+                            : "Phôi này xong bước Trạm 1 rồi! Bấm [E] lấy sang Trạm 3."), new Color(0.95f, 0.78f, 0.30f));
                 }
                 return;
             }
 
-            // Adjust baseline pressure via Scroll, and temporary power/feathering via Shift / Ctrl
+            if (SlottedItem.IsWoodRuined)
+            {
+                SlottedItem.SetKnotAlertVisual(false, -1, false);
+                if (lmbDown)
+                {
+                    PencilRoomAudio.Instance?.PlayCrackError();
+                    gm.NotifyToast("Phôi gỗ ĐÃ NỨT VỠ (mất nguyên liệu) — Bấm [E] lấy vứt Thùng Phế Liệu!", new Color(0.95f, 0.30f, 0.25f));
+                }
+                return;
+            }
+
+            if (lmbDown && player != null && !player.IsFocusMode)
+                player.EnterFocusMode(this);
+
+            // Adjust baseline pressure via Scroll, and temporary feathering via Shift / Ctrl
             if (Mathf.Abs(scrollSteps) > 0.1f)
             {
                 _basePressure = Mathf.Clamp(_basePressure + scrollSteps * 0.06f, 0.18f, 1.00f);
@@ -737,12 +774,12 @@ namespace ThePencilRoom
             float depthSum = 0f;
             for (int i = 0; i < PencilItem.CarveSegCount; i++)
             {
-                depthSum += SlottedItem.SegDepth[i];
-                if (SlottedItem.SegDepth[i] >= 0.85f) deepCount++;
+                depthSum += Mathf.Min(1f, SlottedItem.SegDepth[i]);
+                if (SlottedItem.SegDepth[i] >= 0.80f) deepCount++;
             }
             _workProgress = depthSum / PencilItem.CarveSegCount;
 
-            // Evaluate closest uncleared knot & warning ring
+            // Evaluate closest uncleared knot, weak spot & warning ring
             float segLen = 0.298f / PencilItem.CarveSegCount;
             int hoverSeg = Mathf.Clamp(Mathf.FloorToInt((_knifePosX + 0.149f) / segLen), 0, PencilItem.CarveSegCount - 1);
             int nearKnotSeg = -1;
@@ -759,6 +796,7 @@ namespace ThePencilRoom
             }
             bool nearKnotZone = nearKnotSeg >= 0;
             bool hittingKnot = nearKnotZone && minDistKnot <= 1;
+            bool nearWeakSpot = SlottedItem.WeakSeg >= 0 && Mathf.Abs(hoverSeg - SlottedItem.WeakSeg) <= 1;
             bool sharp = gm.Profile.HasSharpKnife;
             float knotDangerP = sharp ? 0.78f : (gm.Profile.Day <= 2 ? 0.72f : 0.68f);
 
@@ -768,7 +806,7 @@ namespace ThePencilRoom
                 _warnedKnotSeg = nearKnotSeg;
                 _lastKnotTickTime = Time.unscaledTime;
                 PencilRoomAudio.Instance?.PlayKnotTick();
-                SetWarning("SẮP TỚI MẮT GỖ — GIỮ [Ctrl] HOẶC [Scroll↓] HẠ ÁP LỰC!", 1.2f);
+                SetWarning("SẮP TỚI MẮT GỖ — HẠ ÁP LỰC [Ctrl / Scroll↓] ĐỂ TRÁNH KẸT & NỨT!", 1.3f);
             }
             else if (!nearKnotZone)
             {
@@ -778,29 +816,39 @@ namespace ThePencilRoom
             if (spaceDown)
             {
                 PencilRoomAudio.Instance?.PlayBladeWithdraw();
+                _bladeStuck = false;
                 if (AnimatedLeverOrHead != null && _capturedToolOrigin)
                     AnimatedLeverOrHead.localPosition = new Vector3(_knifePosX, _baseToolLocalPos.y + 0.026f, _knifePosZ);
 
                 if (deepCount >= 14)
                 {
                     CompleteViseGroove(gm, shallowFinish: deepCount < 18);
+                    player?.ExitFocusMode();
                 }
                 else
                 {
-                    gm.NotifyToast($"Đã rút dao ('Shhk!'). Mới đạt {deepCount}/20 đoạn — tiếp tục đục cho đủ sâu!", new Color(0.95f, 0.70f, 0.28f));
+                    gm.NotifyToast($"Đã rút dao ('Shhk!'). Mới đạt {deepCount}/20 đoạn — cần đục thêm nhát nữa!", new Color(0.95f, 0.70f, 0.28f));
                 }
                 return;
             }
 
-            // Hover mode (no LMB): position chisel with raycast + W/S, tune blade angle smoothly
+            float angleSens = gm.Profile.HasAutoClamp ? 0.10f : 0.14f;
+
+            // Hover / Position Chisel mode (no LMB):
+            // In Focus Mode: mouse X tunes blade angle, mouse Y slides chisel along wood (no camera look, no auto-snap!).
             if (!lmbHeld)
             {
+                _bladeStuck = false;
                 _bladeSpeed = Mathf.MoveTowards(_bladeSpeed, 0f, dt * 4f);
                 _bladeVibration = Mathf.MoveTowards(_bladeVibration, 0f, dt * 6f);
-                float pushInput = player != null ? player.MoveForwardAxis : 0f;
-                if (Mathf.Abs(pushInput) > 0.05f)
+                _knotOverload = Mathf.MoveTowards(_knotOverload, 0f, dt * 1.4f);
+                _weakOverload = Mathf.MoveTowards(_weakOverload, 0f, dt * 1.4f);
+
+                if (player != null && player.IsFocusMode)
                 {
-                    _knifePosX = Mathf.Clamp(_knifePosX + pushInput * 0.16f * dt, -0.145f, 0.145f);
+                    float pushHover = md.y * 0.00085f + player.MoveForwardAxis * 0.22f * dt;
+                    _knifePosX = Mathf.Clamp(_knifePosX + pushHover, -0.146f, 0.146f);
+                    _bladeAngleDeg = Mathf.Clamp(_bladeAngleDeg + md.x * angleSens, -15f, 15f);
                 }
                 else if (SlotAnchor != null && hitWorldPoint.sqrMagnitude > 0.01f)
                 {
@@ -808,12 +856,15 @@ namespace ThePencilRoom
                     _knifePosX = Mathf.Clamp(loc.x, -0.145f, 0.145f);
                     _knifePosZ = Mathf.Clamp(loc.z, -0.018f, 0.018f);
                 }
-                _bladeAngleDeg = Mathf.MoveTowards(_bladeAngleDeg, 0f, dt * 18f);
+
                 if (AnimatedLeverOrHead != null && _capturedToolOrigin)
                 {
                     Vector3 hoverPos = new Vector3(_knifePosX, _baseToolLocalPos.y + 0.018f, _knifePosZ);
                     AnimatedLeverOrHead.localPosition = Vector3.Lerp(AnimatedLeverOrHead.localPosition, hoverPos, dt * 16f);
-                    AnimatedLeverOrHead.localRotation = Quaternion.Slerp(AnimatedLeverOrHead.localRotation, _baseToolLocalRot, dt * 14f);
+                    AnimatedLeverOrHead.localRotation = Quaternion.Slerp(
+                        AnimatedLeverOrHead.localRotation,
+                        _baseToolLocalRot * Quaternion.Euler(_bladeAngleDeg * 0.7f, _bladeAngleDeg, 0f),
+                        dt * 14f);
                 }
                 return;
             }
@@ -826,27 +877,33 @@ namespace ThePencilRoom
                 if (lmbDown)
                 {
                     PencilRoomAudio.Instance?.PlayWoodBump(0.55f);
-                    gm.Player?.AddCameraImpulse(0.008f);
+                    gm.Player?.AddCameraImpulse(0.005f);
                     gm.NotifyToast("Khối gỗ bị trượt vì chưa siết kẹp! Bấm [F] khóa chặt hàm Ê-tô trước!", new Color(0.96f, 0.50f, 0.25f));
                 }
                 return;
             }
 
-            // Physical Chisel Control:
-            // - Mouse X steers blade angle (-15..+15 deg)
+            // Physical Chisel Control while holding LMB:
+            // - Mouse X steers blade angle (-15..+15 deg), cross-grain pulls blade off course
             // - Mouse Y + [W]/[S] push/pull blade longitudinally along the cedar block
             float crossGrain01 = Mathf.Clamp01(Mathf.Abs(SlottedItem.WoodGrainAngleDeg) / 14f);
             float grainPullDeg = crossGrain01 > 0.22f
                 ? Mathf.Sign(SlottedItem.WoodGrainAngleDeg) * crossGrain01 * 5.2f * dt
                 : 0f;
-            float angleSens = gm.Profile.HasAutoClamp ? 0.10f : 0.14f;
             _bladeAngleDeg = Mathf.Clamp(_bladeAngleDeg + md.x * angleSens + grainPullDeg, -15f, 15f);
 
             float dayDiff01 = Mathf.Clamp01((gm.Profile.Day - 1) / 6f);
             float angleSafeDeg = (gm.Profile.Day <= 1 || gm.Profile.AssistMode) ? 7.5f : Mathf.Lerp(6.0f, 3.8f, dayDiff01);
             float angleSlipDeg = (gm.Profile.Day <= 1 || gm.Profile.AssistMode) ? 14.2f : Mathf.Lerp(13.5f, 10.5f, dayDiff01);
 
-            float knotResist = hittingKnot ? 0.44f : 1.0f;
+            bool generalOverPressure = _pressure > (sharp ? 0.91f : (gm.Profile.Day <= 2 ? 0.87f : 0.83f));
+            bool knotOverPressure = hittingKnot && _pressure > knotDangerP;
+            bool overPressure = knotOverPressure || generalOverPressure;
+            bool underPressure = _pressure < 0.38f;
+
+            // Blade literally snags inside dense knot when pushed with excess pressure!
+            _bladeStuck = knotOverPressure;
+            float knotResist = _bladeStuck ? 0.12f : (hittingKnot ? 0.48f : 1.0f);
             float dampResist = SlottedItem.WoodMoisture > 0.60f
                 ? Mathf.Lerp(0.88f, 0.58f, Mathf.InverseLerp(0.60f, 0.90f, SlottedItem.WoodMoisture))
                 : 1.0f;
@@ -859,76 +916,129 @@ namespace ThePencilRoom
             _bladeSpeed = Mathf.Lerp(_bladeSpeed, stepDist / Mathf.Max(0.001f, dt), dt * 12f);
             if (Mathf.Abs(pushInputY) > 0.0002f) _knifeDir = Mathf.Sign(pushInputY);
 
-            // Blade angle drives lateral Z drift along the cut!
-            float autoStab = gm.Profile.HasAutoClamp ? 0.50f : (gm.Profile.AssistMode ? 0.68f : 1.0f);
+            // Blade angle drives lateral Z drift along the cut (never snaps back to center!)
+            float autoStab = gm.Profile.HasAutoClamp ? 0.55f : (gm.Profile.AssistMode ? 0.72f : 1.0f);
             float angleDrift = Mathf.Abs(_bladeAngleDeg) > angleSafeDeg
-                ? Mathf.Sin(_bladeAngleDeg * Mathf.Deg2Rad) * (_bladeSpeed * 0.18f + 0.006f) * dt * autoStab
+                ? Mathf.Sin(_bladeAngleDeg * Mathf.Deg2Rad) * (_bladeSpeed * 0.20f + 0.006f) * dt * autoStab
                 : 0f;
-            float grainSidePull = crossGrain01 > 0.35f ? Mathf.Sign(SlottedItem.WoodGrainAngleDeg) * crossGrain01 * _bladeSpeed * 0.04f * dt : 0f;
+            float grainSidePull = crossGrain01 > 0.30f ? Mathf.Sign(SlottedItem.WoodGrainAngleDeg) * crossGrain01 * _bladeSpeed * 0.045f * dt : 0f;
             _knifePosZ = Mathf.Clamp(_knifePosZ + angleDrift + grainSidePull, -0.015f, 0.015f);
 
-            // Update vibration & physical thresholds
             bool angleSlip = Mathf.Abs(_bladeAngleDeg) >= angleSlipDeg;
-            float generalDangerP = sharp ? 0.91f : (gm.Profile.Day <= 2 ? 0.87f : 0.83f);
-            bool overPressure = hittingKnot ? (_pressure > knotDangerP) : (_pressure > generalDangerP);
-            bool underPressure = _pressure < 0.38f;
-            bool dampTooFast = SlottedItem.WoodMoisture > 0.62f && _bladeSpeed > 0.22f;
+            bool dampTooFast = SlottedItem.WoodMoisture > 0.62f && _bladeSpeed > 0.24f;
 
-            _bladeVibration = (hittingKnot ? 0.65f : 0.08f)
-                + (overPressure ? 0.30f : 0f)
-                + (angleSlip ? 0.45f : 0f)
-                + crossGrain01 * 0.20f;
+            _bladeVibration = (_bladeStuck ? 0.92f : (hittingKnot ? 0.55f : 0.08f))
+                + (overPressure ? 0.25f : 0f)
+                + (angleSlip ? 0.40f : 0f)
+                + crossGrain01 * 0.18f;
 
-            // Update 3D Paring Chisel pose with live blade angle & chatter
+            // Update 3D Paring Chisel pose with live blade angle & deterministic harmonic chatter
             if (AnimatedLeverOrHead != null && _capturedToolOrigin)
             {
-                float currentDepth = SlottedItem.SegDepth[hoverSeg];
+                float currentDepth = Mathf.Min(1f, SlottedItem.SegDepth[hoverSeg]);
                 float biteY = _baseToolLocalPos.y - 0.006f - currentDepth * 0.006f - _pressure * 0.005f;
-                float vibAmp = _bladeVibration * 0.0028f;
-                Vector3 jitter = vibAmp > 0.0002f
-                    ? new Vector3(0f, Random.Range(-vibAmp * 0.4f, vibAmp * 0.4f), Random.Range(-vibAmp, vibAmp))
-                    : Vector3.zero;
-                AnimatedLeverOrHead.localPosition = new Vector3(_knifePosX, biteY, _knifePosZ) + jitter;
+                float vibAmp = _bladeVibration * 0.0022f;
+                float vibZ = Mathf.Sin(Time.time * 68f) * vibAmp;
+                float vibY = Mathf.Cos(Time.time * 54f) * vibAmp * 0.35f;
+                AnimatedLeverOrHead.localPosition = new Vector3(_knifePosX, biteY + vibY, _knifePosZ + vibZ);
                 AnimatedLeverOrHead.localRotation = _baseToolLocalRot * Quaternion.Euler(_bladeAngleDeg * 0.7f, _bladeAngleDeg, _knifeDir * 7f);
             }
 
+            if (_slipWarnCooldown > 0f) _slipWarnCooldown -= dt;
             if (angleSlip && stepDist > 0.0005f)
             {
                 _deviationCount++;
-                _knifePosZ = Mathf.Clamp(_knifePosZ + Mathf.Sign(_bladeAngleDeg) * 0.003f, -0.015f, 0.015f);
-                if (Random.value < dt * 2.2f)
+                _knifePosZ = Mathf.Clamp(_knifePosZ + Mathf.Sign(_bladeAngleDeg) * 0.0025f, -0.015f, 0.015f);
+                if (_slipWarnCooldown <= 0f)
                 {
-                    PencilRoomAudio.Instance?.PlayWoodBump(0.60f);
-                    gm.Player?.AddCameraImpulse(0.010f);
-                    SetWarning($"LỆCH GÓC {_bladeAngleDeg:+0;-0}° — DAO TRƯỢT!", 0.8f);
+                    _slipWarnCooldown = 0.55f;
+                    PencilRoomAudio.Instance?.PlayWoodBump(0.55f);
+                    gm.Player?.AddCameraImpulse(0.005f);
+                    SetWarning($"LỆCH GÓC {_bladeAngleDeg:+0;-0}° — DAO BỊ TRƯỢT RÃNH!", 0.9f);
                 }
+            }
+            else if (_bladeStuck)
+            {
+                SetWarning("DAO BỊ KẸT Ở MẮT GỖ — HẠ ÁP LỰC [Ctrl / Scroll↓] HOẶC RÚT [Space]!", 0.8f);
             }
             else if (dampTooFast && stepDist > 0.0005f)
             {
                 SetWarning("GỖ ẨM DÍNH — KÉO CHẬM LẠI ĐỂ TRÁNH TƯỚC THỚ!", 0.8f);
             }
 
-            if (stepDist < 0.00018f) return;
+            // Require actual blade motion to cut (holding LMB stationary does NOT fill progress!)
+            if (stepDist < 0.00018f && !_bladeStuck) return;
 
-            // Cut formula: Speed × PressureCurve × KnotResist × Moisture × Hardness × GrainAlignment
+            // Cut formula tuned so ~2-3 clean full strokes reach target groove depth (0.85..1.00)
             float pressureFactor = underPressure
-                ? Mathf.Lerp(0.25f, 0.55f, _pressure / 0.38f)
-                : Mathf.Lerp(0.85f, 1.42f, Mathf.InverseLerp(0.38f, 0.90f, _pressure));
-            float grainFactor = Mathf.Lerp(1.05f, 0.62f, crossGrain01);
-            float baseCut = Mathf.Clamp(stepDist / 0.022f, 0.018f, 0.22f);
-            float carveAmount = baseCut * pressureFactor * knotResist * dampResist * hardFactor * grainFactor;
-            if (angleSlip) carveAmount *= 0.40f;
+                ? Mathf.Lerp(0.22f, 0.50f, _pressure / 0.38f)
+                : Mathf.Lerp(0.80f, 1.38f, Mathf.InverseLerp(0.38f, 0.90f, _pressure));
+            float grainFactor = Mathf.Lerp(1.02f, 0.58f, crossGrain01);
+            float baseCut = Mathf.Clamp(stepDist / 0.054f, 0.008f, 0.50f);
+            float carveAmount = baseCut * pressureFactor * (hittingKnot ? 0.50f : 1f) * dampResist * hardFactor * grainFactor;
+            if (angleSlip) carveAmount *= 0.35f;
+            if (_bladeStuck) carveAmount *= 0.25f;
 
             int minS = Mathf.Max(0, hoverSeg - 1);
             int maxS = Mathf.Min(PencilItem.CarveSegCount - 1, hoverSeg + 1);
             bool meshDirty = false;
-            if (hittingKnot && overPressure)
-                _knotOverload += dt * 4.5f + carveAmount * 2.5f;
+
+            // 100% Deterministic strain accumulators (Zero random failures!)
+            if (_bladeStuck)
+                _knotOverload += dt * 4.2f + carveAmount * 2.4f;
             else
                 _knotOverload = Mathf.MoveTowards(_knotOverload, 0f, dt * 1.4f);
 
-            bool forceKnotCrack = hittingKnot && overPressure && _knotOverload >= 0.36f;
-            float crackRate = (SlottedItem.WoodMoisture < 0.25f ? 1.45f : 1.0f) * (hittingKnot ? 9.5f : 1.8f) * (sharp ? 0.45f : 1.0f);
+            if (nearWeakSpot && (_pressure > 0.78f || crossGrain01 > 0.55f))
+                _weakOverload += dt * 2.8f + stepDist * 6f;
+            else
+                _weakOverload = Mathf.MoveTowards(_weakOverload, 0f, dt * 1.2f);
+
+            if (dampTooFast)
+                _dampTearAccum += dt * 2.5f;
+            else
+                _dampTearAccum = Mathf.MoveTowards(_dampTearAccum, 0f, dt * 1.5f);
+
+            void ApplyDeterministicSplinter(int segIdx, string reasonStamp)
+            {
+                if (SlottedItem.SegSplintered[segIdx]) return;
+                SlottedItem.SegSplintered[segIdx] = true;
+                SlottedItem.Quality.WoodCracked = true;
+                SlottedItem.Quality.Intactness = Mathf.Max(2, SlottedItem.Quality.Intactness - 2);
+                meshDirty = true;
+                PencilRoomAudio.Instance?.PlayCrackError();
+                gm.Player?.AddCameraImpulse(0.012f);
+
+                int totalSp = 0;
+                for (int k = 0; k < PencilItem.CarveSegCount; k++)
+                    if (SlottedItem.SegSplintered[k]) totalSp++;
+                if (totalSp >= 3)
+                {
+                    SlottedItem.IsWoodRuined = true;
+                    gm.TriggerImpactStamp("PHÔI NỨT VỠ — MẤT NGUYÊN LIỆU!", new Color(0.95f, 0.22f, 0.18f), false, true);
+                    gm.NotifyToast("Gỗ nứt vỡ quá nặng! Bấm [E] lấy phôi hỏng vứt vào Thùng Phế Liệu.", new Color(0.95f, 0.28f, 0.22f));
+                }
+                else
+                {
+                    gm.TriggerImpactStamp(reasonStamp, new Color(0.90f, 0.24f, 0.18f), false, true);
+                }
+            }
+
+            if (_knotOverload >= 0.34f && !SlottedItem.SegSplintered[hoverSeg])
+            {
+                _knotOverload = 0f;
+                ApplyDeterministicSplinter(hoverSeg, "NỨT TẠI MẮT GỖ!");
+            }
+            if (_weakOverload >= 0.26f && !SlottedItem.SegSplintered[hoverSeg])
+            {
+                _weakOverload = 0f;
+                ApplyDeterministicSplinter(hoverSeg, "NỨT TẠI ĐIỂM YẾU THỚ GỖ!");
+            }
+            if (_dampTearAccum >= 0.26f && !SlottedItem.SegSplintered[hoverSeg])
+            {
+                _dampTearAccum = 0f;
+                ApplyDeterministicSplinter(hoverSeg, "GỖ ẨM TƯỚC THỚ!");
+            }
 
             for (int s = minS; s <= maxS; s++)
             {
@@ -938,7 +1048,7 @@ namespace ThePencilRoom
 
                 float prevD = SlottedItem.SegDepth[s];
                 float addD = carveAmount * weight;
-                float newD = Mathf.Clamp01(prevD + addD);
+                float newD = Mathf.Clamp(prevD + addD, 0f, 1.20f);
                 if (newD > prevD + 0.002f)
                 {
                     SlottedItem.SegDepth[s] = newD;
@@ -947,26 +1057,9 @@ namespace ThePencilRoom
                     meshDirty = true;
                 }
 
-                if ((forceKnotCrack || (overPressure && Random.value < dt * crackRate)) && !SlottedItem.SegSplintered[s])
-                {
-                    forceKnotCrack = false;
-                    _knotOverload = 0f;
-                    SlottedItem.SegSplintered[s] = true;
-                    SlottedItem.Quality.WoodCracked = true;
-                    SlottedItem.Quality.Intactness = Mathf.Max(3, SlottedItem.Quality.Intactness - 2);
-                    meshDirty = true;
-                    PencilRoomAudio.Instance?.PlayCrackError();
-                    gm.Player?.AddCameraImpulse(0.020f);
-                    gm.TriggerImpactStamp(hittingKnot ? "NỨT TẠI MẮT GỖ!" : "ÁP LỰC QUÁ CAO — NỨT GỖ!", new Color(0.90f, 0.24f, 0.18f), false, true);
-                }
-                else if (dampTooFast && Random.value < dt * 1.1f && !SlottedItem.SegSplintered[s])
-                {
-                    SlottedItem.SegSplintered[s] = true;
-                    meshDirty = true;
-                    PencilRoomAudio.Instance?.PlayCrackError();
-                    gm.Player?.AddCameraImpulse(0.012f);
-                    SetWarning("GỖ ẨM BỊ XƯỚC DĂM — HẠ TỐC ĐỘ KÉO!", 1.2f);
-                }
+                // Deterministic over-depth split when carving past safe groove floor (> 1.12f)
+                if (newD > 1.12f && !SlottedItem.SegSplintered[s])
+                    ApplyDeterministicSplinter(s, "CẮT QUÁ SÂU — NỨT ĐÁY GỖ!");
             }
 
             // Reward clean low-pressure passing across knots!
@@ -994,26 +1087,31 @@ namespace ThePencilRoom
             {
                 SlottedItem.RebuildCarvedMesh();
                 PencilRoomAudio.Instance?.PlayKnifeCarve(_pressure, SlottedItem.WoodMoisture, crossGrain01);
-                int particleCount = crossGrain01 > 0.45f ? 4 : 2;
+                int particleCount = crossGrain01 > 0.45f ? 3 : 2;
                 Color chipCol = SlottedItem.WoodMoisture > 0.62f ? new Color(0.65f, 0.48f, 0.28f) : new Color(0.86f, 0.68f, 0.42f);
                 EmitColoredParticles(chipCol, particleCount);
-                if (hittingKnot) gm.Player?.AddCameraImpulse(0.005f);
+                gm.Player?.AddCameraImpulse(_bladeStuck ? 0.005f : 0.0025f);
 
-                if (_curlAccum >= 0.22f)
+                if (_curlAccum >= 0.24f)
                 {
                     _curlAccum = 0f;
                     SpawnWoodCurlNearKnife();
                 }
             }
 
-            // Recompute deep segments
+            if (SlottedItem.IsWoodRuined) return;
+
+            // Recompute deep segments -> complete cleanly once 19/20 segments reach target depth (or on Space)!
             deepCount = 0;
             for (int i = 0; i < PencilItem.CarveSegCount; i++)
-                if (SlottedItem.SegDepth[i] >= 0.85f) deepCount++;
+                if (SlottedItem.SegDepth[i] >= 0.80f) deepCount++;
             _groovePassesDone = Mathf.Clamp(Mathf.FloorToInt((deepCount / 20f) * 3f), 0, 3);
 
             if (deepCount >= PencilItem.CarveSegCount - 1)
+            {
                 CompleteViseGroove(gm, shallowFinish: false);
+                player?.ExitFocusMode();
+            }
         }
 
         private void SpawnWoodCurlNearKnife()
@@ -1038,6 +1136,11 @@ namespace ThePencilRoom
         private void CompleteViseGroove(PencilRoomGameManager gm, bool shallowFinish)
         {
             SlottedItem.SetKnotAlertVisual(false, -1, false);
+            if (SlottedItem.IsWoodRuined)
+            {
+                gm.NotifyToast("Phôi gỗ ĐÃ NỨT VỠ — không thể hoàn tất! Lấy ra vứt Thùng Phế Liệu [E].", new Color(0.95f, 0.30f, 0.25f));
+                return;
+            }
             _workProgress = 1f;
             float absOff = 0f;
             int carvedCount = 0;
@@ -1585,6 +1688,12 @@ namespace ThePencilRoom
                 pr.sharedMaterial = _urpParticleMat;
             }
             var main = DustParticles.main;
+            if (Kind == StationKind.ViseAndGroove && SlotAnchor != null)
+            {
+                DustParticles.transform.position = SlotAnchor.TransformPoint(new Vector3(_knifePosX, 0.015f, _knifePosZ));
+                main.startSize = 0.008f;
+                main.startSpeed = 0.28f;
+            }
             main.startColor = col;
             DustParticles.Emit(count);
         }
@@ -1644,9 +1753,13 @@ namespace ThePencilRoom
                 fb.IsInSweetSpot = _pressure >= 0.40f && _pressure <= 0.70f && Mathf.Abs(_bladeAngleDeg) <= 5.5f;
                 fb.KnotAlert = inKnot;
                 fb.ExtraWoodInfo = $"Vân: {SlottedItem.WoodGrainAngleDeg:+0.0;-0.0;0.0}° | Ẩm: {Mathf.RoundToInt(SlottedItem.WoodMoisture * 100)}% ({SlottedItem.GetMoistureShortLabel()}) | Cứng: {SlottedItem.WoodHardness:0.0}x";
-                fb.StatusWarning = !_viseClamped
-                    ? "BẤM [F] SIẾT CHẶT HÀM Ê-TÔ!"
-                    : (inKnot ? (_pressure > 0.72f ? "NGUY HIỂM MẮT GỖ — HẠ ÁP LỰC [Ctrl]!" : "GẶP MẮT GỖ — GIỮ NHẸ ĐỂ QUA!") : _liveWarning);
+                fb.StatusWarning = SlottedItem.IsWoodRuined
+                    ? "PHÔI ĐÃ NỨT VỠ — [E] VỨT THÙNG PHẾ LIỆU!"
+                    : (!_viseClamped
+                        ? "BẤM [F] SIẾT Ê-TÔ & FOCUS!"
+                        : (_bladeStuck
+                            ? "DAO KẸT MẮT GỖ — HẠ ÁP LỰC [Ctrl/Scroll↓]!"
+                            : (inKnot ? (_pressure > 0.72f ? "NGUY HIỂM MẮT GỖ — HẠ ÁP LỰC [Ctrl]!" : "GẶP MẮT GỖ — GIỮ NHẸ ĐỂ QUA!") : _liveWarning)));
             }
             else if (Kind == StationKind.GraphiteCutter && SlottedItem.PartKind == RawPartKind.GraphiteRod)
             {
@@ -1775,9 +1888,11 @@ namespace ThePencilRoom
                         SlottedItem.LiveViseYawOffset = _viseClamped ? 0f : 3.2f;
                         SlottedItem.RefreshVisuals();
                         PencilRoomAudio.Instance?.PlayPressClank();
-                        gm.Player?.AddCameraImpulse(0.008f);
+                        gm.Player?.AddCameraImpulse(0.006f);
+                        if (_viseClamped && SlottedItem.Stage == PencilStage.RawBlock)
+                            player?.EnterFocusMode(this);
                         gm.NotifyToast(_viseClamped
-                            ? "Đã SIẾT CHẶT hàm kẹp Ê-tô! Giữ [LMB] + Kéo thẳng dọc đường chì để đục rãnh."
+                            ? "Focus Mode: Đã SIẾT Ê-tô! Di chuột điều khiển dao | Giữ [LMB] đục | [Esc] thoát Focus."
                             : "Đã mở kẹp Ê-tô.", _viseClamped ? new Color(0.32f, 0.90f, 0.58f) : new Color(0.85f, 0.85f, 0.85f));
                     }
                     break;
@@ -1831,11 +1946,13 @@ namespace ThePencilRoom
                     : "Ngăn Kéo Tem Đỏ (Đang khóa)",
                 StationKind.ViseAndGroove => SlottedItem == null
                     ? (player.HeldItem != null ? "[E] Đặt gỗ vào hàm kẹp Ê-tô" : "Trạm 1: Kẹp & Đục Rãnh Vật Lý (Cầm thanh gỗ tới [E])")
-                    : (SlottedItem.Stage == PencilStage.RawBlock
-                        ? (!_viseClamped
-                            ? "[A/D] Căn vân gỗ | [F] SIẾT HÀM Ê-TÔ | [E] Lấy ra"
-                            : $"[LMB + Y/W-S] Đẩy dao | [X] Góc {_bladeAngleDeg:+0;-0}° | [Ctrl/Shift/Scroll] Lực {Mathf.RoundToInt(_pressure * 100)}% | [A/D] Vân | [Space] Rút dao")
-                        : "[E] Nhấc phôi gỗ ra khỏi Kẹp"),
+                    : (SlottedItem.IsWoodRuined
+                        ? "[E] PHÔI ĐÃ NỨT VỠ — Lấy ra vứt vào Thùng Phế Liệu"
+                        : (SlottedItem.Stage == PencilStage.RawBlock
+                            ? (!_viseClamped
+                                ? "[A/D] Căn vân | [F] SIẾT Ê-TÔ & FOCUS | [E] Lấy ra | [Esc] Thoát Focus"
+                                : $"[LMB + Y] Đẩy dao | [X] Góc {_bladeAngleDeg:+0;-0}° | [Scroll/Ctrl/Shift] Lực {Mathf.RoundToInt(_pressure * 100)}% | [A/D] Vân | [Space] Rút | [Esc] Thoát Focus")
+                            : "[E] Nhấc phôi gỗ ra khỏi Kẹp")),
                 StationKind.GraphiteCutter => SlottedItem == null
                     ? "Trạm 2: Căn & Chặt Graphite ([E] đặt thanh chì vào)"
                     : $"[Di chuột / RMB] Căn vạch {Mathf.RoundToInt(_cutPos * 100)}% (Chuẩn 80%) | [CLICK LMB] CHẶT | [Scroll] Tốc độ | [E] Lấy",

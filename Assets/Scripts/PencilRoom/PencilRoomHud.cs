@@ -333,7 +333,7 @@ namespace ThePencilRoom
             }
             else
             {
-                _chiselAlertText.text = "[LMB]+Y/W-S Đẩy | X Góc | A/D Vân\n[Ctrl/Shift/Scroll] Lực | [Space] Rút dao";
+                _chiselAlertText.text = "[LMB]+Y Đẩy | X Góc | A/D Căn vân\n[Scroll/Ctrl] Lực | [Space] Rút | [Esc] Thoát";
                 _chiselAlertText.color = new Color(0.84f, 0.82f, 0.76f);
             }
         }

@@ -29,6 +29,8 @@ namespace ThePencilRoom
         public bool IsInspecting { get; private set; }
         public bool IsWorkingStation { get; private set; }
         public bool IsStationZooming { get; private set; }
+        public WorkStation FocusedStation { get; private set; }
+        public bool IsFocusMode => FocusedStation != null;
         public float MoveForwardAxis { get; private set; }
         public bool ShiftHeld { get; private set; }
         public bool CtrlHeld { get; private set; }
@@ -96,17 +98,40 @@ namespace ThePencilRoom
             if (mouse != null && mouse.leftButton.wasPressedThisFrame && !_cursorLocked)
                 SetCursorLocked(true);
 
+            if (kb != null && kb.escapeKey.wasPressedThisFrame && IsFocusMode)
+            {
+                ExitFocusMode();
+                PencilRoomAudio.Instance?.PlayScrollTick(0.65f);
+                gm.NotifyToast("Đã thoát Focus Mode — WASD & Camera mở lại bình thường.", new Color(0.84f, 0.84f, 0.78f));
+                return;
+            }
+
+            if (FocusedStation != null && (FocusedStation.SlottedItem == null || FocusedStation.SlottedItem.Stage != PencilStage.RawBlock))
+                FocusedStation = null;
+
             HandleMovementAndCrouch(kb);
             UpdateRaycast();
+            if (FocusedStation != null) HoveredStation = FocusedStation;
             HandleGrabAndInspect(kb, mouse, gm);
             HandleStationWork(kb, mouse, gm);
             HandleLook(mouse);
             UpdateHeldTransform();
         }
 
+        public void EnterFocusMode(WorkStation station)
+        {
+            if (station == null) return;
+            FocusedStation = station;
+        }
+
+        public void ExitFocusMode()
+        {
+            FocusedStation = null;
+        }
+
         public void AddCameraImpulse(float intensity)
         {
-            _shakeIntensity = Mathf.Min(0.032f, Mathf.Max(_shakeIntensity, intensity));
+            _shakeIntensity = Mathf.Min(0.015f, Mathf.Max(_shakeIntensity, intensity));
         }
 
         private void HandleMovementAndCrouch(Keyboard kb)
@@ -125,19 +150,19 @@ namespace ThePencilRoom
                 crouch = kb.leftCtrlKey.isPressed || kb.cKey.isPressed;
             }
 
-            _isCrouching = crouch;
+            _isCrouching = !IsFocusMode && crouch;
             float targetEye = _isCrouching ? 0.98f : 1.64f;
             _eyeHeight = Mathf.Lerp(_eyeHeight, targetEye, Time.deltaTime * 10f);
 
             if (move.sqrMagnitude > 1f) move.Normalize();
-            bool isMoving = move.sqrMagnitude > 0.05f && _cc.isGrounded;
+            bool isMoving = !IsFocusMode && move.sqrMagnitude > 0.05f && _cc.isGrounded;
             if (isMoving) _headBobTimer += Time.deltaTime * (sprint ? 12.5f : 8.5f);
             float bobY = isMoving ? Mathf.Sin(_headBobTimer) * 0.024f : 0f;
             float bobX = isMoving ? Mathf.Cos(_headBobTimer * 0.5f) * 0.014f : 0f;
 
-            bool leaningAtBench = (IsWorkingStation || IsStationZooming) && HoveredStation != null && HoveredStation.LocksCameraWhileWorking;
-            bool closeVise = leaningAtBench && HoveredStation.Kind == StationKind.ViseAndGroove;
-            Vector3 targetLean = closeVise ? new Vector3(0f, -0.22f, 0.28f) : (leaningAtBench ? new Vector3(0f, -0.09f, 0.22f) : Vector3.zero);
+            bool leaningAtBench = IsFocusMode || ((IsWorkingStation || IsStationZooming) && HoveredStation != null && HoveredStation.LocksCameraWhileWorking);
+            bool closeVise = IsFocusMode || (leaningAtBench && HoveredStation != null && HoveredStation.Kind == StationKind.ViseAndGroove);
+            Vector3 targetLean = closeVise ? new Vector3(0f, -0.24f, 0.30f) : (leaningAtBench ? new Vector3(0f, -0.09f, 0.22f) : Vector3.zero);
             _leanOffset = Vector3.Lerp(_leanOffset, targetLean, Time.deltaTime * 9f);
 
             _shakeIntensity = Mathf.MoveTowards(_shakeIntensity, 0f, Time.deltaTime * 0.085f);
@@ -148,8 +173,8 @@ namespace ThePencilRoom
             if (CameraTransform != null)
                 CameraTransform.localPosition = new Vector3(bobX, _eyeHeight - 0.9f + bobY, 0f) + _leanOffset + shakeVec;
 
-            // While actively locking onto a station tool (e.g. Trim & Sand using A/D to spin), suppress lateral strafe
-            if ((IsWorkingStation || IsStationZooming) && HoveredStation != null && HoveredStation.LocksCameraWhileWorking)
+            // Lock WASD while in Focus Mode or actively holding a station tool
+            if (IsFocusMode || ((IsWorkingStation || IsStationZooming) && HoveredStation != null && HoveredStation.LocksCameraWhileWorking))
                 move = Vector2.zero;
 
             float spd = _isCrouching ? CrouchSpeed : (sprint ? SprintSpeed : MoveSpeed);
@@ -164,10 +189,29 @@ namespace ThePencilRoom
         {
             if (_cam != null)
             {
-                float targetFov = (IsInspecting || IsStationZooming) ? (_baseFov - 11f) : _baseFov;
+                float targetFov = (IsFocusMode || IsInspecting || IsStationZooming) ? (_baseFov - 13f) : _baseFov;
                 _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, targetFov, Time.deltaTime * 10f);
             }
             if (mouse == null || !_cursorLocked) return;
+            if (IsFocusMode && FocusedStation != null && FocusedStation.SlotAnchor != null && CameraTransform != null)
+            {
+                Vector3 toSlot = FocusedStation.SlotAnchor.position - CameraTransform.position;
+                if (toSlot.sqrMagnitude > 0.001f)
+                {
+                    Vector3 flat = new Vector3(toSlot.x, 0f, toSlot.z);
+                    if (flat.sqrMagnitude > 0.001f)
+                    {
+                        float targetYaw = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
+                        _yaw = Mathf.LerpAngle(_yaw, targetYaw, Time.deltaTime * 8f);
+                        transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
+                    }
+                    Vector3 dir = toSlot.normalized;
+                    float targetPitch = Mathf.Clamp(-Mathf.Asin(Mathf.Clamp(dir.y, -0.95f, 0.95f)) * Mathf.Rad2Deg, 22f, 52f);
+                    _pitch = Mathf.Lerp(_pitch, targetPitch, Time.deltaTime * 8f);
+                    CameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+                }
+                return;
+            }
             if (IsInspecting || (HoveredStation != null && HoveredStation.LocksCameraWhileWorking && (IsWorkingStation || IsStationZooming)))
             {
                 if (HoveredStation != null && HoveredStation.Kind == StationKind.ViseAndGroove && IsWorkingStation && CameraTransform != null)
@@ -291,18 +335,27 @@ namespace ThePencilRoom
 
             if (HeldItem.PartKind == RawPartKind.GraphiteRod && HoveredItem.Stage == PencilStage.Grooved)
             {
+                if (HoveredItem.IsWoodRuined)
+                {
+                    gm.NotifyToast("Phôi gỗ đã nứt vỡ hoàn toàn — hãy vứt vào Thùng Phế Liệu [E]!", new Color(0.95f, 0.32f, 0.25f));
+                    return true;
+                }
                 float lenDiff = Mathf.Abs(HeldItem.CutLengthRatio - 0.80f);
+                bool badGroove = HoveredItem.Quality.Straightness < 14 || HoveredItem.Quality.WoodCracked;
                 HoveredItem.Quality.LengthAccuracy = Mathf.Clamp(Mathf.RoundToInt(10f - lenDiff * 24f), 2, 10);
-                bool badLen = lenDiff > 0.14f;
-                HoveredItem.Quality.CoreAlignment = badLen ? 11 : 19;
+                bool badLen = lenDiff > 0.14f || badGroove;
+                HoveredItem.Quality.CoreAlignment = badGroove ? Mathf.Min(12, HoveredItem.Quality.CoreAlignment) : (badLen ? 11 : 19);
                 HoveredItem.Quality.LeadMisaligned = badLen;
                 HoveredItem.Grade = HeldItem.Grade;
                 HoveredItem.IsFromBox7 = HoveredItem.IsFromBox7 || HeldItem.IsFromBox7;
                 HoveredItem.Stage = PencilStage.LeadFitted;
                 HoveredItem.RefreshVisuals();
 
-                PencilRoomAudio.Instance?.PlayWoodBump(0.6f);
-                gm.NotifyToast($"Đã lắp lõi Graphite {HoveredItem.Grade}! Giờ đem bôi keo & ghép nắp.", new Color(0.30f, 0.86f, 0.95f));
+                PencilRoomAudio.Instance?.PlayWoodBump(badGroove ? 0.85f : 0.6f);
+                if (badGroove)
+                    gm.NotifyToast("RÃNH BỊ LỆCH/NỨT — Lắp chì bị kênh & lỏng!", new Color(0.96f, 0.55f, 0.25f));
+                else
+                    gm.NotifyToast($"Đã lắp lõi Graphite {HoveredItem.Grade}! Giờ đem bôi keo & ghép nắp.", new Color(0.30f, 0.86f, 0.95f));
                 Destroy(HeldItem.gameObject);
                 HeldItem = null;
                 return true;

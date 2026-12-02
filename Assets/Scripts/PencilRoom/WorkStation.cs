@@ -1263,6 +1263,8 @@ namespace ThePencilRoom
                 SlottedItem.SegSplintered[segIdx] = true;
                 SlottedItem.Quality.WoodCracked = true;
                 SlottedItem.Quality.Intactness = Mathf.Max(2, SlottedItem.Quality.Intactness - 2);
+                float spX = -0.149f + (segIdx + 0.5f) * segLen;
+                SlottedItem.ApplyCarveBrush(spX, SlottedItem.SegOffsetZ[segIdx], 0.02f, true);
                 meshDirty = true;
                 PencilRoomAudio.Instance?.PlayCrackError();
                 gm.Player?.AddCameraImpulse(0.012f);
@@ -1298,25 +1300,15 @@ namespace ThePencilRoom
                 ApplyDeterministicSplinter(hoverSeg, "GỖ ẨM TƯỚC THỚ!");
             }
 
+            if (SlottedItem.ApplyCarveBrush(_knifePosX, _knifePosZ, carveAmount, SlottedItem.SegSplintered[hoverSeg]))
+            {
+                _curlAccum += carveAmount;
+                meshDirty = true;
+            }
             for (int s = minS; s <= maxS; s++)
             {
-                float segCenter = -0.149f + (s + 0.5f) * segLen;
-                float weight = Mathf.Clamp01(1f - Mathf.Abs(_knifePosX - segCenter) / (segLen * 1.35f));
-                if (weight <= 0.05f) continue;
-
-                float prevD = SlottedItem.SegDepth[s];
-                float addD = carveAmount * weight;
-                float newD = Mathf.Clamp(prevD + addD, 0f, 1.20f);
-                if (newD > prevD + 0.002f)
-                {
-                    SlottedItem.SegDepth[s] = newD;
-                    SlottedItem.SegOffsetZ[s] = Mathf.Lerp(SlottedItem.SegOffsetZ[s], _knifePosZ, Mathf.Clamp01(addD * 1.4f));
-                    _curlAccum += (newD - prevD);
-                    meshDirty = true;
-                }
-
                 // Deterministic over-depth split when carving past safe groove floor (> 1.12f)
-                if (newD > 1.12f && !SlottedItem.SegSplintered[s])
+                if (SlottedItem.SegDepth[s] > 1.12f && !SlottedItem.SegSplintered[s])
                     ApplyDeterministicSplinter(s, "CẮT QUÁ SÂU — NỨT ĐÁY GỖ!");
             }
 

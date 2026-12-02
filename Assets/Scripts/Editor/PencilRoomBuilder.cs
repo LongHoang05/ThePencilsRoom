@@ -53,6 +53,10 @@ namespace ThePencilRoom.Editor
             var texCedarNrm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Normal.png");
             var texCedarMask = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Mask.png");
 
+            var texBenchBase = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_BenchWood_Base.png");
+            var texBenchNrm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_BenchWood_Normal.png");
+            var texBenchMask = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_BenchWood_Mask.png");
+
             var texSteelBase = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_BrushedSteel_Base.png");
             var texSteelNrm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_BrushedSteel_Normal.png");
             var texSteelMask = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_BrushedSteel_Mask.png");
@@ -61,7 +65,7 @@ namespace ThePencilRoom.Editor
             var matConcreteDark = MakeMat(new Color(0.55f, 0.59f, 0.63f), 0.24f, 0f, null, texWallBase, new Vector2(3.2f, 1.4f), texWallNrm, 1.1f, texWallMask);
             var matConcreteWall = MakeMat(new Color(0.88f, 0.92f, 0.96f), 0.16f, 0f, null, texWallBase, new Vector2(3.2f, 1.4f), texWallNrm, 1.35f, texWallMask);
             var matCeiling = MakeMat(new Color(0.76f, 0.80f, 0.84f), 0.14f, 0f, null, texWallBase, new Vector2(3.0f, 2.2f), texWallNrm, 1.0f, texWallMask);
-            var matOak = MakeMat(new Color(0.95f, 0.90f, 0.85f), 0.34f, 0f, null, texCedarBase, new Vector2(1.8f, 1.2f), texCedarNrm, 0.95f, texCedarMask);
+            var matOak = MakeMat(new Color(0.95f, 0.90f, 0.85f), 0.34f, 0f, null, texBenchBase != null ? texBenchBase : texCedarBase, new Vector2(1.8f, 1.2f), texBenchNrm != null ? texBenchNrm : texCedarNrm, 0.95f, texBenchMask != null ? texBenchMask : texCedarMask);
             var matSteel = MakeMat(new Color(0.85f, 0.88f, 0.90f), 0.52f, 0.72f, null, texSteelBase, null, texSteelNrm, 0.85f, texSteelMask);
             var matGraphite = MakeMat(new Color(0.165f, 0.165f, 0.173f), 0.22f, 0.1f);// #2A2A2C Graphite Dust
             var matPaper = MakeMat(new Color(0.847f, 0.804f, 0.706f), 0.18f);         // #D8CDB4 Old Paper
@@ -299,6 +303,7 @@ namespace ThePencilRoom.Editor
             viseSt.LiveBladeCurl = liveCurl.transform;
             viseSt.AnimatedLeverOrHead = viseChiselPivot;
             viseSt.WoodCurlPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Part_WoodCurl.glb");
+            CreatePointLight("ViseWorkLight", viseSt.transform, new Vector3(0.04f, 0.34f, -0.32f), new Color(1.0f, 0.92f, 0.78f), 1.9f, 1.25f);
 
             // Diegetic Torn Craft-Paper + Brass Analog Gauge Card hanging right under the suspended wood billet
             var diegeticBoard = SpawnRawGlb("Assets/Art/Models/SM_Vise_DiegeticBoard.glb", viseSt.transform, new Vector3(0.065f, 0.106f, -0.012f), 1.0f, Quaternion.Euler(12f, 0f, 0f));
@@ -971,13 +976,30 @@ namespace ThePencilRoom.Editor
 
         private static void ConfigurePbrTextureImporters()
         {
+            string[] readablePaths =
+            {
+                "Assets/Art/Textures/T_CedarWood_Base.png",
+                "Assets/Resources/Art/T_CedarWood_Base.png"
+            };
+            foreach (var p in readablePaths)
+            {
+                var ti = AssetImporter.GetAtPath(p) as TextureImporter;
+                if (ti != null && !ti.isReadable)
+                {
+                    ti.isReadable = true;
+                    ti.SaveAndReimport();
+                }
+            }
+
             string[] normalPaths =
             {
                 "Assets/Art/Textures/T_ConcreteWall_Normal.png",
                 "Assets/Art/Textures/T_ConcreteFloor_Normal.png",
                 "Assets/Art/Textures/T_CedarWood_Normal.png",
                 "Assets/Resources/Art/T_CedarWood_Normal.png",
-                "Assets/Art/Textures/T_BrushedSteel_Normal.png"
+                "Assets/Art/Textures/T_BenchWood_Normal.png",
+                "Assets/Art/Textures/T_BrushedSteel_Normal.png",
+                "Assets/Art/Textures/T_RustyIron_Normal.png"
             };
             foreach (var p in normalPaths)
             {
@@ -995,7 +1017,9 @@ namespace ThePencilRoom.Editor
                 "Assets/Art/Textures/T_ConcreteFloor_Mask.png",
                 "Assets/Art/Textures/T_CedarWood_Mask.png",
                 "Assets/Resources/Art/T_CedarWood_Mask.png",
-                "Assets/Art/Textures/T_BrushedSteel_Mask.png"
+                "Assets/Art/Textures/T_BenchWood_Mask.png",
+                "Assets/Art/Textures/T_BrushedSteel_Mask.png",
+                "Assets/Art/Textures/T_RustyIron_Mask.png"
             };
             foreach (var p in maskPaths)
             {
@@ -1147,7 +1171,7 @@ namespace ThePencilRoom.Editor
                     if (m == null || !m.HasProperty("_BumpMap")) continue;
                     string texName = m.HasProperty("_BaseMap") && m.GetTexture("_BaseMap") != null ? m.GetTexture("_BaseMap").name : "";
                     string matName = m.name ?? "";
-                    if ((texName.Contains("Cedar") || matName.Contains("Oak") || matName.Contains("Wood")) && cedarNrm != null)
+                    if ((texName.Contains("Cedar") || matName.Contains("Oak") || matName.Contains("Wood") || matName.Contains("Walnut")) && cedarNrm != null)
                     {
                         m.SetTexture("_BumpMap", cedarNrm);
                         if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.85f);
@@ -1158,7 +1182,7 @@ namespace ThePencilRoom.Editor
                             m.EnableKeyword("_METALLICSPECGLOSSMAP");
                         }
                     }
-                    else if ((texName.Contains("BrushedSteel") || matName.Contains("Steel") || matName.Contains("Iron") || matName.Contains("Cast")) && steelNrm != null)
+                    else if ((texName.Contains("BrushedSteel") || texName.Contains("RustyIron") || matName.Contains("Steel") || matName.Contains("Iron") || matName.Contains("Cast") || matName.Contains("Arm")) && !matName.Contains("Knife") && !matName.Contains("Blade") && steelNrm != null)
                     {
                         m.SetTexture("_BumpMap", steelNrm);
                         if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.75f);

@@ -26,13 +26,14 @@ namespace ThePencilRoom
 
         public Rigidbody Rb { get; private set; }
         public bool IsClamped { get; set; }
-        public bool IsTopWoodHalf => PartKind == RawPartKind.CedarTopHalf
-            || (PartKind == RawPartKind.PencilWorkpiece && (Stage == PencilStage.RawBlock || Stage == PencilStage.Grooved));
+        public bool IsTopWoodHalf => PartKind == RawPartKind.CedarTopHalf;
+        public int PlanedFlatness = 18;
 
         public bool ShowLiveCrackScar;
         public float LiveGrooveProgress; // 0..1 visual depth/length feedback while grooving
         public float LiveGlueFill;       // 0..1 live glue amount preview
         public float LivePaintFill;      // 0..1 live paint coat preview
+        public float LivePlaneProgress;  // 0..1 flattening feedback while planing
         public float VisualRollAngleDeg; // 0..360 rotation while sanding/painting
 
         private Transform _baseWood;
@@ -236,7 +237,19 @@ namespace ThePencilRoom
             {
                 _baseWood.gameObject.SetActive(showBaseRaw);
                 if (showBaseRaw)
+                {
+                    if (LivePlaneProgress > 0.01f)
+                    {
+                        _baseWood.localScale = new Vector3(1f, Mathf.Lerp(1.12f, 0.86f, LivePlaneProgress), 1f);
+                        _baseWood.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(2.4f, 0f, LivePlaneProgress));
+                    }
+                    else
+                    {
+                        _baseWood.localScale = Vector3.one;
+                        _baseWood.localRotation = Quaternion.identity;
+                    }
                     ApplyCrackTint(_baseWood, Quality.WoodCracked || ShowLiveCrackScar);
+                }
             }
             if (_grooveCut != null)
             {
@@ -328,12 +341,12 @@ namespace ThePencilRoom
             if (IsReturnedEvidence) return $"[VẬT TRẢ VỀ] Bút {GetColorName(Color)} {Grade} — Soi [Chuột phải] / Đọc [E]";
             string boxTag = IsFromBox7 ? " [HỘP #07]" : "";
             if (PartKind == RawPartKind.GraphiteRod) return $"Thanh Graphite ({Grade}){boxTag}";
-            if (PartKind == RawPartKind.CedarTopHalf) return "Nửa Gỗ Cedar (Nắp trên)";
+            if (PartKind == RawPartKind.CedarTopHalf) return "Nắp Gỗ Cedar (Đã duỗi phẳng)";
             if (PartKind == RawPartKind.FerruleKit) return "Bộ Vòng Kim Loại & Tẩy";
 
             return Stage switch
             {
-                PencilStage.RawBlock => "Thanh gỗ Cedar thô",
+                PencilStage.RawBlock => "Thanh Gỗ Cedar thô",
                 PencilStage.Grooved => "Gỗ đã cắt rãnh",
                 PencilStage.LeadFitted => $"Gỗ đã lắp lõi ({Grade})",
                 PencilStage.Glued => "Gỗ đã bôi keo",

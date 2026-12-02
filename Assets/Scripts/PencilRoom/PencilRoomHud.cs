@@ -280,6 +280,7 @@ namespace ThePencilRoom
             var vise = FindSt(StationKind.ViseAndGroove);
             var cutter = FindSt(StationKind.GraphiteCutter);
             var glue = FindSt(StationKind.GlueAndPress);
+            var planer = FindSt(StationKind.WoodPlaner);
             var sand = FindSt(StationKind.TrimAndSand);
             var deliv = FindSt(StationKind.DeliveryHatch);
             var held = gm.Player != null ? gm.Player.HeldItem : null;
@@ -293,13 +294,28 @@ namespace ThePencilRoom
                     : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Xoay chuột hoặc [A/D] để mài đều 360° (Scroll chỉnh áp lực).";
             else if (glue != null && glue.SlottedItem != null)
             {
-                stepMsg = glue.SlottedItem.Stage switch
+                if (glue.SlottedItem.Stage == PencilStage.Glued)
                 {
-                    PencilStage.LeadFitted => "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Di chuột dọc rãnh bôi keo 55–85% rồi nhả / [Space].",
-                    PencilStage.Glued => "HƯỚNG DẪN NGÀY 1: Lấy [NẮP GỖ] ở thùng, quay lại Trạm 3 bấm [E] đặt lên bàn ép.",
-                    PencilStage.Assembled when glue.GetHudFeedback(gm).Mode == MiniMechanicMode.ScrewPressClamp => "HƯỚNG DẪN NGÀY 1: Giữ [LMB] hoặc [Space] vặn ép nắp gỗ xuống 100%!",
-                    _ => "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy phôi sang Trạm 4 (Trống Mài 360°)."
-                };
+                    if (held != null && held.IsTopWoodHalf)
+                        stepMsg = "HƯỚNG DẪN NGÀY 1: Đem Nắp Gỗ đã duỗi về Trạm 3 bấm [E] úp lên phôi!";
+                    else if (planer != null && planer.SlottedItem != null)
+                        stepMsg = planer.SlottedItem.IsTopWoodHalf
+                            ? "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy Nắp Gỗ đã duỗi ở Bàn Duỗi mang sang Trạm 3!"
+                            : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Đẩy/Kéo chuột qua lại 3 lần duỗi phẳng thanh gỗ!";
+                    else if (held != null && held.Stage == PencilStage.RawBlock)
+                        stepMsg = "HƯỚNG DẪN NGÀY 1: Đặt thanh gỗ lên [BÀN DUỖI GỖ] bấm [E] rồi kéo duỗi phẳng làm nắp!";
+                    else
+                        stepMsg = "HƯỚNG DẪN NGÀY 1: Lấy [GỖ CEDAR] ở thùng -> đưa qua [BÀN DUỖI GỖ] làm nắp úp!";
+                }
+                else
+                {
+                    stepMsg = glue.SlottedItem.Stage switch
+                    {
+                        PencilStage.LeadFitted => "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Di chuột dọc rãnh bôi keo 55–85% rồi nhả / [Space].",
+                        PencilStage.Assembled when glue.GetHudFeedback(gm).Mode == MiniMechanicMode.ScrewPressClamp => "HƯỚNG DẪN NGÀY 1: Giữ [LMB] hoặc [Space] vặn ép nắp gỗ xuống 100%!",
+                        _ => "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy phôi sang Trạm 4 (Trống Mài 360°)."
+                    };
+                }
             }
             else if (vise != null && vise.SlottedItem != null)
             {

@@ -66,6 +66,7 @@ namespace ThePencilRoom.Editor
             MakeBox("Wall_NorthL", room.transform, new Vector3(-6.4f, 1.8f, 5.2f), new Vector3(3.6f, 3.8f, 0.4f), matConcreteWall);
             MakeBox("Wall_NorthR", room.transform, new Vector3(3.6f, 1.8f, 5.2f), new Vector3(9.4f, 3.8f, 0.4f), matConcreteWall);
             MakeBox("Wall_NorthHeader", room.transform, new Vector3(-2.5f, 3.0f, 5.2f), new Vector3(4.2f, 1.4f, 0.4f), matConcreteWall);
+            MakeBox("Wall_CorridorW", room.transform, new Vector3(-5.2f, 1.8f, 7.8f), new Vector3(0.4f, 3.8f, 5.4f), matConcreteWall);
             MakeBox("Wall_CorridorE", room.transform, new Vector3(0.2f, 1.8f, 7.8f), new Vector3(0.4f, 3.8f, 5.4f), matConcreteWall);
             MakeBox("Wall_CorridorEnd", room.transform, new Vector3(-2.5f, 1.8f, 10.4f), new Vector3(5.6f, 3.8f, 0.4f), matConcreteWall);
 
@@ -76,7 +77,7 @@ namespace ThePencilRoom.Editor
 
             // Industrial Ceiling Pipes & Hard-Shadow Fluorescents (#D9D9A6)
             for (float px = -6f; px <= 6f; px += 4f)
-                MakeBoxNoCol($"Pipe_{px}", room.transform, new Vector3(px, 3.22f, -0.5f), new Vector3(0.16f, 0.16f, 11.0f), matSteel);
+                SpawnGlb("Assets/Art/Models/SM_Pipe_Run.glb", room.transform, new Vector3(px, 3.16f, -0.5f), 11.0f, Quaternion.identity);
 
             var lightsList = new List<Light>();
             Vector3[] lightSpots = {
@@ -89,7 +90,7 @@ namespace ThePencilRoom.Editor
             };
             for (int li = 0; li < lightSpots.Length; li++)
             {
-                MakeBoxNoCol($"TubeFixture_{li}", room.transform, lightSpots[li] + Vector3.up * 0.08f, new Vector3(1.8f, 0.08f, 0.24f), matTubeGlow);
+                SpawnGlb("Assets/Art/Models/SM_Tube_Fixture.glb", room.transform, lightSpots[li] + Vector3.up * 0.04f, 1.84f, Quaternion.identity);
                 var lGo = new GameObject($"Fluorescent_{li}");
                 lGo.transform.SetParent(room.transform, false);
                 lGo.transform.position = lightSpots[li] + Vector3.down * 0.22f;
@@ -104,27 +105,33 @@ namespace ThePencilRoom.Editor
 
             // Locked Corridor Door (opens Day 6)
             var corridorDoor = SpawnStation("Door_LockedCorridor", room.transform, new Vector3(-2.5f, 0f, 5.2f), StationKind.LockedCorridorDoor, "", new Vector3(2.2f, 2.6f, 0.4f));
-            var doorLeaf = MakeBox("DoorLeaf", corridorDoor.transform, new Vector3(0f, 1.35f, 0f), new Vector3(2.2f, 2.7f, 0.2f), matSteel);
+            var doorLeaf = new GameObject("DoorLeaf");
+            doorLeaf.transform.SetParent(corridorDoor.transform, false);
+            var doorCol = doorLeaf.AddComponent<BoxCollider>();
+            doorCol.center = new Vector3(0f, 1.35f, 0f);
+            doorCol.size = new Vector3(2.2f, 2.7f, 0.2f);
+            SpawnGlb("Assets/Art/Models/SM_Door_Corridor.glb", doorLeaf.transform, Vector3.zero, 2.68f, Quaternion.identity);
             CreateSign(corridorDoor.transform, new Vector3(0f, 2.2f, -0.18f), "KHO LƯU TRỮ [KHOA]");
 
             // Basement Hatch (opens Day 7 -> Ending B)
             var hatchSt = SpawnStation("Hatch_Basement", room.transform, new Vector3(-6.2f, 0f, 3.4f), StationKind.BasementHatch, "HẦM TẦNG DƯỚI", new Vector3(1.6f, 0.6f, 1.6f));
-            var hatchLid = MakeBox("HatchLid", hatchSt.transform, new Vector3(0f, 0.06f, 0f), new Vector3(1.4f, 0.12f, 1.4f), matSteel);
+            var hatchLid = new GameObject("HatchLid");
+            hatchLid.transform.SetParent(hatchSt.transform, false);
+            SpawnGlb("Assets/Art/Models/SM_Hatch_Basement.glb", hatchLid.transform, Vector3.zero, 1.44f, Quaternion.identity);
 
             // Dorm Corner (West Side): Worker Bunk + Locker + Intercom Speaker
             var bunkSt = SpawnStation("Station_SleepBunk", room.transform, new Vector3(-6.8f, 0f, -4.4f), StationKind.SleepBunk, "GIƯỜNG NGỦ [F]", new Vector3(1.4f, 1.0f, 2.4f));
-            MakeBoxNoCol("BedFrame", bunkSt.transform, new Vector3(0f, 0.25f, 0f), new Vector3(1.2f, 0.5f, 2.2f), matSteel);
-            MakeBoxNoCol("Mattress", bunkSt.transform, new Vector3(0f, 0.56f, 0f), new Vector3(1.1f, 0.16f, 2.05f), matBed);
-            MakeBoxNoCol("Locker", room.transform, new Vector3(-7.5f, 1.0f, -1.6f), new Vector3(0.7f, 2.0f, 0.9f), matSteel);
-            MakeBoxNoCol("IntercomBox", room.transform, new Vector3(-7.9f, 2.2f, -0.3f), new Vector3(0.18f, 0.36f, 0.36f), matRed);
+            SpawnGlb("Assets/Art/Models/SM_Dorm_Bed.glb", bunkSt.transform, Vector3.zero, 2.18f, Quaternion.identity);
+            SpawnGlb("Assets/Art/Models/SM_Dorm_Locker.glb", room.transform, new Vector3(-7.5f, 0f, -1.6f), 1.98f, Quaternion.Euler(0f, 180f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Intercom_Speaker.glb", room.transform, new Vector3(-7.92f, 2.02f, -0.3f), 0.36f, Quaternion.Euler(0f, 180f, 0f));
 
-            // Dorm Environmental Props ("NGÀY LÀM VIỆC 01." + folded uniform + #04 ID card + burnt pencil)
+            // Dorm Environmental Props ("NGÀY LÀM VIỆC 01." + folded uniform + #04 ID card + nightstand)
             var dormWallSign = CreateSign(room.transform, new Vector3(-7.96f, 1.75f, -4.4f), "NGÀY LÀM VIỆC 01.", 0.015f);
             dormWallSign.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
             dormWallSign.color = new Color(0.847f, 0.804f, 0.706f);
-            MakeBoxNoCol("DormNightstand", room.transform, new Vector3(-7.4f, 0.38f, -2.75f), new Vector3(0.55f, 0.76f, 0.55f), matOak);
-            MakeBoxNoCol("DormUniformFold", room.transform, new Vector3(-7.4f, 0.78f, -2.85f), new Vector3(0.32f, 0.05f, 0.26f), matBed);
-            MakeBoxNoCol("DormIDCard04", room.transform, new Vector3(-7.35f, 0.77f, -2.58f), new Vector3(0.09f, 0.01f, 0.06f), matPaper);
+            SpawnGlb("Assets/Art/Models/SM_Dorm_Nightstand.glb", room.transform, new Vector3(-7.4f, 0f, -2.75f), 0.76f, Quaternion.Euler(0f, 180f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Uniform_Folded.glb", room.transform, new Vector3(-7.4f, 0.76f, -2.85f), 0.34f, Quaternion.Euler(0f, 90f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_IDCard_04.glb", room.transform, new Vector3(-7.32f, 0.76f, -2.56f), 0.11f, Quaternion.Euler(0f, 22f, 0f));
 
             // Corridor Archive Noah Observation Frame & "KHU VỰC XỬ LÝ CHÍNH" Plaque
             var archivePlaque = CreateSign(room.transform, new Vector3(-2.5f, 2.35f, 5.0f), "KHU VỰC XỬ LÝ CHÍNH", 0.014f);
@@ -139,11 +146,8 @@ namespace ThePencilRoom.Editor
             // Linh's Memory Leaking Props (Art Bible v2.0 Section 3 & 4)
             var linhPainting = new GameObject("LinhPaintingProp");
             linhPainting.transform.SetParent(room.transform, false);
-            linhPainting.transform.position = new Vector3(-7.94f, 1.48f, 1.2f);
-            MakeBoxNoCol("PaintingFrame", linhPainting.transform, Vector3.zero, new Vector3(0.06f, 0.92f, 1.24f), MakeMat(new Color(0.753f, 0.541f, 0.298f), 0.35f)); // #C08A4C
-            MakeBoxNoCol("PaintingCanvas", linhPainting.transform, new Vector3(0.03f, 0f, 0f), new Vector3(0.02f, 0.78f, 1.10f), MakeMat(new Color(0.937f, 0.902f, 0.824f), 0.15f)); // #EFE6D2
-            MakeBoxNoCol("StrokeSkyBlue", linhPainting.transform, new Vector3(0.045f, 0.14f, -0.18f), new Vector3(0.01f, 0.26f, 0.58f), MakeMat(new Color(0.498f, 0.659f, 0.788f), 0.2f)); // #7FA8C9
-            MakeBoxNoCol("StrokeWarmRose", linhPainting.transform, new Vector3(0.046f, -0.10f, 0.16f), new Vector3(0.01f, 0.22f, 0.42f), MakeMat(new Color(0.788f, 0.478f, 0.416f), 0.2f)); // #C97A6A
+            linhPainting.transform.position = new Vector3(-7.92f, 1.05f, 1.2f);
+            SpawnGlb("Assets/Art/Models/SM_Linh_Painting.glb", linhPainting.transform, Vector3.zero, 1.24f, Quaternion.Euler(0f, 180f, 0f));
             var linhLtGo = new GameObject("LinhMemoryLight");
             linhLtGo.transform.SetParent(room.transform, false);
             linhLtGo.transform.position = new Vector3(-7.1f, 2.2f, 1.2f);
@@ -155,9 +159,8 @@ namespace ThePencilRoom.Editor
 
             var flowerProp = new GameObject("MemoryFlowerProp");
             flowerProp.transform.SetParent(room.transform, false);
-            flowerProp.transform.position = new Vector3(-7.75f, 0.0f, 0.3f);
-            MakeBoxNoCol("Stem", flowerProp.transform, new Vector3(0f, 0.12f, 0f), new Vector3(0.02f, 0.24f, 0.02f), MakeMat(new Color(0.357f, 0.431f, 0.478f), 0.2f));
-            MakeBoxNoCol("Bloom", flowerProp.transform, new Vector3(0f, 0.25f, 0f), new Vector3(0.08f, 0.05f, 0.08f), MakeMat(new Color(0.788f, 0.478f, 0.416f), 0.3f)); // #C97A6A
+            flowerProp.transform.position = new Vector3(-7.65f, 0.0f, 0.3f);
+            SpawnGlb("Assets/Art/Models/SM_Memory_Flower.glb", flowerProp.transform, Vector3.zero, 0.34f, Quaternion.identity);
 
             // Supply Crates (North-West Wall + Sealed Box #7 + Red Tape Drawer inside Archive)
             CreateSupplyCrate("Supply_Wood", room.transform, new Vector3(-3.6f, 0f, 3.5f), StationKind.SupplyWood, "GỖ CEDAR [E]", "Assets/Models/CC0/wooden_crate.glb");
@@ -167,12 +170,11 @@ namespace ThePencilRoom.Editor
             CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(2.8f, 0f, 3.5f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Models/CC0/cardboard_box.glb");
 
             var drawerSt = SpawnStation("Archive_RedTapeDrawer", room.transform, new Vector3(-3.8f, 0f, 8.8f), StationKind.RedTapeDrawer, "NGĂN KÉO TEM ĐỎ [E/F]", new Vector3(1.1f, 1.3f, 0.9f));
-            MakeBoxNoCol("DrawerCabinet", drawerSt.transform, new Vector3(0f, 0.6f, 0f), new Vector3(0.95f, 1.2f, 0.7f), matSteel);
-            MakeBoxNoCol("RedSeal", drawerSt.transform, new Vector3(0f, 0.85f, -0.36f), new Vector3(0.45f, 0.14f, 0.04f), matRed);
+            SpawnGlb("Assets/Art/Models/SM_Archive_Drawer.glb", drawerSt.transform, Vector3.zero, 1.20f, Quaternion.Euler(0f, 180f, 0f));
 
             // Chained Extra Chairs at MainWorkbench (#01-#03 historical seats)
-            MakeBoxNoCol("ChainedChair_02", room.transform, new Vector3(-1.8f, 0.25f, -3.1f), new Vector3(0.46f, 0.50f, 0.46f), matSteel);
-            MakeBoxNoCol("ChainedChair_03", room.transform, new Vector3(1.8f, 0.25f, -3.1f), new Vector3(0.46f, 0.50f, 0.46f), matSteel);
+            SpawnGlb("Assets/Art/Models/SM_Chair_Industrial.glb", room.transform, new Vector3(-1.8f, 0f, -3.1f), 0.87f, Quaternion.Euler(0f, 180f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Chair_Industrial.glb", room.transform, new Vector3(1.8f, 0f, -3.1f), 0.87f, Quaternion.Euler(0f, 180f, 0f));
 
             // Main Long Assembly Workbench (5 Tactile Stations along Center-South!)
             MakeBox("MainWorkbench", room.transform, new Vector3(0f, 0.46f, -2.0f), new Vector3(9.4f, 0.92f, 1.25f), matOak);
@@ -209,6 +211,7 @@ namespace ThePencilRoom.Editor
             MakeBox("InspectDesk", room.transform, new Vector3(5.6f, 0.46f, -4.4f), new Vector3(2.2f, 0.92f, 1.2f), matOak);
             var inspSt = CreateBenchStation("Station_InspectTray", room.transform, new Vector3(5.4f, 0.92f, -4.4f), StationKind.InspectionTray, "6. SOI KIỂM TRA 0-100");
             SpawnGlb("Assets/Models/CC0/desk_lamp.glb", inspSt.transform, new Vector3(0.5f, 0f, 0.35f), 0.45f, Quaternion.Euler(0f, -135f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Inspect_Loupe.glb", inspSt.transform, new Vector3(-0.34f, 0.02f, 0.24f), 0.25f, Quaternion.Euler(0f, 24f, 0f));
             var inspLightGo = new GameObject("InspectSpot");
             inspLightGo.transform.SetParent(inspSt.transform, false);
             inspLightGo.transform.localPosition = new Vector3(0.25f, 0.55f, 0.15f);
@@ -220,12 +223,11 @@ namespace ThePencilRoom.Editor
 
             // East Wall: Delivery Hatch + Wall Master Breaker
             var delivSt = SpawnStation("Station_DeliveryHatch", room.transform, new Vector3(7.4f, 0f, -1.6f), StationKind.DeliveryHatch, "7. CỬA GIAO HÀNG [F]", new Vector3(1.4f, 1.8f, 1.8f));
-            MakeBoxNoCol("ChuteShelf", delivSt.transform, new Vector3(0f, 0.85f, 0f), new Vector3(1.1f, 0.12f, 1.3f), matSteel);
-            MakeBoxNoCol("ChuteDoor", delivSt.transform, new Vector3(0.55f, 1.45f, 0f), new Vector3(0.14f, 1.0f, 1.1f), matRed);
+            SpawnGlb("Assets/Art/Models/SM_Delivery_Chute.glb", delivSt.transform, Vector3.zero, 1.65f, Quaternion.Euler(0f, 180f, 0f));
             delivSt.SlotAnchor.localPosition = new Vector3(-0.1f, 0.96f, 0f);
 
             var breakerSt = SpawnStation("Station_Breaker", room.transform, new Vector3(7.9f, 0f, 2.2f), StationKind.WallBreaker, "CẦU DAO TỔNG [F]", new Vector3(0.6f, 1.6f, 0.8f));
-            MakeBoxNoCol("BreakerBox", breakerSt.transform, new Vector3(0f, 1.45f, 0f), new Vector3(0.22f, 0.65f, 0.45f), matSteel);
+            SpawnGlb("Assets/Art/Models/SM_Wall_BreakerBox.glb", breakerSt.transform, new Vector3(0f, 1.15f, 0f), 0.73f, Quaternion.Euler(0f, 180f, 0f));
             var bLamp = CreateLampBead("BreakerLed", breakerSt.transform, new Vector3(-0.15f, 1.65f, 0f));
             breakerSt.StatusLampRenderer = bLamp;
 

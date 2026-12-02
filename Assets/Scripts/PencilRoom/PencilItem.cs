@@ -29,6 +29,12 @@ namespace ThePencilRoom
         public bool IsTopWoodHalf => PartKind == RawPartKind.CedarTopHalf
             || (PartKind == RawPartKind.PencilWorkpiece && (Stage == PencilStage.RawBlock || Stage == PencilStage.Grooved));
 
+        public bool ShowLiveCrackScar;
+        public float LiveGrooveProgress; // 0..1 visual depth/length feedback while grooving
+        public float LiveGlueFill;       // 0..1 live glue amount preview
+        public float LivePaintFill;      // 0..1 live paint coat preview
+        public float VisualRollAngleDeg; // 0..360 rotation while sanding/painting
+
         private Transform _baseWood;
         private Transform _grooveCut;
         private Transform _leadCore;
@@ -37,6 +43,7 @@ namespace ThePencilRoom
         private Transform _paintCoat;
         private Transform _ferrule;
         private Transform _eraser;
+        private Transform _visualRoot;
         private TextMesh _secretLabel;
 
         private Material _matWood;
@@ -45,6 +52,7 @@ namespace ThePencilRoom
         private Material _matBrass;
         private Material _matEraser;
         private Material _matGraphite;
+        private Material _matPaintDynamic;
         private RawPartKind _builtKind = (RawPartKind)(-1);
 
         private float _lastBumpSfxTime;
@@ -117,9 +125,11 @@ namespace ThePencilRoom
             _matBrass = CreateMat(new Color(0.84f, 0.68f, 0.26f), 0.78f, 0.75f);
             _matEraser = CreateMat(new Color(0.92f, 0.50f, 0.56f), 0.22f);
             _matGraphite = CreateMat(new Color(0.18f, 0.20f, 0.24f), 0.45f, 0.2f);
+            _matPaintDynamic = CreateMat(new Color(0.76f, 0.56f, 0.36f), 0.72f, 0.08f);
 
             var root = new GameObject("VisualRoot").transform;
             root.SetParent(transform, false);
+            _visualRoot = root;
 
             if (PartKind == RawPartKind.GraphiteRod)
             {
@@ -185,6 +195,7 @@ namespace ThePencilRoom
         {
             var root = transform.Find("VisualRoot");
             if (root == null) return;
+            _visualRoot = root;
             _baseWood = root.Find("BaseWood");
             _grooveCut = root.Find("GrooveCut");
             _leadCore = root.Find("LeadCore");
@@ -202,21 +213,47 @@ namespace ThePencilRoom
             if (PartKind == RawPartKind.GraphiteRod)
             {
                 if (_baseWood != null)
-                    _baseWood.localScale = new Vector3(0.022f, 0.16f * Mathf.Clamp(CutLengthRatio, 0.35f, 1f), 0.022f);
+                    _baseWood.localScale = new Vector3(0.022f, 0.16f * Mathf.Clamp(CutLengthRatio, 0.35f, 1.05f), 0.022f);
                 return;
             }
             if (PartKind != RawPartKind.PencilWorkpiece) return;
             EnsureVisualHierarchy();
 
-            bool showGroove = Stage >= PencilStage.Grooved && Stage < PencilStage.Assembled;
+            if (_visualRoot != null)
+                _visualRoot.localRotation = Quaternion.Euler(VisualRollAngleDeg, 0f, 0f);
+
+            bool showGroove = (Stage >= PencilStage.Grooved || LiveGrooveProgress > 0.05f) && Stage < PencilStage.Assembled;
             bool showLead = Stage >= PencilStage.LeadFitted && Stage < PencilStage.Painted;
-            bool showGlue = Stage >= PencilStage.Glued && Stage < PencilStage.Assembled;
+            bool showGlue = (Stage >= PencilStage.Glued || LiveGlueFill > 0.04f) && Stage < PencilStage.Assembled;
             bool showTop = Stage >= PencilStage.Assembled && Stage < PencilStage.Painted;
-            bool showCoat = Stage >= PencilStage.Painted;
+            bool showCoat = Stage >= PencilStage.Painted || LivePaintFill > 0.05f;
             bool showCompleted = Stage >= PencilStage.Completed;
 
-            if (_baseWood != null) _baseWood.gameObject.SetActive(!showCoat);
-            if (_grooveCut != null) _grooveCut.gameObject.SetActive(showGroove);
+            float radScale = Quality.OverSanded ? 0.80f : 1.0f;
+
+            if (_baseWood != null)
+            {
+                _baseWood.gameObject.SetActive(!showCoat || LivePaintFill < 0.85f);
+                _baseWood.localScale = new Vector3(0.30f, 0.028f * radScale, 0.046f * radScale);
+                if (_matWood != null)
+                {
+                    Color wCol = (Quality.WoodCracked || ShowLiveCrackScar)
+                        ? new Color(0.56f, 0.25f, 0.18f)
+                        : (Stage >= PencilStage.Sanded ? new Color(0.84f, 0.65f, 0.44f) : new Color(0.76f, 0.56f, 0.36f));
+                    SetMatStyle(_matWood, wCol, Stage >= PencilStage.Sanded ? 0.48f : 0.22f, 0f);
+                }
+            }
+            if (_grooveCut != null)
+            {
+                _grooveCut.gameObject.SetActive(showGroove);
+                if (showGroove)
+                {
+                    float gProg = Stage >= PencilStage.Grooved ? 1f : Mathf.Clamp01(LiveGrooveProgress);
+                    _grooveCut.localScale = new Vector3(0.296f * Mathf.Max(0.15f, gProg), 0.010f, ShowLiveCrackScar ? 0.020f : 0.014f);
+                    if (_matDarkGroove != null)
+                        SetMatStyle(_matDarkGroove, ShowLiveCrackScar ? new Color(0.68f, 0.16f, 0.14f) : new Color(0.38f, 0.24f, 0.14f), 0.15f, 0f);
+                }
+            }
             if (_leadCore != null)
             {
                 _leadCore.gameObject.SetActive(showLead);
@@ -226,20 +263,39 @@ namespace ThePencilRoom
                     _leadCore.localPosition = new Vector3(xShift, 0.013f, Quality.LeadMisaligned ? 0.006f : 0f);
                 }
             }
-            if (_glueBead != null) _glueBead.gameObject.SetActive(showGlue);
-            if (_topWood != null) _topWood.gameObject.SetActive(showTop);
+            if (_glueBead != null)
+            {
+                _glueBead.gameObject.SetActive(showGlue);
+                if (showGlue)
+                {
+                    float fill = Stage >= PencilStage.Glued ? (Quality.GlueOverflow ? 1.15f : 0.78f) : Mathf.Clamp01(LiveGlueFill);
+                    float w = Quality.GlueOverflow ? 0.038f : Mathf.Lerp(0.010f, 0.024f, fill);
+                    _glueBead.localScale = new Vector3(0.28f * Mathf.Clamp(fill + 0.18f, 0.2f, 1f), Quality.GlueOverflow ? 0.012f : 0.006f, w);
+                    if (_matGlue != null)
+                        SetMatStyle(_matGlue, Quality.GlueOverflow ? new Color(0.96f, 0.96f, 0.90f) : new Color(0.94f, 0.94f, 0.88f), 0.82f, 0f);
+                }
+            }
+            if (_topWood != null)
+            {
+                _topWood.gameObject.SetActive(showTop);
+                _topWood.localScale = new Vector3(0.30f, 0.022f * radScale, 0.046f * radScale);
+            }
 
             if (_paintCoat != null)
             {
                 _paintCoat.gameObject.SetActive(showCoat);
                 if (showCoat)
                 {
+                    float paintRad = 0.044f * radScale * (Quality.PaintSmudged ? 1.07f : 1.0f);
+                    float paintLen = Stage >= PencilStage.Painted ? 0.135f : 0.135f * Mathf.Clamp(LivePaintFill, 0.25f, 1f);
+                    _paintCoat.localScale = new Vector3(paintRad, paintLen, paintRad);
                     var mr = _paintCoat.GetComponent<Renderer>();
-                    if (mr != null)
+                    if (mr != null && _matPaintDynamic != null)
                     {
                         Color col = GetUnityColor(Color);
-                        if (Quality.PaintSmudged) col = UnityEngine.Color.Lerp(col, new Color(0.28f, 0.24f, 0.22f), 0.35f);
-                        mr.sharedMaterial = CreateMat(col, Quality.PaintSmudged ? 0.25f : 0.72f, 0.08f);
+                        if (Quality.PaintSmudged) col = UnityEngine.Color.Lerp(col, new Color(0.24f, 0.18f, 0.18f), 0.40f);
+                        SetMatStyle(_matPaintDynamic, col, Quality.PaintSmudged ? 0.22f : 0.82f, 0.08f);
+                        mr.sharedMaterial = _matPaintDynamic;
                     }
                 }
             }
@@ -307,14 +363,20 @@ namespace ThePencilRoom
             return go.transform;
         }
 
-        private static Material CreateMat(Color col, float smooth = 0.3f, float metal = 0f)
+        private static void SetMatStyle(Material m, Color col, float smooth, float metal)
         {
-            Shader s = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var m = new Material(s);
+            if (m == null) return;
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col);
             if (m.HasProperty("_Color")) m.SetColor("_Color", col);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metal);
+        }
+
+        private static Material CreateMat(Color col, float smooth = 0.3f, float metal = 0f)
+        {
+            Shader s = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var m = new Material(s);
+            SetMatStyle(m, col, smooth, metal);
             return m;
         }
     }

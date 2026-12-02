@@ -31,6 +31,24 @@ namespace ThePencilRoom
         private TextMeshProUGUI _inspectBoxText;
         private TextMeshProUGUI _machineStatusText;
 
+        // Tactile Station Mini-Mechanic HUD + Day 1 Step Tutorial
+        private GameObject _miniPanel;
+        private TextMeshProUGUI _miniTitleText;
+        private TextMeshProUGUI _miniVerbText;
+        private TextMeshProUGUI _miniStatusText;
+        private RectTransform _miniSweetBand;
+        private RectTransform _miniDangerBand;
+        private RectTransform _miniFillBar;
+        private RectTransform _miniNeedle;
+        private RectTransform _miniSteadyTrack;
+        private RectTransform _miniSteadyDot;
+        private GameObject _miniSectorRow;
+        private Image[] _miniSectorDots;
+
+        private GameObject _tutorialBanner;
+        private TextMeshProUGUI _tutorialText;
+        private WorkStation[] _cachedStations;
+
         private TextMeshProUGUI _clipOrderText;
         private TextMeshProUGUI _clipCreditsText;
         private TextMeshProUGUI _clipLoreText;
@@ -135,6 +153,158 @@ namespace ThePencilRoom
             string m1 = !p.HasGrooveMachine ? "Chưa mua" : (p.GrooveMachineJammed ? "KẸT ĐỎ!" : (p.MachineDustLevel >= 65 ? "BỤI VÀNG" : "CHẠY XANH"));
             string m2 = !p.HasGraphiteMachine ? "Chưa mua" : (p.GraphiteMachineJammed ? "KẸT ĐỎ!" : "CHẠY XANH");
             _machineStatusText.text = $"MÁY CẮT RÃNH: {m1}\nMÁY GRAPHITE: {m2}  |  [Tab] Sổ & Shop";
+
+            UpdateMiniMechanicHud(gm);
+            UpdateDay1TutorialHud(gm);
+        }
+
+        private void UpdateMiniMechanicHud(PencilRoomGameManager gm)
+        {
+            if (_miniPanel == null) return;
+            var st = gm.Player != null ? gm.Player.HoveredStation : null;
+            if (st == null)
+            {
+                _miniPanel.SetActive(false);
+                return;
+            }
+
+            var fb = st.GetHudFeedback(gm);
+            _miniPanel.SetActive(fb.Active);
+            if (!fb.Active) return;
+
+            string stepStr = fb.SubStepTotal > 0 ? $"  [{fb.SubStepDone}/{fb.SubStepTotal}]" : "";
+            _miniTitleText.text = fb.Title + stepStr;
+            _miniVerbText.text = fb.VerbHint;
+
+            const float barW = 460f;
+            float sMin = Mathf.Clamp01(fb.SweetMin);
+            float sMax = Mathf.Clamp01(fb.SweetMax);
+            _miniSweetBand.anchoredPosition = new Vector2(sMin * barW, 0f);
+            _miniSweetBand.sizeDelta = new Vector2(Mathf.Max(6f, (sMax - sMin) * barW), 18f);
+
+            float dMin = Mathf.Clamp01(fb.DangerMin);
+            _miniDangerBand.gameObject.SetActive(dMin < 0.99f);
+            if (dMin < 0.99f)
+            {
+                _miniDangerBand.anchoredPosition = new Vector2(dMin * barW, 0f);
+                _miniDangerBand.sizeDelta = new Vector2((1f - dMin) * barW, 18f);
+            }
+
+            float g = Mathf.Clamp01(fb.GaugeValue);
+            _miniFillBar.sizeDelta = new Vector2(g * barW, 18f);
+            var fillImg = _miniFillBar.GetComponent<Image>();
+            if (fillImg != null)
+            {
+                fillImg.color = g >= dMin
+                    ? new Color(0.698f, 0.227f, 0.180f, 0.92f)
+                    : (fb.IsInSweetSpot ? new Color(0.28f, 0.62f, 0.36f, 0.92f) : new Color(0.75f, 0.54f, 0.26f, 0.88f));
+            }
+            _miniNeedle.anchoredPosition = new Vector2(g * barW - 2f, 0f);
+
+            bool showTrack = fb.Mode == MiniMechanicMode.SteadyDragPressure || fb.Mode == MiniMechanicMode.AlignSnapClick;
+            _miniSteadyTrack.gameObject.SetActive(showTrack);
+            if (showTrack)
+            {
+                float dev = Mathf.Clamp(fb.TrackDeviation, -1f, 1f);
+                _miniSteadyDot.anchoredPosition = new Vector2(dev * 180f, 0f);
+                var dotImg = _miniSteadyDot.GetComponent<Image>();
+                if (dotImg != null)
+                    dotImg.color = Mathf.Abs(dev) > 0.55f ? new Color(0.78f, 0.22f, 0.18f) : new Color(0.22f, 0.68f, 0.36f);
+            }
+
+            bool showSectors = fb.Mode == MiniMechanicMode.RotateSand360 || fb.Mode == MiniMechanicMode.PaintRotateTiming;
+            _miniSectorRow.SetActive(showSectors);
+            if (showSectors && _miniSectorDots != null)
+            {
+                for (int i = 0; i < _miniSectorDots.Length; i++)
+                {
+                    bool lit = (fb.SectorMask & (1 << i)) != 0;
+                    _miniSectorDots[i].color = lit ? new Color(0.28f, 0.64f, 0.38f) : new Color(0.26f, 0.28f, 0.30f, 0.45f);
+                }
+            }
+
+            _miniStatusText.text = !string.IsNullOrEmpty(fb.StatusWarning)
+                ? fb.StatusWarning
+                : (fb.IsInSweetSpot ? "VÙNG CHUẨN — Thao tác tốt!" : $"Tiến độ: {Mathf.RoundToInt(fb.PrimaryProgress * 100f)}%");
+            _miniStatusText.color = !string.IsNullOrEmpty(fb.StatusWarning) && (fb.StatusWarning.Contains("QUÁ") || fb.StatusWarning.Contains("LỆCH") || fb.StatusWarning.Contains("CHẢY") || fb.StatusWarning.Contains("MỎNG"))
+                ? new Color(0.698f, 0.227f, 0.180f)
+                : new Color(0.165f, 0.165f, 0.173f);
+        }
+
+        private void UpdateDay1TutorialHud(PencilRoomGameManager gm)
+        {
+            if (_tutorialBanner == null) return;
+            bool show = gm.Profile.Day == 1 && !gm.Profile.OrderCompletedToday;
+            _tutorialBanner.SetActive(show);
+            if (!show) return;
+
+            if (_cachedStations == null || _cachedStations.Length == 0)
+                _cachedStations = FindObjectsByType<WorkStation>();
+
+            WorkStation FindSt(StationKind k)
+            {
+                foreach (var s in _cachedStations)
+                    if (s != null && s.Kind == k) return s;
+                return null;
+            }
+
+            var vise = FindSt(StationKind.ViseAndGroove);
+            var cutter = FindSt(StationKind.GraphiteCutter);
+            var glue = FindSt(StationKind.GlueAndPress);
+            var sand = FindSt(StationKind.TrimAndSand);
+            var deliv = FindSt(StationKind.DeliveryHatch);
+            var held = gm.Player != null ? gm.Player.HeldItem : null;
+
+            string stepMsg;
+            if (deliv != null && deliv.TrayItems.Count > 0)
+                stepMsg = $"HƯỚNG DẪN NGÀY 1: Đã có {deliv.TrayItems.Count} bút trên khay — bấm [F] vào Cửa Giao Hàng để nộp đơn!";
+            else if (sand != null && sand.SlottedItem != null)
+                stepMsg = sand.SlottedItem.Stage >= PencilStage.Sanded
+                    ? "HƯỚNG DẪN NGÀY 1: Bút đã mài xong! Bấm [E] lấy đặt lên Cửa Giao Hàng (bên phải)."
+                    : "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Xoay chuột hoặc [A/D] để mài đều 360° (Scroll chỉnh áp lực).";
+            else if (glue != null && glue.SlottedItem != null)
+            {
+                stepMsg = glue.SlottedItem.Stage switch
+                {
+                    PencilStage.LeadFitted => "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Di chuột dọc rãnh bôi keo 55–85% rồi nhả / [Space].",
+                    PencilStage.Glued => "HƯỚNG DẪN NGÀY 1: Lấy [NẮP GỖ] ở thùng, quay lại Trạm 3 bấm [E] úp ép nắp.",
+                    _ => "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy phôi sang Trạm 4 (Mài 360°)."
+                };
+            }
+            else if (vise != null && vise.SlottedItem != null)
+            {
+                if (vise.SlottedItem.Stage == PencilStage.RawBlock)
+                    stepMsg = "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Kéo chuột dọc thân gỗ 3 lần cắt rãnh (Scroll chỉnh áp lực).";
+                else if (vise.SlottedItem.Stage == PencilStage.Grooved)
+                {
+                    if (held != null && held.PartKind == RawPartKind.GraphiteRod && Mathf.Abs(held.CutLengthRatio - 0.80f) < 0.08f)
+                        stepMsg = "HƯỚNG DẪN NGÀY 1: Bấm [E] lắp Thanh Graphite đã cắt vào gỗ ở Trạm 1.";
+                    else if (cutter != null && cutter.SlottedItem != null)
+                        stepMsg = "HƯỚNG DẪN NGÀY 1: Di chuột căn vạch 80% trên Trạm 2 rồi CLICK [LMB] để cắt.";
+                    else
+                        stepMsg = "HƯỚNG DẪN NGÀY 1: Lấy [GRAPHITE] ở thùng, đặt lên Trạm 2 [E] cắt chuẩn 80%.";
+                }
+                else
+                    stepMsg = "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy phôi đã lắp chì sang Trạm 3 (Keo & Ép).";
+            }
+            else if (held != null)
+            {
+                stepMsg = held.PartKind switch
+                {
+                    RawPartKind.PencilWorkpiece when held.Stage == PencilStage.RawBlock => "HƯỚNG DẪN NGÀY 1: Đặt thanh gỗ vào Trạm 1 (Kẹp Ê-tô) bằng phím [E].",
+                    RawPartKind.PencilWorkpiece when held.Stage == PencilStage.LeadFitted => "HƯỚNG DẪN NGÀY 1: Đặt phôi vào Trạm 3 (Keo & Ép) bằng phím [E].",
+                    RawPartKind.PencilWorkpiece when held.Stage == PencilStage.Assembled => "HƯỚNG DẪN NGÀY 1: Đặt phôi vào Trạm 4 (Mài 360°) bằng phím [E].",
+                    RawPartKind.PencilWorkpiece when held.Stage >= PencilStage.Sanded => "HƯỚNG DẪN NGÀY 1: Đặt bút đã mài lên Cửa Giao Hàng [E] (Ngày 1 dùng gỗ mộc).",
+                    RawPartKind.GraphiteRod => "HƯỚNG DẪN NGÀY 1: Đặt thanh chì vào Trạm 2 [E] cắt chuẩn 80%, rồi lắp vào gỗ ở Trạm 1.",
+                    _ => "HƯỚNG DẪN NGÀY 1: Mang vật phẩm tới đúng trạm sáng nhãn."
+                };
+            }
+            else
+            {
+                stepMsg = "HƯỚNG DẪN NGÀY 1: Đến thùng [GỖ CEDAR] bấm [E] lấy thanh gỗ đầu tiên.";
+            }
+
+            _tutorialText.text = stepMsg;
         }
 
         private void UpdateClipboardUi(PencilRoomGameManager gm)
@@ -221,6 +391,50 @@ namespace ThePencilRoom
             var br = CreatePaperPanel("MachCard", _hudRoot.transform, new Vector2(1f, 0f), new Vector2(-16f, 16f), new Vector2(246f, 64f), darkSlate);
             br.GetComponent<RectTransform>().pivot = new Vector2(1f, 0f);
             _machineStatusText = CreateText("MachTxt", br.transform, "", 12f, FontStyles.Bold, new Color(0.949f, 0.851f, 0.553f), TextAlignmentOptions.Right, new Vector2(-10f, -10f), new Vector2(226f, 46f), new Vector2(1f, 1f));
+
+            // Tactile Mini-Mechanic HUD Panel (center-bottom above prompt)
+            _miniPanel = CreatePaperPanel("MiniMechPanel", _hudRoot.transform, new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(510f, 114f), paperBg);
+            _miniPanel.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f);
+            _miniTitleText = CreateText("MiniTitle", _miniPanel.transform, "", 13f, FontStyles.Bold, rustCol, TextAlignmentOptions.Center, new Vector2(0f, -8f), new Vector2(486f, 20f), new Vector2(0.5f, 1f));
+            _miniVerbText = CreateText("MiniVerb", _miniPanel.transform, "", 11f, FontStyles.Normal, inkFg, TextAlignmentOptions.Center, new Vector2(0f, -26f), new Vector2(486f, 18f), new Vector2(0.5f, 1f));
+
+            var barBg = CreatePanel("GaugeBg", _miniPanel.transform, new Vector2(0.5f, 1f), new Vector2(0f, -49f), new Vector2(460f, 18f), new Color(0.16f, 0.17f, 0.19f, 0.88f));
+            barBg.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
+            _miniFillBar = CreatePanel("GaugeFill", barBg.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(0f, 18f), new Color(0.32f, 0.65f, 0.42f, 0.90f)).GetComponent<RectTransform>();
+            _miniFillBar.pivot = new Vector2(0f, 0.5f);
+            _miniSweetBand = CreatePanel("SweetBand", barBg.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(100f, 18f), new Color(0.95f, 0.85f, 0.45f, 0.36f)).GetComponent<RectTransform>();
+            _miniSweetBand.pivot = new Vector2(0f, 0.5f);
+            _miniDangerBand = CreatePanel("DangerBand", barBg.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(50f, 18f), new Color(0.75f, 0.18f, 0.15f, 0.36f)).GetComponent<RectTransform>();
+            _miniDangerBand.pivot = new Vector2(0f, 0.5f);
+            _miniNeedle = CreatePanel("GaugeNeedle", barBg.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(4f, 24f), new Color(0.96f, 0.94f, 0.88f, 1f)).GetComponent<RectTransform>();
+            _miniNeedle.pivot = new Vector2(0f, 0.5f);
+
+            var trackGo = CreatePanel("SteadyTrack", _miniPanel.transform, new Vector2(0.5f, 1f), new Vector2(0f, -74f), new Vector2(360f, 10f), new Color(0.18f, 0.20f, 0.22f, 0.72f));
+            trackGo.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
+            _miniSteadyTrack = trackGo.GetComponent<RectTransform>();
+            CreatePanel("TrackCenter", trackGo.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(190f, 10f), new Color(0.35f, 0.75f, 0.45f, 0.35f)).GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
+            _miniSteadyDot = CreatePanel("TrackDot", trackGo.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(10f, 14f), Color.green).GetComponent<RectTransform>();
+            _miniSteadyDot.pivot = new Vector2(0.5f, 0.5f);
+            trackGo.SetActive(false);
+
+            _miniSectorRow = CreatePanel("SectorRow", _miniPanel.transform, new Vector2(0.5f, 1f), new Vector2(0f, -72f), new Vector2(260f, 14f), Color.clear);
+            _miniSectorRow.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
+            _miniSectorDots = new Image[8];
+            for (int i = 0; i < 8; i++)
+            {
+                var dotGo = CreatePanel($"Sec{i}", _miniSectorRow.transform, new Vector2(0f, 0.5f), new Vector2(8f + i * 32f, 0f), new Vector2(26f, 10f), darkSlate);
+                dotGo.GetComponent<RectTransform>().pivot = new Vector2(0f, 0.5f);
+                _miniSectorDots[i] = dotGo.GetComponent<Image>();
+            }
+            _miniSectorRow.SetActive(false);
+
+            _miniStatusText = CreateText("MiniStat", _miniPanel.transform, "", 11.5f, FontStyles.Bold, inkFg, TextAlignmentOptions.Center, new Vector2(0f, -90f), new Vector2(486f, 20f), new Vector2(0.5f, 1f));
+            _miniPanel.SetActive(false);
+
+            // Day 1 Step-by-step Action Tutorial Strip
+            _tutorialBanner = CreatePaperPanel("Day1Tut", _hudRoot.transform, new Vector2(0f, 1f), new Vector2(16f, -118f), new Vector2(465f, 40f), darkSlate);
+            _tutorialText = CreateText("Day1TutTxt", _tutorialBanner.transform, "", 11.5f, FontStyles.Bold, new Color(0.949f, 0.851f, 0.553f), TextAlignmentOptions.Left, new Vector2(12f, -6f), new Vector2(442f, 28f), new Vector2(0f, 1f));
+            _tutorialBanner.SetActive(false);
         }
 
         private void BuildTitleLayer()

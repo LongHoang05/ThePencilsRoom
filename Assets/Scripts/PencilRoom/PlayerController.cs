@@ -25,8 +25,10 @@ namespace ThePencilRoom
         public PencilItem HeldItem { get; private set; }
         public PencilItem HoveredItem { get; private set; }
         public WorkStation HoveredStation { get; private set; }
+        public Vector3 HoveredHitPoint { get; private set; }
         public bool IsInspecting { get; private set; }
         public bool IsWorkingStation { get; private set; }
+        public bool IsStationZooming { get; private set; }
 
         private CharacterController _cc;
         private float _yaw;
@@ -38,12 +40,19 @@ namespace ThePencilRoom
         private bool _cursorLocked = true;
         private float _eyeHeight = 1.64f;
         private float _headBobTimer;
+        private float _baseFov = 74f;
+        private Camera _cam;
 
         private void Awake()
         {
             _cc = GetComponent<CharacterController>();
             if (CameraTransform == null && Camera.main != null)
                 CameraTransform = Camera.main.transform;
+            if (CameraTransform != null)
+            {
+                _cam = CameraTransform.GetComponent<Camera>();
+                if (_cam != null && _cam.fieldOfView > 40f) _baseFov = _cam.fieldOfView;
+            }
         }
 
         public void InitializeSpawn(Vector3 pos, float yaw, float pitch)
@@ -72,6 +81,7 @@ namespace ThePencilRoom
             {
                 IsWorkingStation = false;
                 IsInspecting = false;
+                IsStationZooming = false;
                 return;
             }
 
@@ -118,6 +128,10 @@ namespace ThePencilRoom
             if (CameraTransform != null)
                 CameraTransform.localPosition = new Vector3(bobX, _eyeHeight - 0.9f + bobY, 0f);
 
+            // While actively locking onto a station tool (e.g. Trim & Sand using A/D to spin), suppress lateral strafe
+            if ((IsWorkingStation || IsStationZooming) && HoveredStation != null && HoveredStation.LocksCameraWhileWorking)
+                move = Vector2.zero;
+
             float spd = _isCrouching ? CrouchSpeed : (sprint ? SprintSpeed : MoveSpeed);
             Vector3 horiz = (transform.forward * move.y + transform.right * move.x) * spd;
 
@@ -128,8 +142,13 @@ namespace ThePencilRoom
 
         private void HandleLook(Mouse mouse)
         {
+            if (_cam != null)
+            {
+                float targetFov = (IsInspecting || IsStationZooming) ? (_baseFov - 11f) : _baseFov;
+                _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, targetFov, Time.deltaTime * 10f);
+            }
             if (mouse == null || !_cursorLocked) return;
-            if (IsInspecting || (IsWorkingStation && HoveredStation != null && HoveredStation.LocksCameraWhileWorking))
+            if (IsInspecting || (HoveredStation != null && HoveredStation.LocksCameraWhileWorking && (IsWorkingStation || IsStationZooming)))
                 return;
 
             Vector2 d = mouse.delta.ReadValue();
@@ -165,7 +184,10 @@ namespace ThePencilRoom
 
                 var st = hit.collider.GetComponentInParent<WorkStation>();
                 if (st != null && HoveredStation == null)
+                {
                     HoveredStation = st;
+                    HoveredHitPoint = hit.point;
+                }
 
                 // Stop raycast only at solid room walls/floor/door, not held items or workbench surface
                 string n = hit.collider.name;
@@ -179,6 +201,7 @@ namespace ThePencilRoom
                 var item = sHit.collider.GetComponentInParent<PencilItem>();
                 if (item != null && item != HeldItem) HoveredItem = item;
                 HoveredStation = sHit.collider.GetComponentInParent<WorkStation>();
+                if (HoveredStation != null) HoveredHitPoint = sHit.point;
             }
         }
 
@@ -292,16 +315,43 @@ namespace ThePencilRoom
                 return;
             }
 
-            bool lmbHeld = mouse != null && mouse.leftButton.isPressed && _cursorLocked;
-            if (lmbHeld && HoveredStation != null)
+            if (kb != null && kb.qKey.wasPressedThisFrame)
             {
-                IsWorkingStation = true;
-                Vector2 md = mouse.delta.ReadValue();
-                HoveredStation.OnWorkToolHeld(this, md, Time.deltaTime, gm, mouse.leftButton.wasPressedThisFrame);
+                if (HoveredStation != null && HoveredStation.SlottedItem != null)
+                {
+                    gm.InspectPencilItem(HoveredStation.SlottedItem);
+                }
+                else if (HeldItem != null)
+                {
+                    gm.InspectPencilItem(HeldItem);
+                }
             }
-            else
+
+            bool lmbHeld = mouse != null && mouse.leftButton.isPressed && _cursorLocked;
+            bool lmbDown = mouse != null && mouse.leftButton.wasPressedThisFrame && _cursorLocked;
+            bool lmbUp = mouse != null && mouse.leftButton.wasReleasedThisFrame && _cursorLocked;
+            bool rmbHeld = HeldItem == null && mouse != null && mouse.rightButton.isPressed && _cursorLocked;
+            float scrollY = mouse != null && _cursorLocked ? mouse.scroll.ReadValue().y : 0f;
+            float scrollSteps = Mathf.Abs(scrollY) > 0.01f ? Mathf.Sign(scrollY) : 0f;
+            Vector2 md = mouse != null && _cursorLocked ? mouse.delta.ReadValue() : Vector2.zero;
+
+            float rotAxis = 0f;
+            if (kb != null)
             {
-                IsWorkingStation = false;
+                if (kb.dKey.isPressed) rotAxis += 1f;
+                if (kb.aKey.isPressed) rotAxis -= 1f;
+            }
+            bool rDown = kb != null && kb.rKey.wasPressedThisFrame;
+            bool spaceDown = kb != null && kb.spaceKey.wasPressedThisFrame;
+
+            IsStationZooming = rmbHeld && HoveredStation != null && HoveredStation.SlottedItem != null;
+            IsWorkingStation = lmbHeld && HoveredStation != null && HoveredStation.SlottedItem != null;
+
+            if (HoveredStation != null)
+            {
+                HoveredStation.ProcessStationInput(
+                    this, gm, HoveredHitPoint, md, scrollSteps, rotAxis,
+                    lmbHeld, lmbDown, lmbUp, rmbHeld, rDown, spaceDown, Time.deltaTime);
             }
         }
 

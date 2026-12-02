@@ -33,6 +33,9 @@ namespace ThePencilRoom
         private AudioClip _clipEchoSilence;
         private AudioClip _clipEchoCrack;
         private AudioClip _clipReturnChute;
+        private AudioClip _clipTick;
+        private AudioClip _clipGlue;
+        private AudioClip _clipDrip;
 
         private float _lastRasp;
         private const int SR = 22050;
@@ -61,18 +64,30 @@ namespace ThePencilRoom
         }
 
         public void PlayWoodBump(float power) => Play(_clipBump, 0.3f + power * 0.55f, 0.9f + power * 0.2f);
-        public void PlayKnifeCarve()
+        public void PlayKnifeCarve(float pressure = 0.55f)
         {
             if (Time.unscaledTime - _lastRasp < 0.08f) return;
             _lastRasp = Time.unscaledTime;
-            Play(_clipKnife, 0.70f, 1.05f, 0.08f);
+            Play(_clipKnife, Mathf.Lerp(0.42f, 0.92f, pressure), Mathf.Lerp(0.86f, 1.25f, pressure), 0.06f);
         }
-        public void PlaySandRasp()
+        public void PlaySandRasp(float pressure = 0.55f)
         {
             if (Time.unscaledTime - _lastRasp < 0.09f) return;
             _lastRasp = Time.unscaledTime;
-            Play(_clipSand, 0.65f, 1.0f, 0.06f);
+            Play(_clipSand, Mathf.Lerp(0.38f, 0.88f, pressure), Mathf.Lerp(0.88f, 1.22f, pressure), 0.05f);
         }
+        public void PlayScrollTick(float pitch = 1f) => Play(_clipTick, 0.38f, Mathf.Clamp(pitch, 0.7f, 1.5f), 0.01f);
+        public void PlayGlueSquirt(float fill = 0.5f)
+        {
+            if (Time.unscaledTime - _lastRasp < 0.14f) return;
+            _lastRasp = Time.unscaledTime;
+            Play(_clipGlue, 0.52f, Mathf.Lerp(0.82f, 1.28f, fill), 0.04f);
+        }
+        public void PlayPaintDip() => Play(_clipGlue, 0.55f, 0.95f, 0.03f);
+        public void PlayPaintShine() => Play(_clipBell, 0.72f, 1.28f, 0.02f);
+        public void PlayPaintDrip() => Play(_clipDrip, 0.78f, 0.92f, 0.04f);
+        public void PlayCrackError() => Play(_clipEchoCrack, 0.92f, 0.85f, 0.04f);
+        public void PlayConfirmSpace() => Play(_clipClank, 0.75f, 1.18f, 0.02f);
         public void PlayGraphiteSnap() => Play(_clipSnap, 0.90f, 1.0f, 0.05f);
         public void PlayPressClank() => Play(_clipClank, 0.85f, 0.95f, 0.03f);
         public void PlayInspectBell(bool passed) => Play(_clipBell, 0.85f, passed ? 1.15f : 0.72f, 0f);
@@ -116,6 +131,9 @@ namespace ThePencilRoom
             _clipEchoSilence = MakeSlide("EchoSilence", 0.65f);
             _clipEchoCrack = MakeRasp("EchoCrack", 0.24f, 2400f);
             _clipReturnChute = MakeKnocks();
+            _clipTick = MakePulseNoise("ScrollTick", 0.025f, 1180f, 1.8f);
+            _clipGlue = MakePulseNoise("GlueSquirt", 0.09f, 340f, 1.1f);
+            _clipDrip = MakeSlide("PaintDrip", 0.22f);
         }
 
         private static AudioClip MakeRoomHum(float dur)

@@ -48,6 +48,7 @@ namespace ThePencilRoom.Editor
             var matYellow = MakeMat(new Color(0.92f, 0.72f, 0.16f), 0.50f);
             var matRed = MakeMat(new Color(0.698f, 0.227f, 0.180f), 0.42f);           // #B23A2E Rust Warning Red
             var matBed = MakeMat(new Color(0.357f, 0.431f, 0.478f), 0.15f);           // #5B6E7A Slate Fabric
+            var matTeal = MakeMat(new Color(0.18f, 0.58f, 0.64f), 0.45f);
             var matTubeGlow = MakeMat(new Color(0.851f, 0.851f, 0.651f), 0.9f, 0f, new Color(0.851f, 0.851f, 0.651f) * 1.45f); // #D9D9A6
 
             var room = new GameObject("ThePencilRoom");
@@ -177,15 +178,27 @@ namespace ThePencilRoom.Editor
             MakeBox("MainWorkbench", room.transform, new Vector3(0f, 0.46f, -2.0f), new Vector3(9.4f, 0.92f, 1.25f), matOak);
 
             var viseSt = CreateBenchStation("Station_ViseGroove", room.transform, new Vector3(-3.6f, 0.92f, -2.0f), StationKind.ViseAndGroove, "1. KẸP & DAO RÃNH");
-            SpawnGlb("Assets/Models/CC0/tool_knife.glb", viseSt.transform, new Vector3(0.28f, 0.04f, -0.2f), 0.24f, Quaternion.Euler(90f, 25f, 0f));
+            var viseKnife = SpawnGlb("Assets/Models/CC0/tool_knife.glb", viseSt.transform, new Vector3(-0.12f, 0.10f, 0f), 0.22f, Quaternion.Euler(70f, 0f, -90f));
+            if (viseKnife != null) viseSt.AnimatedLeverOrHead = viseKnife.transform;
 
-            CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-1.8f, 0.92f, -2.0f), StationKind.GraphiteCutter, "2. CẮT GRAPHITE");
-            CreateBenchStation("Station_GluePress", room.transform, new Vector3(0.0f, 0.92f, -2.0f), StationKind.GlueAndPress, "3. KEO & ÉP NẮP");
-            CreateBenchStation("Station_TrimSand", room.transform, new Vector3(1.8f, 0.92f, -2.0f), StationKind.TrimAndSand, "4. CẮT & MÀI");
+            var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-1.8f, 0.92f, -2.0f), StationKind.GraphiteCutter, "2. CẮT GRAPHITE");
+            MakeBoxNoCol("CutTargetLine", cutSt.transform, new Vector3(0.068f, 0.025f, 0f), new Vector3(0.012f, 0.012f, 0.22f), matRed);
+            var cutBlade = MakeBoxNoCol("CutBlade", cutSt.transform, new Vector3(0f, 0.09f, 0f), new Vector3(0.015f, 0.09f, 0.14f), matSteel);
+            cutSt.AnimatedLeverOrHead = cutBlade.transform;
+
+            var glueSt = CreateBenchStation("Station_GluePress", room.transform, new Vector3(0.0f, 0.92f, -2.0f), StationKind.GlueAndPress, "3. KEO & ÉP NẮP");
+            var glueNozzle = MakeBoxNoCol("GlueNozzle", glueSt.transform, new Vector3(0f, 0.14f, 0.08f), new Vector3(0.05f, 0.14f, 0.05f), matYellow);
+            glueSt.AnimatedLeverOrHead = glueNozzle.transform;
+
+            var sandSt = CreateBenchStation("Station_TrimSand", room.transform, new Vector3(1.8f, 0.92f, -2.0f), StationKind.TrimAndSand, "4. CẮT & MÀI 360°");
+            var sandWheel = MakeBoxNoCol("SandWheel", sandSt.transform, new Vector3(0f, 0.10f, 0.22f), new Vector3(0.14f, 0.14f, 0.06f), matSteel);
+            sandSt.AnimatedLeverOrHead = sandWheel.transform;
 
             var paintSt = CreateBenchStation("Station_PaintFerrule", room.transform, new Vector3(3.6f, 0.92f, -2.0f), StationKind.PaintAndFerrule, "5. SƠN & GẮN TẨY");
-            MakeBoxNoCol("PotY", paintSt.transform, new Vector3(-0.22f, 0.08f, 0.25f), new Vector3(0.14f, 0.16f, 0.14f), matYellow);
-            MakeBoxNoCol("PotR", paintSt.transform, new Vector3(0.0f, 0.08f, 0.25f), new Vector3(0.14f, 0.16f, 0.14f), matRed);
+            MakeBoxNoCol("PotY", paintSt.transform, new Vector3(-0.24f, 0.08f, 0.25f), new Vector3(0.13f, 0.16f, 0.13f), matYellow);
+            MakeBoxNoCol("PotR", paintSt.transform, new Vector3(-0.08f, 0.08f, 0.25f), new Vector3(0.13f, 0.16f, 0.13f), matRed);
+            MakeBoxNoCol("PotB", paintSt.transform, new Vector3(0.08f, 0.08f, 0.25f), new Vector3(0.13f, 0.16f, 0.13f), matGraphite);
+            MakeBoxNoCol("PotT", paintSt.transform, new Vector3(0.24f, 0.08f, 0.25f), new Vector3(0.13f, 0.16f, 0.13f), matTeal);
 
             // Inspection Desk (Warm Desk Lamp + Quality Tray + Scrap Bin)
             MakeBox("InspectDesk", room.transform, new Vector3(5.6f, 0.46f, -4.4f), new Vector3(2.2f, 0.92f, 1.2f), matOak);

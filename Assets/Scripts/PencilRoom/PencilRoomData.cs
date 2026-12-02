@@ -67,6 +67,8 @@ namespace ThePencilRoom
         public bool LeadMisaligned;
         public bool WrongColorOrGrade;
         public bool BuiltByMachine;
+        public bool GlueOverflow;
+        public bool OverSanded;
 
         public int TotalScore => Mathf.Clamp(
             Straightness + CoreAlignment + SurfaceSmoothness + PaintCoverage + LengthAccuracy + FerruleAndEraser + Intactness,
@@ -90,13 +92,44 @@ namespace ThePencilRoom
             var sb = new System.Text.StringBuilder();
             if (WoodCracked) sb.Append("Gỗ nứt; ");
             if (LeadMisaligned) sb.Append("Lệch lõi chì; ");
-            if (PaintSmudged) sb.Append("Sơn lem; ");
+            if (GlueOverflow) sb.Append("Keo tràn; ");
+            if (OverSanded) sb.Append("Mài mỏng/xước; ");
+            if (PaintSmudged) sb.Append("Sơn lem/chảy; ");
             if (WrongColorOrGrade) sb.Append("Sai màu/độ cứng; ");
             if (LengthAccuracy < 6) sb.Append("Sai chiều dài; ");
             if (FerruleAndEraser < 6) sb.Append("Tẩy gắn lệch; ");
             if (Intactness < 7) sb.Append("Va đập trầy; ");
             return sb.Length == 0 ? "Không có lỗi." : sb.ToString().TrimEnd(' ', ';');
         }
+    }
+
+    public enum MiniMechanicMode
+    {
+        None = 0,
+        SteadyDragPressure = 1,
+        AlignSnapClick = 2,
+        GlueJustRight = 3,
+        RotateSand360 = 4,
+        PaintRotateTiming = 5
+    }
+
+    public struct StationHudFeedback
+    {
+        public bool Active;
+        public MiniMechanicMode Mode;
+        public string Title;
+        public string VerbHint;
+        public float PrimaryProgress;   // 0..1 overall completion or coverage
+        public float GaugeValue;        // 0..1 pressure / cut pos / glue level / paint load
+        public float SweetMin;          // 0..1 target zone min
+        public float SweetMax;          // 0..1 target zone max
+        public float DangerMin;         // 0..1 danger threshold
+        public float TrackDeviation;    // -1..1 for steady hand or alignment delta
+        public int SectorMask;          // 8-bit bitmask for 360 degree coverage
+        public int SubStepDone;         // e.g. 2/3 groove passes
+        public int SubStepTotal;
+        public string StatusWarning;
+        public bool IsInSweetSpot;
     }
 
     [Serializable]

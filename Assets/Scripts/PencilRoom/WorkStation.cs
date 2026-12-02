@@ -939,8 +939,8 @@ namespace ThePencilRoom
                 if (AnimatedLeverOrHead != null && _capturedToolOrigin)
                 {
                     float dropY = Mathf.Lerp(0f, -0.068f, _pressClampProgress);
-                    AnimatedLeverOrHead.localPosition = _baseToolLocalPos + new Vector3(0f, dropY, 0f);
-                    if (lmbHeld || spaceDown) AnimatedLeverOrHead.Rotate(0f, 540f * dt, 0f, Space.Self);
+                    float pulse = (lmbHeld || spaceDown) ? Mathf.Sin(Time.time * 28f) * 0.002f : 0f;
+                    AnimatedLeverOrHead.localPosition = _baseToolLocalPos + new Vector3(0f, dropY + pulse, 0f);
                 }
 
                 if (_pressClampProgress >= 1f)

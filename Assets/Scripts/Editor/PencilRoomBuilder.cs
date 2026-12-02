@@ -190,14 +190,19 @@ namespace ThePencilRoom.Editor
             flowerProp.transform.position = new Vector3(-7.65f, 0.0f, 0.3f);
             SpawnGlb("Assets/Art/Models/SM_Memory_Flower.glb", flowerProp.transform, Vector3.zero, 0.34f, Quaternion.identity);
 
+            // Dorm & Archive Wall Details (Poster Boards, Bunker Clock)
+            SpawnGlb("Assets/Art/Models/SM_Wall_PosterBoard.glb", room.transform, new Vector3(-7.97f, 1.35f, -2.75f), 1.18f, Quaternion.Euler(0f, 90f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Wall_PosterBoard.glb", room.transform, new Vector3(-1.80f, 1.35f, 10.17f), 1.18f, Quaternion.Euler(0f, 180f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Wall_Clock.glb", room.transform, new Vector3(1.65f, 2.25f, 4.96f), 0.48f, Quaternion.Euler(0f, 180f, 0f));
+
             // North Supply Bay: Warehouse Shelving Racks (clear of Archive Doorway at x=-3.6..-1.4!), Timber Stack, Pallets & Warm-White Supply Light
             SpawnGlb("Assets/Art/Models/SM_Supply_ShelfRack.glb", room.transform, new Vector3(-4.95f, 0f, 4.45f), 2.14f, Quaternion.identity);
             SpawnGlb("Assets/Art/Models/SM_Supply_ShelfRack.glb", room.transform, new Vector3(0.8f, 0f, 4.45f), 2.14f, Quaternion.identity);
             SpawnGlb("Assets/Art/Models/SM_Timber_Stack.glb", room.transform, new Vector3(-6.45f, 0f, 3.65f), 1.15f, Quaternion.Euler(0f, 90f, 0f));
-            SpawnGlb("Assets/Models/CC0/wooden_crate.glb", room.transform, new Vector3(-5.35f, 0.80f, 4.45f), 0.52f, Quaternion.Euler(0f, 14f, 0f));
-            SpawnGlb("Assets/Models/CC0/cardboard_box.glb", room.transform, new Vector3(-4.55f, 1.44f, 4.45f), 0.48f, Quaternion.Euler(0f, -18f, 0f));
-            SpawnGlb("Assets/Models/CC0/cardboard_box.glb", room.transform, new Vector3(0.5f, 0.80f, 4.45f), 0.48f, Quaternion.Euler(0f, 8f, 0f));
-            SpawnGlb("Assets/Models/CC0/wooden_crate.glb", room.transform, new Vector3(1.2f, 1.44f, 4.45f), 0.50f, Quaternion.Euler(0f, -8f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Supply_WoodCrate.glb", room.transform, new Vector3(-5.35f, 0.80f, 4.45f), 0.46f, Quaternion.Euler(0f, 14f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Supply_TopBox.glb", room.transform, new Vector3(-4.55f, 1.44f, 4.45f), 0.44f, Quaternion.Euler(0f, -18f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Supply_FerruleBox.glb", room.transform, new Vector3(0.5f, 0.80f, 4.45f), 0.44f, Quaternion.Euler(0f, 8f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Supply_GraphiteCrate.glb", room.transform, new Vector3(1.2f, 1.44f, 4.45f), 0.46f, Quaternion.Euler(0f, -8f, 0f));
 
             var supplyLightGo = new GameObject("SupplyBayLight");
             supplyLightGo.transform.SetParent(room.transform, false);
@@ -206,10 +211,10 @@ namespace ThePencilRoom.Editor
             slt.type = LightType.Point; slt.color = new Color(0.937f, 0.902f, 0.824f); slt.range = 7.0f; slt.intensity = 1.65f;
 
             CreateSupplyCrate("Supply_Box7_Sealed", room.transform, new Vector3(-4.8f, 0f, 3.25f), StationKind.SealedBox7, "HỘP #07 [NIÊM PHONG]", "Assets/Art/Models/SM_Box07_Sealed.glb", Quaternion.Euler(0f, 180f, 0f));
-            CreateSupplyCrate("Supply_Wood", room.transform, new Vector3(-3.3f, 0f, 3.25f), StationKind.SupplyWood, "GỖ CEDAR [E]", "Assets/Models/CC0/wooden_crate.glb");
-            CreateSupplyCrate("Supply_Graphite", room.transform, new Vector3(-1.8f, 0f, 3.25f), StationKind.SupplyGraphite, "GRAPHITE [E/F]", "Assets/Models/CC0/wooden_crate.glb");
-            CreateSupplyCrate("Supply_TopHalf", room.transform, new Vector3(-0.3f, 0f, 3.25f), StationKind.SupplyTopHalf, "NẮP GỖ [E]", "Assets/Models/CC0/cardboard_box.glb");
-            CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(1.2f, 0f, 3.25f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Models/CC0/cardboard_box.glb");
+            CreateSupplyCrate("Supply_Wood", room.transform, new Vector3(-3.3f, 0f, 3.25f), StationKind.SupplyWood, "GỖ CEDAR [E]", "Assets/Art/Models/SM_Supply_WoodCrate.glb", Quaternion.Euler(0f, 180f, 0f));
+            CreateSupplyCrate("Supply_Graphite", room.transform, new Vector3(-1.8f, 0f, 3.25f), StationKind.SupplyGraphite, "GRAPHITE [E/F]", "Assets/Art/Models/SM_Supply_GraphiteCrate.glb", Quaternion.Euler(0f, 180f, 0f));
+            CreateSupplyCrate("Supply_TopHalf", room.transform, new Vector3(-0.3f, 0f, 3.25f), StationKind.SupplyTopHalf, "NẮP GỖ [E]", "Assets/Art/Models/SM_Supply_TopBox.glb", Quaternion.Euler(0f, 180f, 0f));
+            CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(1.2f, 0f, 3.25f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Art/Models/SM_Supply_FerruleBox.glb", Quaternion.Euler(0f, 180f, 0f));
 
             var drawerSt = SpawnStation("Archive_RedTapeDrawer", room.transform, new Vector3(-3.8f, 0f, 8.8f), StationKind.RedTapeDrawer, "NGĂN KÉO TEM ĐỎ [E/F]", new Vector3(1.1f, 1.3f, 0.9f));
             SpawnGlb("Assets/Art/Models/SM_Archive_Drawer.glb", drawerSt.transform, Vector3.zero, 1.20f, Quaternion.Euler(0f, 180f, 0f));
@@ -241,12 +246,14 @@ namespace ThePencilRoom.Editor
                 sp.type = LightType.Spot; sp.color = new Color(1.0f, 0.82f, 0.49f);
                 sp.range = 4.2f; sp.spotAngle = 76f; sp.innerSpotAngle = 42f; sp.intensity = 5.4f;
                 sp.shadows = LightShadows.Soft;
+                CreateLightCone($"BenchCone_{lpx}", room.transform, new Vector3(lpx, 1.48f, -1.68f), Quaternion.Euler(14f, 0f, 0f), 0.08f, 0.56f, 0.62f, new Color(1.0f, 0.85f, 0.52f, 0.055f));
             }
+            CreateAmbientDustMotes("BenchDustMotes", room.transform, new Vector3(0.0f, 1.38f, -1.95f), new Vector3(5.6f, 0.7f, 1.1f));
 
             var viseSt = CreateBenchStation("Station_ViseGroove", room.transform, new Vector3(-2.90f, 0.92f, -2.0f), StationKind.ViseAndGroove, "1. KẸP & DAO RÃNH");
             SpawnGlb("Assets/Art/Models/SM_Station_Vise.glb", viseSt.transform, new Vector3(0f, 0.02f, 0f), 0.38f, Quaternion.identity);
             viseSt.SlotAnchor.localPosition = new Vector3(0f, 0.072f, 0f);
-            var viseKnife = SpawnGlb("Assets/Models/CC0/tool_knife.glb", viseSt.transform, new Vector3(-0.12f, 0.145f, 0f), 0.22f, Quaternion.Euler(70f, 0f, -90f));
+            var viseKnife = SpawnGlb("Assets/Art/Models/SM_Tool_GrooveKnife.glb", viseSt.transform, new Vector3(-0.08f, 0.135f, 0f), 0.22f, Quaternion.identity);
             if (viseKnife != null) viseSt.AnimatedLeverOrHead = viseKnife.transform;
 
             var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-1.45f, 0.92f, -2.0f), StationKind.GraphiteCutter, "2. CẮT GRAPHITE");
@@ -290,7 +297,7 @@ namespace ThePencilRoom.Editor
             inspDeskCol.GetComponent<Renderer>().enabled = false;
             SpawnGlb("Assets/Art/Models/SM_Inspect_Desk.glb", room.transform, new Vector3(5.2f, 0f, -3.4f), 2.10f, Quaternion.Euler(0f, 180f, 0f));
             var inspSt = CreateBenchStation("Station_InspectTray", room.transform, new Vector3(5.1f, 0.92f, -3.4f), StationKind.InspectionTray, "6. SOI KIỂM TRA 0-100");
-            SpawnGlb("Assets/Models/CC0/desk_lamp.glb", inspSt.transform, new Vector3(0.5f, 0f, 0.35f), 0.45f, Quaternion.Euler(0f, -135f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Inspect_Lamp.glb", inspSt.transform, new Vector3(0.50f, 0.0f, 0.35f), 0.44f, Quaternion.Euler(0f, -130f, 0f));
             SpawnGlb("Assets/Art/Models/SM_Inspect_Loupe.glb", inspSt.transform, new Vector3(-0.34f, 0.02f, 0.24f), 0.25f, Quaternion.Euler(0f, 24f, 0f));
             var inspLightGo = new GameObject("InspectSpot");
             inspLightGo.transform.SetParent(inspSt.transform, false);
@@ -299,6 +306,7 @@ namespace ThePencilRoom.Editor
             var il = inspLightGo.AddComponent<Light>();
             il.type = LightType.Spot; il.color = new Color(1.0f, 0.88f, 0.58f); il.range = 3.8f; il.spotAngle = 62f; il.innerSpotAngle = 28f; il.intensity = 6.2f;
             il.shadows = LightShadows.Soft;
+            CreateLightCone("InspectCone", inspSt.transform, new Vector3(0.36f, 0.36f, 0.22f), Quaternion.Euler(-22f, -130f, 0f), 0.05f, 0.36f, 0.40f, new Color(1.0f, 0.88f, 0.58f, 0.06f));
             CreatePointLight("InspectSpillLight", inspSt.transform, new Vector3(0.15f, 0.55f, 0.1f), new Color(1f, 0.86f, 0.56f), 3.6f, 1.45f);
 
             var scrapSt = SpawnStation("Station_ScrapBin", room.transform, new Vector3(3.6f, 0f, -4.1f), StationKind.ScrapBin, "PHẾ LIỆU [E]", new Vector3(0.8f, 0.8f, 0.8f));
@@ -312,6 +320,7 @@ namespace ThePencilRoom.Editor
 
             var breakerSt = SpawnStation("Station_Breaker", room.transform, new Vector3(7.9f, 0f, 2.2f), StationKind.WallBreaker, "CẦU DAO TỔNG [F]", new Vector3(0.6f, 1.6f, 0.8f));
             SpawnGlb("Assets/Art/Models/SM_Wall_BreakerBox.glb", breakerSt.transform, new Vector3(0f, 1.15f, 0f), 0.73f, Quaternion.Euler(0f, 180f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Wall_Conduit.glb", room.transform, new Vector3(7.94f, 1.45f, 2.2f), 1.68f, Quaternion.Euler(0f, -90f, 0f));
             var bLamp = CreateLampBead("BreakerLed", breakerSt.transform, new Vector3(-0.15f, 1.65f, 0f));
             breakerSt.StatusLampRenderer = bLamp;
 
@@ -340,15 +349,20 @@ namespace ThePencilRoom.Editor
             sawSpinPivot.localRotation = Quaternion.Euler(90f, 0f, 0f);
             SpawnGlb("Assets/Art/Models/SM_Machine_SawHead.glb", sawSpinPivot, new Vector3(0f, -0.02f, 0f), 0.54f, Quaternion.identity);
             grooveMachSt.AnimatedLeverOrHead = sawSpinPivot;
-            grooveMachSt.StatusLampRenderer = CreateLampBead("GrooveLed", grooveMachSt.transform, new Vector3(0f, 1.95f, -0.5f));
+            grooveMachSt.StatusLampRenderer = CreateLampBead("GrooveLed", grooveVis.transform, new Vector3(0f, 1.50f, -0.36f));
 
             var graphMachSt = SpawnStation("Station_GraphiteMachine", room.transform, new Vector3(3.4f, 0f, 1.5f), StationKind.GraphiteMachine, "MÁY CẮT GRAPHITE", new Vector3(1.5f, 1.5f, 1.4f));
             SpawnGlb("Assets/Art/Models/SM_Machine_Platform.glb", graphMachSt.transform, Vector3.zero, 1.48f, Quaternion.identity);
             var graphVis = SpawnGlb("Assets/Art/Models/SM_Machine_GraphitePress.glb", graphMachSt.transform, new Vector3(0f, 0.11f, 0f), 1.88f, Quaternion.Euler(0f, 180f, 0f));
-            graphMachSt.StatusLampRenderer = CreateLampBead("GraphiteLed", graphMachSt.transform, new Vector3(0f, 1.90f, -0.5f));
+            graphMachSt.StatusLampRenderer = CreateLampBead("GraphiteLed", graphVis.transform, new Vector3(-0.34f, 1.66f, 0.22f));
 
-            // North-East Wall Industrial Exhaust Fan (clear between wall pillars at 0.8m and 5.2m)
+            // North-East Wall Industrial Exhaust Fan + Spinning Blades
             SpawnGlb("Assets/Art/Models/SM_Wall_ExhaustFan.glb", room.transform, new Vector3(3.1f, 2.05f, 4.94f), 0.96f, Quaternion.Euler(0f, 180f, 0f));
+            var fanSpinPivot = new GameObject("FanSpinPivot").transform;
+            fanSpinPivot.SetParent(room.transform, false);
+            fanSpinPivot.position = new Vector3(3.1f, 2.53f, 4.875f);
+            fanSpinPivot.rotation = Quaternion.Euler(0f, 180f, 0f);
+            SpawnGlb("Assets/Art/Models/SM_Wall_FanBlades.glb", fanSpinPivot, new Vector3(0f, -0.335f, 0f), 0.67f, Quaternion.identity);
 
             // Persistent Loop Carving on MainWorkbench (visible after Ending A cycle!)
             var carveTm = CreateSign(room.transform, new Vector3(-2.3f, 0.935f, -1.55f), "Lần thứ 5. Đừng quên cô ấy.", 0.009f);
@@ -451,6 +465,7 @@ namespace ThePencilRoom.Editor
             gm.LinhPaintingProp = linhPainting;
             gm.LinhMemoryLight = linhLt;
             gm.MemoryFlowerProp = flowerProp;
+            gm.ExhaustFanBlades = fanSpinPivot;
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -634,6 +649,128 @@ namespace ThePencilRoom.Editor
             lt.range = range;
             lt.intensity = intensity;
             return lt;
+        }
+
+        private static Texture2D _coneGradTex;
+
+        private static Texture2D GetOrCreateConeGradientTex()
+        {
+            if (_coneGradTex != null) return _coneGradTex;
+            const string path = "Assets/Art/Textures/T_LightCone_Grad.png";
+            _coneGradTex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (_coneGradTex != null) return _coneGradTex;
+
+            var tex = new Texture2D(1, 32, TextureFormat.RGBA32, false);
+            for (int y = 0; y < 32; y++)
+            {
+                float t = y / 31f; // y=0 bottom edge (alpha=0), y=31 top near bulb (alpha=1)
+                float a = Mathf.Pow(t, 1.85f);
+                tex.SetPixel(0, y, new Color(1f, 1f, 1f, a));
+            }
+            tex.Apply();
+            System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (ti != null)
+            {
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.alphaIsTransparency = true;
+                ti.SaveAndReimport();
+            }
+            _coneGradTex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            return _coneGradTex;
+        }
+
+        private static void CreateLightCone(string name, Transform parent, Vector3 localPos, Quaternion rot, float topRadius, float bottomRadius, float height, Color col)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = rot;
+
+            int segs = 20;
+            var mesh = new Mesh();
+            var verts = new Vector3[(segs + 1) * 2];
+            var uvs = new Vector2[verts.Length];
+            var tris = new int[segs * 6];
+            for (int i = 0; i <= segs; i++)
+            {
+                float ang = i * (2f * Mathf.PI / segs);
+                float c = Mathf.Cos(ang), s = Mathf.Sin(ang);
+                float u = i / (float)segs;
+                verts[i] = new Vector3(c * topRadius, 0f, s * topRadius);
+                verts[i + segs + 1] = new Vector3(c * bottomRadius, -height, s * bottomRadius);
+                uvs[i] = new Vector2(u, 0.92f);
+                uvs[i + segs + 1] = new Vector2(u, 0f);
+            }
+            for (int i = 0; i < segs; i++)
+            {
+                int t = i * 6;
+                tris[t] = i; tris[t + 1] = i + 1; tris[t + 2] = i + segs + 1;
+                tris[t + 3] = i + 1; tris[t + 4] = i + segs + 2; tris[t + 5] = i + segs + 1;
+            }
+            mesh.vertices = verts;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateNormals();
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            Shader sh = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Transparent");
+            var mat = new Material(sh);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 2f); // Additive
+            mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
+            mat.SetInt("_ZWrite", 0);
+            mat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            var grad = GetOrCreateConeGradientTex();
+            if (grad != null && mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", grad);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(col.r, col.g, col.b, col.a * 0.48f));
+            mr.sharedMaterial = mat;
+        }
+
+        private static void CreateAmbientDustMotes(string name, Transform parent, Vector3 pos, Vector3 boxSize)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            var ps = go.AddComponent<ParticleSystem>();
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
+            var mMat = new Material(sh);
+            mMat.SetFloat("_Surface", 1f);
+            mMat.SetFloat("_Blend", 0f);
+            mMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mMat.SetInt("_ZWrite", 0);
+            mMat.SetOverrideTag("RenderType", "Transparent");
+            mMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            if (mMat.HasProperty("_BaseColor")) mMat.SetColor("_BaseColor", new Color(1f, 0.92f, 0.72f, 0.32f));
+            r.sharedMaterial = mMat;
+
+            var main = ps.main;
+            main.loop = true;
+            main.playOnAwake = true;
+            main.maxParticles = 45;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(4.5f, 7.5f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.02f, 0.06f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.018f);
+            main.startColor = new Color(1f, 0.90f, 0.68f, 0.32f);
+            main.gravityModifier = -0.004f;
+            var shMod = ps.shape;
+            shMod.enabled = true;
+            shMod.shapeType = ParticleSystemShapeType.Box;
+            shMod.scale = boxSize;
+            var em = ps.emission;
+            em.rateOverTime = 7f;
         }
 
         private static Material MakeMat(Color col, float smooth = 0.25f, float metal = 0f, Color? emission = null, Texture2D mainTex = null, Vector2? texScale = null)

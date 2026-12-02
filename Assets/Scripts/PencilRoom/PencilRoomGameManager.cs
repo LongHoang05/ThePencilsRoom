@@ -43,10 +43,20 @@ namespace ThePencilRoom
         public GameObject LinhPaintingProp;
         public Light LinhMemoryLight;
         public GameObject MemoryFlowerProp;
+        public Transform ExhaustFanBlades;
 
         private ColorAdjustments _colorAdj;
         private DepthOfField _dof;
         private Vignette _vignette;
+
+        private struct FadeSign
+        {
+            public TextMesh Tm;
+            public Color BaseCol;
+            public float MaxDist;
+            public bool CheckView;
+        }
+        private FadeSign[] _fadeSigns;
 
         public RoomScreenState ScreenState { get; private set; } = RoomScreenState.Title;
         public PencilRoomProfile Profile { get; private set; }
@@ -253,6 +263,59 @@ namespace ThePencilRoom
 
             StepLightingAtmosphere();
             StepPostAndMemoryAtmosphere();
+            StepMechanicalAndSignPolish();
+        }
+
+        private void StepMechanicalAndSignPolish()
+        {
+            if (ExhaustFanBlades != null && Profile.PowerBreakerOn)
+                ExhaustFanBlades.Rotate(0f, 0f, 220f * Time.deltaTime, Space.Self);
+
+            if (Player == null || Player.CameraTransform == null) return;
+            if (_fadeSigns == null)
+            {
+                var allTm = FindObjectsByType<TextMesh>();
+                var list = new System.Collections.Generic.List<FadeSign>(allTm.Length);
+                foreach (var tm in allTm)
+                {
+                    if (tm == null || tm == BenchCarvingTextMesh || !tm.gameObject.name.StartsWith("Sign_")) continue;
+                    bool wallPlaque = tm.text.Contains("NGÀY LÀM") || tm.text.Contains("KHU VỰC") || tm.text.Contains("KHO LƯU");
+                    list.Add(new FadeSign
+                    {
+                        Tm = tm,
+                        BaseCol = tm.color,
+                        MaxDist = wallPlaque ? 8.5f : 3.5f,
+                        CheckView = !wallPlaque
+                    });
+                }
+                _fadeSigns = list.ToArray();
+            }
+
+            Vector3 camPos = Player.CameraTransform.position;
+            Vector3 camFwd = Player.CameraTransform.forward;
+            for (int i = 0; i < _fadeSigns.Length; i++)
+            {
+                var fs = _fadeSigns[i];
+                if (fs.Tm == null) continue;
+                bool hideUnbought = (fs.Tm.text.Contains("MÁY CẮT RÃNH") && !Profile.HasGrooveMachine)
+                    || (fs.Tm.text.Contains("MÁY CẮT GRAPHITE") && !Profile.HasGraphiteMachine);
+                if (hideUnbought)
+                {
+                    var hc = fs.BaseCol; hc.a = 0f; fs.Tm.color = hc;
+                    continue;
+                }
+                Vector3 to = fs.Tm.transform.position - camPos;
+                float dist = to.magnitude;
+                float a = Mathf.InverseLerp(fs.MaxDist, fs.MaxDist * 0.55f, dist);
+                if (fs.CheckView && dist > 0.01f)
+                {
+                    float dot = Vector3.Dot(camFwd, to / dist);
+                    a *= Mathf.InverseLerp(0.32f, 0.78f, dot);
+                }
+                var c = fs.BaseCol;
+                c.a = a;
+                fs.Tm.color = c;
+            }
         }
 
         private void EnsurePostRefs()

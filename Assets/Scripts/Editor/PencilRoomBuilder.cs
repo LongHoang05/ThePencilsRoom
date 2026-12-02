@@ -290,10 +290,10 @@ namespace ThePencilRoom.Editor
             SpawnRawGlb("Assets/Art/Models/SM_Vise_FrontJaw.glb", jawPivot, Vector3.zero, 1.0f, Quaternion.identity);
             viseSt.SecondaryAnimatedPart = jawPivot;
             viseSt.SlotAnchor.localPosition = new Vector3(0.045f, 0.175f, 0f);
-            viseSt.SlotAnchor.localRotation = Quaternion.Euler(-82f, 0f, 0f);
+            viseSt.SlotAnchor.localRotation = Quaternion.Euler(-88f, 0f, 0f);
             var viseChiselPivot = new GameObject("ViseChiselTipPivot").transform;
             viseChiselPivot.SetParent(viseSt.transform, false);
-            viseChiselPivot.localPosition = new Vector3(0.045f, 0.175f, -0.015f);
+            viseChiselPivot.localPosition = new Vector3(0.045f, 0.168f, -0.019f);
             SpawnRawGlb("Assets/Art/Models/SM_Tool_GrooveKnife.glb", viseChiselPivot, Vector3.zero, 1.0f, Quaternion.identity);
             var knifeGlove = SpawnRawGlb("Assets/Art/Models/SM_Tool_KnifeGloveHand.glb", viseChiselPivot, Vector3.zero, 1.0f, Quaternion.identity);
             knifeGlove.SetActive(false);
@@ -303,10 +303,26 @@ namespace ThePencilRoom.Editor
             viseSt.LiveBladeCurl = liveCurl.transform;
             viseSt.AnimatedLeverOrHead = viseChiselPivot;
             viseSt.WoodCurlPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Part_WoodCurl.glb");
-            CreatePointLight("ViseWorkLight", viseSt.transform, new Vector3(0.08f, 0.20f, -0.46f), new Color(1.0f, 0.92f, 0.78f), 3.0f, 3.8f);
+            CreatePointLight("ViseWorkLight", viseSt.transform, new Vector3(0.14f, 0.30f, -0.34f), new Color(1.0f, 0.88f, 0.70f), 4.6f, 4.2f);
+            CreatePointLight("ViseLeftFillLight", viseSt.transform, new Vector3(-0.24f, 0.26f, -0.36f), new Color(0.95f, 0.92f, 0.86f), 2.8f, 3.6f);
+            CreatePointLight("ViseHandFillLight", viseSt.transform, new Vector3(0.24f, 0.15f, -0.38f), new Color(1.0f, 0.90f, 0.76f), 2.4f, 2.8f);
+
+            // Top-right desk clamp lamp clamped FAR off-screen right so ONLY shade+bulb peek cleanly in upper-right corner!
+            var focusLamp = SpawnRawGlb("Assets/Art/Models/SM_Workbench_Lamp.glb", viseSt.transform, new Vector3(0.56f, 0.08f, 0.30f), 1.25f, Quaternion.Euler(0f, -118f, 0f));
+            var bulbMat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            bulbMat.SetColor("_BaseColor", new Color(1.0f, 0.96f, 0.86f));
+            bulbMat.EnableKeyword("_EMISSION");
+            bulbMat.SetColor("_EmissionColor", new Color(1.0f, 0.88f, 0.66f) * 6.5f);
+            var bulbBead = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            bulbBead.name = "FocusLampBulb";
+            bulbBead.transform.SetParent(focusLamp.transform, false);
+            bulbBead.transform.localPosition = new Vector3(0f, 0.315f, -0.055f);
+            bulbBead.transform.localScale = Vector3.one * 0.032f;
+            UnityEngine.Object.DestroyImmediate(bulbBead.GetComponent<Collider>());
+            bulbBead.GetComponent<Renderer>().sharedMaterial = bulbMat;
 
             // Diegetic Torn Craft-Paper + Brass Analog Gauge Card hanging right under the suspended wood billet
-            var diegeticBoard = SpawnRawGlb("Assets/Art/Models/SM_Vise_DiegeticBoard.glb", viseSt.transform, new Vector3(0.065f, 0.106f, -0.012f), 1.0f, Quaternion.Euler(12f, 0f, 0f));
+            var diegeticBoard = SpawnRawGlb("Assets/Art/Models/SM_Vise_DiegeticBoard.glb", viseSt.transform, new Vector3(0.052f, 0.111f, -0.015f), 1.08f, Quaternion.Euler(5f, 0f, 0f));
             var angNeedle = SpawnRawGlb("Assets/Art/Models/SM_Vise_DialNeedle.glb", diegeticBoard.transform, new Vector3(-0.00612f, -0.00512f, 0f), 1.0f, Quaternion.identity);
             var pressNeedle = SpawnRawGlb("Assets/Art/Models/SM_Vise_DialNeedle.glb", diegeticBoard.transform, new Vector3(0.02754f, 0f, 0f), 1.0f, Quaternion.identity);
             var depthSlider = SpawnRawGlb("Assets/Art/Models/SM_Vise_DepthSlider.glb", diegeticBoard.transform, new Vector3(-0.03468f, -0.02176f, 0f), 1.0f, Quaternion.identity);
@@ -1001,7 +1017,9 @@ namespace ThePencilRoom.Editor
                 "Assets/Resources/Art/T_CedarWood_Normal.png",
                 "Assets/Art/Textures/T_BenchWood_Normal.png",
                 "Assets/Art/Textures/T_BrushedSteel_Normal.png",
-                "Assets/Art/Textures/T_RustyIron_Normal.png"
+                "Assets/Art/Textures/T_RustyIron_Normal.png",
+                "Assets/Art/Textures/T_ViseArm_Normal.png",
+                "Assets/Art/Textures/T_Glove_Normal.png"
             };
             foreach (var p in normalPaths)
             {
@@ -1184,7 +1202,7 @@ namespace ThePencilRoom.Editor
                             m.EnableKeyword("_METALLICSPECGLOSSMAP");
                         }
                     }
-                    else if ((texName.Contains("BrushedSteel") || texName.Contains("RustyIron") || matName.Contains("Steel") || matName.Contains("Iron") || matName.Contains("Cast") || matName.Contains("Arm")) && !matName.Contains("Knife") && !matName.Contains("Blade") && steelNrm != null)
+                    else if ((texName.Contains("BrushedSteel") || texName.Contains("RustyIron") || matName.Contains("Steel") || matName.Contains("Iron") || matName.Contains("Cast") || matName.Contains("Arm")) && !matName.Contains("Knife") && !matName.Contains("Blade") && !matName.Contains("Vise") && !matName.Contains("Piston") && steelNrm != null)
                     {
                         m.SetTexture("_BumpMap", steelNrm);
                         if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.75f);

@@ -182,7 +182,7 @@ namespace ThePencilRoom
                         StationKind.TrimAndSand => new Vector3(0f, 0.26f, -0.36f),
                         StationKind.PaintAndFerrule => new Vector3(0f, 0.22f, -0.34f),
                         StationKind.InspectionTray => new Vector3(-0.08f, 0.20f, -0.36f),
-                        _ => new Vector3(-0.02f, 0.025f, -0.35f)
+                        _ => new Vector3(-0.005f, 0.008f, -0.340f)
                     };
                     Vector3 targetFocusWorld = FocusedStation.SlotAnchor.position + offset;
                     CameraTransform.position = Vector3.Lerp(CameraTransform.position, targetFocusWorld, Time.deltaTime * 9f) + shakeVec;
@@ -227,7 +227,7 @@ namespace ThePencilRoom
                     StationKind.TrimAndSand => new Vector3(0f, 0.01f, 0.03f),
                     StationKind.PaintAndFerrule => new Vector3(0f, -0.01f, 0.06f),
                     StationKind.InspectionTray => new Vector3(-0.10f, 0.03f, 0.04f),
-                    _ => new Vector3(-0.02f, -0.016f, 0f)
+                    _ => new Vector3(0.005f, -0.010f, 0f)
                 };
                 Vector3 toSlot = (FocusedStation.SlotAnchor.position + lookOffset) - CameraTransform.position;
                 if (toSlot.sqrMagnitude > 0.001f)

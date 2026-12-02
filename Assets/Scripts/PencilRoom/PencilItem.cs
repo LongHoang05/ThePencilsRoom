@@ -409,7 +409,7 @@ namespace ThePencilRoom
 
             if (_visualRoot != null)
             {
-                float grainVisualYaw = Stage == PencilStage.RawBlock ? WoodGrainAngleDeg * 0.55f : 0f;
+                float grainVisualYaw = Stage == PencilStage.RawBlock ? WoodGrainAngleDeg * 0.10f : 0f;
                 _visualRoot.localRotation = Quaternion.Euler(VisualRollAngleDeg, LiveViseYawOffset + grainVisualYaw, 0f);
             }
 
@@ -640,7 +640,7 @@ namespace ThePencilRoom
 
             const float botY = 0.0040f;
             const float topY = 0.0145f;
-            const float halfW = 0.0230f;
+            const float halfW = 0.0260f;
 
             int topCount = (GridX + 1) * (GridZ + 1);
             int skirtSideVerts = (GridX + 1) * 4;
@@ -826,7 +826,7 @@ namespace ThePencilRoom
                 }
             }
 
-            PaintKnot(KnotSeg, 0.04f);
+            PaintKnot(KnotSeg, 0.22f);
             if (KnotSeg2 >= 0) PaintKnot(KnotSeg2, -0.04f);
 
             // Weak fiber pale patch
@@ -890,7 +890,7 @@ namespace ThePencilRoom
             _hasHeightGridEdits = true;
 
             const float halfLen = 0.149f;
-            const float halfW = 0.0230f;
+            const float halfW = 0.0260f;
             float rx = 0.0135f;
             float rz = splintered ? 0.0094f : 0.0074f;
 
@@ -1006,11 +1006,12 @@ namespace ThePencilRoom
                     }
                     else
                     {
-                        // Freshly shaved cedar core is warmer & subtly darker along rim, creamy golden in deep heartwood
-                        Color rimShadow = new Color(0.54f, 0.36f, 0.22f);
-                        Color freshHeart = new Color(0.84f, 0.62f, 0.38f);
-                        Color grooveTint = d < 0.35f ? UnityEngine.Color.Lerp(rimShadow, freshHeart, d / 0.35f) : freshHeart;
-                        _woodPixels[idx] = UnityEngine.Color.Lerp(baseCol, grooveTint, Mathf.Clamp01(d * 0.72f));
+                        // Deep shadowed center trench + warm golden lower bevel lip
+                        Color coreShadow = new Color(0.22f, 0.11f, 0.06f);
+                        Color lowerLip = new Color(0.86f, 0.62f, 0.36f);
+                        float lipFactor = Mathf.SmoothStep(0f, 1f, 1f - Mathf.Abs(d - 0.28f) / 0.28f);
+                        Color grooveTint = UnityEngine.Color.Lerp(coreShadow, lowerLip, lipFactor * 0.72f);
+                        _woodPixels[idx] = UnityEngine.Color.Lerp(baseCol, grooveTint, Mathf.Clamp01(0.45f + d * 0.50f));
                     }
                 }
             }
@@ -1022,7 +1023,7 @@ namespace ThePencilRoom
         {
             if (_carveMesh == null || _carveVerts == null || _heightGrid == null) return;
             const float topY = 0.0145f;
-            const float targetFloorY = 0.0052f;
+            const float targetFloorY = 0.0022f;
             const float overFloorY = 0.0026f;
 
             for (int ix = 0; ix <= GridX; ix++)
@@ -1060,7 +1061,7 @@ namespace ThePencilRoom
             if (!_hasHeightGridEdits && HasAnyCarvedSegments)
             {
                 const float halfLen = 0.149f;
-                const float halfW = 0.0230f;
+                const float halfW = 0.0260f;
                 for (int ix = 0; ix <= GridX; ix++)
                 {
                     float vx = Mathf.Lerp(-halfLen, halfLen, ix / (float)GridX);

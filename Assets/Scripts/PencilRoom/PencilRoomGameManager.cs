@@ -357,9 +357,9 @@ namespace ThePencilRoom
                 _dof.active = closeFocus;
                 if (closeFocus)
                 {
-                    _dof.gaussianStart.value = inFocus ? 0.90f : 0.65f;
-                    _dof.gaussianEnd.value = inFocus ? 3.10f : 2.30f;
-                    _dof.gaussianMaxRadius.value = 0.55f;
+                    _dof.gaussianStart.value = inFocus ? 0.72f : 0.65f;
+                    _dof.gaussianEnd.value = inFocus ? 2.40f : 2.30f;
+                    _dof.gaussianMaxRadius.value = 0.85f;
                 }
             }
         }

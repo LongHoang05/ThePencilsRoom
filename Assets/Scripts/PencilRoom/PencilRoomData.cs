@@ -110,7 +110,8 @@ namespace ThePencilRoom
         AlignSnapClick = 2,
         GlueJustRight = 3,
         RotateSand360 = 4,
-        PaintRotateTiming = 5
+        PaintRotateTiming = 5,
+        ScrewPressClamp = 6
     }
 
     public struct StationHudFeedback

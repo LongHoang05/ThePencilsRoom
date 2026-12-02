@@ -59,6 +59,10 @@ namespace ThePencilRoom
         public string ToastMessage { get; private set; }
         public Color ToastColor { get; private set; }
         public float ToastTimer { get; private set; }
+        public string ImpactStampText { get; private set; }
+        public Color ImpactStampColor { get; private set; }
+        public float ImpactStampTimer { get; private set; }
+        public int CraftPerfectStreak { get; private set; }
 
         public string LastInspectSummary { get; private set; } = "";
         public string EndingTitle { get; private set; } = "";
@@ -221,6 +225,7 @@ namespace ThePencilRoom
             }
 
             if (ToastTimer > 0f) ToastTimer -= Time.deltaTime;
+            if (ImpactStampTimer > 0f) ImpactStampTimer -= Time.deltaTime;
             if (ForemanSpeechTimer > 0f) ForemanSpeechTimer -= Time.deltaTime;
             if (MachinesPausedTimer > 0f) MachinesPausedTimer -= Time.deltaTime;
 
@@ -901,6 +906,27 @@ namespace ThePencilRoom
             ToastMessage = msg;
             ToastColor = col;
             ToastTimer = 2.6f;
+        }
+
+        public void TriggerImpactStamp(string text, Color col, bool perfectStep = false, bool resetStreak = false)
+        {
+            if (resetStreak)
+            {
+                CraftPerfectStreak = 0;
+            }
+            else if (perfectStep)
+            {
+                CraftPerfectStreak++;
+                if (CraftPerfectStreak >= 2)
+                {
+                    int bonus = CraftPerfectStreak >= 4 ? 10 : 5;
+                    Profile.Credits += bonus;
+                    text = $"{text}  [CHUỖI x{CraftPerfectStreak} +{bonus} Cr]";
+                }
+            }
+            ImpactStampText = text;
+            ImpactStampColor = col;
+            ImpactStampTimer = 1.85f;
         }
 
         private void TriggerEnding(string title, string body)

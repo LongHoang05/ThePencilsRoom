@@ -41,6 +41,8 @@ namespace ThePencilRoom
         private float _eyeHeight = 1.64f;
         private float _headBobTimer;
         private float _baseFov = 74f;
+        private float _shakeIntensity;
+        private Vector3 _leanOffset;
         private Camera _cam;
 
         private void Awake()
@@ -99,6 +101,11 @@ namespace ThePencilRoom
             UpdateHeldTransform();
         }
 
+        public void AddCameraImpulse(float intensity)
+        {
+            _shakeIntensity = Mathf.Min(0.032f, Mathf.Max(_shakeIntensity, intensity));
+        }
+
         private void HandleMovementAndCrouch(Keyboard kb)
         {
             Vector2 move = Vector2.zero;
@@ -125,8 +132,17 @@ namespace ThePencilRoom
             float bobY = isMoving ? Mathf.Sin(_headBobTimer) * 0.024f : 0f;
             float bobX = isMoving ? Mathf.Cos(_headBobTimer * 0.5f) * 0.014f : 0f;
 
+            bool leaningAtBench = (IsWorkingStation || IsStationZooming) && HoveredStation != null && HoveredStation.LocksCameraWhileWorking;
+            Vector3 targetLean = leaningAtBench ? new Vector3(0f, -0.09f, 0.22f) : Vector3.zero;
+            _leanOffset = Vector3.Lerp(_leanOffset, targetLean, Time.deltaTime * 9f);
+
+            _shakeIntensity = Mathf.MoveTowards(_shakeIntensity, 0f, Time.deltaTime * 0.085f);
+            Vector3 shakeVec = _shakeIntensity > 0.0005f
+                ? new Vector3(Random.Range(-1f, 1f), Random.Range(-1f, 1f), 0f) * _shakeIntensity
+                : Vector3.zero;
+
             if (CameraTransform != null)
-                CameraTransform.localPosition = new Vector3(bobX, _eyeHeight - 0.9f + bobY, 0f);
+                CameraTransform.localPosition = new Vector3(bobX, _eyeHeight - 0.9f + bobY, 0f) + _leanOffset + shakeVec;
 
             // While actively locking onto a station tool (e.g. Trim & Sand using A/D to spin), suppress lateral strafe
             if ((IsWorkingStation || IsStationZooming) && HoveredStation != null && HoveredStation.LocksCameraWhileWorking)

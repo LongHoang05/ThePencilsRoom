@@ -194,18 +194,33 @@ namespace ThePencilRoom.Editor
             var glueSt = CreateBenchStation("Station_GluePress", room.transform, new Vector3(0.0f, 0.92f, -2.0f), StationKind.GlueAndPress, "3. KEO & ÉP NẮP");
             SpawnGlb("Assets/Art/Models/SM_Station_GluePress.glb", glueSt.transform, new Vector3(0f, 0.02f, 0.03f), 0.42f, Quaternion.identity);
             glueSt.SlotAnchor.localPosition = new Vector3(0f, 0.062f, 0.02f);
-            var glueNozzle = MakeBoxNoCol("GlueNozzle", glueSt.transform, new Vector3(0f, 0.15f, 0.08f), new Vector3(0.04f, 0.12f, 0.04f), matYellow);
-            glueSt.AnimatedLeverOrHead = glueNozzle.transform;
+            var pressPlate = MakeBoxNoCol("PressPlate", glueSt.transform, new Vector3(0f, 0.155f, 0.03f), new Vector3(0.28f, 0.026f, 0.09f), matSteel);
+            glueSt.AnimatedLeverOrHead = pressPlate.transform;
 
             var sandSt = CreateBenchStation("Station_TrimSand", room.transform, new Vector3(1.8f, 0.92f, -2.0f), StationKind.TrimAndSand, "4. CẮT & MÀI 360°");
             SpawnGlb("Assets/Art/Models/SM_Station_SandWheel.glb", sandSt.transform, new Vector3(0f, 0.02f, 0.06f), 0.44f, Quaternion.identity);
-            sandSt.SlotAnchor.localPosition = new Vector3(0f, 0.072f, -0.03f);
-            var sandWheel = MakeBoxNoCol("SandWheel", sandSt.transform, new Vector3(0f, 0.12f, 0.24f), new Vector3(0.10f, 0.10f, 0.04f), matSteel);
-            sandSt.AnimatedLeverOrHead = sandWheel.transform;
+            sandSt.SlotAnchor.localPosition = new Vector3(0f, 0.072f, -0.04f);
+            var sandPivot = new GameObject("SandDrumPivot").transform;
+            sandPivot.SetParent(sandSt.transform, false);
+            sandPivot.localPosition = new Vector3(0f, 0.105f, 0.095f);
+            var drumVis = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Object.DestroyImmediate(drumVis.GetComponent<Collider>());
+            drumVis.name = "SandRollerMesh";
+            drumVis.transform.SetParent(sandPivot, false);
+            drumVis.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            drumVis.transform.localScale = new Vector3(0.098f, 0.132f, 0.098f);
+            drumVis.GetComponent<Renderer>().sharedMaterial = matGraphite;
+            sandSt.AnimatedLeverOrHead = sandPivot;
 
             var paintSt = CreateBenchStation("Station_PaintFerrule", room.transform, new Vector3(3.6f, 0.92f, -2.0f), StationKind.PaintAndFerrule, "5. SƠN & GẮN TẨY");
             SpawnGlb("Assets/Art/Models/SM_Station_PaintTray.glb", paintSt.transform, new Vector3(0f, 0.02f, 0.18f), 0.56f, Quaternion.identity);
             paintSt.SlotAnchor.localPosition = new Vector3(0f, 0.075f, 0.08f);
+            var brushPivot = new GameObject("PaintBrushTool").transform;
+            brushPivot.SetParent(paintSt.transform, false);
+            brushPivot.localPosition = new Vector3(-0.21f, 0.165f, 0.22f);
+            MakeBoxNoCol("BrushHandle", brushPivot, new Vector3(0f, 0.06f, 0f), new Vector3(0.018f, 0.12f, 0.018f), matOak);
+            MakeBoxNoCol("BrushTip", brushPivot, new Vector3(0f, -0.02f, 0f), new Vector3(0.026f, 0.045f, 0.026f), matSteel);
+            paintSt.AnimatedLeverOrHead = brushPivot;
 
             // Inspection Desk (Warm Desk Lamp + Quality Tray + Scrap Bin)
             MakeBox("InspectDesk", room.transform, new Vector3(5.6f, 0.46f, -4.4f), new Vector3(2.2f, 0.92f, 1.2f), matOak);
@@ -420,13 +435,19 @@ namespace ThePencilRoom.Editor
         {
             var go = new GameObject("DustParticles");
             go.transform.SetParent(parent, false);
-            go.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+            go.transform.localPosition = new Vector3(0f, 0.09f, 0f);
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var m = ps.main;
             m.playOnAwake = false; m.loop = false;
-            m.startLifetime = 0.45f; m.startSpeed = 0.9f; m.startSize = 0.025f;
+            m.startLifetime = 0.52f; m.startSpeed = 1.45f; m.startSize = 0.018f;
+            m.gravityModifier = 0.78f;
             m.startColor = new Color(0.84f, 0.66f, 0.42f);
+            var sh = ps.shape;
+            sh.enabled = true;
+            sh.shapeType = ParticleSystemShapeType.Cone;
+            sh.angle = 36f;
+            sh.radius = 0.04f;
             var em = ps.emission; em.enabled = false;
             return ps;
         }

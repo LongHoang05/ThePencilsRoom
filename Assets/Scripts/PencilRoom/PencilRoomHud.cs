@@ -28,6 +28,7 @@ namespace ThePencilRoom
         private TextMeshProUGUI _foremanText;
         private GameObject _foremanBar;
         private TextMeshProUGUI _toastText;
+        private TextMeshProUGUI _impactStampText;
         private TextMeshProUGUI _inspectBoxText;
         private TextMeshProUGUI _machineStatusText;
 
@@ -131,8 +132,9 @@ namespace ThePencilRoom
                 $"Yêu cầu: {p.DeliveredToday}/{ord.RequiredCount} Bút {PencilItem.GetColorName(ord.RequiredColor)} {ord.RequiredGrade} (Tối thiểu {ord.MinQualityGrade})" +
                 (ord.ForbidMachines ? "\n[LUẬT: CẤM DÙNG MÁY]" : "");
 
+            string streakTxt = gm.CraftPerfectStreak >= 2 ? $"  |  Chuỗi: x{gm.CraftPerfectStreak}" : "";
             _creditsRepText.text =
-                $"CREDITS: {p.Credits} Cr  |  DANH TIẾNG: {p.Reputation}\n" +
+                $"CREDITS: {p.Credits} Cr  |  DANH TIẾNG: {p.Reputation}{streakTxt}\n" +
                 $"Keo: {p.GlueStock}  |  Sơn: {p.PaintStock}  |  Điện: {(p.PowerBreakerOn ? "BẬT" : "TẮT")}";
 
             _promptText.text = gm.Player != null ? gm.Player.GetInteractionPrompt() : "";
@@ -144,6 +146,19 @@ namespace ThePencilRoom
             bool showToast = gm.ToastTimer > 0f && !string.IsNullOrEmpty(gm.ToastMessage);
             _toastText.gameObject.SetActive(showToast);
             if (showToast) { _toastText.text = gm.ToastMessage; _toastText.color = gm.ToastColor; }
+
+            if (_impactStampText != null)
+            {
+                bool showStamp = gm.ImpactStampTimer > 0f && !string.IsNullOrEmpty(gm.ImpactStampText);
+                _impactStampText.gameObject.SetActive(showStamp);
+                if (showStamp)
+                {
+                    _impactStampText.text = gm.ImpactStampText;
+                    _impactStampText.color = gm.ImpactStampColor;
+                    float pop = Mathf.Lerp(1.0f, 1.24f, Mathf.Clamp01(gm.ImpactStampTimer / 1.85f));
+                    _impactStampText.transform.localScale = Vector3.one * pop;
+                }
+            }
 
             string memHdr = $"KÝ ỨC (MEMORY): {p.MemoryLevel}%";
             _inspectBoxText.text = string.IsNullOrEmpty(gm.LastInspectSummary)
@@ -267,8 +282,9 @@ namespace ThePencilRoom
                 stepMsg = glue.SlottedItem.Stage switch
                 {
                     PencilStage.LeadFitted => "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Di chuột dọc rãnh bôi keo 55–85% rồi nhả / [Space].",
-                    PencilStage.Glued => "HƯỚNG DẪN NGÀY 1: Lấy [NẮP GỖ] ở thùng, quay lại Trạm 3 bấm [E] úp ép nắp.",
-                    _ => "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy phôi sang Trạm 4 (Mài 360°)."
+                    PencilStage.Glued => "HƯỚNG DẪN NGÀY 1: Lấy [NẮP GỖ] ở thùng, quay lại Trạm 3 bấm [E] đặt lên bàn ép.",
+                    PencilStage.Assembled when glue.GetHudFeedback(gm).Mode == MiniMechanicMode.ScrewPressClamp => "HƯỚNG DẪN NGÀY 1: Giữ [LMB] hoặc [Space] vặn ép nắp gỗ xuống 100%!",
+                    _ => "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy phôi sang Trạm 4 (Trống Mài 360°)."
                 };
             }
             else if (vise != null && vise.SlottedItem != null)
@@ -377,8 +393,11 @@ namespace ThePencilRoom
             var ch = CreatePanel("Crosshair", _hudRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(6f, 6f), new Color(0.937f, 0.902f, 0.824f, 0.88f));
             ch.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
 
-            _toastText = CreateText("Toast", _hudRoot.transform, "", 16.5f, FontStyles.Bold, rustCol, TextAlignmentOptions.Center, new Vector2(0f, -130f), new Vector2(780f, 34f), new Vector2(0.5f, 1f));
+            _toastText = CreateText("Toast", _hudRoot.transform, "", 16.5f, FontStyles.Bold, rustCol, TextAlignmentOptions.Center, new Vector2(0f, -174f), new Vector2(780f, 34f), new Vector2(0.5f, 1f));
             _toastText.gameObject.SetActive(false);
+
+            _impactStampText = CreateText("ImpactStamp", _hudRoot.transform, "", 22f, FontStyles.Bold, rustCol, TextAlignmentOptions.Center, new Vector2(0f, 56f), new Vector2(680f, 38f), new Vector2(0.5f, 0.5f));
+            _impactStampText.gameObject.SetActive(false);
 
             var promptBg = CreatePaperPanel("PromptBg", _hudRoot.transform, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(780f, 38f), darkSlate);
             promptBg.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f);

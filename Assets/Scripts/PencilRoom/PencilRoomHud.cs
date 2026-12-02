@@ -262,7 +262,8 @@ namespace ThePencilRoom
 
             bool showTrack = fb.Mode == MiniMechanicMode.SteadyDragPressure
                           || fb.Mode == MiniMechanicMode.AlignSnapClick
-                          || fb.Mode == MiniMechanicMode.KneadAndExtrude;
+                          || fb.Mode == MiniMechanicMode.KneadAndExtrude
+                          || fb.Mode == MiniMechanicMode.FerruleCrimp;
             _miniSteadyTrack.gameObject.SetActive(showTrack);
             if (showTrack)
             {
@@ -277,8 +278,10 @@ namespace ThePencilRoom
             _miniSectorRow.SetActive(showSectors);
             if (showSectors && _miniSectorDots != null)
             {
+                int totalDots = fb.SubStepTotal > 0 ? Mathf.Min(fb.SubStepTotal, _miniSectorDots.Length) : _miniSectorDots.Length;
                 for (int i = 0; i < _miniSectorDots.Length; i++)
                 {
+                    _miniSectorDots[i].gameObject.SetActive(i < totalDots);
                     bool lit = (fb.SectorMask & (1 << i)) != 0;
                     _miniSectorDots[i].color = lit ? new Color(0.28f, 0.64f, 0.38f) : new Color(0.26f, 0.28f, 0.30f, 0.45f);
                 }

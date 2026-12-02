@@ -321,23 +321,23 @@ namespace ThePencilRoom.Editor
             glueSt.SlotAnchor.localPosition = new Vector3(0f, 0.062f, 0.02f);
             var pressPlate = SpawnGlb("Assets/Art/Models/SM_Tool_PressPlate.glb", glueSt.transform, new Vector3(0f, 0.140f, 0.03f), 0.29f, Quaternion.identity);
             glueSt.AnimatedLeverOrHead = pressPlate.transform;
+            var glueNozzlePivot = new GameObject("GlueNozzlePivot").transform;
+            glueNozzlePivot.SetParent(glueSt.transform, false);
+            glueNozzlePivot.localPosition = new Vector3(0f, 0.088f, 0.02f);
+            SpawnRawGlb("Assets/Art/Models/SM_Tool_GlueNozzle.glb", glueNozzlePivot, Vector3.zero, 1.0f, Quaternion.identity);
+            glueNozzlePivot.gameObject.SetActive(false);
+            glueSt.SecondaryAnimatedPart = glueNozzlePivot;
 
-            var sandSt = CreateBenchStation("Station_TrimSand", room.transform, new Vector3(1.45f, 0.92f, -2.0f), StationKind.TrimAndSand, "4. CẮT & MÀI 360°");
-            SpawnGlb("Assets/Art/Models/SM_Station_SandWheel.glb", sandSt.transform, new Vector3(0f, 0.02f, 0.06f), 0.44f, Quaternion.identity);
-            sandSt.SlotAnchor.localPosition = new Vector3(0f, 0.072f, -0.04f);
+            var sandSt = CreateBenchStation("Station_TrimSand", room.transform, new Vector3(1.45f, 0.92f, -2.0f), StationKind.TrimAndSand, "4. GỌT & MÀI 6 MẶT");
+            SpawnGlb("Assets/Art/Models/SM_Station_SandWheel.glb", sandSt.transform, new Vector3(0f, 0.02f, 0.14f), 0.44f, Quaternion.identity);
+            sandSt.SlotAnchor.localPosition = new Vector3(0f, 0.075f, -0.075f);
             var sandPivot = new GameObject("SandDrumPivot").transform;
             sandPivot.SetParent(sandSt.transform, false);
-            sandPivot.localPosition = new Vector3(0f, 0.105f, 0.095f);
-            var drumVis = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Object.DestroyImmediate(drumVis.GetComponent<Collider>());
-            drumVis.name = "SandRollerMesh";
-            drumVis.transform.SetParent(sandPivot, false);
-            drumVis.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            drumVis.transform.localScale = new Vector3(0.098f, 0.132f, 0.098f);
-            drumVis.GetComponent<Renderer>().sharedMaterial = matGraphite;
+            sandPivot.localPosition = new Vector3(0f, 0.115f, 0.04f);
+            SpawnRawGlb("Assets/Art/Models/SM_Tool_SandDrum.glb", sandPivot, Vector3.zero, 1.0f, Quaternion.identity);
             sandSt.AnimatedLeverOrHead = sandPivot;
 
-            var paintSt = CreateBenchStation("Station_PaintFerrule", room.transform, new Vector3(2.90f, 0.92f, -2.0f), StationKind.PaintAndFerrule, "5. SƠN & GẮN TẨY");
+            var paintSt = CreateBenchStation("Station_PaintFerrule", room.transform, new Vector3(2.90f, 0.92f, -2.0f), StationKind.PaintAndFerrule, "5. SƠN & DẬP TẨY");
             SpawnGlb("Assets/Art/Models/SM_Station_PaintTray.glb", paintSt.transform, new Vector3(0f, 0.02f, 0.18f), 0.56f, Quaternion.identity);
             paintSt.SlotAnchor.localPosition = new Vector3(0f, 0.075f, 0.08f);
             var brushPivot = new GameObject("PaintBrushTool").transform;

@@ -116,7 +116,8 @@ namespace ThePencilRoom
         ScrewPressClamp = 6,
         PhysicalChisel = 7,
         KneadAndExtrude = 8,
-        KilnFiring = 9
+        KilnFiring = 9,
+        FerruleCrimp = 10
     }
 
     public struct StationHudFeedback

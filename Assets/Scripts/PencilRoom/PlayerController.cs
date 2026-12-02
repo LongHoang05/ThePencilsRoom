@@ -178,6 +178,9 @@ namespace ThePencilRoom
                     {
                         StationKind.GraphiteCutter => new Vector3(0f, 0.25f, -0.28f),
                         StationKind.LeadKiln => FocusedStation.transform.TransformDirection(new Vector3(-0.08f, 0.14f, -0.92f)),
+                        StationKind.GlueAndPress => new Vector3(0f, 0.24f, -0.34f),
+                        StationKind.TrimAndSand => new Vector3(0f, 0.26f, -0.36f),
+                        StationKind.PaintAndFerrule => new Vector3(0f, 0.22f, -0.34f),
                         _ => new Vector3(-0.02f, 0.025f, -0.35f)
                     };
                     Vector3 targetFocusWorld = FocusedStation.SlotAnchor.position + offset;
@@ -218,6 +221,9 @@ namespace ThePencilRoom
                 {
                     StationKind.GraphiteCutter => new Vector3(0f, -0.02f, 0.01f),
                     StationKind.LeadKiln => FocusedStation.transform.TransformDirection(new Vector3(-0.04f, 0.04f, 0f)),
+                    StationKind.GlueAndPress => new Vector3(0f, -0.01f, 0.02f),
+                    StationKind.TrimAndSand => new Vector3(0f, 0.01f, 0.03f),
+                    StationKind.PaintAndFerrule => new Vector3(0f, -0.01f, 0.06f),
                     _ => new Vector3(-0.02f, -0.016f, 0f)
                 };
                 Vector3 toSlot = (FocusedStation.SlotAnchor.position + lookOffset) - CameraTransform.position;
@@ -231,7 +237,9 @@ namespace ThePencilRoom
                         transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
                     }
                     Vector3 dir = toSlot.normalized;
-                    float maxPitch = FocusedStation.Kind == StationKind.GraphiteCutter ? 52f : 35f;
+                    float maxPitch = (FocusedStation.Kind == StationKind.GraphiteCutter
+                        || FocusedStation.Kind == StationKind.GlueAndPress
+                        || FocusedStation.Kind == StationKind.PaintAndFerrule) ? 52f : 42f;
                     float targetPitch = Mathf.Clamp(-Mathf.Asin(Mathf.Clamp(dir.y, -0.95f, 0.95f)) * Mathf.Rad2Deg, 2f, maxPitch);
                     _pitch = Mathf.Lerp(_pitch, targetPitch, Time.deltaTime * 10f);
                     CameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);

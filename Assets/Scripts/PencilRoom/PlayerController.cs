@@ -16,6 +16,7 @@ namespace ThePencilRoom
     public class PlayerController : MonoBehaviour
     {
         public Transform CameraTransform;
+        public Transform GloveHandTransform;
         public float MoveSpeed = 4.4f;
         public float SprintSpeed = 6.6f;
         public float CrouchSpeed = 2.4f;
@@ -32,10 +33,11 @@ namespace ThePencilRoom
         private float _pitch;
         private float _verticalVel;
         private bool _isCrouching;
-        private float _holdDistance = 0.92f;
+        private float _holdDistance = 0.48f; // Art Bible Section 8: 0.35-0.55m
         private Quaternion _inspectRotOffset = Quaternion.identity;
         private bool _cursorLocked = true;
-        private float _eyeHeight = 1.62f;
+        private float _eyeHeight = 1.64f;
+        private float _headBobTimer;
 
         private void Awake()
         {
@@ -104,12 +106,18 @@ namespace ThePencilRoom
             }
 
             _isCrouching = crouch;
-            float targetEye = _isCrouching ? 0.98f : 1.62f;
+            float targetEye = _isCrouching ? 0.98f : 1.64f;
             _eyeHeight = Mathf.Lerp(_eyeHeight, targetEye, Time.deltaTime * 10f);
-            if (CameraTransform != null)
-                CameraTransform.localPosition = new Vector3(0f, _eyeHeight - 0.9f, 0f);
 
             if (move.sqrMagnitude > 1f) move.Normalize();
+            bool isMoving = move.sqrMagnitude > 0.05f && _cc.isGrounded;
+            if (isMoving) _headBobTimer += Time.deltaTime * (sprint ? 12.5f : 8.5f);
+            float bobY = isMoving ? Mathf.Sin(_headBobTimer) * 0.024f : 0f;
+            float bobX = isMoving ? Mathf.Cos(_headBobTimer * 0.5f) * 0.014f : 0f;
+
+            if (CameraTransform != null)
+                CameraTransform.localPosition = new Vector3(bobX, _eyeHeight - 0.9f + bobY, 0f);
+
             float spd = _isCrouching ? CrouchSpeed : (sprint ? SprintSpeed : MoveSpeed);
             Vector3 horiz = (transform.forward * move.y + transform.right * move.x) * spd;
 
@@ -334,9 +342,16 @@ namespace ThePencilRoom
 
         private void UpdateHeldTransform()
         {
+            if (GloveHandTransform != null)
+            {
+                Vector3 handTarget = IsInspecting
+                    ? new Vector3(0.05f, -0.18f, 0.36f)
+                    : (HeldItem != null ? new Vector3(0.20f, -0.17f, 0.42f) : new Vector3(0.24f, -0.24f, 0.38f));
+                GloveHandTransform.localPosition = Vector3.Lerp(GloveHandTransform.localPosition, handTarget, Time.deltaTime * 14f);
+            }
             if (HeldItem == null || CameraTransform == null) return;
-            float targetDist = IsInspecting ? 0.40f : _holdDistance;
-            Vector3 targetPos = CameraTransform.position + CameraTransform.forward * targetDist + CameraTransform.right * (IsInspecting ? 0f : 0.18f) - CameraTransform.up * (IsInspecting ? 0.04f : 0.14f);
+            float targetDist = IsInspecting ? 0.36f : _holdDistance;
+            Vector3 targetPos = CameraTransform.position + CameraTransform.forward * targetDist + CameraTransform.right * (IsInspecting ? 0f : 0.16f) - CameraTransform.up * (IsInspecting ? 0.03f : 0.12f);
             HeldItem.transform.position = Vector3.Lerp(HeldItem.transform.position, targetPos, Time.deltaTime * 18f);
             Quaternion baseRot = CameraTransform.rotation * Quaternion.Euler(0f, 90f, 0f);
             HeldItem.transform.rotation = Quaternion.Slerp(HeldItem.transform.rotation, IsInspecting ? (CameraTransform.rotation * _inspectRotOffset) : baseRot, Time.deltaTime * 16f);

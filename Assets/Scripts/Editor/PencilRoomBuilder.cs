@@ -4,6 +4,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace ThePencilRoom.Editor
 {
@@ -28,64 +30,74 @@ namespace ThePencilRoom.Editor
                 Object.DestroyImmediate(root);
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.14f, 0.15f, 0.17f);
+            RenderSettings.ambientLight = new Color(0.149f, 0.169f, 0.188f); // #262B30 shadow ambient
             RenderSettings.fog = true;
-            RenderSettings.fogColor = new Color(0.06f, 0.07f, 0.08f);
-            RenderSettings.fogDensity = 0.028f;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = new Color(0.149f, 0.169f, 0.188f); // #262B30
+            RenderSettings.fogDensity = 0.022f;
 
-            var matConcreteFloor = MakeMat(new Color(0.24f, 0.25f, 0.26f), 0.18f);
-            var matConcreteWall = MakeMat(new Color(0.32f, 0.31f, 0.29f), 0.14f);
-            var matCeiling = MakeMat(new Color(0.18f, 0.19f, 0.20f), 0.10f);
-            var matOak = MakeMat(new Color(0.48f, 0.33f, 0.21f), 0.35f);
-            var matSteel = MakeMat(new Color(0.34f, 0.38f, 0.42f), 0.55f, 0.65f);
-            var matPipe = MakeMat(new Color(0.26f, 0.29f, 0.27f), 0.50f, 0.70f);
+            // Art Bible v2.0 Exact Hex Palette
+            var matConcreteFloor = MakeMat(new Color(0.227f, 0.251f, 0.271f), 0.18f); // #3A4045 Concrete Main
+            var matConcreteDark = MakeMat(new Color(0.149f, 0.169f, 0.188f), 0.12f);  // #262B30 Dark / Stained
+            var matConcreteWall = MakeMat(new Color(0.227f, 0.251f, 0.271f), 0.14f);  // #3A4045
+            var matCeiling = MakeMat(new Color(0.149f, 0.169f, 0.188f), 0.10f);       // #262B30
+            var matOak = MakeMat(new Color(0.541f, 0.353f, 0.200f), 0.34f);           // #8A5A33 Cedar Wood
+            var matSteel = MakeMat(new Color(0.431f, 0.455f, 0.478f), 0.52f, 0.65f);  // #6E747A Rusted Old Steel
+            var matGraphite = MakeMat(new Color(0.165f, 0.165f, 0.173f), 0.22f, 0.1f);// #2A2A2C Graphite Dust
+            var matPaper = MakeMat(new Color(0.847f, 0.804f, 0.706f), 0.18f);         // #D8CDB4 Old Paper
             var matYellow = MakeMat(new Color(0.92f, 0.72f, 0.16f), 0.50f);
-            var matRed = MakeMat(new Color(0.80f, 0.20f, 0.18f), 0.50f);
-            var matBed = MakeMat(new Color(0.30f, 0.38f, 0.34f), 0.15f);
-            var matTubeGlow = MakeMat(new Color(0.86f, 0.94f, 0.92f), 0.9f, 0f, new Color(0.85f, 0.95f, 0.90f) * 1.4f);
+            var matRed = MakeMat(new Color(0.698f, 0.227f, 0.180f), 0.42f);           // #B23A2E Rust Warning Red
+            var matBed = MakeMat(new Color(0.357f, 0.431f, 0.478f), 0.15f);           // #5B6E7A Slate Fabric
+            var matTubeGlow = MakeMat(new Color(0.851f, 0.851f, 0.651f), 0.9f, 0f, new Color(0.851f, 0.851f, 0.651f) * 1.45f); // #D9D9A6
 
             var room = new GameObject("ThePencilRoom");
 
             // Enclosed Subterranean Bunker (Main Hall X: -8..8, Z: -6..5 + North Archive Corridor Z: 5..10)
             MakeBox("Floor_Main", room.transform, new Vector3(0f, -0.25f, -0.5f), new Vector3(16.6f, 0.5f, 11.6f), matConcreteFloor);
-            MakeBox("Floor_Corridor", room.transform, new Vector3(-2.5f, -0.25f, 7.8f), new Vector3(5.6f, 0.5f, 5.4f), matConcreteFloor);
-            MakeBox("Ceiling_Main", room.transform, new Vector3(0f, 4.15f, -0.5f), new Vector3(16.6f, 0.4f, 11.6f), matCeiling);
-            MakeBox("Ceiling_Corridor", room.transform, new Vector3(-2.5f, 4.15f, 7.8f), new Vector3(5.6f, 0.4f, 5.4f), matCeiling);
+            MakeBox("Floor_Corridor", room.transform, new Vector3(-2.5f, -0.25f, 7.8f), new Vector3(5.6f, 0.5f, 5.4f), matConcreteDark);
+            MakeBox("Ceiling_Main", room.transform, new Vector3(0f, 3.55f, -0.5f), new Vector3(16.6f, 0.4f, 11.6f), matCeiling); // ~3.35m height (Art Bible 3.0-3.5m)
+            MakeBox("Ceiling_Corridor", room.transform, new Vector3(-2.5f, 3.05f, 7.8f), new Vector3(5.6f, 0.4f, 5.4f), matCeiling); // ~2.85m corridor ceiling
 
-            // Perimeter Walls
-            MakeBox("Wall_South", room.transform, new Vector3(0f, 2.0f, -6.2f), new Vector3(16.6f, 4.2f, 0.4f), matConcreteWall);
-            MakeBox("Wall_West", room.transform, new Vector3(-8.2f, 2.0f, 1.5f), new Vector3(0.4f, 4.2f, 17.0f), matConcreteWall);
-            MakeBox("Wall_East", room.transform, new Vector3(8.2f, 2.0f, -0.5f), new Vector3(0.4f, 4.2f, 11.6f), matConcreteWall);
-            MakeBox("Wall_NorthL", room.transform, new Vector3(-6.4f, 2.0f, 5.2f), new Vector3(3.6f, 4.2f, 0.4f), matConcreteWall);
-            MakeBox("Wall_NorthR", room.transform, new Vector3(3.6f, 2.0f, 5.2f), new Vector3(9.4f, 4.2f, 0.4f), matConcreteWall);
-            MakeBox("Wall_NorthHeader", room.transform, new Vector3(-2.5f, 3.4f, 5.2f), new Vector3(4.2f, 1.4f, 0.4f), matConcreteWall);
-            MakeBox("Wall_CorridorE", room.transform, new Vector3(0.2f, 2.0f, 7.8f), new Vector3(0.4f, 4.2f, 5.4f), matConcreteWall);
-            MakeBox("Wall_CorridorEnd", room.transform, new Vector3(-2.5f, 2.0f, 10.4f), new Vector3(5.6f, 4.2f, 0.4f), matConcreteWall);
+            // Perimeter Walls + Lower Moisture Stained Skirting (#262B30)
+            MakeBox("Wall_South", room.transform, new Vector3(0f, 1.8f, -6.2f), new Vector3(16.6f, 3.8f, 0.4f), matConcreteWall);
+            MakeBox("Wall_West", room.transform, new Vector3(-8.2f, 1.8f, 1.5f), new Vector3(0.4f, 3.8f, 17.0f), matConcreteWall);
+            MakeBox("Wall_East", room.transform, new Vector3(8.2f, 1.8f, -0.5f), new Vector3(0.4f, 3.8f, 11.6f), matConcreteWall);
+            MakeBox("Wall_NorthL", room.transform, new Vector3(-6.4f, 1.8f, 5.2f), new Vector3(3.6f, 3.8f, 0.4f), matConcreteWall);
+            MakeBox("Wall_NorthR", room.transform, new Vector3(3.6f, 1.8f, 5.2f), new Vector3(9.4f, 3.8f, 0.4f), matConcreteWall);
+            MakeBox("Wall_NorthHeader", room.transform, new Vector3(-2.5f, 3.0f, 5.2f), new Vector3(4.2f, 1.4f, 0.4f), matConcreteWall);
+            MakeBox("Wall_CorridorE", room.transform, new Vector3(0.2f, 1.8f, 7.8f), new Vector3(0.4f, 3.8f, 5.4f), matConcreteWall);
+            MakeBox("Wall_CorridorEnd", room.transform, new Vector3(-2.5f, 1.8f, 10.4f), new Vector3(5.6f, 3.8f, 0.4f), matConcreteWall);
 
-            // Industrial Ceiling Pipes & Flickering Fluorescents
+            // Moisture stains along base of walls (Art Bible "bẩn có chủ đích")
+            MakeBoxNoCol("Stain_South", room.transform, new Vector3(0f, 0.18f, -5.98f), new Vector3(16.0f, 0.36f, 0.04f), matConcreteDark);
+            MakeBoxNoCol("Stain_West", room.transform, new Vector3(-7.98f, 0.18f, -0.5f), new Vector3(0.04f, 0.36f, 11.2f), matConcreteDark);
+            MakeBoxNoCol("Stain_East", room.transform, new Vector3(7.98f, 0.18f, -0.5f), new Vector3(0.04f, 0.36f, 11.2f), matConcreteDark);
+
+            // Industrial Ceiling Pipes & Hard-Shadow Fluorescents (#D9D9A6)
             for (float px = -6f; px <= 6f; px += 4f)
-                MakeBoxNoCol($"Pipe_{px}", room.transform, new Vector3(px, 3.72f, -0.5f), new Vector3(0.16f, 0.16f, 11.0f), matPipe);
+                MakeBoxNoCol($"Pipe_{px}", room.transform, new Vector3(px, 3.22f, -0.5f), new Vector3(0.16f, 0.16f, 11.0f), matSteel);
 
             var lightsList = new List<Light>();
             Vector3[] lightSpots = {
-                new Vector3(-4.5f, 3.80f, -2.0f),
-                new Vector3(0.5f, 3.80f, -0.5f),
-                new Vector3(5.0f, 3.80f, -1.2f),
-                new Vector3(-3.8f, 3.80f, 2.8f),
-                new Vector3(4.8f, 3.80f, 2.6f),
-                new Vector3(-2.5f, 3.80f, 7.6f)
+                new Vector3(-4.5f, 3.30f, -2.0f),
+                new Vector3(0.5f, 3.30f, -0.5f),
+                new Vector3(5.0f, 3.30f, -1.2f),
+                new Vector3(-3.8f, 3.30f, 2.8f),
+                new Vector3(4.8f, 3.30f, 2.6f),
+                new Vector3(-2.5f, 2.80f, 7.6f)
             };
             for (int li = 0; li < lightSpots.Length; li++)
             {
-                MakeBoxNoCol($"TubeFixture_{li}", room.transform, lightSpots[li] + Vector3.up * 0.1f, new Vector3(1.8f, 0.08f, 0.24f), matTubeGlow);
+                MakeBoxNoCol($"TubeFixture_{li}", room.transform, lightSpots[li] + Vector3.up * 0.08f, new Vector3(1.8f, 0.08f, 0.24f), matTubeGlow);
                 var lGo = new GameObject($"Fluorescent_{li}");
                 lGo.transform.SetParent(room.transform, false);
-                lGo.transform.position = lightSpots[li] + Vector3.down * 0.25f;
+                lGo.transform.position = lightSpots[li] + Vector3.down * 0.22f;
                 var lt = lGo.AddComponent<Light>();
                 lt.type = LightType.Point;
-                lt.color = li == lightSpots.Length - 1 ? new Color(0.85f, 0.65f, 0.60f) : new Color(0.90f, 0.95f, 0.90f);
+                lt.color = new Color(0.851f, 0.851f, 0.651f); // #D9D9A6
                 lt.range = 11.8f;
                 lt.intensity = 2.35f;
+                if (li == 0 || li == 1) lt.shadows = LightShadows.Hard; // Art Bible Section 7: Hard crisp shadows
                 lightsList.Add(lt);
             }
 
@@ -104,6 +116,47 @@ namespace ThePencilRoom.Editor
             MakeBoxNoCol("Mattress", bunkSt.transform, new Vector3(0f, 0.56f, 0f), new Vector3(1.1f, 0.16f, 2.05f), matBed);
             MakeBoxNoCol("Locker", room.transform, new Vector3(-7.5f, 1.0f, -1.6f), new Vector3(0.7f, 2.0f, 0.9f), matSteel);
             MakeBoxNoCol("IntercomBox", room.transform, new Vector3(-7.9f, 2.2f, -0.3f), new Vector3(0.18f, 0.36f, 0.36f), matRed);
+
+            // Dorm Environmental Props ("NGÀY LÀM VIỆC 01." + folded uniform + #04 ID card + burnt pencil)
+            var dormWallSign = CreateSign(room.transform, new Vector3(-7.96f, 1.75f, -4.4f), "NGÀY LÀM VIỆC 01.", 0.015f);
+            dormWallSign.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
+            dormWallSign.color = new Color(0.847f, 0.804f, 0.706f);
+            MakeBoxNoCol("DormNightstand", room.transform, new Vector3(-7.4f, 0.38f, -2.75f), new Vector3(0.55f, 0.76f, 0.55f), matOak);
+            MakeBoxNoCol("DormUniformFold", room.transform, new Vector3(-7.4f, 0.78f, -2.85f), new Vector3(0.32f, 0.05f, 0.26f), matBed);
+            MakeBoxNoCol("DormIDCard04", room.transform, new Vector3(-7.35f, 0.77f, -2.58f), new Vector3(0.09f, 0.01f, 0.06f), matPaper);
+
+            // Corridor Archive Noah Observation Frame & "KHU VỰC XỬ LÝ CHÍNH" Plaque
+            var archivePlaque = CreateSign(room.transform, new Vector3(-2.5f, 2.35f, 5.0f), "KHU VỰC XỬ LÝ CHÍNH", 0.014f);
+            archivePlaque.color = new Color(0.847f, 0.804f, 0.706f);
+            MakeBoxNoCol("NoahObsGlassFrame", room.transform, new Vector3(0.0f, 1.45f, 7.6f), new Vector3(0.08f, 1.15f, 1.6f), matSteel);
+            MakeBoxNoCol("NoahObsGlassPane", room.transform, new Vector3(-0.02f, 1.45f, 7.6f), new Vector3(0.02f, 0.98f, 1.42f), MakeMat(new Color(0.357f, 0.431f, 0.478f, 0.55f), 0.9f));
+
+            // Graphite Dust Streaks on Workbench & Inspect Desk
+            MakeBoxNoCol("BenchGraphiteSmudge", room.transform, new Vector3(-1.8f, 0.925f, -2.2f), new Vector3(1.1f, 0.008f, 0.35f), matGraphite);
+            MakeBoxNoCol("InspectGraphiteSmudge", room.transform, new Vector3(5.4f, 0.925f, -4.5f), new Vector3(0.7f, 0.008f, 0.4f), matGraphite);
+
+            // Linh's Memory Leaking Props (Art Bible v2.0 Section 3 & 4)
+            var linhPainting = new GameObject("LinhPaintingProp");
+            linhPainting.transform.SetParent(room.transform, false);
+            linhPainting.transform.position = new Vector3(-7.94f, 1.48f, 1.2f);
+            MakeBoxNoCol("PaintingFrame", linhPainting.transform, Vector3.zero, new Vector3(0.06f, 0.92f, 1.24f), MakeMat(new Color(0.753f, 0.541f, 0.298f), 0.35f)); // #C08A4C
+            MakeBoxNoCol("PaintingCanvas", linhPainting.transform, new Vector3(0.03f, 0f, 0f), new Vector3(0.02f, 0.78f, 1.10f), MakeMat(new Color(0.937f, 0.902f, 0.824f), 0.15f)); // #EFE6D2
+            MakeBoxNoCol("StrokeSkyBlue", linhPainting.transform, new Vector3(0.045f, 0.14f, -0.18f), new Vector3(0.01f, 0.26f, 0.58f), MakeMat(new Color(0.498f, 0.659f, 0.788f), 0.2f)); // #7FA8C9
+            MakeBoxNoCol("StrokeWarmRose", linhPainting.transform, new Vector3(0.046f, -0.10f, 0.16f), new Vector3(0.01f, 0.22f, 0.42f), MakeMat(new Color(0.788f, 0.478f, 0.416f), 0.2f)); // #C97A6A
+            var linhLtGo = new GameObject("LinhMemoryLight");
+            linhLtGo.transform.SetParent(room.transform, false);
+            linhLtGo.transform.position = new Vector3(-7.1f, 2.2f, 1.2f);
+            var linhLt = linhLtGo.AddComponent<Light>();
+            linhLt.type = LightType.Point;
+            linhLt.color = new Color(0.949f, 0.851f, 0.553f); // #F2D98D Afternoon Sunlight
+            linhLt.range = 6.5f;
+            linhLt.intensity = 1.6f;
+
+            var flowerProp = new GameObject("MemoryFlowerProp");
+            flowerProp.transform.SetParent(room.transform, false);
+            flowerProp.transform.position = new Vector3(-7.75f, 0.0f, 0.3f);
+            MakeBoxNoCol("Stem", flowerProp.transform, new Vector3(0f, 0.12f, 0f), new Vector3(0.02f, 0.24f, 0.02f), MakeMat(new Color(0.357f, 0.431f, 0.478f), 0.2f));
+            MakeBoxNoCol("Bloom", flowerProp.transform, new Vector3(0f, 0.25f, 0f), new Vector3(0.08f, 0.05f, 0.08f), MakeMat(new Color(0.788f, 0.478f, 0.416f), 0.3f)); // #C97A6A
 
             // Supply Crates (North-West Wall + Sealed Box #7 + Red Tape Drawer inside Archive)
             CreateSupplyCrate("Supply_Wood", room.transform, new Vector3(-3.6f, 0f, 3.5f), StationKind.SupplyWood, "GỖ CEDAR [E]", "Assets/Models/CC0/wooden_crate.glb");
@@ -197,9 +250,45 @@ namespace ThePencilRoom.Editor
             camGo.transform.SetParent(playerGo.transform, false);
             camGo.transform.localPosition = new Vector3(0f, 0.72f, 0f);
             var cam = camGo.AddComponent<Camera>();
-            cam.fieldOfView = 68f; cam.nearClipPlane = 0.05f; cam.farClipPlane = 60f;
+            cam.fieldOfView = 74f; cam.nearClipPlane = 0.05f; cam.farClipPlane = 60f; // Art Bible Section 8: FOV 70-80
+            var uac = camGo.AddComponent<UniversalAdditionalCameraData>();
+            uac.renderPostProcessing = true;
             camGo.AddComponent<AudioListener>();
             pc.CameraTransform = camGo.transform;
+
+            // Worker Glove Right Hand (Art Bible Section 12: brown/grey industrial glove)
+            var gloveGo = new GameObject("WorkerGloveHand");
+            gloveGo.transform.SetParent(camGo.transform, false);
+            gloveGo.transform.localPosition = new Vector3(0.24f, -0.24f, 0.38f);
+            MakeBoxNoCol("GlovePalm", gloveGo.transform, Vector3.zero, new Vector3(0.08f, 0.05f, 0.12f), matOak);
+            MakeBoxNoCol("GloveCuff", gloveGo.transform, new Vector3(0f, -0.01f, -0.08f), new Vector3(0.085f, 0.055f, 0.07f), matSteel);
+            pc.GloveHandTransform = gloveGo.transform;
+
+            // URP Global Post-Processing Volume (Bloom, Vignette, Film Grain, ColorAdjustments, DoF)
+            var volGo = new GameObject("PostProcessVolume");
+            var vol = volGo.AddComponent<Volume>();
+            vol.isGlobal = true;
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, "Assets/Scenes/PencilRoomPostProfile.asset");
+            var bloom = profile.Add<Bloom>(true);
+            bloom.intensity.value = 0.25f; bloom.threshold.value = 0.92f;
+            AssetDatabase.AddObjectToAsset(bloom, profile);
+            var vignette = profile.Add<Vignette>(true);
+            vignette.intensity.value = 0.24f; vignette.color.value = new Color(0.149f, 0.169f, 0.188f);
+            AssetDatabase.AddObjectToAsset(vignette, profile);
+            var grain = profile.Add<FilmGrain>(true);
+            grain.intensity.value = 0.18f; grain.type.value = FilmGrainLookup.Medium1;
+            AssetDatabase.AddObjectToAsset(grain, profile);
+            var colAdj = profile.Add<ColorAdjustments>(true);
+            colAdj.contrast.value = 12f; colAdj.saturation.value = -10f;
+            AssetDatabase.AddObjectToAsset(colAdj, profile);
+            var dof = profile.Add<DepthOfField>(true);
+            dof.mode.value = DepthOfFieldMode.Gaussian; dof.gaussianStart.value = 0.65f; dof.gaussianEnd.value = 2.4f;
+            dof.active = false;
+            AssetDatabase.AddObjectToAsset(dof, profile);
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
+            vol.sharedProfile = profile;
 
             var sysGo = new GameObject("PencilRoomSystem");
             sysGo.AddComponent<PencilRoomAudio>();
@@ -222,6 +311,10 @@ namespace ThePencilRoom.Editor
             gm.LorePropObjects = loreObjs;
             gm.BenchCarvingTextMesh = carveTm;
             gm.DeliveryReturnSpawn = delivSt.SlotAnchor;
+            gm.GlobalPostVolume = vol;
+            gm.LinhPaintingProp = linhPainting;
+            gm.LinhMemoryLight = linhLt;
+            gm.MemoryFlowerProp = flowerProp;
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);

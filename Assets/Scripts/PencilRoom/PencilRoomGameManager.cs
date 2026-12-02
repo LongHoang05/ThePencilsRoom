@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace ThePencilRoom
 {
@@ -37,6 +39,14 @@ namespace ThePencilRoom
         public GameObject[] LorePropObjects;
         public TextMesh BenchCarvingTextMesh;
         public Transform DeliveryReturnSpawn;
+        public Volume GlobalPostVolume;
+        public GameObject LinhPaintingProp;
+        public Light LinhMemoryLight;
+        public GameObject MemoryFlowerProp;
+
+        private ColorAdjustments _colorAdj;
+        private DepthOfField _dof;
+        private Vignette _vignette;
 
         public RoomScreenState ScreenState { get; private set; } = RoomScreenState.Title;
         public PencilRoomProfile Profile { get; private set; }
@@ -237,6 +247,44 @@ namespace ThePencilRoom
             }
 
             StepLightingAtmosphere();
+            StepPostAndMemoryAtmosphere();
+        }
+
+        private void EnsurePostRefs()
+        {
+            if (GlobalPostVolume == null) GlobalPostVolume = FindAnyObjectByType<Volume>();
+            if (GlobalPostVolume == null || GlobalPostVolume.profile == null) return;
+            GlobalPostVolume.profile.TryGet(out _colorAdj);
+            GlobalPostVolume.profile.TryGet(out _dof);
+            GlobalPostVolume.profile.TryGet(out _vignette);
+        }
+
+        private void StepPostAndMemoryAtmosphere()
+        {
+            EnsurePostRefs();
+            float mem01 = Mathf.Clamp01(Profile.MemoryLevel / 100f);
+
+            // Fog slowly shifts from cold industrial #262B30 to warmer rain-slate/amber as memories surface
+            Color coldFog = new Color(0.149f, 0.169f, 0.188f); // #262B30
+            Color warmFog = new Color(0.357f, 0.431f, 0.478f); // #5B6E7A
+            RenderSettings.fogColor = Color.Lerp(coldFog, warmFog, mem01);
+
+            if (_colorAdj != null)
+            {
+                Color coldTint = new Color(0.88f, 0.93f, 0.98f);
+                Color warmTint = new Color(1.04f, 0.97f, 0.88f);
+                _colorAdj.colorFilter.value = Color.Lerp(coldTint, warmTint, mem01);
+                _colorAdj.saturation.value = Mathf.Lerp(-12f, 10f, mem01);
+            }
+            if (_vignette != null)
+            {
+                _vignette.intensity.value = Profile.PowerBreakerOn ? Mathf.Lerp(0.26f, 0.18f, mem01) : 0.36f;
+            }
+            if (_dof != null)
+            {
+                bool closeFocus = (Player != null && Player.IsInspecting) || ScreenState == RoomScreenState.LorePopup;
+                _dof.active = closeFocus;
+            }
         }
 
         private void StepLightingAtmosphere()
@@ -244,26 +292,53 @@ namespace ThePencilRoom
             if (CeilingFluorescents == null) return;
             _flickerTimer -= Time.deltaTime;
             if (_flickerTimer > 0f) return;
-            _flickerTimer = Random.Range(0.08f, 0.45f);
+            _flickerTimer = Random.Range(0.20f, 0.75f);
 
+            bool anyJam = Profile.GrooveMachineJammed || Profile.GraphiteMachineJammed;
             for (int i = 0; i < CeilingFluorescents.Length; i++)
             {
                 var lt = CeilingFluorescents[i];
                 if (lt == null) continue;
                 if (!Profile.PowerBreakerOn)
                 {
-                    lt.color = new Color(0.88f, 0.22f, 0.18f);
-                    lt.intensity = i == 0 ? 0.55f : 0f;
+                    lt.color = new Color(0.698f, 0.227f, 0.180f); // Art Bible #B23A2E emergency red
+                    lt.intensity = i == 0 ? 0.65f : 0f;
                     continue;
                 }
-                lt.color = i == CeilingFluorescents.Length - 1 ? new Color(0.85f, 0.65f, 0.60f) : new Color(0.90f, 0.95f, 0.90f);
-                bool eerieDay = Profile.Day >= 5 && i == CeilingFluorescents.Length - 1;
-                lt.intensity = eerieDay && Random.value < 0.35f ? Random.Range(0.3f, 1.1f) : 2.35f;
+                // #D9D9A6 cold fluorescent vs slight warm #F2D98D shift as Memory grows
+                Color coldFl = new Color(0.851f, 0.851f, 0.651f);
+                Color warmShift = new Color(0.949f, 0.851f, 0.553f);
+                lt.color = Color.Lerp(coldFl, warmShift, Mathf.Clamp01(Profile.MemoryLevel / 100f) * 0.45f);
+
+                // Art Bible Section 7: Rare purposeful flicker (corridor Day 5+, or machine jam)
+                bool eerieCorridor = Profile.Day >= 5 && i == CeilingFluorescents.Length - 1;
+                bool jamFlicker = anyJam && i == CeilingFluorescents.Length - 2;
+                lt.intensity = (eerieCorridor || jamFlicker) && Random.value < 0.25f ? Random.Range(0.45f, 1.3f) : 2.35f;
             }
+        }
+
+        private void RecalculateMemoryLevel()
+        {
+            int clues = 0;
+            for (int i = 0; i < 6; i++) if ((Profile.CollectedCluesMask & (1 << i)) != 0) clues++;
+            int echoes = 0;
+            for (int i = 0; i < 5; i++) if ((Profile.MemoryEchoesMask & (1 << i)) != 0) echoes++;
+
+            int mem = (Profile.Day - 1) * 10
+                + clues * 6
+                + echoes * 5
+                + (Profile.KeptRedPencil_Day2 ? 5 : 0)
+                + (Profile.ReadForbiddenLetter_Day4 ? 8 : 0)
+                + (Profile.InterruptedMachine_Day5 ? 6 : 0)
+                + (Profile.ListenedToOwnRecording_Day6 ? 14 : 0);
+
+            if (EndingTitle != null && EndingTitle.Contains("NHỚ LẠI")) mem = 100;
+            Profile.MemoryLevel = Mathf.Clamp(mem, 0, 100);
         }
 
         private void SyncRoomEnvironment()
         {
+            RecalculateMemoryLevel();
             if (Profile.Day >= 4) Profile.MachineRoomOpen = true;
             if (Profile.Day >= 6) Profile.LockedCorridorOpen = true;
             if (Profile.Day >= 7) Profile.BasementHatchOpen = true;
@@ -272,6 +347,15 @@ namespace ThePencilRoom
             if (BasementHatchLid != null) BasementHatchLid.transform.localRotation = Profile.BasementHatchOpen ? Quaternion.Euler(-78f, 0f, 0f) : Quaternion.identity;
             if (GrooveMachineVisual != null) GrooveMachineVisual.SetActive(Profile.HasGrooveMachine);
             if (GraphiteMachineVisual != null) GraphiteMachineVisual.SetActive(Profile.HasGraphiteMachine);
+
+            // Art Bible v2.0: Memory leaks into the factory (Linh's painting & flower sprout)
+            if (LinhPaintingProp != null) LinhPaintingProp.SetActive(Profile.MemoryLevel >= 20 || Profile.Day >= 3);
+            if (LinhMemoryLight != null)
+            {
+                LinhMemoryLight.gameObject.SetActive(Profile.MemoryLevel >= 35 || Profile.Day >= 4);
+                LinhMemoryLight.intensity = Mathf.Lerp(0.6f, 2.8f, Mathf.Clamp01(Profile.MemoryLevel / 100f));
+            }
+            if (MemoryFlowerProp != null) MemoryFlowerProp.SetActive(Profile.MemoryLevel >= 55 || Profile.Day >= 5);
 
             if (LorePropObjects != null)
             {

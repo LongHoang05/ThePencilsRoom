@@ -156,6 +156,7 @@ namespace ThePencilRoom
         public int MemoryEchoesMask = 0;
         public int ReturnDropsMask = 0;
         public int LoopResetCount = 0;
+        public int MemoryLevel = 0; // 0..100% (Art Bible v2.0 Memory visual progression)
         public int TotalCraftedEver = 0;
         public int TotalInspectScoreSum = 0;
 

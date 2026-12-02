@@ -247,9 +247,10 @@ namespace ThePencilRoom.Editor
             SpawnGlb("Assets/Art/Models/SM_Archive_Drawer.glb", drawerSt.transform, Vector3.zero, 1.20f, Quaternion.Euler(0f, 180f, 0f));
 
             // Chained Extra Chairs at MainWorkbench (#01-#03 historical seats) + Tool Cart at West end
-            SpawnGlb("Assets/Art/Models/SM_Chair_Industrial.glb", room.transform, new Vector3(-1.45f, 0f, -3.05f), 0.87f, Quaternion.Euler(0f, 180f, 0f));
-            SpawnGlb("Assets/Art/Models/SM_Chair_Industrial.glb", room.transform, new Vector3(1.45f, 0f, -3.05f), 0.87f, Quaternion.Euler(0f, 180f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Chair_Industrial.glb", room.transform, new Vector3(-1.45f, 0f, -3.40f), 0.87f, Quaternion.Euler(0f, 180f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Chair_Industrial.glb", room.transform, new Vector3(1.45f, 0f, -3.40f), 0.87f, Quaternion.Euler(0f, 180f, 0f));
             SpawnGlb("Assets/Art/Models/SM_Tool_Cart.glb", room.transform, new Vector3(-5.35f, 0f, -0.65f), 0.86f, Quaternion.Euler(0f, 90f, 0f));
+            SpawnWorkshopClutter(room.transform);
 
             // Main Carpenter's Assembly Workbench (7.4m x 1.25m, ergonomic 1.45m spacing for 5 Tactile Stations!)
             var benchColGo = MakeBox("MainWorkbench", room.transform, new Vector3(0f, 0.46f, -2.0f), new Vector3(7.4f, 0.92f, 1.25f), matOak);
@@ -333,6 +334,7 @@ namespace ThePencilRoom.Editor
             var kilnSign = kilnSt.transform.Find("Sign_LÒ NUNG CHÌ [E/F]");
             if (kilnSign != null) kilnSign.localPosition = new Vector3(0f, 1.38f, -0.34f);
             SpawnRawGlb("Assets/Art/Models/SM_Station_LeadKiln.glb", kilnSt.transform, Vector3.zero, 1.0f, Quaternion.identity);
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_KilnFlue.glb", kilnSt.transform, Vector3.zero, 1.0f, Quaternion.identity);
             kilnSt.SlotAnchor.localPosition = new Vector3(0.06f, 0.935f, -0.05f);
             var kilnDoorPivot = new GameObject("KilnDoorPivot").transform;
             kilnDoorPivot.SetParent(kilnSt.transform, false);
@@ -533,6 +535,9 @@ namespace ThePencilRoom.Editor
             dof.mode.value = DepthOfFieldMode.Gaussian; dof.gaussianStart.value = 0.65f; dof.gaussianEnd.value = 2.4f;
             dof.active = false;
             AssetDatabase.AddObjectToAsset(dof, profile);
+            var chrom = profile.Add<ChromaticAberration>(true);
+            chrom.intensity.value = 0.055f;
+            AssetDatabase.AddObjectToAsset(chrom, profile);
             EditorUtility.SetDirty(profile);
             AssetDatabase.SaveAssets();
             vol.sharedProfile = profile;
@@ -1185,11 +1190,56 @@ namespace ThePencilRoom.Editor
                 bool isStaticEnv = n.StartsWith("Floor_") || n.StartsWith("Ceiling_") || n.StartsWith("Wall_")
                     || n.StartsWith("Stain_") || n.Contains("Pillar") || n.Contains("Pipe_Run")
                     || n.Contains("ShelfRack") || n.Contains("Workbench_Table") || n.Contains("Inspect_Desk")
-                    || n.Contains("PosterBoard") || n.Contains("Dorm_");
+                    || n.Contains("PosterBoard") || n.Contains("Dorm_") || n == "WorkshopClutter";
                 if (!isStaticEnv) continue;
                 foreach (var t in child.GetComponentsInChildren<Transform>(true))
                     GameObjectUtility.SetStaticEditorFlags(t.gameObject, giFlags);
             }
+        }
+
+        private static void SpawnWorkshopClutter(Transform room)
+        {
+            var clutter = new GameObject("WorkshopClutter").transform;
+            clutter.SetParent(room, false);
+
+            // Ergonomic Anti-Fatigue Rubber Mat along worker side of MainWorkbench
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_RubberMat.glb", clutter, new Vector3(0f, 0f, -2.92f), 1.0f, Quaternion.identity);
+
+            // Heavy Bundled Power Cables snaking across Machine Bay & Kiln floor
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_FloorCable.glb", clutter, new Vector3(7.05f, 0f, 2.48f), 1.0f, Quaternion.Euler(0f, -18f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_FloorCable.glb", clutter, new Vector3(4.52f, 0f, 2.18f), 1.0f, Quaternion.Euler(0f, 42f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_FloorCable.glb", clutter, new Vector3(-5.65f, 0f, -1.65f), 1.0f, Quaternion.Euler(0f, 16f, 0f));
+
+            // 200L Industrial Steel Oil/Solvent Drums
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_OilDrum.glb", clutter, new Vector3(7.15f, 0f, 4.10f), 1.0f, Quaternion.Euler(0f, 35f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_OilDrum.glb", clutter, new Vector3(6.48f, 0f, 4.32f), 1.0f, Quaternion.Euler(0f, -42f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_OilDrum.glb", clutter, new Vector3(-7.25f, 0f, 4.55f), 1.0f, Quaternion.Euler(0f, 18f, 0f));
+
+            // Cedar Offcut Crates under MainWorkbench & beside ScrapBin
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodScrapCrate.glb", clutter, new Vector3(-2.95f, 0f, -1.92f), 1.0f, Quaternion.Euler(0f, 14f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodScrapCrate.glb", clutter, new Vector3(1.95f, 0f, -1.96f), 1.0f, Quaternion.Euler(0f, -22f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodScrapCrate.glb", clutter, new Vector3(4.25f, 0f, -4.45f), 1.0f, Quaternion.Euler(0f, -36f, 0f));
+
+            // Micro-Props on Workbench & InspectDesk (Steel Tool Trays, Oil Can, Chipped Mug)
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_BenchTools.glb", clutter, new Vector3(-3.45f, 0.92f, -1.64f), 1.0f, Quaternion.Euler(0f, 18f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_BenchTools.glb", clutter, new Vector3(0.74f, 0.92f, -1.58f), 1.0f, Quaternion.Euler(0f, -14f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_BenchTools.glb", clutter, new Vector3(5.82f, 0.92f, -3.12f), 1.0f, Quaternion.Euler(0f, -26f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_OilCan.glb", clutter, new Vector3(-2.18f, 0.92f, -1.56f), 1.0f, Quaternion.Euler(0f, 128f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_OilCan.glb", clutter, new Vector3(4.36f, 0.92f, -3.66f), 1.0f, Quaternion.Euler(0f, -42f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_ShopMug.glb", clutter, new Vector3(2.22f, 0.92f, -1.54f), 1.0f, Quaternion.Euler(0f, -22f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_ShopMug.glb", clutter, new Vector3(5.65f, 0.92f, -3.65f), 1.0f, Quaternion.Euler(0f, 38f, 0f));
+
+            // 3D Wood Shavings Patches on Workbench & Rubber Mat
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodShavingsPatch.glb", clutter, new Vector3(-2.42f, 0.92f, -2.32f), 1.0f, Quaternion.Euler(0f, 15f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodShavingsPatch.glb", clutter, new Vector3(1.92f, 0.92f, -2.34f), 1.0f, Quaternion.Euler(0f, -48f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodShavingsPatch.glb", clutter, new Vector3(-2.88f, 0.015f, -2.72f), 1.0f, Quaternion.Euler(0f, 32f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodShavingsPatch.glb", clutter, new Vector3(1.45f, 0.015f, -2.74f), 1.0f, Quaternion.Euler(0f, -18f, 0f));
+
+            // Louvered Galvanized Wall Air Vents
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WallVent.glb", clutter, new Vector3(5.8f, 2.58f, 4.98f), 1.0f, Quaternion.Euler(0f, 180f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WallVent.glb", clutter, new Vector3(7.98f, 2.55f, 3.65f), 1.0f, Quaternion.Euler(0f, -90f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WallVent.glb", clutter, new Vector3(-2.0f, 2.55f, -5.98f), 1.0f, Quaternion.identity);
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WallVent.glb", clutter, new Vector3(2.2f, 2.55f, -5.98f), 1.0f, Quaternion.identity);
         }
     }
 }

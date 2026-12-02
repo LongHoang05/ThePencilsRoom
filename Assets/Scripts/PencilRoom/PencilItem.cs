@@ -108,6 +108,8 @@ namespace ThePencilRoom
         private Transform _topWood;
         private Transform _glueBead;
         private readonly Transform[] _glueBeadSegs = new Transform[10];
+        private readonly Transform[] _glueGuideSegs = new Transform[10];
+        private Material _matGlueGuide;
         private Transform _paintCoat;
         private Transform _woodCone;
         private Transform _leadTip;
@@ -325,12 +327,21 @@ namespace ThePencilRoom
                 _grooveCut = SpawnArtPart("Art/SM_Pencil_BaseGrooved", "GrooveCut", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.296f, 0.010f, 0.014f), _matDarkGroove);
                 _leadCore = SpawnArtPart("Art/SM_Pencil_LeadCore", "LeadCore", root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.012f, 0.142f, 0.012f), _matGraphite, true);
                 _glueBead = SpawnArtPart("Art/SM_Pencil_GlueBead", "GlueBead", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.28f, 0.006f, 0.018f), _matGlue);
+                _matGlueGuide = CreateMat(new Color(1.0f, 0.72f, 0.14f), 0.2f, 0f);
+                if (_matGlueGuide.HasProperty("_EmissionColor"))
+                {
+                    _matGlueGuide.EnableKeyword("_EMISSION");
+                    _matGlueGuide.SetColor("_EmissionColor", new Color(1.0f, 0.65f, 0.12f) * 1.6f);
+                }
                 for (int gi = 0; gi < 10; gi++)
                 {
                     float gx = Mathf.Lerp(-0.128f, 0.128f, gi / 9f);
                     var seg = CreatePrim(PrimitiveType.Sphere, $"GlueBeadSeg_{gi}", root, new Vector3(gx, 0.0175f, 0.010f), new Vector3(0.034f, 0.008f, 0.014f), _matGlue);
                     seg.gameObject.SetActive(false);
                     _glueBeadSegs[gi] = seg;
+                    var guide = CreatePrim(PrimitiveType.Cylinder, $"GlueGuideSeg_{gi}", root, new Vector3(gx, 0.0162f, 0.010f), new Vector3(0.014f, 0.0012f, 0.014f), _matGlueGuide);
+                    guide.gameObject.SetActive(false);
+                    _glueGuideSegs[gi] = guide;
                 }
                 _topWood = SpawnArtPart("Art/SM_Pencil_TopWood", "TopWood", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.30f, 0.022f, 0.046f), _matWood);
                 BuildLatheBodyMesh(root);
@@ -505,19 +516,28 @@ namespace ThePencilRoom
             if (_glueBead != null)
             {
                 bool anySeg = false;
+                bool showGuides = Stage == PencilStage.LeadFitted && !showLathe;
                 for (int gi = 0; gi < 10; gi++)
                 {
                     if (_glueBeadSegs[gi] == null && _visualRoot != null)
                         _glueBeadSegs[gi] = _visualRoot.Find($"GlueBeadSeg_{gi}");
-                    if (_glueBeadSegs[gi] == null) continue;
+                    if (_glueGuideSegs[gi] == null && _visualRoot != null)
+                        _glueGuideSegs[gi] = _visualRoot.Find($"GlueGuideSeg_{gi}");
                     float f = GlueSegFill[gi];
                     bool vis = showGlue && f > 0.05f;
                     if (vis) anySeg = true;
-                    _glueBeadSegs[gi].gameObject.SetActive(vis);
-                    if (vis)
+                    if (_glueBeadSegs[gi] != null)
                     {
-                        float s = Mathf.Clamp(f, 0.45f, 1.55f);
-                        _glueBeadSegs[gi].localScale = new Vector3(0.034f * Mathf.Min(1.25f, s), 0.008f * s, 0.014f * s);
+                        _glueBeadSegs[gi].gameObject.SetActive(vis);
+                        if (vis)
+                        {
+                            float s = Mathf.Clamp(f, 0.45f, 1.55f);
+                            _glueBeadSegs[gi].localScale = new Vector3(0.034f * Mathf.Min(1.25f, s), 0.008f * s, 0.014f * s);
+                        }
+                    }
+                    if (_glueGuideSegs[gi] != null)
+                    {
+                        _glueGuideSegs[gi].gameObject.SetActive(showGuides && f < 0.18f);
                     }
                 }
                 _glueBead.gameObject.SetActive(showGlue && !anySeg);

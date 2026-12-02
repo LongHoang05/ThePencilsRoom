@@ -215,7 +215,8 @@ namespace ThePencilRoom
         {
             if (_cam != null)
             {
-                float targetFov = IsFocusMode ? 44f : ((IsInspecting || IsStationZooming) ? (_baseFov - 13f) : _baseFov);
+                float pressPunch = (IsFocusMode && FocusedStation != null) ? FocusedStation.PressWeight01 * 5.5f : 0f;
+                float targetFov = IsFocusMode ? (44f - pressPunch) : ((IsInspecting || IsStationZooming) ? (_baseFov - 13f) : _baseFov);
                 _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, targetFov, Time.deltaTime * 10f);
             }
             if (mouse == null || !_cursorLocked) return;

@@ -405,16 +405,14 @@ namespace ThePencilRoom
             else if (kiln != null && kiln.SlottedItem != null)
             {
                 stepMsg = kiln.SlottedItem.PartKind == RawPartKind.UnfiredLeadRod
-                    ? (!kiln.IsKilnDoorClosed
-                        ? "HƯỚNG DẪN NGÀY 1: Bấm [F] đóng cửa Lò Nung, giữ [LMB]/[Scroll↑] giữ 820–980°C -> [Space]!"
-                        : "HƯỚNG DẪN NGÀY 1: Giữ nhiệt lò 820–980°C đến 100%, rồi bấm [Space] mở lò lấy chì!")
+                    ? "HƯỚNG DẪN NGÀY 1: Lò đang tự động nung chín ruột chì (~4.5s) — xong sẽ đẩy ra ngoài!"
                     : "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy Lõi Chì đã nung mang sang gắn vào rãnh gỗ ở Trạm 3!";
             }
             else if (mixer != null && mixer.SlottedItem != null)
             {
                 stepMsg = mixer.SlottedItem.PartKind == RawPartKind.PowderPouch
-                    ? "HƯỚNG DẪN NGÀY 1: [A/D] Cân bột, [Scroll] Nước (45–68%), giữ [LMB] nhào trong cối rồi cán thành thanh!"
-                    : "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy Thanh Chì Sống mang sang [Lò Nung] (bên trái bàn) để nung!";
+                    ? "HƯỚNG DẪN NGÀY 1: Giữ [LMB] + Xoay tròn chuột nhào bột -> Đẩy LÊN / Kéo XUỐNG để cán thành thanh!"
+                    : "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy Thanh Chì Sống bỏ vào [Lò Nung] (tự động nung)!";
             }
             else if (vise != null && vise.SlottedItem != null)
             {

@@ -27,6 +27,8 @@ namespace ThePencilRoom
         public readonly float[] GlueSegFill = new float[10]; // Per-segment 3D glue beads at Station 3
         public bool IsLatheRounding;        // Live 16-segment square-to-round wood lathe mesh at Station 4
         public readonly float[] LatheSegRound = new float[16]; // 0 = square block, 1 = rounded pencil barrel
+        public bool IsLivePainting;         // Live stroke-by-stroke texture painting on clean UV barrel at Station 5
+        public float LivePaintCoverage01 { get; private set; }
         public float TipSharpness;          // 0..1 physical sharpening at Station 6 (>=0.85 = ready to write/deliver)
         public bool LeadTipSnapped;         // True if excessive feed force snapped lead tip while sharpening
         public bool IsTipSharpened => TipSharpness >= 0.85f;
@@ -123,6 +125,12 @@ namespace ThePencilRoom
         private Transform _latheBody;
         private Mesh _latheMesh;
         private Vector3[] _latheVerts;
+        private Transform _paintCanvasBarrel;
+        private Texture2D _paintCanvasTex;
+        private Color32[] _paintCanvasPixels;
+        private bool[] _paintCanvasMask;
+        private int _paintCanvasPaintedCount;
+        private Material _matPaintCanvas;
         private Material _matDough;
         private Texture2D _doughTex;
         private Color32[] _doughTexPixels;
@@ -345,6 +353,7 @@ namespace ThePencilRoom
                 }
                 _topWood = SpawnArtPart("Art/SM_Pencil_TopWood", "TopWood", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.30f, 0.022f, 0.046f), _matWood);
                 BuildLatheBodyMesh(root);
+                BuildPaintCanvasBarrel(root);
 
                 _paintCoat = SpawnArtPart("Art/SM_Pencil_HexBarrel", "PaintCoat", root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.044f, 0.135f, 0.044f), _matPaintDynamic, true);
                 _woodCone = SpawnArtPart("Art/SM_Pencil_WoodCone", "WoodCone", root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.032f, 0.032f, 0.032f), _matWood, true);
@@ -466,7 +475,8 @@ namespace ThePencilRoom
             bool showLead = Stage >= PencilStage.LeadFitted && !isShapedPencil && !showLathe;
             bool showGlue = (Stage >= PencilStage.Glued || LiveGlueFill > 0.04f) && Stage < PencilStage.Assembled;
             bool showTop = Stage == PencilStage.Assembled && !showLathe;
-            bool showCoat = (isShapedPencil || LivePaintFill > 0.05f) && !showLathe;
+            bool showPaintCanvas = IsLivePainting && Stage == PencilStage.Sanded;
+            bool showCoat = (isShapedPencil || LivePaintFill > 0.05f) && !showLathe && !showPaintCanvas;
             bool showCompleted = Stage >= PencilStage.Completed;
 
             if (_latheBody != null)
@@ -474,6 +484,8 @@ namespace ThePencilRoom
                 _latheBody.gameObject.SetActive(showLathe);
                 if (showLathe) UpdateLatheDeformation();
             }
+            if (_paintCanvasBarrel != null)
+                _paintCanvasBarrel.gameObject.SetActive(showPaintCanvas);
 
             float radScale = Quality.OverSanded ? 0.80f : 1.0f;
 
@@ -1456,6 +1468,155 @@ namespace ThePencilRoom
             _latheMesh.vertices = _latheVerts;
             _latheMesh.RecalculateNormals();
             _latheMesh.RecalculateBounds();
+        }
+
+        private const int PaintTexW = 128;
+        private const int PaintTexH = 48;
+
+        private void BuildPaintCanvasBarrel(Transform parent)
+        {
+            var go = new GameObject("PaintCanvasBarrel");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = Vector3.zero;
+            var mf = go.AddComponent<MeshFilter>();
+            var mr = go.AddComponent<MeshRenderer>();
+
+            const int segsX = 24;
+            const int segsR = 18;
+            const float halfLen = 0.138f;
+            const float rad = 0.0178f;
+            int ringStride = segsR + 1;
+            int bodyVerts = (segsX + 1) * ringStride;
+            var verts = new Vector3[bodyVerts + 2];
+            var uvs = new Vector2[bodyVerts + 2];
+            var tris = new System.Collections.Generic.List<int>();
+
+            for (int ix = 0; ix <= segsX; ix++)
+            {
+                float u = (float)ix / segsX;
+                float x = Mathf.Lerp(-halfLen, halfLen, u);
+                for (int ir = 0; ir <= segsR; ir++)
+                {
+                    float v = (float)ir / segsR;
+                    float ang = v * Mathf.PI * 2f;
+                    // v=0.25 -> top (+Y facing brush)
+                    verts[ix * ringStride + ir] = new Vector3(x, Mathf.Sin(ang) * rad, Mathf.Cos(ang) * rad);
+                    uvs[ix * ringStride + ir] = new Vector2(u, v);
+                }
+            }
+            verts[bodyVerts] = new Vector3(-halfLen, 0f, 0f);
+            verts[bodyVerts + 1] = new Vector3(halfLen, 0f, 0f);
+            uvs[bodyVerts] = new Vector2(0f, 0.5f);
+            uvs[bodyVerts + 1] = new Vector2(1f, 0.5f);
+
+            for (int ix = 0; ix < segsX; ix++)
+            {
+                for (int ir = 0; ir < segsR; ir++)
+                {
+                    int v00 = ix * ringStride + ir;
+                    int v01 = v00 + 1;
+                    int v10 = (ix + 1) * ringStride + ir;
+                    int v11 = v10 + 1;
+                    tris.Add(v00); tris.Add(v10); tris.Add(v11);
+                    tris.Add(v00); tris.Add(v11); tris.Add(v01);
+                }
+            }
+            int rightStart = segsX * ringStride;
+            for (int ir = 0; ir < segsR; ir++)
+            {
+                tris.Add(bodyVerts); tris.Add(ir); tris.Add(ir + 1);
+                tris.Add(bodyVerts + 1); tris.Add(rightStart + ir + 1); tris.Add(rightStart + ir);
+            }
+
+            var mesh = new Mesh { name = "PaintCanvasBarrelMesh" };
+            mesh.vertices = verts;
+            mesh.uv = uvs;
+            mesh.triangles = tris.ToArray();
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            mf.sharedMesh = mesh;
+
+            _paintCanvasTex = new Texture2D(PaintTexW, PaintTexH, TextureFormat.RGBA32, false)
+            {
+                name = "LivePaintTex",
+                wrapModeU = TextureWrapMode.Clamp,
+                wrapModeV = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Bilinear
+            };
+            _paintCanvasPixels = new Color32[PaintTexW * PaintTexH];
+            _paintCanvasMask = new bool[PaintTexW * PaintTexH];
+            _matPaintCanvas = CreateMat(UnityEngine.Color.white, 0.65f, 0.04f);
+            if (_matPaintCanvas.HasProperty("_BaseMap")) _matPaintCanvas.SetTexture("_BaseMap", _paintCanvasTex);
+            if (_matPaintCanvas.HasProperty("_MainTex")) _matPaintCanvas.SetTexture("_MainTex", _paintCanvasTex);
+            mr.sharedMaterial = _matPaintCanvas;
+
+            _paintCanvasBarrel = go.transform;
+            _paintCanvasBarrel.gameObject.SetActive(false);
+            ResetPaintCanvas();
+        }
+
+        public void ResetPaintCanvas()
+        {
+            if (_paintCanvasTex == null || _paintCanvasPixels == null || _paintCanvasMask == null) return;
+            _paintCanvasPaintedCount = 0;
+            LivePaintCoverage01 = 0f;
+            for (int y = 0; y < PaintTexH; y++)
+            {
+                float grain = Mathf.Sin(y * 1.15f) * 0.035f;
+                for (int x = 0; x < PaintTexW; x++)
+                {
+                    float g2 = Mathf.Sin((x * 0.14f + y * 0.45f)) * 0.025f;
+                    byte r = (byte)Mathf.Clamp(Mathf.RoundToInt((0.64f + grain + g2) * 255f), 0, 255);
+                    byte g = (byte)Mathf.Clamp(Mathf.RoundToInt((0.44f + grain * 0.8f + g2) * 255f), 0, 255);
+                    byte b = (byte)Mathf.Clamp(Mathf.RoundToInt((0.27f + grain * 0.6f) * 255f), 0, 255);
+                    int idx = y * PaintTexW + x;
+                    _paintCanvasPixels[idx] = new Color32(r, g, b, 255);
+                    _paintCanvasMask[idx] = false;
+                }
+            }
+            _paintCanvasTex.SetPixels32(_paintCanvasPixels);
+            _paintCanvasTex.Apply(false, false);
+        }
+
+        public void PaintBrushAt(float u01, float rollAngleDeg, Color paintColor)
+        {
+            if (_paintCanvasTex == null || _paintCanvasPixels == null || _paintCanvasMask == null) return;
+            // Top-front face visible directly under the overhead brush & camera corresponds to v = (0.375 - rollAngleDeg/360) mod 1
+            float topV = ((0.375f - (rollAngleDeg / 360f)) % 1f + 1f) % 1f;
+            int cx = Mathf.Clamp(Mathf.RoundToInt(u01 * (PaintTexW - 1)), 0, PaintTexW - 1);
+            int radX = Mathf.RoundToInt(PaintTexW * 0.085f); // Crisp brush width along pencil length
+            int radY = Mathf.RoundToInt(PaintTexH * 0.24f);  // Generous brush contact arc over top of barrel
+
+            Color32 pCol = new Color32(
+                (byte)Mathf.Clamp(Mathf.RoundToInt(paintColor.r * 255f), 0, 255),
+                (byte)Mathf.Clamp(Mathf.RoundToInt(paintColor.g * 255f), 0, 255),
+                (byte)Mathf.Clamp(Mathf.RoundToInt(paintColor.b * 255f), 0, 255),
+                255);
+
+            int xMin = Mathf.Max(0, cx - radX);
+            int xMax = Mathf.Min(PaintTexW - 1, cx + radX);
+            int cy = Mathf.RoundToInt(topV * PaintTexH) % PaintTexH;
+
+            for (int dy = -radY; dy <= radY; dy++)
+            {
+                int py = (cy + dy + PaintTexH) % PaintTexH;
+                float ny = (float)dy / radY;
+                for (int px = xMin; px <= xMax; px++)
+                {
+                    float nx = (float)(px - cx) / Mathf.Max(1, radX);
+                    if (nx * nx + ny * ny > 1.15f) continue;
+                    int idx = py * PaintTexW + px;
+                    _paintCanvasPixels[idx] = pCol;
+                    if (!_paintCanvasMask[idx])
+                    {
+                        _paintCanvasMask[idx] = true;
+                        _paintCanvasPaintedCount++;
+                    }
+                }
+            }
+            LivePaintCoverage01 = (float)_paintCanvasPaintedCount / (PaintTexW * PaintTexH);
+            _paintCanvasTex.SetPixels32(_paintCanvasPixels);
+            _paintCanvasTex.Apply(false, false);
         }
 
         private static Transform CreatePrim(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Material mat)

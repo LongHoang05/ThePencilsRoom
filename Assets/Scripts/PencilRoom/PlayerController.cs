@@ -333,6 +333,9 @@ namespace ThePencilRoom
 
             if (kb != null && kb.eKey.wasPressedThisFrame)
             {
+                // Never accidentally pick up / exit while actively inside Focus Mode! (Use [Esc] to exit Focus Mode.)
+                if (IsFocusMode) return;
+
                 if (HeldItem != null)
                 {
                     // Check if combining held GraphiteRod or CedarTopHalf or FerruleKit onto a hovered workpiece!

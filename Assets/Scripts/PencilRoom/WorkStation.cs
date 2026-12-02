@@ -652,6 +652,7 @@ namespace ThePencilRoom
                 var outItem = SlottedItem;
                 outItem.IsKneadingInBowl = false;
                 outItem.IsLatheRounding = false;
+                outItem.IsLivePainting = false;
                 outItem.RefreshVisuals();
                 SlottedItem = null;
                 ResetMiniState();
@@ -933,8 +934,12 @@ namespace ThePencilRoom
             }
             else if (Kind == StationKind.PaintAndFerrule && item.Stage == PencilStage.Sanded)
             {
+                item.IsLivePainting = true;
+                item.ResetPaintCanvas();
+                item.RefreshVisuals();
+                _brushSweepX = -0.10f;
                 gm.Player?.EnterFocusMode(this);
-                gm.NotifyToast($"Focus Mode: [F] Chọn màu ({PencilItem.GetColorName(_selectedPaint)}) | Giữ [LMB]+Kéo ngang quét cọ & [A/D] xoay 6 mặt!", new Color(0.95f, 0.84f, 0.34f));
+                gm.NotifyToast($"Trạm 5 (Sơn {PencilItem.GetColorName(_selectedPaint)}): [F/Scroll] đổi màu | Giữ [Chuột trái] + Quét cọ tô trực tiếp lên thân bút!", new Color(0.95f, 0.84f, 0.34f));
             }
             else if (Kind == StationKind.ViseAndGroove)
             {
@@ -1593,10 +1598,12 @@ namespace ThePencilRoom
                     }
                     else
                     {
-                        _pestleAngle += swirl * 0.22f;
+                        _pestleAngle += Mathf.Min(swirl * 0.14f, 7.5f * dt);
                         _pestlePlunge = 0.55f + Mathf.Abs(Mathf.Sin(_pestleAngle * 1.3f)) * 0.45f;
                         float wetEff = (_mixMoisture >= 0.42f && _mixMoisture <= 0.72f) ? 1.0f : (_mixMoisture < 0.35f ? 0.55f : 0.78f);
-                        _kneadHomogeneity = Mathf.Clamp01(_kneadHomogeneity + swirl * 0.00058f * wetEff);
+                        // Clamped per-frame gain so kneading takes a deliberate, satisfying ~5.5-7 seconds of swirling!
+                        float kneadStep = Mathf.Min(swirl * 0.00014f, 0.19f * dt) * wetEff;
+                        _kneadHomogeneity = Mathf.Clamp01(_kneadHomogeneity + kneadStep);
                         SlottedItem.MixHomogeneity = _kneadHomogeneity;
                         SlottedItem.LiveKneadSquish = _pestlePlunge;
                         SlottedItem.LiveRollStretch = 0f;
@@ -1661,12 +1668,14 @@ namespace ThePencilRoom
                 }
                 else
                 {
-                    float deltaZ = Mathf.Clamp(md.y * 0.0009f, -0.024f, 0.024f);
+                    float deltaZ = Mathf.Clamp(md.y * 0.00045f, -0.014f, 0.014f);
                     float prevZ = _rollPinOffsetZ;
                     _rollPinOffsetZ = Mathf.Clamp(_rollPinOffsetZ + deltaZ, -0.046f, 0.046f);
                     float movedZ = Mathf.Abs(_rollPinOffsetZ - prevZ);
-                    _rollPinPhase += (_rollPinOffsetZ - prevZ) * 90f;
-                    _rollProgress = Mathf.Clamp01(_rollProgress + movedZ * 1.85f);
+                    _rollPinPhase += (_rollPinOffsetZ - prevZ) * 85f;
+                    // Clamped per-frame gain so rolling takes a deliberate ~4.5-5.5 seconds of push-pull strokes!
+                    float rollStep = Mathf.Min(movedZ * 0.65f, 0.22f * dt);
+                    _rollProgress = Mathf.Clamp01(_rollProgress + rollStep);
                     SlottedItem.LiveRollStretch = _rollProgress;
                     SlottedItem.LiveKneadSquish = 0.35f + Mathf.InverseLerp(0f, 0.046f, Mathf.Abs(_rollPinOffsetZ)) * 0.45f;
                     SlottedItem.RefreshVisuals();
@@ -2185,6 +2194,13 @@ namespace ThePencilRoom
             }
             if (SlottedItem.Stage != PencilStage.Sanded) return;
 
+            if (!SlottedItem.IsLivePainting)
+            {
+                SlottedItem.IsLivePainting = true;
+                SlottedItem.ResetPaintCanvas();
+                SlottedItem.RefreshVisuals();
+            }
+
             // [Scroll] cycles paint color cleanly too!
             if (!lmbHeld && Mathf.Abs(scrollSteps) > 0.1f)
             {
@@ -2192,10 +2208,18 @@ namespace ThePencilRoom
                 return;
             }
 
-            // Simple, tactile Brush Painting: move Mouse X to sweep brush along the pencil; hold [LMB] to coat smoothly while barrel auto-rotates 360°!
+            // Real stroke-by-stroke painting: brush paints color DIRECTLY onto the pencil barrel where the bristles touch!
             float prevBrushX = _brushSweepX;
-            _brushSweepX = Mathf.Clamp(_brushSweepX + md.x * 0.0012f + rotateAxis * 0.24f * dt, -0.130f, 0.130f);
+            _brushSweepX = Mathf.Clamp(_brushSweepX + md.x * 0.0011f, -0.135f, 0.135f);
             float brushTravel = Mathf.Abs(_brushSweepX - prevBrushX);
+
+            // Allow rotating pencil manually with [A/D] or slowly auto-rotating while brushing!
+            if (Mathf.Abs(rotateAxis) > 0.05f)
+            {
+                _rollAngleDeg = (_rollAngleDeg + rotateAxis * 180f * dt + 360f) % 360f;
+                SlottedItem.VisualRollAngleDeg = _rollAngleDeg;
+                SlottedItem.RefreshVisuals();
+            }
 
             if (lmbDown)
             {
@@ -2204,9 +2228,9 @@ namespace ThePencilRoom
                     gm.NotifyToast("Cạn sơn! Mua thêm Sơn trong [Tab]!", new Color(0.95f, 0.35f, 0.25f));
                     return;
                 }
-                _dipAnimTimer = 0.22f;
+                _dipAnimTimer = 0.20f;
                 PencilRoomAudio.Instance?.PlayPaintDip();
-                EmitColoredParticles(PencilItem.GetUnityColor(_selectedPaint), 6);
+                EmitColoredParticles(PencilItem.GetUnityColor(_selectedPaint), 5);
             }
 
             if (!lmbHeld || gm.Profile.PaintStock <= 0)
@@ -2216,24 +2240,24 @@ namespace ThePencilRoom
                 return;
             }
 
-            if (brushTravel > 0.0004f)
+            // Gently turn pencil while actively brushing so 3-4 strokes coat the whole 360° barrel cleanly
+            if (brushTravel > 0.0003f)
             {
-                _rollAngleDeg = (_rollAngleDeg + 210f * dt) % 360f;
+                _rollAngleDeg = (_rollAngleDeg + 135f * dt) % 360f;
                 SlottedItem.VisualRollAngleDeg = _rollAngleDeg;
-                _paintLoad = Mathf.Clamp01(_paintLoad + brushTravel * 1.15f);
-                _workProgress = _paintLoad;
             }
-            else
-            {
-                SetWarning("Giữ [Chuột trái] + Kéo chuột Trái/Phải quét cọ dọc thân bút!", 0.4f);
-            }
+
+            float u01 = Mathf.InverseLerp(-0.135f, 0.135f, _brushSweepX);
+            SlottedItem.PaintBrushAt(u01, _rollAngleDeg, PencilItem.GetUnityColor(_selectedPaint));
+            _paintLoad = SlottedItem.LivePaintCoverage01;
+            _workProgress = _paintLoad;
 
             if (AnimatedLeverOrHead != null && _dipAnimTimer <= 0f)
             {
                 AnimatedLeverOrHead.localPosition = Vector3.Lerp(
                     AnimatedLeverOrHead.localPosition,
-                    new Vector3(_brushSweepX, 0.112f, 0.08f),
-                    dt * 18f);
+                    new Vector3(_brushSweepX, 0.106f, 0.08f),
+                    dt * 20f);
             }
 
             if (brushTravel > 0.0005f)
@@ -2243,7 +2267,7 @@ namespace ThePencilRoom
             SlottedItem.LivePaintFill = _paintLoad;
             SlottedItem.RefreshVisuals();
 
-            if (_paintLoad >= 1.0f || (spaceDown && _paintLoad >= 0.80f))
+            if (_paintLoad >= 0.90f || (spaceDown && _paintLoad >= 0.80f))
                 FinalizePaintStep(gm, player);
         }
 
@@ -2251,6 +2275,7 @@ namespace ThePencilRoom
         {
             if (gm.Profile.PaintStock <= 0) return;
             gm.Profile.PaintStock--;
+            SlottedItem.IsLivePainting = false;
             player?.ExitFocusMode();
 
             if (AnimatedLeverOrHead != null && _capturedToolOrigin)

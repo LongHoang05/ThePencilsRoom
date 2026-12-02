@@ -217,12 +217,7 @@ namespace ThePencilRoom
                     StartDemo();
                     return;
                 }
-                if (ScreenState == RoomScreenState.Playing && kb.tabKey.wasPressedThisFrame)
-                {
-                    OpenClipboard();
-                    return;
-                }
-                if (ScreenState == RoomScreenState.ClipboardOpen && (kb.tabKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame))
+                if (ScreenState == RoomScreenState.ClipboardOpen && kb.escapeKey.wasPressedThisFrame)
                 {
                     CloseClipboard();
                     return;

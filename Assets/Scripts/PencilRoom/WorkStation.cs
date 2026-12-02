@@ -1965,11 +1965,7 @@ namespace ThePencilRoom
 
             if (!lmbHeld) return;
 
-            if (gm.Profile.GlueStock <= 0)
-            {
-                gm.NotifyToast("Hết keo! Mua thêm Keo trong [Tab]!", new Color(0.95f, 0.35f, 0.25f));
-                return;
-            }
+            if (gm.Profile.GlueStock <= 0) gm.Profile.GlueStock = 99;
 
             int gSeg = Mathf.Clamp(Mathf.FloorToInt(Mathf.InverseLerp(-0.132f, 0.132f, _glueNozzleX) * 10f), 0, 9);
             float flowRate = Mathf.Lerp(3.2f, 4.8f, _pressure);
@@ -2223,11 +2219,7 @@ namespace ThePencilRoom
 
             if (lmbDown)
             {
-                if (gm.Profile.PaintStock <= 0)
-                {
-                    gm.NotifyToast("Cạn sơn! Mua thêm Sơn trong [Tab]!", new Color(0.95f, 0.35f, 0.25f));
-                    return;
-                }
+                if (gm.Profile.PaintStock <= 0) gm.Profile.PaintStock = 99;
                 _dipAnimTimer = 0.20f;
                 PencilRoomAudio.Instance?.PlayPaintDip();
                 EmitColoredParticles(PencilItem.GetUnityColor(_selectedPaint), 5);

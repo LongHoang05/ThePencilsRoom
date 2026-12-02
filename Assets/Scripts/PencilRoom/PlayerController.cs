@@ -183,7 +183,7 @@ namespace ThePencilRoom
                         StationKind.GlueAndPress => new Vector3(0f, 0.24f, -0.34f),
                         StationKind.TrimAndSand => new Vector3(0f, 0.26f, -0.36f),
                         StationKind.PaintAndFerrule => new Vector3(0f, 0.22f, -0.34f),
-                        StationKind.InspectionTray => new Vector3(-0.08f, 0.20f, -0.36f),
+                        StationKind.InspectionTray => FocusedStation.transform.TransformDirection(new Vector3(-0.08f, 0.20f, -0.36f)),
                         _ => new Vector3(-0.005f, 0.008f, -0.340f)
                     };
                     Vector3 targetFocusWorld = FocusedStation.SlotAnchor.position + offset;
@@ -231,7 +231,7 @@ namespace ThePencilRoom
                     StationKind.GlueAndPress => new Vector3(0f, -0.01f, 0.02f),
                     StationKind.TrimAndSand => new Vector3(0f, 0.01f, 0.03f),
                     StationKind.PaintAndFerrule => new Vector3(0f, -0.01f, 0.06f),
-                    StationKind.InspectionTray => new Vector3(-0.10f, 0.03f, 0.04f),
+                    StationKind.InspectionTray => FocusedStation.transform.TransformDirection(new Vector3(-0.10f, 0.03f, 0.04f)),
                     _ => new Vector3(0.005f, -0.010f, 0f)
                 };
                 Vector3 toSlot = (FocusedStation.SlotAnchor.position + lookOffset) - CameraTransform.position;
@@ -567,7 +567,7 @@ namespace ThePencilRoom
             if (HeldItem != null)
                 return $"Đang cầm: {HeldItem.GetDisplayLabel()}  |  Giữ [Chuột phải] Xoay/Soi  |  [E] Thả";
 
-            return "Tìm nguyên liệu & trạm chế tác trên bàn  |  [Tab] Sổ đơn hàng & Nâng cấp";
+            return "Tìm nguyên liệu & trạm chế tác trong xưởng";
         }
     }
 }

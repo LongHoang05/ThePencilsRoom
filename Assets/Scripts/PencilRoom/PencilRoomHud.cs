@@ -191,16 +191,7 @@ namespace ThePencilRoom
                 ? $"KÝ ỨC: {p.MemoryLevel}% | {gm.LastInspectSummary}"
                 : $"KÝ ỨC: {p.MemoryLevel}%";
 
-            if (!p.HasGrooveMachine && !p.HasGraphiteMachine)
-            {
-                _machineStatusText.text = "[Tab] Sổ đơn & Nâng cấp";
-            }
-            else
-            {
-                string m1 = !p.HasGrooveMachine ? "—" : (p.GrooveMachineJammed ? "KẸT ĐỎ!" : (p.MachineDustLevel >= 65 ? "BỤI VÀNG" : "CHẠY"));
-                string m2 = !p.HasGraphiteMachine ? "—" : (p.GraphiteMachineJammed ? "KẸT ĐỎ!" : "CHẠY");
-                _machineStatusText.text = $"MÁY RÃNH: {m1} | ÉP CHÌ: {m2}\n[Tab] Sổ & Shop";
-            }
+            if (_machineStatusText != null) _machineStatusText.text = "";
 
             UpdateMiniMechanicHud(gm);
             UpdateDay1TutorialHud(gm);
@@ -537,6 +528,7 @@ namespace ThePencilRoom
             var br = CreatePaperPanel("MachCard", _hudRoot.transform, new Vector2(1f, 0f), new Vector2(-16f, 16f), new Vector2(226f, 44f), darkSlate);
             br.GetComponent<RectTransform>().pivot = new Vector2(1f, 0f);
             _machineStatusText = CreateText("MachTxt", br.transform, "", 11.5f, FontStyles.Bold, new Color(0.949f, 0.851f, 0.553f), TextAlignmentOptions.Right, new Vector2(-10f, -6f), new Vector2(206f, 34f), new Vector2(1f, 1f));
+            br.SetActive(false);
 
             // Tactile Mini-Mechanic HUD Panel (center-bottom above prompt)
             _miniPanel = CreatePaperPanel("MiniMechPanel", _hudRoot.transform, new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(510f, 114f), paperBg);

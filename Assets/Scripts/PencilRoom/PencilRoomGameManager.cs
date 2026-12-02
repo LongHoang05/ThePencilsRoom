@@ -350,8 +350,14 @@ namespace ThePencilRoom
             }
             if (_dof != null)
             {
-                bool closeFocus = (Player != null && Player.IsInspecting) || ScreenState == RoomScreenState.LorePopup;
+                bool inFocus = Player != null && Player.IsFocusMode;
+                bool closeFocus = inFocus || (Player != null && Player.IsInspecting) || ScreenState == RoomScreenState.LorePopup;
                 _dof.active = closeFocus;
+                if (closeFocus)
+                {
+                    _dof.gaussianStart.value = inFocus ? 0.65f : 0.45f;
+                    _dof.gaussianEnd.value = inFocus ? 2.60f : 1.85f;
+                }
             }
         }
 
@@ -381,7 +387,7 @@ namespace ThePencilRoom
                 // Art Bible Section 7: Rare purposeful flicker (corridor Day 5+, or machine jam)
                 bool eerieCorridor = Profile.Day >= 5 && i == CeilingFluorescents.Length - 1;
                 bool jamFlicker = anyJam && i == CeilingFluorescents.Length - 2;
-                lt.intensity = (eerieCorridor || jamFlicker) && Random.value < 0.25f ? Random.Range(1.2f, 3.0f) : 6.5f;
+                lt.intensity = (eerieCorridor || jamFlicker) && Random.value < 0.25f ? Random.Range(1.2f, 3.0f) : 5.0f;
             }
         }
 

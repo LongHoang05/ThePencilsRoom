@@ -24,28 +24,45 @@ namespace ThePencilRoom.Editor
         [MenuItem("The Pencil Room/Build Underground Workshop Scene")]
         public static void BuildScene()
         {
+            ConfigurePbrTextureImporters();
+            EnsureUrpRealisticSettings();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             foreach (var root in scene.GetRootGameObjects())
                 Object.DestroyImmediate(root);
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.42f, 0.48f, 0.54f);     // Bright cool-slate ambient fill
-            RenderSettings.ambientEquatorColor = new Color(0.36f, 0.41f, 0.46f);
-            RenderSettings.ambientGroundColor = new Color(0.28f, 0.25f, 0.22f);   // Warm earth/wood floor bounce
+            RenderSettings.ambientSkyColor = new Color(0.21f, 0.25f, 0.29f);
+            RenderSettings.ambientEquatorColor = new Color(0.16f, 0.19f, 0.23f);
+            RenderSettings.ambientGroundColor = new Color(0.12f, 0.10f, 0.09f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.18f, 0.22f, 0.26f); // Light atmospheric slate haze
-            RenderSettings.fogDensity = 0.008f;
+            RenderSettings.fogColor = new Color(0.14f, 0.17f, 0.21f);
+            RenderSettings.fogDensity = 0.009f;
 
-            // Art Bible v2.0 Exact Hex Palette + Clear Concrete Albedo
-            var texConcrete = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_ConcreteStained_Base.png");
-            var matConcreteFloor = MakeMat(texConcrete != null ? new Color(1.45f, 1.50f, 1.56f) : new Color(0.30f, 0.33f, 0.36f), 0.28f, 0f, null, texConcrete, new Vector2(2.5f, 1.8f));
-            var matConcreteDark = MakeMat(new Color(0.18f, 0.205f, 0.23f), 0.18f);
-            var matConcreteWall = MakeMat(new Color(0.24f, 0.275f, 0.305f), 0.14f);
-            var matCeiling = MakeMat(new Color(0.26f, 0.29f, 0.33f), 0.14f);
-            var matOak = MakeMat(new Color(0.541f, 0.353f, 0.200f), 0.34f);           // #8A5A33 Cedar Wood
-            var matSteel = MakeMat(new Color(0.431f, 0.455f, 0.478f), 0.52f, 0.65f);  // #6E747A Rusted Old Steel
+            // Load 1024px PBR Texture Suites (Albedo + Normal + Metallic/Smoothness Mask)
+            var texFloorBase = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_ConcreteFloor_Base.png");
+            var texFloorNrm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_ConcreteFloor_Normal.png");
+            var texFloorMask = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_ConcreteFloor_Mask.png");
+
+            var texWallBase = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_ConcreteWall_Base.png");
+            var texWallNrm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_ConcreteWall_Normal.png");
+            var texWallMask = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_ConcreteWall_Mask.png");
+
+            var texCedarBase = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Base.png");
+            var texCedarNrm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Normal.png");
+            var texCedarMask = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Mask.png");
+
+            var texSteelBase = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_BrushedSteel_Base.png");
+            var texSteelNrm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_BrushedSteel_Normal.png");
+            var texSteelMask = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_BrushedSteel_Mask.png");
+
+            var matConcreteFloor = MakeMat(new Color(1.18f, 1.22f, 1.26f), 0.30f, 0f, null, texFloorBase, new Vector2(3.4f, 2.5f), texFloorNrm, 1.2f, texFloorMask);
+            var matConcreteDark = MakeMat(new Color(0.55f, 0.59f, 0.63f), 0.24f, 0f, null, texWallBase, new Vector2(3.2f, 1.4f), texWallNrm, 1.1f, texWallMask);
+            var matConcreteWall = MakeMat(new Color(0.88f, 0.92f, 0.96f), 0.16f, 0f, null, texWallBase, new Vector2(3.2f, 1.4f), texWallNrm, 1.35f, texWallMask);
+            var matCeiling = MakeMat(new Color(0.76f, 0.80f, 0.84f), 0.14f, 0f, null, texWallBase, new Vector2(3.0f, 2.2f), texWallNrm, 1.0f, texWallMask);
+            var matOak = MakeMat(new Color(0.95f, 0.90f, 0.85f), 0.34f, 0f, null, texCedarBase, new Vector2(1.8f, 1.2f), texCedarNrm, 0.95f, texCedarMask);
+            var matSteel = MakeMat(new Color(0.85f, 0.88f, 0.90f), 0.52f, 0.72f, null, texSteelBase, null, texSteelNrm, 0.85f, texSteelMask);
             var matGraphite = MakeMat(new Color(0.165f, 0.165f, 0.173f), 0.22f, 0.1f);// #2A2A2C Graphite Dust
             var matPaper = MakeMat(new Color(0.847f, 0.804f, 0.706f), 0.18f);         // #D8CDB4 Old Paper
             var matYellow = MakeMat(new Color(0.92f, 0.72f, 0.16f), 0.50f);
@@ -109,9 +126,20 @@ namespace ThePencilRoom.Editor
                 lGo.transform.position = lightSpots[li] + Vector3.down * 0.22f;
                 var lt = lGo.AddComponent<Light>();
                 lt.type = LightType.Point;
-                lt.color = new Color(0.88f, 0.92f, 0.86f); // Crisp cool-neutral tube
-                lt.range = 15.0f;
-                lt.intensity = 6.5f;
+                lt.lightmapBakeType = LightmapBakeType.Mixed;
+                lt.color = new Color(0.88f, 0.92f, 0.86f);
+                lt.range = 14.5f;
+                lt.intensity = 5.0f;
+                if (li == 0 || li == 1 || li == 3)
+                {
+                    lt.type = LightType.Spot;
+                    lGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                    lt.spotAngle = 128f;
+                    lt.innerSpotAngle = 62f;
+                    lt.intensity = 6.2f;
+                    lt.shadows = LightShadows.Soft;
+                    lt.shadowStrength = 0.55f;
+                }
                 lightsList.Add(lt);
             }
 
@@ -168,9 +196,8 @@ namespace ThePencilRoom.Editor
             archivePlaque.color = new Color(0.847f, 0.804f, 0.706f);
             SpawnGlb("Assets/Art/Models/SM_Noah_ObsWindow.glb", room.transform, new Vector3(0.02f, 0.90f, 7.6f), 1.70f, Quaternion.identity);
 
-            // Graphite Dust Streaks on Workbench & Inspect Desk
-            MakeBoxNoCol("BenchGraphiteSmudge", room.transform, new Vector3(-1.45f, 0.925f, -2.15f), new Vector3(1.1f, 0.008f, 0.35f), matGraphite);
-            MakeBoxNoCol("InspectGraphiteSmudge", room.transform, new Vector3(5.2f, 0.925f, -3.5f), new Vector3(0.7f, 0.008f, 0.4f), matGraphite);
+            // Real URP DecalProjector grime & wear stains on Workbench, Kiln plinth, Floor & Walls
+            SpawnGrimeDecals(room.transform);
 
             // Linh's Memory Leaking Props (Art Bible v2.0 Section 3 & 4)
             var linhPainting = new GameObject("LinhPaintingProp");
@@ -537,9 +564,44 @@ namespace ThePencilRoom.Editor
             gm.MemoryFlowerProp = flowerProp;
             gm.ExhaustFanBlades = fanSpinPivot;
 
+            EnhanceGlbPbrMaterials(room, texCedarNrm, texCedarMask, texSteelNrm, texSteelMask, texWallNrm, texWallMask);
+            MarkArchitecturalStaticGI(room);
+
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             Debug.Log("[PencilRoomBuilder] Built Underground The Pencil Room scene cleanly.");
+        }
+
+        [MenuItem("The Pencil Room/Bake Workshop Lighting")]
+        public static void BakeWorkshopLighting()
+        {
+            var scene = EditorSceneManager.GetActiveScene();
+            const string lsPath = "Assets/Settings/WorkshopLighting.lighting";
+            var ls = AssetDatabase.LoadAssetAtPath<LightingSettings>(lsPath);
+            if (ls == null)
+            {
+                ls = new LightingSettings { name = "WorkshopLighting" };
+                AssetDatabase.CreateAsset(ls, lsPath);
+            }
+#pragma warning disable CS0618
+            ls.lightmapper = LightingSettings.Lightmapper.ProgressiveCPU;
+#pragma warning restore CS0618
+            ls.lightmapResolution = 14f;
+            ls.maxBounces = 2;
+            ls.ao = true;
+            ls.aoMaxDistance = 1.2f;
+            ls.aoExponentIndirect = 1.15f;
+            ls.filteringMode = LightingSettings.FilterMode.Auto;
+            ls.bakedGI = true;
+            EditorUtility.SetDirty(ls);
+            AssetDatabase.SaveAssets();
+
+            Lightmapping.SetLightingSettingsForScene(scene, ls);
+            Lightmapping.Clear();
+            Lightmapping.Bake();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            Debug.Log("[PencilRoomBuilder] Baked Workshop Lightmaps successfully.");
         }
 
         private static WorkStation SpawnStation(string name, Transform parent, Vector3 pos, StationKind kind, string label, Vector3 colSize)
@@ -712,6 +774,7 @@ namespace ThePencilRoom.Editor
             go.transform.localPosition = pos;
             go.transform.localScale = scale;
             go.GetComponent<Renderer>().sharedMaterial = mat;
+            GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.ContributeGI | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
             return go;
         }
 
@@ -729,6 +792,7 @@ namespace ThePencilRoom.Editor
             go.transform.position = pos;
             var lt = go.AddComponent<Light>();
             lt.type = LightType.Point;
+            lt.lightmapBakeType = LightmapBakeType.Mixed;
             lt.color = col;
             lt.range = range;
             lt.intensity = intensity;
@@ -857,7 +921,10 @@ namespace ThePencilRoom.Editor
             em.rateOverTime = 7f;
         }
 
-        private static Material MakeMat(Color col, float smooth = 0.25f, float metal = 0f, Color? emission = null, Texture2D mainTex = null, Vector2? texScale = null)
+        private static Material MakeMat(
+            Color col, float smooth = 0.25f, float metal = 0f, Color? emission = null,
+            Texture2D mainTex = null, Vector2? texScale = null,
+            Texture2D normalTex = null, float bumpScale = 1.0f, Texture2D maskTex = null)
         {
             Shader s = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             var m = new Material(s);
@@ -871,6 +938,20 @@ namespace ThePencilRoom.Editor
                     m.mainTextureScale = texScale.Value;
                 }
             }
+            if (normalTex != null && m.HasProperty("_BumpMap"))
+            {
+                m.SetTexture("_BumpMap", normalTex);
+                if (texScale.HasValue) m.SetTextureScale("_BumpMap", texScale.Value);
+                if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", bumpScale);
+                m.EnableKeyword("_NORMALMAP");
+            }
+            if (maskTex != null && m.HasProperty("_MetallicGlossMap"))
+            {
+                m.SetTexture("_MetallicGlossMap", maskTex);
+                if (texScale.HasValue) m.SetTextureScale("_MetallicGlossMap", texScale.Value);
+                m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                smooth = 1.0f;
+            }
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col);
             if (m.HasProperty("_Color")) m.SetColor("_Color", col);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
@@ -881,6 +962,234 @@ namespace ThePencilRoom.Editor
                 m.SetColor("_EmissionColor", emission.Value);
             }
             return m;
+        }
+
+        private static void ConfigurePbrTextureImporters()
+        {
+            string[] normalPaths =
+            {
+                "Assets/Art/Textures/T_ConcreteWall_Normal.png",
+                "Assets/Art/Textures/T_ConcreteFloor_Normal.png",
+                "Assets/Art/Textures/T_CedarWood_Normal.png",
+                "Assets/Resources/Art/T_CedarWood_Normal.png",
+                "Assets/Art/Textures/T_BrushedSteel_Normal.png"
+            };
+            foreach (var p in normalPaths)
+            {
+                var ti = AssetImporter.GetAtPath(p) as TextureImporter;
+                if (ti != null && ti.textureType != TextureImporterType.NormalMap)
+                {
+                    ti.textureType = TextureImporterType.NormalMap;
+                    ti.SaveAndReimport();
+                }
+            }
+
+            string[] maskPaths =
+            {
+                "Assets/Art/Textures/T_ConcreteWall_Mask.png",
+                "Assets/Art/Textures/T_ConcreteFloor_Mask.png",
+                "Assets/Art/Textures/T_CedarWood_Mask.png",
+                "Assets/Resources/Art/T_CedarWood_Mask.png",
+                "Assets/Art/Textures/T_BrushedSteel_Mask.png"
+            };
+            foreach (var p in maskPaths)
+            {
+                var ti = AssetImporter.GetAtPath(p) as TextureImporter;
+                if (ti != null && ti.sRGBTexture)
+                {
+                    ti.sRGBTexture = false;
+                    ti.SaveAndReimport();
+                }
+            }
+
+            string[] decalPaths =
+            {
+                "Assets/Art/Textures/T_Decal_GraphiteGrime.png",
+                "Assets/Art/Textures/T_Decal_OilRust.png"
+            };
+            foreach (var p in decalPaths)
+            {
+                var ti = AssetImporter.GetAtPath(p) as TextureImporter;
+                if (ti != null && (!ti.alphaIsTransparency || ti.wrapMode != TextureWrapMode.Clamp))
+                {
+                    ti.alphaIsTransparency = true;
+                    ti.wrapMode = TextureWrapMode.Clamp;
+                    ti.SaveAndReimport();
+                }
+            }
+        }
+
+        private static void EnsureUrpRealisticSettings()
+        {
+            var rpAsset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
+            if (rpAsset != null)
+            {
+                var soRp = new SerializedObject(rpAsset);
+                var addLim = soRp.FindProperty("m_AdditionalLightsPerObjectLimit");
+                if (addLim != null) addLim.intValue = 8;
+                var shDist = soRp.FindProperty("m_ShadowDistance");
+                if (shDist != null) shDist.floatValue = 36f;
+                soRp.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(rpAsset);
+            }
+
+            var rendererData = AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/Settings/PC_Renderer.asset");
+            if (rendererData != null)
+            {
+                bool hasDecal = false;
+                foreach (var f in rendererData.rendererFeatures)
+                {
+                    if (f == null) continue;
+                    if (f is DecalRendererFeature) hasDecal = true;
+                    if (f.GetType().Name.Contains("AmbientOcclusion"))
+                    {
+                        var soAo = new SerializedObject(f);
+                        var sets = soAo.FindProperty("m_Settings");
+                        if (sets != null)
+                        {
+                            var inten = sets.FindPropertyRelative("Intensity");
+                            var dirStr = sets.FindPropertyRelative("DirectLightingStrength");
+                            var rad = sets.FindPropertyRelative("Radius");
+                            if (inten != null) inten.floatValue = 0.78f;
+                            if (dirStr != null) dirStr.floatValue = 0.40f;
+                            if (rad != null) rad.floatValue = 0.34f;
+                            soAo.ApplyModifiedPropertiesWithoutUndo();
+                            EditorUtility.SetDirty(f);
+                        }
+                    }
+                }
+                if (!hasDecal)
+                {
+                    var decalFeat = ScriptableObject.CreateInstance<DecalRendererFeature>();
+                    decalFeat.name = "DecalRendererFeature";
+                    AssetDatabase.AddObjectToAsset(decalFeat, rendererData);
+                    rendererData.rendererFeatures.Add(decalFeat);
+                    EditorUtility.SetDirty(rendererData);
+                }
+                AssetDatabase.SaveAssets();
+            }
+        }
+
+        private static void SpawnGrimeDecals(Transform room)
+        {
+            var texGraph = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_Decal_GraphiteGrime.png");
+            var texOil = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_Decal_OilRust.png");
+            Shader decShader = Shader.Find("Shader Graphs/Decal") ?? Shader.Find("Universal Render Pipeline/Decal");
+            if (decShader == null || (texGraph == null && texOil == null)) return;
+
+            if (!AssetDatabase.IsValidFolder("Assets/Art/Materials"))
+                AssetDatabase.CreateFolder("Assets/Art", "Materials");
+
+            Material LoadOrCreateDecalMat(string matAssetPath, Texture2D tex)
+            {
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(matAssetPath);
+                if (mat == null)
+                {
+                    mat = new Material(decShader);
+                    AssetDatabase.CreateAsset(mat, matAssetPath);
+                }
+                else if (mat.shader != decShader)
+                {
+                    mat.shader = decShader;
+                }
+                if (tex != null)
+                {
+                    if (mat.HasProperty("Base_Map")) mat.SetTexture("Base_Map", tex);
+                    if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+                }
+                EditorUtility.SetDirty(mat);
+                return mat;
+            }
+
+            var matGraph = LoadOrCreateDecalMat("Assets/Art/Materials/M_Decal_GraphiteGrime.mat", texGraph);
+            var matOil = LoadOrCreateDecalMat("Assets/Art/Materials/M_Decal_OilRust.mat", texOil);
+            AssetDatabase.SaveAssets();
+
+            void AddDecal(string dname, Vector3 pos, Vector3 euler, Vector3 size, Material mat, float opacity = 0.85f)
+            {
+                var go = new GameObject(dname);
+                go.transform.SetParent(room, false);
+                go.transform.position = pos;
+                go.transform.rotation = Quaternion.Euler(euler);
+                var dp = go.AddComponent<DecalProjector>();
+                dp.material = mat;
+                dp.size = size;
+                dp.fadeFactor = opacity;
+            }
+
+            // Graphite dust smears around Station 1/2, Floor under Kiln, Machine Bay oil, Scrap & Inspect desk
+            AddDecal("Decal_BenchMixerGrime", new Vector3(-1.45f, 1.06f, -2.02f), new Vector3(90f, 12f, 0f), new Vector3(1.15f, 0.72f, 0.35f), matGraph, 0.88f);
+            AddDecal("Decal_BenchViseGrime", new Vector3(-2.88f, 1.06f, -2.02f), new Vector3(90f, -8f, 0f), new Vector3(0.95f, 0.65f, 0.35f), matOil, 0.72f);
+            AddDecal("Decal_InspectGrime", new Vector3(5.15f, 1.06f, -3.42f), new Vector3(90f, 22f, 0f), new Vector3(0.88f, 0.58f, 0.35f), matGraph, 0.82f);
+            AddDecal("Decal_KilnFloorScorch", new Vector3(-4.55f, 0.14f, -1.95f), new Vector3(90f, 28f, 0f), new Vector3(1.55f, 1.35f, 0.35f), matGraph, 0.90f);
+            AddDecal("Decal_MachineOil", new Vector3(4.35f, 0.14f, 2.35f), new Vector3(90f, -18f, 0f), new Vector3(2.3f, 1.9f, 0.35f), matOil, 0.88f);
+            AddDecal("Decal_WallWaterStainW", new Vector3(-7.88f, 0.85f, -1.5f), new Vector3(0f, -90f, 0f), new Vector3(3.4f, 1.7f, 0.35f), matOil, 0.68f);
+            AddDecal("Decal_WallWaterStainN", new Vector3(-0.8f, 0.85f, 4.90f), new Vector3(0f, 0f, 0f), new Vector3(3.6f, 1.7f, 0.35f), matOil, 0.65f);
+        }
+
+        private static void EnhanceGlbPbrMaterials(
+            GameObject room,
+            Texture2D cedarNrm, Texture2D cedarMask,
+            Texture2D steelNrm, Texture2D steelMask,
+            Texture2D concreteNrm, Texture2D concreteMask)
+        {
+            if (room == null) return;
+            foreach (var r in room.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                foreach (var m in r.sharedMaterials)
+                {
+                    if (m == null || !m.HasProperty("_BumpMap")) continue;
+                    string texName = m.HasProperty("_BaseMap") && m.GetTexture("_BaseMap") != null ? m.GetTexture("_BaseMap").name : "";
+                    string matName = m.name ?? "";
+                    if ((texName.Contains("Cedar") || matName.Contains("Oak") || matName.Contains("Wood")) && cedarNrm != null)
+                    {
+                        m.SetTexture("_BumpMap", cedarNrm);
+                        if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.85f);
+                        m.EnableKeyword("_NORMALMAP");
+                        if (cedarMask != null && m.HasProperty("_MetallicGlossMap"))
+                        {
+                            m.SetTexture("_MetallicGlossMap", cedarMask);
+                            m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                        }
+                    }
+                    else if ((texName.Contains("BrushedSteel") || matName.Contains("Steel") || matName.Contains("Iron") || matName.Contains("Cast")) && steelNrm != null)
+                    {
+                        m.SetTexture("_BumpMap", steelNrm);
+                        if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.75f);
+                        m.EnableKeyword("_NORMALMAP");
+                        if (steelMask != null && m.HasProperty("_MetallicGlossMap"))
+                        {
+                            m.SetTexture("_MetallicGlossMap", steelMask);
+                            m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                        }
+                    }
+                    else if ((texName.Contains("Concrete") || matName.Contains("Concrete") || matName.Contains("Brick")) && concreteNrm != null)
+                    {
+                        m.SetTexture("_BumpMap", concreteNrm);
+                        if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.95f);
+                        m.EnableKeyword("_NORMALMAP");
+                    }
+                }
+            }
+        }
+
+        private static void MarkArchitecturalStaticGI(GameObject room)
+        {
+            if (room == null) return;
+            var giFlags = StaticEditorFlags.ContributeGI | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic;
+            foreach (Transform child in room.transform)
+            {
+                if (child == null) continue;
+                string n = child.name;
+                bool isStaticEnv = n.StartsWith("Floor_") || n.StartsWith("Ceiling_") || n.StartsWith("Wall_")
+                    || n.StartsWith("Stain_") || n.Contains("Pillar") || n.Contains("Pipe_Run")
+                    || n.Contains("ShelfRack") || n.Contains("Workbench_Table") || n.Contains("Inspect_Desk")
+                    || n.Contains("PosterBoard") || n.Contains("Dorm_");
+                if (!isStaticEnv) continue;
+                foreach (var t in child.GetComponentsInChildren<Transform>(true))
+                    GameObjectUtility.SetStaticEditorFlags(t.gameObject, giFlags);
+            }
         }
     }
 }

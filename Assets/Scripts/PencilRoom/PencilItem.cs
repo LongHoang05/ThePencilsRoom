@@ -194,8 +194,10 @@ namespace ThePencilRoom
             if (_mpb == null) _mpb = new MaterialPropertyBlock();
 
             var cedarTex = Resources.Load<Texture2D>("Art/T_CedarWood_Base");
-            _matWood = CreateMat(cedarTex != null ? new Color(0.96f, 0.90f, 0.84f) : new Color(0.76f, 0.56f, 0.36f), 0.28f, 0f, cedarTex);
-            _matDarkGroove = CreateMat(cedarTex != null ? new Color(0.58f, 0.42f, 0.30f) : new Color(0.46f, 0.29f, 0.16f), 0.16f, 0f, cedarTex);
+            var cedarNrm = Resources.Load<Texture2D>("Art/T_CedarWood_Normal");
+            var cedarMask = Resources.Load<Texture2D>("Art/T_CedarWood_Mask");
+            _matWood = CreateMat(cedarTex != null ? new Color(0.96f, 0.90f, 0.84f) : new Color(0.76f, 0.56f, 0.36f), 0.28f, 0f, cedarTex, cedarNrm, 0.85f, cedarMask);
+            _matDarkGroove = CreateMat(cedarTex != null ? new Color(0.58f, 0.42f, 0.30f) : new Color(0.46f, 0.29f, 0.16f), 0.16f, 0f, cedarTex, cedarNrm, 0.90f, cedarMask);
             _matCrack = CreateMat(new Color(0.28f, 0.11f, 0.09f), 0.10f);
             _matKnotWarn = CreateMat(new Color(0.95f, 0.62f, 0.14f), 0.35f);
             _matWeakSpot = CreateMat(new Color(0.88f, 0.74f, 0.52f), 0.18f);
@@ -725,7 +727,9 @@ namespace ThePencilRoom
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metal);
         }
 
-        private static Material CreateMat(Color col, float smooth = 0.3f, float metal = 0f, Texture2D tex = null)
+        private static Material CreateMat(
+            Color col, float smooth = 0.3f, float metal = 0f, Texture2D tex = null,
+            Texture2D normalTex = null, float bumpScale = 0.85f, Texture2D maskTex = null)
         {
             Shader s = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             var m = new Material(s);
@@ -733,6 +737,18 @@ namespace ThePencilRoom
             {
                 if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
                 m.mainTexture = tex;
+            }
+            if (normalTex != null && m.HasProperty("_BumpMap"))
+            {
+                m.SetTexture("_BumpMap", normalTex);
+                if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", bumpScale);
+                m.EnableKeyword("_NORMALMAP");
+            }
+            if (maskTex != null && m.HasProperty("_MetallicGlossMap"))
+            {
+                m.SetTexture("_MetallicGlossMap", maskTex);
+                m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                smooth = Mathf.Clamp(smooth * 1.45f, 0.45f, 0.78f);
             }
             SetMatStyle(m, col, smooth, metal);
             return m;

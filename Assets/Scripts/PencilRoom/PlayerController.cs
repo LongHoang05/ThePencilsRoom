@@ -205,7 +205,8 @@ namespace ThePencilRoom
 
             if (_cc.isGrounded && _verticalVel < 0f) _verticalVel = -2f;
             _verticalVel += -16f * Time.deltaTime;
-            _cc.Move((horiz + Vector3.up * _verticalVel) * Time.deltaTime);
+            if (_cc.enabled)
+                _cc.Move((horiz + Vector3.up * _verticalVel) * Time.deltaTime);
         }
 
         private void HandleLook(Mouse mouse)

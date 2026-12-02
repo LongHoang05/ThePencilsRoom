@@ -181,9 +181,9 @@ namespace ThePencilRoom.Editor
             hatchLid.transform.SetParent(hatchSt.transform, false);
             SpawnGlb("Assets/Art/Models/SM_Hatch_Basement.glb", hatchLid.transform, Vector3.zero, 1.44f, Quaternion.identity);
 
-            // Dorm Corner (South-West): Worker Bunk horizontal along South Wall + Locker + Intercom Speaker
+            // Dorm Corner (South-West): Worker Bunk horizontal along South Wall (pillow/head against West Wall -X!)
             var bunkSt = SpawnStation("Station_SleepBunk", room.transform, new Vector3(-6.2f, 0f, -4.85f), StationKind.SleepBunk, "GIƯỜNG NGỦ [F]", new Vector3(2.4f, 1.0f, 1.4f));
-            SpawnGlb("Assets/Art/Models/SM_Dorm_Bed.glb", bunkSt.transform, Vector3.zero, 2.18f, Quaternion.Euler(0f, 90f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Dorm_Bed.glb", bunkSt.transform, Vector3.zero, 2.18f, Quaternion.Euler(0f, -90f, 0f));
             SpawnGlb("Assets/Art/Models/SM_Dorm_Locker.glb", room.transform, new Vector3(-7.5f, 0f, -2.5f), 1.98f, Quaternion.Euler(0f, 180f, 0f));
             SpawnGlb("Assets/Art/Models/SM_Intercom_Speaker.glb", room.transform, new Vector3(-7.92f, 2.02f, -0.8f), 0.36f, Quaternion.Euler(0f, 180f, 0f));
 
@@ -238,7 +238,7 @@ namespace ThePencilRoom.Editor
 
             CreateSupplyCrate("Supply_Wood", room.transform, new Vector3(-3.60f, 0f, 3.20f), StationKind.SupplyWood, "GỖ CEDAR [E]", "Assets/Art/Models/SM_Supply_WoodCrate.glb", Quaternion.Euler(0f, 180f, 0f));
             CreateSupplyCrate("Supply_Graphite", room.transform, new Vector3(-1.90f, 0f, 3.20f), StationKind.SupplyGraphite, "BỘT CHÌ & ĐẤT SÉT [E/F]", "Assets/Art/Models/SM_Supply_GraphiteCrate.glb", Quaternion.Euler(0f, 180f, 0f));
-            CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(1.80f, 0f, -5.15f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Art/Models/SM_Supply_FerruleBox.glb", Quaternion.identity);
+            CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(4.70f, 0f, -4.15f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Art/Models/SM_Supply_FerruleBox.glb", Quaternion.Euler(0f, -90f, 0f));
             CreateSupplyCrate("Supply_Box7_Sealed", room.transform, new Vector3(7.00f, 0f, 0.60f), StationKind.SealedBox7, "HỘP #07 [NIÊM PHONG]", "Assets/Art/Models/SM_Box07_Sealed.glb", Quaternion.Euler(0f, -90f, 0f));
 
             var drawerSt = SpawnStation("Archive_RedTapeDrawer", room.transform, new Vector3(3.80f, 0f, 8.60f), StationKind.RedTapeDrawer, "NGĂN KÉO TEM ĐỎ [E/F]", new Vector3(1.1f, 1.3f, 0.9f));
@@ -250,20 +250,23 @@ namespace ThePencilRoom.Editor
             SpawnGlb("Assets/Art/Models/SM_Tool_Cart.glb", room.transform, new Vector3(-7.25f, 0f, 1.85f), 0.86f, Quaternion.Euler(0f, 90f, 0f));
             SpawnWorkshopClutter(room.transform);
 
-            // Zone A Workbench (Station 1: Vise & Groove)
+            // Zone A Workbench (Station 1: Vise & Groove) — keep exact 0.92m height by spawning at 2.10f and scaling X only!
             var benchACol = MakeBox("Workbench_ZoneA", room.transform, new Vector3(-5.60f, 0.46f, 3.20f), new Vector3(1.90f, 0.92f, 1.15f), matOak);
             benchACol.GetComponent<Renderer>().enabled = false;
-            SpawnGlb("Assets/Art/Models/SM_Inspect_Desk.glb", room.transform, new Vector3(-5.60f, 0f, 3.20f), 1.90f, Quaternion.Euler(0f, 180f, 0f));
+            var benchAVis = SpawnGlb("Assets/Art/Models/SM_Inspect_Desk.glb", room.transform, new Vector3(-5.60f, 0f, 3.20f), 2.10f, Quaternion.Euler(0f, 180f, 0f));
+            benchAVis.transform.localScale = new Vector3(1.90f / 2.10f, 1.0f, 1.0f);
 
-            // Zone B Workbench (Station 2: Graphite Dough & Rolling)
+            // Zone B Workbench (Station 2: Graphite Dough & Rolling) — exact 0.92m height!
             var benchBCol = MakeBox("Workbench_ZoneB", room.transform, new Vector3(-0.20f, 0.46f, 3.20f), new Vector3(1.90f, 0.92f, 1.15f), matOak);
             benchBCol.GetComponent<Renderer>().enabled = false;
-            SpawnGlb("Assets/Art/Models/SM_Inspect_Desk.glb", room.transform, new Vector3(-0.20f, 0f, 3.20f), 1.90f, Quaternion.Euler(0f, 180f, 0f));
+            var benchBVis = SpawnGlb("Assets/Art/Models/SM_Inspect_Desk.glb", room.transform, new Vector3(-0.20f, 0f, 3.20f), 2.10f, Quaternion.Euler(0f, 180f, 0f));
+            benchBVis.transform.localScale = new Vector3(1.90f / 2.10f, 1.0f, 1.0f);
 
-            // Zone C Main Carpenter's Assembly Workbench (5.4m x 1.25m for Stations 3, 4, 5!)
+            // Zone C Main Carpenter's Assembly Workbench (5.4m x 1.25m, exact 0.92m height by scaling X only!)
             var benchColGo = MakeBox("MainWorkbench", room.transform, new Vector3(-0.10f, 0.46f, -1.80f), new Vector3(5.4f, 0.92f, 1.25f), matOak);
             benchColGo.GetComponent<Renderer>().enabled = false;
-            SpawnGlb("Assets/Art/Models/SM_Workbench_Table.glb", room.transform, new Vector3(-0.10f, 0f, -1.80f), 5.40f, Quaternion.Euler(0f, 180f, 0f));
+            var mainBenchVis = SpawnGlb("Assets/Art/Models/SM_Workbench_Table.glb", room.transform, new Vector3(-0.10f, 0f, -1.80f), 7.40f, Quaternion.Euler(0f, 180f, 0f));
+            mainBenchVis.transform.localScale = new Vector3(5.40f / 7.40f, 1.0f, 1.0f);
             SpawnGlb("Assets/Art/Models/SM_Workbench_Lamp.glb", room.transform, new Vector3(-1.8f, 0.92f, -1.26f), 0.62f, Quaternion.Euler(0f, 180f, 0f));
             SpawnGlb("Assets/Art/Models/SM_Workbench_Lamp.glb", room.transform, new Vector3(1.6f, 0.92f, -1.26f), 0.62f, Quaternion.Euler(0f, 180f, 0f));
             foreach (float lpx in new[] { -1.8f, 1.6f })
@@ -441,7 +444,7 @@ namespace ThePencilRoom.Editor
             CreateLightCone("InspectCone", inspSt.transform, new Vector3(0.36f, 0.36f, 0.22f), Quaternion.Euler(-22f, -130f, 0f), 0.05f, 0.36f, 0.40f, new Color(1.0f, 0.88f, 0.58f, 0.06f));
             CreatePointLight("InspectSpillLight", inspSt.transform, new Vector3(0.15f, 0.55f, 0.1f), new Color(1f, 0.86f, 0.56f), 3.6f, 1.45f);
 
-            var scrapSt = SpawnStation("Station_ScrapBin", room.transform, new Vector3(-3.60f, 0f, -0.80f), StationKind.ScrapBin, "PHẾ LIỆU [E]", new Vector3(0.8f, 0.8f, 0.8f));
+            var scrapSt = SpawnStation("Station_ScrapBin", room.transform, new Vector3(-4.45f, 0f, -4.85f), StationKind.ScrapBin, "PHẾ LIỆU [E]", new Vector3(0.8f, 0.8f, 0.8f));
             SpawnGlb("Assets/Art/Models/SM_Scrap_Bin.glb", scrapSt.transform, Vector3.zero, 0.72f, Quaternion.Euler(0f, 155f, 0f));
 
             // East Wall: Delivery Hatch + Quota Board
@@ -1225,13 +1228,13 @@ namespace ThePencilRoom.Editor
             var clutter = new GameObject("WorkshopClutter").transform;
             clutter.SetParent(room, false);
 
-            // Ergonomic Anti-Fatigue Rubber Mat along worker side of MainWorkbench
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_RubberMat.glb", clutter, new Vector3(0f, 0f, -2.92f), 1.0f, Quaternion.identity);
+            // Ergonomic Anti-Fatigue Rubber Mat along worker side of MainWorkbench (Zone C)
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_RubberMat.glb", clutter, new Vector3(-0.10f, 0f, -2.72f), 1.0f, Quaternion.identity);
 
-            // Heavy Bundled Power Cables snaking across Machine Bay & Kiln floor
+            // Heavy Bundled Power Cables snaking across floor (grounded at y=0)
             SpawnRawGlb("Assets/Art/Models/SM_Clutter_FloorCable.glb", clutter, new Vector3(7.05f, 0f, 2.48f), 1.0f, Quaternion.Euler(0f, -18f, 0f));
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_FloorCable.glb", clutter, new Vector3(4.52f, 0f, 2.18f), 1.0f, Quaternion.Euler(0f, 42f, 0f));
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_FloorCable.glb", clutter, new Vector3(-5.65f, 0f, -1.65f), 1.0f, Quaternion.Euler(0f, 16f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_FloorCable.glb", clutter, new Vector3(2.55f, 0f, 3.65f), 1.0f, Quaternion.Euler(0f, 42f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_FloorCable.glb", clutter, new Vector3(-6.40f, 0f, -0.65f), 1.0f, Quaternion.Euler(0f, 16f, 0f));
 
             // 200L Industrial Steel Oil/Solvent Drums
             SpawnRawGlb("Assets/Art/Models/SM_Clutter_OilDrum.glb", clutter, new Vector3(7.15f, 0f, 4.10f), 1.0f, Quaternion.Euler(0f, 35f, 0f));
@@ -1239,24 +1242,24 @@ namespace ThePencilRoom.Editor
             SpawnRawGlb("Assets/Art/Models/SM_Clutter_OilDrum.glb", clutter, new Vector3(-7.25f, 0f, 4.55f), 1.0f, Quaternion.Euler(0f, 18f, 0f));
 
             // Cedar Offcut Crates under MainWorkbench & beside ScrapBin
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodScrapCrate.glb", clutter, new Vector3(-2.95f, 0f, -1.92f), 1.0f, Quaternion.Euler(0f, 14f, 0f));
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodScrapCrate.glb", clutter, new Vector3(1.95f, 0f, -1.96f), 1.0f, Quaternion.Euler(0f, -22f, 0f));
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodScrapCrate.glb", clutter, new Vector3(4.25f, 0f, -4.45f), 1.0f, Quaternion.Euler(0f, -36f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodScrapCrate.glb", clutter, new Vector3(-1.85f, 0f, -1.72f), 1.0f, Quaternion.Euler(0f, 14f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodScrapCrate.glb", clutter, new Vector3(1.65f, 0f, -1.76f), 1.0f, Quaternion.Euler(0f, -22f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodScrapCrate.glb", clutter, new Vector3(-3.65f, 0f, -5.25f), 1.0f, Quaternion.Euler(0f, -36f, 0f));
 
-            // Micro-Props on Workbench & InspectDesk (Steel Tool Trays, Oil Can, Chipped Mug)
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_BenchTools.glb", clutter, new Vector3(-3.45f, 0.92f, -1.64f), 1.0f, Quaternion.Euler(0f, 18f, 0f));
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_BenchTools.glb", clutter, new Vector3(0.74f, 0.92f, -1.58f), 1.0f, Quaternion.Euler(0f, -14f, 0f));
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_BenchTools.glb", clutter, new Vector3(5.82f, 0.92f, -3.12f), 1.0f, Quaternion.Euler(0f, -26f, 0f));
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_OilCan.glb", clutter, new Vector3(-2.18f, 0.92f, -1.56f), 1.0f, Quaternion.Euler(0f, 128f, 0f));
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_OilCan.glb", clutter, new Vector3(4.36f, 0.92f, -3.66f), 1.0f, Quaternion.Euler(0f, -42f, 0f));
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_ShopMug.glb", clutter, new Vector3(2.22f, 0.92f, -1.54f), 1.0f, Quaternion.Euler(0f, -22f, 0f));
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_ShopMug.glb", clutter, new Vector3(5.65f, 0.92f, -3.65f), 1.0f, Quaternion.Euler(0f, 38f, 0f));
+            // Micro-Props grounded accurately on Workbench_ZoneA, MainWorkbench (Zone C), and InspectDesk (Zone D)!
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_BenchTools.glb", clutter, new Vector3(-6.22f, 0.92f, 3.45f), 1.0f, Quaternion.Euler(0f, 18f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_BenchTools.glb", clutter, new Vector3(0.85f, 0.92f, -1.42f), 1.0f, Quaternion.Euler(0f, -14f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_BenchTools.glb", clutter, new Vector3(4.92f, 0.92f, -1.72f), 1.0f, Quaternion.Euler(0f, -26f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_OilCan.glb", clutter, new Vector3(-1.05f, 0.92f, -1.42f), 1.0f, Quaternion.Euler(0f, 128f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_OilCan.glb", clutter, new Vector3(4.95f, 0.92f, -3.05f), 1.0f, Quaternion.Euler(0f, -42f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_ShopMug.glb", clutter, new Vector3(2.38f, 0.92f, -1.44f), 1.0f, Quaternion.Euler(0f, -22f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_ShopMug.glb", clutter, new Vector3(4.45f, 0.92f, -3.12f), 1.0f, Quaternion.Euler(0f, 38f, 0f));
 
-            // 3D Wood Shavings Patches on Workbench & Rubber Mat
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodShavingsPatch.glb", clutter, new Vector3(-2.42f, 0.92f, -2.32f), 1.0f, Quaternion.Euler(0f, 15f, 0f));
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodShavingsPatch.glb", clutter, new Vector3(1.92f, 0.92f, -2.34f), 1.0f, Quaternion.Euler(0f, -48f, 0f));
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodShavingsPatch.glb", clutter, new Vector3(-2.88f, 0.015f, -2.72f), 1.0f, Quaternion.Euler(0f, 32f, 0f));
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodShavingsPatch.glb", clutter, new Vector3(1.45f, 0.015f, -2.74f), 1.0f, Quaternion.Euler(0f, -18f, 0f));
+            // 3D Wood Shavings Patches grounded cleanly on Zone A bench, Zone C bench & floor
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodShavingsPatch.glb", clutter, new Vector3(-5.05f, 0.92f, 2.90f), 1.0f, Quaternion.Euler(0f, 15f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodShavingsPatch.glb", clutter, new Vector3(-0.15f, 0.92f, -2.14f), 1.0f, Quaternion.Euler(0f, -48f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodShavingsPatch.glb", clutter, new Vector3(-5.55f, 0.015f, 2.25f), 1.0f, Quaternion.Euler(0f, 32f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodShavingsPatch.glb", clutter, new Vector3(-0.20f, 0.015f, -2.62f), 1.0f, Quaternion.Euler(0f, -18f, 0f));
 
             // Louvered Galvanized Wall Air Vents
             SpawnRawGlb("Assets/Art/Models/SM_Clutter_WallVent.glb", clutter, new Vector3(5.8f, 2.58f, 4.98f), 1.0f, Quaternion.Euler(0f, 180f, 0f));

@@ -269,17 +269,17 @@ namespace ThePencilRoom
             EnsurePostRefs();
             float mem01 = Mathf.Clamp01(Profile.MemoryLevel / 100f);
 
-            // Fog slowly shifts from cold industrial #262B30 to warmer rain-slate/amber as memories surface
-            Color coldFog = new Color(0.149f, 0.169f, 0.188f); // #262B30
-            Color warmFog = new Color(0.357f, 0.431f, 0.478f); // #5B6E7A
+            // Fog subtly shifts from cool industrial #1F272E to warmer rain-slate #4D606E as memories surface
+            Color coldFog = new Color(0.122f, 0.153f, 0.180f);
+            Color warmFog = new Color(0.302f, 0.376f, 0.431f);
             RenderSettings.fogColor = Color.Lerp(coldFog, warmFog, mem01);
 
             if (_colorAdj != null)
             {
-                Color coldTint = new Color(0.88f, 0.93f, 0.98f);
-                Color warmTint = new Color(1.04f, 0.97f, 0.88f);
+                Color coldTint = new Color(0.96f, 0.98f, 1.02f);
+                Color warmTint = new Color(1.06f, 0.98f, 0.89f);
                 _colorAdj.colorFilter.value = Color.Lerp(coldTint, warmTint, mem01);
-                _colorAdj.saturation.value = Mathf.Lerp(-12f, 10f, mem01);
+                _colorAdj.saturation.value = Mathf.Lerp(4f, 18f, mem01);
             }
             if (_vignette != null)
             {
@@ -310,15 +310,15 @@ namespace ThePencilRoom
                     lt.intensity = i == 0 ? 0.65f : 0f;
                     continue;
                 }
-                // #D9D9A6 cold fluorescent vs slight warm #F2D98D shift as Memory grows
-                Color coldFl = new Color(0.851f, 0.851f, 0.651f);
-                Color warmShift = new Color(0.949f, 0.851f, 0.553f);
-                lt.color = Color.Lerp(coldFl, warmShift, Mathf.Clamp01(Profile.MemoryLevel / 100f) * 0.45f);
+                // Cool-neutral fluorescent vs warm #F2D98D shift as Memory grows
+                Color coldFl = new Color(0.86f, 0.90f, 0.84f);
+                Color warmShift = new Color(0.96f, 0.85f, 0.58f);
+                lt.color = Color.Lerp(coldFl, warmShift, Mathf.Clamp01(Profile.MemoryLevel / 100f) * 0.55f);
 
                 // Art Bible Section 7: Rare purposeful flicker (corridor Day 5+, or machine jam)
                 bool eerieCorridor = Profile.Day >= 5 && i == CeilingFluorescents.Length - 1;
                 bool jamFlicker = anyJam && i == CeilingFluorescents.Length - 2;
-                lt.intensity = (eerieCorridor || jamFlicker) && Random.value < 0.25f ? Random.Range(0.45f, 1.3f) : 2.35f;
+                lt.intensity = (eerieCorridor || jamFlicker) && Random.value < 0.25f ? Random.Range(0.55f, 1.45f) : 2.75f;
             }
         }
 

@@ -29,19 +29,21 @@ namespace ThePencilRoom.Editor
             foreach (var root in scene.GetRootGameObjects())
                 Object.DestroyImmediate(root);
 
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.149f, 0.169f, 0.188f); // #262B30 shadow ambient
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.20f, 0.26f, 0.31f);     // Cool dusty concrete sky bounce
+            RenderSettings.ambientEquatorColor = new Color(0.17f, 0.205f, 0.235f);
+            RenderSettings.ambientGroundColor = new Color(0.15f, 0.12f, 0.10f);   // Warm earth/wood floor bounce
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.149f, 0.169f, 0.188f); // #262B30
-            RenderSettings.fogDensity = 0.022f;
+            RenderSettings.fogColor = new Color(0.122f, 0.153f, 0.180f); // #1F272E atmospheric slate haze
+            RenderSettings.fogDensity = 0.015f;
 
-            // Art Bible v2.0 Exact Hex Palette + Procedural Concrete Texture
+            // Art Bible v2.0 Exact Hex Palette + Procedural Concrete Texture & Specular Contrast
             var texConcrete = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_ConcreteStained_Base.png");
-            var matConcreteFloor = MakeMat(texConcrete != null ? new Color(1.00f, 1.00f, 1.00f) : new Color(0.227f, 0.251f, 0.271f), 0.18f, 0f, null, texConcrete, new Vector2(6f, 4f));
-            var matConcreteDark = MakeMat(texConcrete != null ? new Color(0.68f, 0.72f, 0.76f) : new Color(0.149f, 0.169f, 0.188f), 0.12f, 0f, null, texConcrete, new Vector2(3f, 3f));
-            var matConcreteWall = MakeMat(texConcrete != null ? new Color(1.00f, 1.00f, 1.00f) : new Color(0.227f, 0.251f, 0.271f), 0.14f, 0f, null, texConcrete, new Vector2(5f, 2.2f));
-            var matCeiling = MakeMat(new Color(0.149f, 0.169f, 0.188f), 0.10f);       // #262B30
+            var matConcreteFloor = MakeMat(texConcrete != null ? new Color(1.12f, 1.15f, 1.20f) : new Color(0.25f, 0.28f, 0.30f), 0.32f, 0f, null, texConcrete, new Vector2(6f, 4f));
+            var matConcreteDark = MakeMat(texConcrete != null ? new Color(0.76f, 0.80f, 0.85f) : new Color(0.17f, 0.19f, 0.21f), 0.24f, 0f, null, texConcrete, new Vector2(3f, 3f));
+            var matConcreteWall = MakeMat(texConcrete != null ? new Color(1.08f, 1.10f, 1.14f) : new Color(0.24f, 0.27f, 0.29f), 0.16f, 0f, null, texConcrete, new Vector2(5f, 2.2f));
+            var matCeiling = MakeMat(new Color(0.149f, 0.169f, 0.188f), 0.12f);       // #262B30
             var matOak = MakeMat(new Color(0.541f, 0.353f, 0.200f), 0.34f);           // #8A5A33 Cedar Wood
             var matSteel = MakeMat(new Color(0.431f, 0.455f, 0.478f), 0.52f, 0.65f);  // #6E747A Rusted Old Steel
             var matGraphite = MakeMat(new Color(0.165f, 0.165f, 0.173f), 0.22f, 0.1f);// #2A2A2C Graphite Dust
@@ -107,12 +109,28 @@ namespace ThePencilRoom.Editor
                 lGo.transform.position = lightSpots[li] + Vector3.down * 0.22f;
                 var lt = lGo.AddComponent<Light>();
                 lt.type = LightType.Point;
-                lt.color = new Color(0.851f, 0.851f, 0.651f); // #D9D9A6
-                lt.range = 11.8f;
-                lt.intensity = 2.35f;
-                if (li == 0 || li == 1) lt.shadows = LightShadows.Hard; // Art Bible Section 7: Hard crisp shadows
+                lt.color = new Color(0.86f, 0.90f, 0.84f); // Crisp cool-neutral tube
+                lt.range = 12.5f;
+                lt.intensity = 2.75f;
                 lightsList.Add(lt);
             }
+
+            // Room Reflection Probe (gives steel, brass, and wet floors subtle interior specular highlights)
+            var probeGo = new GameObject("WorkshopReflectionProbe");
+            probeGo.transform.SetParent(room.transform, false);
+            probeGo.transform.position = new Vector3(0f, 1.75f, 1.2f);
+            var rp = probeGo.AddComponent<ReflectionProbe>();
+            rp.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
+            rp.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.OnAwake;
+            rp.boxProjection = true;
+            rp.size = new Vector3(18f, 4.2f, 18f);
+            rp.intensity = 0.85f;
+            rp.resolution = 128;
+
+            // Zone Accent Lights: Dorm Warm Haven + Archive Obs Window Teal + Delivery Warmth
+            CreatePointLight("DormWarmLight", room.transform, new Vector3(-6.4f, 2.20f, -3.5f), new Color(0.95f, 0.68f, 0.40f), 6.0f, 2.6f);
+            CreatePointLight("CorridorObsLight", room.transform, new Vector3(-0.6f, 1.85f, 7.6f), new Color(0.44f, 0.68f, 0.78f), 7.2f, 2.5f);
+            CreatePointLight("DeliveryAccentLight", room.transform, new Vector3(7.1f, 2.10f, -0.8f), new Color(0.88f, 0.58f, 0.32f), 5.6f, 2.4f);
 
             // Locked Corridor Door (opens Day 6)
             var corridorDoor = SpawnStation("Door_LockedCorridor", room.transform, new Vector3(-2.5f, 0f, 5.2f), StationKind.LockedCorridorDoor, "", new Vector3(2.2f, 2.6f, 0.4f));
@@ -213,7 +231,16 @@ namespace ThePencilRoom.Editor
                 wbLtGo.transform.SetParent(room.transform, false);
                 wbLtGo.transform.position = new Vector3(lpx, 1.44f, -1.75f);
                 var wbl = wbLtGo.AddComponent<Light>();
-                wbl.type = LightType.Point; wbl.color = new Color(0.949f, 0.851f, 0.553f); wbl.range = 4.8f; wbl.intensity = 1.95f;
+                wbl.type = LightType.Point; wbl.color = new Color(0.98f, 0.83f, 0.50f); wbl.range = 4.2f; wbl.intensity = 2.2f;
+
+                var spotGo = new GameObject($"BenchSpot_{lpx}");
+                spotGo.transform.SetParent(room.transform, false);
+                spotGo.transform.position = new Vector3(lpx, 2.28f, -1.62f);
+                spotGo.transform.LookAt(new Vector3(lpx, 0.92f, -2.05f));
+                var sp = spotGo.AddComponent<Light>();
+                sp.type = LightType.Spot; sp.color = new Color(1.0f, 0.82f, 0.49f);
+                sp.range = 4.2f; sp.spotAngle = 76f; sp.innerSpotAngle = 42f; sp.intensity = 5.4f;
+                sp.shadows = LightShadows.Soft;
             }
 
             var viseSt = CreateBenchStation("Station_ViseGroove", room.transform, new Vector3(-2.90f, 0.92f, -2.0f), StationKind.ViseAndGroove, "1. KẸP & DAO RÃNH");
@@ -267,9 +294,12 @@ namespace ThePencilRoom.Editor
             SpawnGlb("Assets/Art/Models/SM_Inspect_Loupe.glb", inspSt.transform, new Vector3(-0.34f, 0.02f, 0.24f), 0.25f, Quaternion.Euler(0f, 24f, 0f));
             var inspLightGo = new GameObject("InspectSpot");
             inspLightGo.transform.SetParent(inspSt.transform, false);
-            inspLightGo.transform.localPosition = new Vector3(0.25f, 0.55f, 0.15f);
+            inspLightGo.transform.localPosition = new Vector3(0.32f, 0.72f, 0.22f);
+            inspLightGo.transform.LookAt(inspSt.transform.position + new Vector3(0f, 0.04f, 0f));
             var il = inspLightGo.AddComponent<Light>();
-            il.type = LightType.Point; il.color = new Color(1f, 0.88f, 0.62f); il.range = 4.2f; il.intensity = 2.6f;
+            il.type = LightType.Spot; il.color = new Color(1.0f, 0.88f, 0.58f); il.range = 3.8f; il.spotAngle = 62f; il.innerSpotAngle = 28f; il.intensity = 6.2f;
+            il.shadows = LightShadows.Soft;
+            CreatePointLight("InspectSpillLight", inspSt.transform, new Vector3(0.15f, 0.55f, 0.1f), new Color(1f, 0.86f, 0.56f), 3.6f, 1.45f);
 
             var scrapSt = SpawnStation("Station_ScrapBin", room.transform, new Vector3(3.6f, 0f, -4.1f), StationKind.ScrapBin, "PHẾ LIỆU [E]", new Vector3(0.8f, 0.8f, 0.8f));
             SpawnGlb("Assets/Art/Models/SM_Scrap_Bin.glb", scrapSt.transform, Vector3.zero, 0.72f, Quaternion.Euler(0f, 155f, 0f));
@@ -285,12 +315,21 @@ namespace ThePencilRoom.Editor
             var bLamp = CreateLampBead("BreakerLed", breakerSt.transform, new Vector3(-0.15f, 1.65f, 0f));
             breakerSt.StatusLampRenderer = bLamp;
 
-            // North-East Machine Bay (Steel Hazard Plinths + Cool Mechanical Light #7FA8C9)
+            // North-East Machine Bay (Steel Hazard Plinths + Cool Mechanical Light #74B0DB + Angled Rim Spot)
             var machLightGo = new GameObject("MachineBayLight");
             machLightGo.transform.SetParent(room.transform, false);
-            machLightGo.transform.position = new Vector3(4.6f, 2.75f, 2.3f);
+            machLightGo.transform.position = new Vector3(4.6f, 2.85f, 2.3f);
             var mlt = machLightGo.AddComponent<Light>();
-            mlt.type = LightType.Point; mlt.color = new Color(0.498f, 0.659f, 0.788f); mlt.range = 6.5f; mlt.intensity = 1.65f;
+            mlt.type = LightType.Point; mlt.color = new Color(0.455f, 0.690f, 0.859f); mlt.range = 8.0f; mlt.intensity = 3.2f;
+
+            var machSpotGo = new GameObject("MachineBayRimSpot");
+            machSpotGo.transform.SetParent(room.transform, false);
+            machSpotGo.transform.position = new Vector3(5.2f, 2.95f, 0.1f);
+            machSpotGo.transform.LookAt(new Vector3(4.4f, 1.25f, 3.0f));
+            var msp = machSpotGo.AddComponent<Light>();
+            msp.type = LightType.Spot; msp.color = new Color(0.56f, 0.78f, 0.94f);
+            msp.range = 7.5f; msp.spotAngle = 68f; msp.innerSpotAngle = 36f; msp.intensity = 5.0f;
+            msp.shadows = LightShadows.Soft;
 
             var grooveMachSt = SpawnStation("Station_GrooveMachine", room.transform, new Vector3(5.5f, 0f, 3.1f), StationKind.GrooveMachine, "MÁY CẮT RÃNH", new Vector3(1.8f, 1.6f, 1.6f));
             SpawnGlb("Assets/Art/Models/SM_Machine_Platform.glb", grooveMachSt.transform, Vector3.zero, 1.58f, Quaternion.identity);
@@ -352,23 +391,32 @@ namespace ThePencilRoom.Editor
             SpawnGlb("Assets/Art/Models/SM_WorkerGloveHand.glb", gloveGo.transform, Vector3.zero, 0.24f, Quaternion.Euler(-10f, 0f, 0f));
             pc.GloveHandTransform = gloveGo.transform;
 
-            // URP Global Post-Processing Volume (Bloom, Vignette, Film Grain, ColorAdjustments, DoF)
+            // URP Global Post-Processing Volume (ACES Tonemapping, SplitToning, Bloom, Vignette, Film Grain, ColorAdjustments, DoF)
             var volGo = new GameObject("PostProcessVolume");
             var vol = volGo.AddComponent<Volume>();
             vol.isGlobal = true;
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             AssetDatabase.CreateAsset(profile, "Assets/Scenes/PencilRoomPostProfile.asset");
+            var tonemap = profile.Add<Tonemapping>(true);
+            tonemap.mode.value = TonemappingMode.ACES;
+            AssetDatabase.AddObjectToAsset(tonemap, profile);
+            var split = profile.Add<SplitToning>(true);
+            split.shadows.value = new Color(0.18f, 0.26f, 0.34f);
+            split.highlights.value = new Color(1.00f, 0.91f, 0.76f);
+            split.balance.value = -12f;
+            AssetDatabase.AddObjectToAsset(split, profile);
             var bloom = profile.Add<Bloom>(true);
-            bloom.intensity.value = 0.25f; bloom.threshold.value = 0.92f;
+            bloom.intensity.value = 0.42f; bloom.threshold.value = 0.85f; bloom.scatter.value = 0.72f;
+            bloom.tint.value = new Color(1.0f, 0.96f, 0.88f);
             AssetDatabase.AddObjectToAsset(bloom, profile);
             var vignette = profile.Add<Vignette>(true);
-            vignette.intensity.value = 0.24f; vignette.color.value = new Color(0.149f, 0.169f, 0.188f);
+            vignette.intensity.value = 0.26f; vignette.smoothness.value = 0.36f; vignette.color.value = new Color(0.08f, 0.11f, 0.14f);
             AssetDatabase.AddObjectToAsset(vignette, profile);
             var grain = profile.Add<FilmGrain>(true);
-            grain.intensity.value = 0.18f; grain.type.value = FilmGrainLookup.Medium1;
+            grain.intensity.value = 0.14f; grain.type.value = FilmGrainLookup.Thin2;
             AssetDatabase.AddObjectToAsset(grain, profile);
             var colAdj = profile.Add<ColorAdjustments>(true);
-            colAdj.contrast.value = 12f; colAdj.saturation.value = -10f;
+            colAdj.postExposure.value = 0.25f; colAdj.contrast.value = 16f; colAdj.saturation.value = 6f;
             AssetDatabase.AddObjectToAsset(colAdj, profile);
             var dof = profile.Add<DepthOfField>(true);
             dof.mode.value = DepthOfFieldMode.Gaussian; dof.gaussianStart.value = 0.65f; dof.gaussianEnd.value = 2.4f;
@@ -573,6 +621,19 @@ namespace ThePencilRoom.Editor
             var go = MakeBox(name, parent, pos, scale, mat);
             Object.DestroyImmediate(go.GetComponent<Collider>());
             return go;
+        }
+
+        private static Light CreatePointLight(string name, Transform parent, Vector3 pos, Color col, float range, float intensity)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            var lt = go.AddComponent<Light>();
+            lt.type = LightType.Point;
+            lt.color = col;
+            lt.range = range;
+            lt.intensity = intensity;
+            return lt;
         }
 
         private static Material MakeMat(Color col, float smooth = 0.25f, float metal = 0f, Color? emission = null, Texture2D mainTex = null, Vector2? texScale = null)

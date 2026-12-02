@@ -546,7 +546,7 @@ namespace ThePencilRoom
             _workProgress = 0f;
             _pressure = 0.55f;
             _basePressure = 0.55f;
-            _knifePosX = -0.13f;
+            _knifePosX = 0.09f;
             _knifePosZ = 0f;
             _knifeDir = 1f;
             _bladeAngleDeg = 0f;
@@ -868,10 +868,10 @@ namespace ThePencilRoom
                 return;
             }
 
-            float angleSens = gm.Profile.HasAutoClamp ? 0.10f : 0.14f;
+            float angleSens = gm.Profile.HasAutoClamp ? 0.055f : 0.070f;
 
             // Hover / Position Chisel mode (no LMB):
-            // In Focus Mode: mouse X tunes blade angle, mouse Y slides chisel along wood (no camera look, no auto-snap!).
+            // In Focus Mode: mouse X slides chisel horizontally along the plank, mouse Y gently tilts blade angle.
             if (!lmbHeld)
             {
                 _bladeStuck = false;
@@ -882,9 +882,12 @@ namespace ThePencilRoom
 
                 if (player != null && player.IsFocusMode)
                 {
-                    float pushHover = md.y * 0.00085f + player.MoveForwardAxis * 0.22f * dt;
+                    float pushHover = md.x * 0.00095f + player.MoveForwardAxis * 0.22f * dt;
                     _knifePosX = Mathf.Clamp(_knifePosX + pushHover, -0.146f, 0.146f);
-                    _bladeAngleDeg = Mathf.Clamp(_bladeAngleDeg + md.x * angleSens, -15f, 15f);
+                    float nextAngle = _bladeAngleDeg + md.y * angleSens;
+                    if (Mathf.Abs(md.y) < 1.0f)
+                        nextAngle = Mathf.MoveTowards(nextAngle, 0f, dt * 3.5f);
+                    _bladeAngleDeg = Mathf.Clamp(nextAngle, -15f, 15f);
                 }
                 else if (SlotAnchor != null && hitWorldPoint.sqrMagnitude > 0.01f)
                 {
@@ -920,17 +923,20 @@ namespace ThePencilRoom
             }
 
             // Physical Chisel Control while holding LMB:
-            // - Mouse X steers blade angle (-15..+15 deg), cross-grain pulls blade off course
-            // - Mouse Y + [W]/[S] push/pull blade longitudinally along the cedar block
+            // - Mouse X + [W]/[S] slide blade horizontally along the clamped cedar block
+            // - Mouse Y gently steers blade angle (-15..+15 deg), cross-grain pulls blade off course
             float crossGrain01 = Mathf.Clamp01(Mathf.Abs(SlottedItem.WoodGrainAngleDeg) / 14f);
             float grainPullDeg = crossGrain01 > 0.22f
-                ? Mathf.Sign(SlottedItem.WoodGrainAngleDeg) * crossGrain01 * 5.2f * dt
+                ? Mathf.Sign(SlottedItem.WoodGrainAngleDeg) * crossGrain01 * 3.2f * dt
                 : 0f;
-            _bladeAngleDeg = Mathf.Clamp(_bladeAngleDeg + md.x * angleSens + grainPullDeg, -15f, 15f);
+            float nextCarveAngle = _bladeAngleDeg + md.y * angleSens + grainPullDeg;
+            if (Mathf.Abs(md.y) < 1.0f && crossGrain01 <= 0.22f)
+                nextCarveAngle = Mathf.MoveTowards(nextCarveAngle, 0f, dt * 3.5f);
+            _bladeAngleDeg = Mathf.Clamp(nextCarveAngle, -15f, 15f);
 
             float dayDiff01 = Mathf.Clamp01((gm.Profile.Day - 1) / 6f);
-            float angleSafeDeg = (gm.Profile.Day <= 1 || gm.Profile.AssistMode) ? 7.5f : Mathf.Lerp(6.0f, 3.8f, dayDiff01);
-            float angleSlipDeg = (gm.Profile.Day <= 1 || gm.Profile.AssistMode) ? 14.2f : Mathf.Lerp(13.5f, 10.5f, dayDiff01);
+            float angleSafeDeg = (gm.Profile.Day <= 1 || gm.Profile.AssistMode) ? 8.5f : Mathf.Lerp(6.5f, 4.2f, dayDiff01);
+            float angleSlipDeg = (gm.Profile.Day <= 1 || gm.Profile.AssistMode) ? 14.5f : Mathf.Lerp(13.8f, 10.8f, dayDiff01);
 
             bool generalOverPressure = _pressure > (sharp ? 0.91f : (gm.Profile.Day <= 2 ? 0.87f : 0.83f));
             bool knotOverPressure = hittingKnot && _pressure > knotDangerP;
@@ -945,12 +951,12 @@ namespace ThePencilRoom
                 : 1.0f;
             float hardFactor = 1.0f / Mathf.Clamp(SlottedItem.WoodHardness, 0.78f, 1.42f);
 
-            float pushInputY = md.y * 0.00085f + (player != null ? player.MoveForwardAxis * 0.22f * dt : 0f);
+            float pushInputX = md.x * 0.00095f + (player != null ? player.MoveForwardAxis * 0.22f * dt : 0f);
             float prevKnifeX = _knifePosX;
-            _knifePosX = Mathf.Clamp(_knifePosX + pushInputY * knotResist, -0.146f, 0.146f);
+            _knifePosX = Mathf.Clamp(_knifePosX + pushInputX * knotResist, -0.146f, 0.146f);
             float stepDist = Mathf.Abs(_knifePosX - prevKnifeX);
             _bladeSpeed = Mathf.Lerp(_bladeSpeed, stepDist / Mathf.Max(0.001f, dt), dt * 12f);
-            if (Mathf.Abs(pushInputY) > 0.0002f) _knifeDir = Mathf.Sign(pushInputY);
+            if (Mathf.Abs(pushInputX) > 0.0002f) _knifeDir = Mathf.Sign(pushInputX);
 
             // Blade angle drives lateral Z drift along the cut (never snaps back to center!)
             float autoStab = gm.Profile.HasAutoClamp ? 0.55f : (gm.Profile.AssistMode ? 0.72f : 1.0f);
@@ -1777,8 +1783,8 @@ namespace ThePencilRoom
 
                 fb.Active = true;
                 fb.Mode = MiniMechanicMode.PhysicalChisel;
-                fb.Title = _viseClamped ? "ĐỤC RÃNH VẬT LÝ (Ê-TÔ KHÓA)" : "CHƯA SIẾT Ê-TÔ — BẤM [F]!";
-                fb.VerbHint = "[Chuột X] Góc | [Chuột Y/W-S] Đẩy | [LMB] Đục | [Ctrl/Shift/Scroll] Lực | [A/D] Căn vân | [Space] Rút dao";
+                fb.Title = _viseClamped ? "ĐỤC RÃNH VẬT LÝ (CÁNH TAY KẸP KHÓA)" : "CHƯA KHÓA KẸP — BẤM [F] TRƯỚC!";
+                fb.VerbHint = "[Giữ LMB + Kéo Chuột Trái/Phải] Đục | [Chuột Lên/Xuống] Góc | [Scroll] Lực | [A/D] Vân | [Space] Rút dao";
                 fb.GaugeValue = _pressure;
                 fb.PrimaryProgress = _workProgress;
                 fb.SweetMin = 0.40f;
@@ -1986,8 +1992,8 @@ namespace ThePencilRoom
                         ? "[E] PHÔI ĐÃ NỨT VỠ — Lấy ra vứt vào Thùng Phế Liệu"
                         : (SlottedItem.Stage == PencilStage.RawBlock
                             ? (!_viseClamped
-                                ? "[A/D] Căn vân | [F] SIẾT Ê-TÔ & FOCUS | [E] Lấy ra | [Esc] Thoát Focus"
-                                : $"[LMB + Y] Đẩy dao | [X] Góc {_bladeAngleDeg:+0;-0}° | [Scroll/Ctrl/Shift] Lực {Mathf.RoundToInt(_pressure * 100)}% | [A/D] Vân | [Space] Rút | [Esc] Thoát Focus")
+                                ? "[A/D] Căn vân | [F] KHÓA CÁNH TAY KẸP | [E] Lấy ra | [Esc] Thoát Focus"
+                                : $"[Giữ LMB + Trái/Phải] Đục | [Lên/Xuống] Góc {_bladeAngleDeg:+0;-0}° | [Scroll/Ctrl/Shift] Lực {Mathf.RoundToInt(_pressure * 100)}% | [A/D] Vân | [Space] Rút | [Esc] Thoát")
                             : "[E] Nhấc phôi gỗ ra khỏi Kẹp")),
                 StationKind.GraphiteCutter => SlottedItem == null
                     ? "Trạm 2: Căn & Chặt Graphite ([E] đặt thanh chì vào)"

@@ -32,9 +32,9 @@ namespace ThePencilRoom.Editor
                 Object.DestroyImmediate(root);
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.21f, 0.25f, 0.29f);
-            RenderSettings.ambientEquatorColor = new Color(0.16f, 0.19f, 0.23f);
-            RenderSettings.ambientGroundColor = new Color(0.12f, 0.10f, 0.09f);
+            RenderSettings.ambientSkyColor = new Color(0.42f, 0.45f, 0.48f);
+            RenderSettings.ambientEquatorColor = new Color(0.32f, 0.34f, 0.36f);
+            RenderSettings.ambientGroundColor = new Color(0.24f, 0.20f, 0.17f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = new Color(0.14f, 0.17f, 0.21f);
@@ -131,18 +131,18 @@ namespace ThePencilRoom.Editor
                 var lt = lGo.AddComponent<Light>();
                 lt.type = LightType.Point;
                 lt.lightmapBakeType = LightmapBakeType.Mixed;
-                lt.color = new Color(0.88f, 0.92f, 0.86f);
-                lt.range = 14.5f;
-                lt.intensity = 5.0f;
+                lt.color = new Color(0.90f, 0.93f, 0.88f);
+                lt.range = 15.5f;
+                lt.intensity = 7.0f;
                 if (li == 0 || li == 1 || li == 3)
                 {
                     lt.type = LightType.Spot;
                     lGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                     lt.spotAngle = 128f;
                     lt.innerSpotAngle = 62f;
-                    lt.intensity = 6.2f;
+                    lt.intensity = 8.2f;
                     lt.shadows = LightShadows.Soft;
-                    lt.shadowStrength = 0.55f;
+                    lt.shadowStrength = 0.50f;
                 }
                 lightsList.Add(lt);
             }
@@ -268,7 +268,7 @@ namespace ThePencilRoom.Editor
                 wbLtGo.transform.SetParent(room.transform, false);
                 wbLtGo.transform.position = new Vector3(lpx, 1.44f, -1.75f);
                 var wbl = wbLtGo.AddComponent<Light>();
-                wbl.type = LightType.Point; wbl.color = new Color(0.98f, 0.83f, 0.50f); wbl.range = 4.2f; wbl.intensity = 2.2f;
+                wbl.type = LightType.Point; wbl.color = new Color(0.98f, 0.84f, 0.54f); wbl.range = 5.2f; wbl.intensity = 3.4f;
 
                 var spotGo = new GameObject($"BenchSpot_{lpx}");
                 spotGo.transform.SetParent(room.transform, false);
@@ -303,7 +303,7 @@ namespace ThePencilRoom.Editor
             viseSt.LiveBladeCurl = liveCurl.transform;
             viseSt.AnimatedLeverOrHead = viseChiselPivot;
             viseSt.WoodCurlPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Part_WoodCurl.glb");
-            CreatePointLight("ViseWorkLight", viseSt.transform, new Vector3(0.02f, 0.24f, -0.38f), new Color(1.0f, 0.91f, 0.76f), 2.4f, 2.65f);
+            CreatePointLight("ViseWorkLight", viseSt.transform, new Vector3(0.08f, 0.20f, -0.46f), new Color(1.0f, 0.92f, 0.78f), 3.0f, 3.8f);
 
             // Diegetic Torn Craft-Paper + Brass Analog Gauge Card hanging right under the suspended wood billet
             var diegeticBoard = SpawnRawGlb("Assets/Art/Models/SM_Vise_DiegeticBoard.glb", viseSt.transform, new Vector3(0.065f, 0.106f, -0.012f), 1.0f, Quaternion.Euler(12f, 0f, 0f));
@@ -536,7 +536,7 @@ namespace ThePencilRoom.Editor
             grain.intensity.value = 0.05f; grain.type.value = FilmGrainLookup.Thin2;
             AssetDatabase.AddObjectToAsset(grain, profile);
             var colAdj = profile.Add<ColorAdjustments>(true);
-            colAdj.postExposure.value = 0.88f; colAdj.contrast.value = 16f; colAdj.saturation.value = 12f;
+            colAdj.postExposure.value = 1.18f; colAdj.contrast.value = 14f; colAdj.saturation.value = 12f;
             AssetDatabase.AddObjectToAsset(colAdj, profile);
             var dof = profile.Add<DepthOfField>(true);
             dof.mode.value = DepthOfFieldMode.Gaussian; dof.gaussianStart.value = 0.90f; dof.gaussianEnd.value = 3.10f; dof.gaussianMaxRadius.value = 0.55f;

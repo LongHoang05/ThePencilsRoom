@@ -170,14 +170,37 @@ namespace ThePencilRoom
 
             if (_stealthBanner != null)
             {
-                string stMsg = gm.ProfessorStealth != null ? gm.ProfessorStealth.HudAlertText : "";
+                string stMsg = "";
+                if (gm.IsInBasementClimax)
+                {
+                    if (!gm.HasSnappedPencil07)
+                    {
+                        int pct = Mathf.RoundToInt(gm.Pencil07SnapProgress * 100f);
+                        stMsg = pct > 0
+                            ? $"ĐANG BẺ GÃY ĐÔI CÂY BÚT #07... [{pct}%] — GIỮ CHẶT CHUỘT TRÁI!"
+                            : "TẦNG HẦM — GIỮ [CHUỘT TRÁI 2 GIÂY] ĐỂ TỰ TAY BẺ GÃY CÂY BÚT #07!";
+                    }
+                    else if (!gm.HasUnlockedSonChains)
+                    {
+                        stMsg = "100% KÝ ỨC ĐÃ TRỞ VỀ — TIẾN LẠI MỞ KHÓA XÍCH [E/F] CHO CẬU THIẾU NIÊN!";
+                    }
+                    else
+                    {
+                        stMsg = "ĐÃ GIẢI THOÁT CẬU BÉ — CHẠY RA CỬA THOÁT HIỂM BÊN PHẢI [E/F]!";
+                    }
+                }
+                else if (gm.ProfessorStealth != null)
+                {
+                    stMsg = gm.ProfessorStealth.HudAlertText;
+                }
+
                 bool showStealth = !string.IsNullOrEmpty(stMsg);
                 _stealthBanner.SetActive(showStealth);
                 if (showStealth)
                 {
                     _stealthText.text = stMsg;
-                    bool danger = stMsg.Contains("NGUY HIỂM") || stMsg.Contains("NẤP NGAY") || stMsg.Contains("NGHE THẤY") || stMsg.Contains("TRUY ĐUỔI");
-                    bool advantage = stMsg.Contains("DÍNH KEO") || stMsg.Contains("BỊ MÙ");
+                    bool danger = stMsg.Contains("NGUY HIỂM") || stMsg.Contains("NẤP NGAY") || stMsg.Contains("NGHE THẤY") || stMsg.Contains("TRUY ĐUỔI") || stMsg.Contains("BẺ GÃY");
+                    bool advantage = stMsg.Contains("DÍNH KEO") || stMsg.Contains("BỊ MÙ") || stMsg.Contains("KÝ ỨC ĐÃ TRỞ VỀ") || stMsg.Contains("GIẢI THOÁT");
                     bool hiding = gm.IsPlayerHidingInArchive;
                     if (_stealthBannerImg != null)
                     {
@@ -185,7 +208,7 @@ namespace ThePencilRoom
                         _stealthBannerImg.color = hiding
                             ? new Color(0.12f, 0.28f, 0.22f, 0.92f)
                             : (advantage
-                                ? new Color(0.16f, 0.42f, 0.52f, 0.94f)
+                                ? new Color(0.16f, 0.44f, 0.36f, 0.94f)
                                 : (danger
                                     ? new Color(0.68f * pulse, 0.14f, 0.12f, 0.95f)
                                     : new Color(0.16f, 0.20f, 0.24f, 0.90f)));

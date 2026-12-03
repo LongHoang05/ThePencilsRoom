@@ -31,7 +31,10 @@ namespace ThePencilRoom
         ArchiveEmotionSlot,
         ArchiveHideSpot,
         ChaseGlueObstacle,
-        ChaseGraphiteObstacle
+        ChaseGraphiteObstacle,
+        BasementBadge06,
+        BasementChainedSon,
+        BasementExitDoor
     }
 
     /// <summary>
@@ -680,6 +683,9 @@ namespace ThePencilRoom
             if (Kind == StationKind.ArchiveHideSpot) { gm.ToggleArchiveHideSpot(transform.position); return null; }
             if (Kind == StationKind.ChaseGlueObstacle) { gm.TriggerChaseGlueSpill(gameObject); return null; }
             if (Kind == StationKind.ChaseGraphiteObstacle) { gm.TriggerChaseGraphiteThrow(gameObject); return null; }
+            if (Kind == StationKind.BasementBadge06) { gm.InspectBasementBadge06(); return null; }
+            if (Kind == StationKind.BasementChainedSon) { gm.InteractBasementSon(); return null; }
+            if (Kind == StationKind.BasementExitDoor) { gm.TryUseBasementExitDoor(); return null; }
             if (Kind == StationKind.SupplyWood) return gm.SpawnItem(RawPartKind.PencilWorkpiece, SlotAnchor.position + Vector3.up * 0.2f);
             if (Kind == StationKind.SupplyGraphite)
             {
@@ -1242,6 +1248,21 @@ namespace ThePencilRoom
             if (Kind == StationKind.ChaseGraphiteObstacle && lmbDown)
             {
                 gm.TriggerChaseGraphiteThrow(gameObject);
+                return;
+            }
+            if (Kind == StationKind.BasementBadge06 && lmbDown)
+            {
+                gm.InspectBasementBadge06();
+                return;
+            }
+            if (Kind == StationKind.BasementChainedSon && lmbDown && gm.HasSnappedPencil07)
+            {
+                gm.InteractBasementSon();
+                return;
+            }
+            if (Kind == StationKind.BasementExitDoor && lmbDown && gm.HasSnappedPencil07)
+            {
+                gm.TryUseBasementExitDoor();
                 return;
             }
 
@@ -2825,6 +2846,15 @@ namespace ThePencilRoom
                 case StationKind.ChaseGraphiteObstacle:
                     gm.TriggerChaseGraphiteThrow(gameObject);
                     break;
+                case StationKind.BasementBadge06:
+                    gm.InspectBasementBadge06();
+                    break;
+                case StationKind.BasementChainedSon:
+                    gm.InteractBasementSon();
+                    break;
+                case StationKind.BasementExitDoor:
+                    gm.TryUseBasementExitDoor();
+                    break;
             }
         }
 
@@ -2859,6 +2889,17 @@ namespace ThePencilRoom
                 StationKind.ChaseGraphiteObstacle => gm.IsDay7ChaseActive
                     ? (gm.IsChaseGraphiteThrown ? "Đám mây bụi than chì đã tung ra!" : "[E / F] HẤT BỘT THAN CHÌ — Làm mù Giáo sư!")
                     : "Bao Bột Than Chì Dự Phòng",
+                StationKind.BasementBadge06 => "[E / F] Kiểm tra Thẻ Công Nhân #06 bị nứt vỡ trên sàn",
+                StationKind.BasementChainedSon => !gm.HasSnappedPencil07
+                    ? "Cậu thiếu niên đang run rẩy — [GIỮ CHUỘT TRÁI 2 GIÂY] để tự tay BẺ GÃY ĐÔI cây bút #07!"
+                    : (!gm.HasUnlockedSonChains
+                        ? "[E / F] Mở khóa xích sắt giải thoát cho cậu thiếu niên"
+                        : "Cậu thiếu niên đã được mở xích — Chạy ra Cửa Thoát Hiểm bên phải!"),
+                StationKind.BasementExitDoor => !gm.HasSnappedPencil07
+                    ? "Cửa Thoát Hiểm — Hãy giữ [Chuột Trái] bẻ gãy cây bút #07 trước!"
+                    : (!gm.HasUnlockedSonChains
+                        ? "Cửa Thoát Hiểm — Hãy mở khóa xích cho cậu thiếu niên trước khi rời đi!"
+                        : "[E / F] MỞ CỬA THOÁT HIỂM — Chạy đi báo cảnh sát (TRUE ENDING: ĐỐI DIỆN)"),
                 StationKind.ViseAndGroove => SlottedItem == null
                     ? (player.HeldItem != null ? "[E] Đặt gỗ vào hàm kẹp Ê-tô" : "Trạm 1: Kẹp & Đục Rãnh Vật Lý (Cầm thanh gỗ tới [E])")
                     : (SlottedItem.IsWoodRuined

@@ -249,6 +249,7 @@ namespace ThePencilRoom.Editor
             BuildArchiveInterior(room.transform, matSteel, matOak, matPaper, matRed, matYellow);
             var profStealth = BuildProfessorSilhouette(room.transform);
             BuildDay7ChaseObstacles(room.transform, matYellow, matGraphite, matSteel, out var glueBarrel, out var gluePuddle, out var graphSack, out var graphCloud);
+            BuildBasementClimaxRoom(room.transform, matConcreteDark, matConcreteWall, matSteel, matPaper, matRed, matGraphite, out var sonChains, out var basementBulb, out var exitLight);
 
             // Industrial Chairs at Zone C & Tool Cart near Zone A
             SpawnGlb("Assets/Art/Models/SM_Chair_Industrial.glb", room.transform, new Vector3(-2.00f, 0f, -3.20f), 0.87f, Quaternion.Euler(0f, 180f, 0f));
@@ -584,6 +585,9 @@ namespace ThePencilRoom.Editor
             gm.ChaseGluePuddleVisual = gluePuddle;
             gm.ChaseGraphiteSackProp = graphSack;
             gm.ChaseGraphiteCloudVisual = graphCloud;
+            gm.BasementSonChains = sonChains;
+            gm.BasementBulbLight = basementBulb;
+            gm.BasementExitLight = exitLight;
 
             EnhanceGlbPbrMaterials(room, texCedarNrm, texCedarMask, texSteelNrm, texSteelMask, texWallNrm, texWallMask);
             MarkArchitecturalStaticGI(room);
@@ -1472,6 +1476,90 @@ namespace ThePencilRoom.Editor
             UnityEngine.Object.DestroyImmediate(graphCloud.GetComponent<Collider>());
             graphCloud.GetComponent<Renderer>().sharedMaterial = matDustCloud;
             graphCloud.SetActive(false);
+        }
+
+        private static void BuildBasementClimaxRoom(
+            Transform room, Material matFloor, Material matWall, Material matSteel, Material matPaper, Material matRed, Material matGraphite,
+            out GameObject sonChains, out Light basementBulb, out Light exitLight)
+        {
+            // Sub-basement directly underneath the North-East zone (Floor Y = -5.50m, Ceiling Y = -2.30m)
+            var baseRoot = new GameObject("Basement_Room").transform;
+            baseRoot.SetParent(room, false);
+            const float floorY = -5.50f;
+
+            MakeBox("Basement_Floor", baseRoot, new Vector3(3.8f, floorY - 0.25f, 3.6f), new Vector3(8.2f, 0.5f, 7.6f), matFloor);
+            MakeBox("Basement_Ceiling", baseRoot, new Vector3(3.8f, floorY + 3.20f, 3.6f), new Vector3(8.2f, 0.4f, 7.6f), matWall);
+            MakeBox("Basement_WallS", baseRoot, new Vector3(3.8f, floorY + 1.6f, -0.15f), new Vector3(8.2f, 3.4f, 0.4f), matWall);
+            MakeBox("Basement_WallN", baseRoot, new Vector3(3.8f, floorY + 1.6f, 7.35f), new Vector3(8.2f, 3.4f, 0.4f), matWall);
+            MakeBox("Basement_WallW", baseRoot, new Vector3(-0.25f, floorY + 1.6f, 3.6f), new Vector3(0.4f, 3.4f, 7.6f), matWall);
+            MakeBox("Basement_WallE", baseRoot, new Vector3(7.85f, floorY + 1.6f, 3.6f), new Vector3(0.4f, 3.4f, 7.6f), matWall);
+
+            // Overhead locked hatch frame (where the Professor bangs from above)
+            MakeBoxNoCol("Basement_LockedHatchOverhead", baseRoot, new Vector3(3.8f, floorY + 2.98f, 1.35f), new Vector3(1.5f, 0.12f, 1.5f), matSteel);
+
+            // Dim cold ceiling bulb (warms up when #07 pencil is snapped!)
+            var bulbGo = new GameObject("BasementBulbLight");
+            bulbGo.transform.SetParent(baseRoot, false);
+            bulbGo.transform.position = new Vector3(3.8f, floorY + 2.75f, 4.1f);
+            basementBulb = bulbGo.AddComponent<Light>();
+            basementBulb.type = LightType.Point;
+            basementBulb.color = new Color(0.72f, 0.80f, 0.88f);
+            basementBulb.range = 10.5f;
+            basementBulb.intensity = 4.6f;
+
+            // Scribbled graphite & red drawings plastered across North & West walls
+            for (int i = 0; i < 6; i++)
+            {
+                float px = 1.0f + i * 1.12f;
+                float py = floorY + 1.25f + (i % 2 == 0 ? 0.25f : -0.18f);
+                var sheet = MakeBoxNoCol($"Basement_WallDrawing_N{i}", baseRoot, new Vector3(px, py, 7.12f), new Vector3(0.72f, 0.54f, 0.02f), matPaper);
+                sheet.transform.localRotation = Quaternion.Euler(0f, 0f, (i % 2 == 0 ? 4f : -6f));
+                // Scribbled charcoal/red lines on the paper
+                MakeBoxNoCol("ScribbleA", sheet.transform, new Vector3(0f, 0.05f, -0.014f), new Vector3(0.48f, 0.04f, 0.005f), i >= 3 ? matRed : matGraphite);
+                MakeBoxNoCol("ScribbleB", sheet.transform, new Vector3(-0.08f, -0.08f, -0.014f), new Vector3(0.36f, 0.03f, 0.005f), matGraphite);
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                var sheetW = MakeBoxNoCol($"Basement_WallDrawing_W{i}", baseRoot, new Vector3(-0.02f, floorY + 1.35f + (i == 1 ? 0.22f : -0.1f), 2.4f + i * 1.6f), new Vector3(0.02f, 0.56f, 0.74f), matPaper);
+                MakeBoxNoCol("ScribbleW", sheetW.transform, new Vector3(0.014f, 0f, 0f), new Vector3(0.005f, 0.04f, 0.48f), matRed);
+            }
+
+            // 1. Cracked #06 Worker Badge on the floor near entry (2.55, floorY, 2.35)
+            var badgeSt = SpawnStation("Basement_Badge06", baseRoot, new Vector3(2.55f, floorY, 2.35f), StationKind.BasementBadge06,
+                "THẺ CÔNG NHÂN #06 (NỨT VỠ) [E/F]", new Vector3(0.55f, 0.45f, 0.55f));
+            MakeBoxNoCol("BadgeCard", badgeSt.transform, new Vector3(0f, 0.015f, 0f), new Vector3(0.16f, 0.012f, 0.22f), matPaper);
+            MakeBoxNoCol("BadgeCrack", badgeSt.transform, new Vector3(0f, 0.024f, 0f), new Vector3(0.14f, 0.006f, 0.02f), matRed);
+
+            // 2. Chained Frightened Teenage Son huddled near North Wall (3.8, floorY, 5.65)
+            var sonSt = SpawnStation("Basement_ChainedSon", baseRoot, new Vector3(3.8f, floorY, 5.65f), StationKind.BasementChainedSon,
+                "CẬU THIẾU NIÊN BỊ XÍCH [E/F]", new Vector3(1.45f, 1.65f, 1.45f));
+            var matSonCloth = MakeMat(new Color(0.28f, 0.30f, 0.33f), 0.15f, 0f);
+            var matSkin = MakeMat(new Color(0.76f, 0.66f, 0.58f), 0.22f, 0f);
+            // Huddled seated posture (knees drawn up, head bowed)
+            MakeBoxNoCol("SonLegs", sonSt.transform, new Vector3(0f, 0.24f, -0.18f), new Vector3(0.42f, 0.46f, 0.40f), matSonCloth);
+            MakeBoxNoCol("SonTorso", sonSt.transform, new Vector3(0f, 0.56f, 0.08f), new Vector3(0.44f, 0.56f, 0.26f), matSonCloth);
+            MakeBoxNoCol("SonHead", sonSt.transform, new Vector3(0f, 0.94f, 0.02f), new Vector3(0.22f, 0.25f, 0.22f), matSkin);
+
+            // Iron Chain linking ankle to North wall anchor (hidden when unlocked!)
+            sonChains = new GameObject("Basement_SonChains");
+            sonChains.transform.SetParent(sonSt.transform, false);
+            MakeBoxNoCol("WallAnchorRing", sonChains.transform, new Vector3(0.35f, 0.22f, 1.35f), new Vector3(0.14f, 0.14f, 0.10f), matSteel);
+            var chainBar = MakeBoxNoCol("ChainLinkLine", sonChains.transform, new Vector3(0.24f, 0.14f, 0.62f), new Vector3(0.05f, 0.05f, 1.48f), matSteel);
+            chainBar.transform.localRotation = Quaternion.Euler(4f, 10f, 0f);
+            MakeBoxNoCol("AnkleCuff", sonChains.transform, new Vector3(0.14f, 0.10f, -0.10f), new Vector3(0.12f, 0.08f, 0.12f), matSteel);
+
+            // 3. Basement Emergency Exit Door on East Wall (7.55, floorY, 3.60)
+            var exitSt = SpawnStation("Basement_ExitDoor", baseRoot, new Vector3(7.55f, floorY, 3.60f), StationKind.BasementExitDoor,
+                "CỬA THOÁT HIỂM TẦNG HẦM [E/F]", new Vector3(0.55f, 2.35f, 1.45f));
+            MakeBoxNoCol("ExitDoorFrame", exitSt.transform, new Vector3(0.06f, 1.15f, 0f), new Vector3(0.12f, 2.30f, 1.28f), matSteel);
+            var exitLtGo = new GameObject("BasementExitLight");
+            exitLtGo.transform.SetParent(exitSt.transform, false);
+            exitLtGo.transform.localPosition = new Vector3(-0.35f, 2.45f, 0f);
+            exitLight = exitLtGo.AddComponent<Light>();
+            exitLight.type = LightType.Point;
+            exitLight.color = new Color(0.95f, 0.24f, 0.20f); // Red until unlocked, turns bright green when chains unlocked!
+            exitLight.range = 4.2f;
+            exitLight.intensity = 2.6f;
         }
     }
 }

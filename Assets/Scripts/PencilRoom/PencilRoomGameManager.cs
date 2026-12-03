@@ -50,16 +50,24 @@ namespace ThePencilRoom
         public GameObject ChaseGluePuddleVisual;
         public GameObject ChaseGraphiteSackProp;
         public GameObject ChaseGraphiteCloudVisual;
+        public GameObject BasementSonChains;
+        public Light BasementBulbLight;
+        public Light BasementExitLight;
 
         public bool IsPlayerHidingInArchive { get; private set; }
         public bool IsDay7ChaseActive { get; private set; }
         public bool IsChaseGlueSpilled { get; private set; }
         public bool IsChaseGraphiteThrown { get; private set; }
         public bool BasementLockedFromInside { get; private set; }
+        public bool IsInBasementClimax { get; private set; }
+        public bool HasSnappedPencil07 { get; private set; }
+        public bool HasUnlockedSonChains { get; private set; }
+        public float Pencil07SnapProgress { get; private set; }
         private Vector3 _preHidePlayerPos;
         private string _pendingArchiveNoiseReason;
         private float _pendingArchiveNoiseLoudness;
         private float _graphiteCloudTimer;
+        private float _basementBangTimer;
 
         private ColorAdjustments _colorAdj;
         private DepthOfField _dof;
@@ -290,6 +298,135 @@ namespace ThePencilRoom
             StepLightingAtmosphere();
             StepPostAndMemoryAtmosphere();
             StepMechanicalAndSignPolish();
+            StepBasementClimax();
+        }
+
+        private void StepBasementClimax()
+        {
+            if (!IsInBasementClimax) return;
+
+            // Overhead Professor banging on locked hatch stops dead silent once #07 pencil snaps!
+            if (!HasSnappedPencil07)
+            {
+                _basementBangTimer -= Time.deltaTime;
+                if (_basementBangTimer <= 0f)
+                {
+                    _basementBangTimer = Random.Range(2.8f, 4.4f);
+                    PencilRoomAudio.Instance?.PlayCreepyKnock();
+                    Player?.AddCameraImpulse(0.008f);
+                }
+
+                // Hold LMB for 2.0s anywhere in the Basement to snap #07 pencil in half!
+                var mouse = Mouse.current;
+                bool holdSnap = mouse != null && mouse.leftButton.isPressed && Cursor.lockState == CursorLockMode.Locked;
+                if (holdSnap)
+                {
+                    Pencil07SnapProgress = Mathf.Clamp01(Pencil07SnapProgress + Time.deltaTime * 0.52f);
+                    Player?.AddCameraImpulse(0.004f + Pencil07SnapProgress * 0.009f);
+                    if (Pencil07SnapProgress >= 1f)
+                        CompleteSnapPencil07();
+                }
+                else if (Pencil07SnapProgress > 0f)
+                {
+                    Pencil07SnapProgress = Mathf.MoveTowards(Pencil07SnapProgress, 0f, Time.deltaTime * 0.75f);
+                }
+            }
+        }
+
+        private void CompleteSnapPencil07()
+        {
+            HasSnappedPencil07 = true;
+            Pencil07SnapProgress = 1f;
+            Profile.MemoryLevel = 100;
+
+            // Destroy held #07 pencil if player is holding it
+            if (Player != null && Player.HeldItem != null)
+            {
+                var held = Player.HeldItem;
+                Player.ReleaseHeldReference();
+                Destroy(held.gameObject);
+            }
+
+            if (BasementBulbLight != null)
+            {
+                BasementBulbLight.color = new Color(1.0f, 0.88f, 0.64f); // Warm afternoon sunlight recall
+                BasementBulbLight.intensity = 6.2f;
+            }
+
+            PencilRoomAudio.Instance?.PlayPressClank();
+            PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Teal, false);
+            Player?.AddCameraImpulse(0.015f);
+            TriggerImpactStamp("RẮC!! CÂY BÚT #07 ĐÃ GÃY ĐÔI!", new Color(0.98f, 0.84f, 0.36f), true);
+
+            ActivePopupTitle = "100% KÝ ỨC TRỞ VỀ";
+            ActivePopupBody =
+                "Cây bút #07 gãy đôi trong lòng bàn tay bạn. Tiếng đập cửa điên cuồng của Giáo sư phía trên nắp hầm lập tức IM BẶT.\n\n" +
+                "Khuôn mặt, nụ cười dưới nắng chiều, giọng nói của cô ấy — cùng toàn bộ nỗi ân hận đau đớn của vụ tai nạn — ùa về nguyên vẹn trong tâm trí bạn.\n\n" +
+                "Bạn không còn muốn quên nữa.\n" +
+                "► Hãy tiến lại MỞ KHÓA XÍCH [E/F] cho cậu thiếu niên đang run rẩy, rồi mở Cửa Thoát Hiểm bên phải!";
+
+            ScreenState = RoomScreenState.LorePopup;
+            Player?.SetCursorLocked(false);
+            PencilRoomSave.Save(Profile);
+            Hud?.RefreshAll();
+        }
+
+        public void InspectBasementBadge06()
+        {
+            ActivePopupTitle = "THẺ CÔNG NHÂN #06 (NỨT VỠ)";
+            ActivePopupBody =
+                "Chiếc thẻ nhựa bị giẫm nứt đôi nằm lẫn trong lớp bụi than chì dưới sàn tầng hầm:\n\n" +
+                "• MÃ SỐ: CÔNG NHÂN #06 — NGẠC NHIÊN\n" +
+                "• Mặt sau có vài chữ cào vội bằng móng tay: \"Nó chỉ là một đứa trẻ bị nhốt. Đừng giao cây cuối.\"\n\n" +
+                "Người công nhân trước bạn đã từng xuống tới đây — hoặc bị kéo xuống đây — ngay trước khi bị thủ tiêu.";
+            ScreenState = RoomScreenState.LorePopup;
+            Player?.SetCursorLocked(false);
+            PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Red, false);
+            Hud?.RefreshAll();
+        }
+
+        public void InteractBasementSon()
+        {
+            if (!HasSnappedPencil07)
+            {
+                BroadcastForeman("(Cậu thiếu niên co rúm lại, ôm chặt lấy đầu): \"Đừng đưa thêm bút chì nữa... ồn quá... tôi không muốn nghe cảm xúc của người lạ nữa!\"", 7.0f);
+                NotifyToast("Giữ [CHUỘT TRÁI 2 GIÂY] để tự tay BẺ GÃY ĐÔI cây bút #07 trước khi mở xích cho cậu bé!", new Color(0.98f, 0.80f, 0.30f));
+                return;
+            }
+            if (HasUnlockedSonChains)
+            {
+                NotifyToast("Bạn đã mở khóa xích cho cậu thiếu niên! Hãy mở Cửa Thoát Hiểm bên phải [E/F].", new Color(0.42f, 0.94f, 0.65f));
+                return;
+            }
+
+            HasUnlockedSonChains = true;
+            if (BasementSonChains != null) BasementSonChains.SetActive(false);
+            if (BasementExitLight != null)
+            {
+                BasementExitLight.color = new Color(0.28f, 0.96f, 0.52f);
+                BasementExitLight.intensity = 4.2f;
+            }
+            PencilRoomAudio.Instance?.PlayPressClank();
+            PencilRoomAudio.Instance?.PlayInspectBell(true);
+            TriggerImpactStamp("ĐÃ MỞ KHÓA XÍCH!", new Color(0.32f, 0.94f, 0.58f), true);
+            NotifyToast("Dây xích sắt rơi xuống sàn. Cậu thiếu niên run rẩy đứng dậy — Cửa Thoát Hiểm bên phải đã bật đèn XANH!", new Color(0.38f, 0.95f, 0.62f));
+        }
+
+        public void TryUseBasementExitDoor()
+        {
+            if (!HasSnappedPencil07)
+            {
+                NotifyToast("Giữ [CHUỘT TRÁI 2 GIÂY] bẻ gãy đôi cây bút #07 trước khi rời khỏi tầng hầm!", new Color(0.98f, 0.68f, 0.28f));
+                return;
+            }
+            if (!HasUnlockedSonChains)
+            {
+                NotifyToast("Hãy tiến lại mở khóa xích sắt cho cậu thiếu niên trước khi mở Cửa Thoát Hiểm!", new Color(0.98f, 0.68f, 0.28f));
+                return;
+            }
+
+            IsInBasementClimax = false;
+            ChooseEndingB_Remember();
         }
 
         private void StepMechanicalAndSignPolish()
@@ -1175,19 +1312,27 @@ namespace ThePencilRoom
                 return;
             }
 
-            // Jump into Basement & lock hatch from inside (Point of No Return!)
+            // Jump into Basement & lock hatch from inside (Point of No Return!) -> enter playable 3D Basement Climax!
             IsDay7ChaseActive = false;
             BasementLockedFromInside = true;
+            IsInBasementClimax = true;
+            HasSnappedPencil07 = false;
+            HasUnlockedSonChains = false;
+            Pencil07SnapProgress = 0f;
+            _basementBangTimer = 1.6f;
             ProfessorStealth?.StopDay7Chase();
             if (BasementHatchLid != null) BasementHatchLid.transform.localRotation = Quaternion.identity;
+            if (BasementSonChains != null) BasementSonChains.SetActive(true);
+            if (BasementExitLight != null) BasementExitLight.color = new Color(0.95f, 0.24f, 0.20f);
 
             Profile.EnteredControlRoom_Day7 = true;
-            ScreenState = RoomScreenState.BasementChoice;
             Player?.ExitFocusMode();
-            Player?.SetCursorLocked(false);
+            Player?.InitializeSpawn(new Vector3(3.8f, -4.60f, 1.35f), 0f, 4f);
+            Player?.SetCursorLocked(true);
             PencilRoomAudio.Instance?.PlayPressClank();
-            PencilRoomAudio.Instance?.PlayIntercomStatic();
-            NotifyToast("RẦM! Bạn nhảy xuống Hầm Tầng Dưới và gạt chốt khóa cứng nắp từ bên trong!", new Color(0.45f, 0.92f, 0.78f));
+            PencilRoomAudio.Instance?.PlayCreepyKnock();
+            BroadcastForeman("(Tiếng Giáo sư đập rầm rầm trên nắp hầm): \"#07! MỞ RA! ĐỪNG BẺ CÂY BÚT ĐÓ!\"", 8.0f);
+            NotifyToast("ĐÃ KHÓA CỨNG NẮP HẦM! Kiểm tra Tầng Hầm & GIỮ [CHUỘT TRÁI 2 GIÂY] để BẺ GÃY cây bút #07!", new Color(0.98f, 0.84f, 0.34f));
             PencilRoomSave.Save(Profile);
             Hud?.RefreshAll();
         }
@@ -1200,18 +1345,24 @@ namespace ThePencilRoom
         public void ChooseEndingB_Remember()
         {
             bool fullEvidence = Profile.HasDiary && Profile.HasFile06;
+            string variantTag = fullEvidence
+                ? "TRUE ENDING: ĐỐI DIỆN (BIẾN THỂ A — ĐỦ BẰNG CHỨNG)"
+                : "TRUE ENDING: ĐỐI DIỆN (BIẾN THỂ B — THIẾU BẰNG CHỨNG)";
             string epilogue = fullEvidence
                 ? "Khi bạn dẫn cảnh sát quay lại, tầng hầm đã trống không — cả Giáo sư lẫn cậu con trai đều đã biến mất, chỉ còn vài nét vẽ nguệch ngoạc và mùi bụi than chì.\n\n" +
-                  "[ĐỦ BẰNG CHỨNG — NHẬT KÝ & HỒ SƠ #06]: Cảnh sát chính thức phát lệnh truy nã hai cha con và xác nhận danh tính của #06, trả tên anh ta về với gia đình."
+                  "[BẰNG CHỨNG: NHẬT KÝ GIÁO SƯ ✓  |  HỒ SƠ #06 ✓]\n" +
+                  "Cảnh sát chính thức phát lệnh truy nã hai cha con và xác nhận danh tính của Công nhân #06, trả tên anh ta về với gia đình."
                 : "Khi bạn dẫn cảnh sát quay lại, tầng hầm đã trống không — cả Giáo sư lẫn cậu con trai đều đã biến mất, chỉ còn vài nét vẽ nguệch ngoạc và mùi bụi than chì.\n\n" +
-                  "[THIẾU BẰNG CHỨNG]: Cảnh sát nghi ngờ lời khai và khép hồ sơ. #06 vẫn mãi là một cái tên mất tích.";
+                  $"[BẰNG CHỨNG: NHẬT KÝ GIÁO SƯ {(Profile.HasDiary ? "✓" : "✗")}  |  HỒ SƠ #06 {(Profile.HasFile06 ? "✓" : "✗")}]\n" +
+                  "Vì thiếu bằng chứng xác thực, cảnh sát nghi ngờ lời khai của bạn và khép hồ sơ. #06 vẫn mãi là một cái tên mất tích.";
 
             TriggerEnding(
-                "TRUE ENDING: ĐỐI DIỆN",
+                variantTag,
                 "Bạn tự tay bẻ gãy đôi cây bút #07 dưới tầng hầm. Giọng Giáo sư phía trên lập tức im bặt.\n" +
                 "100% ký ức về khuôn mặt, giọng nói của cô ấy và nỗi ân hận trào ngược lại trọn vẹn. Bạn mở khóa xích cho cậu thiếu niên hoảng loạn, rồi mở cửa thoát hiểm chạy đi báo cảnh sát.\n\n" +
                 epilogue + "\n\n" +
-                "Vài tuần sau, đi ngang qua góc phố, bạn thấy tờ rơi: \"Xóa bỏ một đoạn ký ức — Miễn phí.\" Bạn bước qua. Dưới ánh nắng, bàn tay bạn cầm một cây bút chì bình thường, bắt đầu phác thảo chân dung người yêu."
+                "Vài tuần sau, đi ngang qua góc phố, bạn thấy tờ rơi dán trên cột điện: \"Xóa bỏ một đoạn ký ức — Miễn phí.\" Bạn lặng lẽ bước qua.\n" +
+                "Dưới ánh nắng ấm áp, bàn tay bạn cầm một cây bút chì bình thường, đặt nét vẽ đầu tiên phác thảo chân dung người yêu."
             );
         }
 

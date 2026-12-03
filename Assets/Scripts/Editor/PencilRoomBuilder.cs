@@ -1050,6 +1050,7 @@ namespace ThePencilRoom.Editor
                 "Assets/Art/Textures/T_BenchWood_Normal.png",
                 "Assets/Art/Textures/T_BrushedSteel_Normal.png",
                 "Assets/Art/Textures/T_RustyIron_Normal.png",
+                "Assets/Art/Textures/T_KilnBrick_Normal.png",
                 "Assets/Art/Textures/T_ViseArm_Normal.png",
                 "Assets/Art/Textures/T_Glove_Normal.png"
             };
@@ -1071,7 +1072,8 @@ namespace ThePencilRoom.Editor
                 "Assets/Resources/Art/T_CedarWood_Mask.png",
                 "Assets/Art/Textures/T_BenchWood_Mask.png",
                 "Assets/Art/Textures/T_BrushedSteel_Mask.png",
-                "Assets/Art/Textures/T_RustyIron_Mask.png"
+                "Assets/Art/Textures/T_RustyIron_Mask.png",
+                "Assets/Art/Textures/T_KilnBrick_Mask.png"
             };
             foreach (var p in maskPaths)
             {

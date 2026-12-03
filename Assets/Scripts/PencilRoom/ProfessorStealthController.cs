@@ -9,7 +9,8 @@ namespace ThePencilRoom
         ApproachingArchive,
         InspectingArchive,
         ReturningOutside,
-        CaughtCooldown
+        CaughtCooldown,
+        Day7Chase
     }
 
     /// <summary>
@@ -28,7 +29,10 @@ namespace ThePencilRoom
         public ProfessorStealthState State { get; private set; } = ProfessorStealthState.Inactive;
         public float NoiseMeter01 { get; private set; }
         public float AlertTimer { get; private set; }
+        public float SlowTimer { get; private set; }
+        public float BlindTimer { get; private set; }
         public bool IsInArchive => transform.position.z > 5.05f;
+        public bool IsChasingDay7 => State == ProfessorStealthState.Day7Chase;
         public string HudAlertText { get; private set; } = "";
 
         private Vector3 _patrolTarget;
@@ -81,6 +85,12 @@ namespace ThePencilRoom
                 }
                 SetVisualActive(true);
             }
+            else if (gm.Profile.Day == 7 && gm.IsDay7ChaseActive)
+            {
+                if (State != ProfessorStealthState.Day7Chase)
+                    StartDay7Chase();
+                SetVisualActive(true);
+            }
             else if (gm.Profile.Day == 3 && !_day3CameoDone && _day3CameoTimer > 0f)
             {
                 SetVisualActive(true);
@@ -92,6 +102,52 @@ namespace ThePencilRoom
                 HudAlertText = "";
                 SetVisualActive(false);
             }
+        }
+
+        public void StartDay7Chase()
+        {
+            State = ProfessorStealthState.Day7Chase;
+            transform.position = new Vector3(3.8f, 0f, 5.05f);
+            transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            SlowTimer = 0f;
+            BlindTimer = 0f;
+            _stateTimer = 0f;
+            SetVisualActive(true);
+            if (Flashlight != null)
+            {
+                Flashlight.enabled = true;
+                Flashlight.color = new Color(1.0f, 0.42f, 0.32f);
+                Flashlight.intensity = 12.0f;
+            }
+            HudAlertText = "BỊ TRUY ĐUỔI! CHẠY TỚI HẦM TẦNG DƯỚI [HATCH] — DÙNG KEO / BỘT CHÌ CẢN LÃO!";
+        }
+
+        public void StopDay7Chase()
+        {
+            State = ProfessorStealthState.Inactive;
+            SlowTimer = 0f;
+            BlindTimer = 0f;
+            HudAlertText = "";
+            SetVisualActive(false);
+        }
+
+        public void ApplyGlueSlow(float duration = 5.5f)
+        {
+            if (State != ProfessorStealthState.Day7Chase) return;
+            SlowTimer = Mathf.Max(SlowTimer, duration);
+            PencilRoomGameManager.Instance?.NotifyToast("GIÁO SƯ DÍNH KEO CÔNG NGHIỆP! Tốc độ giảm mạnh trong 5.5 giây!", new Color(0.98f, 0.78f, 0.25f));
+            PencilRoomGameManager.Instance?.BroadcastForeman("Chết tiệt — keo dính đầy đế giày! #07, đứng lại đó!", 4.5f);
+        }
+
+        public bool TryApplyGraphiteBlind(Vector3 cloudPos, float radius = 5.2f, float duration = 4.5f)
+        {
+            if (State != ProfessorStealthState.Day7Chase) return false;
+            float dist = Vector3.Distance(new Vector3(transform.position.x, 0f, transform.position.z), new Vector3(cloudPos.x, 0f, cloudPos.z));
+            if (dist > radius) return false;
+            BlindTimer = Mathf.Max(BlindTimer, duration);
+            PencilRoomGameManager.Instance?.NotifyToast("BỘT THAN CHÌ BẮN VÀO MẮT GIÁO SƯ! Lão bị mù 4.5 giây — chạy xuống Hầm ngay!", new Color(0.42f, 0.92f, 0.98f));
+            PencilRoomGameManager.Instance?.BroadcastForeman("Khụ... khụ! Bột than chì vào mắt tôi! Đừng hòng mở nắp hầm!", 4.5f);
+            return true;
         }
 
         public void TriggerDay3ObservationCameo()
@@ -145,6 +201,13 @@ namespace ThePencilRoom
                     transform.position += Vector3.forward * (1.2f * Time.deltaTime);
                 if (_day3CameoTimer <= 0f)
                     SetVisualActive(false);
+                return;
+            }
+
+            if (gm.Profile.Day == 7 && gm.IsDay7ChaseActive)
+            {
+                if (State != ProfessorStealthState.Day7Chase) StartDay7Chase();
+                UpdateDay7Chase(gm, Time.deltaTime);
                 return;
             }
 
@@ -310,6 +373,61 @@ namespace ThePencilRoom
             _stateTimer = 0f;
             NoiseMeter01 = 0f;
             gm.OnCaughtByProfessorInArchive();
+        }
+
+        private void UpdateDay7Chase(PencilRoomGameManager gm, float dt)
+        {
+            var player = gm.Player;
+            if (player == null) return;
+
+            if (SlowTimer > 0f) SlowTimer = Mathf.Max(0f, SlowTimer - dt);
+            if (BlindTimer > 0f) BlindTimer = Mathf.Max(0f, BlindTimer - dt);
+
+            if (BlindTimer > 0f)
+            {
+                // Coughing & swinging flashlight wildly while blinded by graphite dust
+                transform.Rotate(0f, Mathf.Sin(Time.time * 9f) * 95f * dt, 0f);
+                HudAlertText = $"GIÁO SƯ BỊ MÙ BỞI BỘT CHÌ ({Mathf.CeilToInt(BlindTimer)}s) — CHẠY TỚI HẦM TẦNG DƯỚI [F]!";
+                return;
+            }
+
+            Vector3 pPos = player.transform.position;
+            pPos.y = 0f;
+            Vector3 myPos = transform.position;
+            myPos.y = 0f;
+
+            // Check if stepping into spilled glue puddle at (-2.55, 0, 0.65)
+            if (gm.IsChaseGlueSpilled && SlowTimer <= 0.1f)
+            {
+                float dGlue = Vector3.Distance(myPos, new Vector3(-2.55f, 0f, 0.65f));
+                if (dGlue < 1.55f)
+                    ApplyGlueSlow(5.5f);
+            }
+
+            // Simple center-workbench steering so Professor routes cleanly around MainWorkbench (Z ~ -1.8, X: -2.9..2.7)
+            Vector3 steerTarget = pPos;
+            bool crossingBench = (myPos.z > -1.0f && pPos.z < -2.4f) || (myPos.z < -2.4f && pPos.z > -1.0f);
+            if (crossingBench && myPos.x > -2.95f && myPos.x < 2.85f)
+            {
+                float detourX = myPos.x < 0f ? -3.35f : 3.25f;
+                steerTarget = new Vector3(detourX, 0f, -1.75f);
+            }
+
+            float baseSpeed = 2.65f; // Slower than player sprint (6.6) & walk (4.4) for tense, fair 1-2 min chase
+            float speed = SlowTimer > 0f ? baseSpeed * 0.35f : baseSpeed;
+            MoveToward(steerTarget, speed, dt);
+
+            HudAlertText = SlowTimer > 0f
+                ? $"GIÁO SƯ DÍNH KEO ({Mathf.CeilToInt(SlowTimer)}s) — CHẠY TỚI HẦM TẦNG DƯỚI [F]!"
+                : "BỊ GIÁO SƯ TRUY ĐUỔI! CHẠY TỚI HẦM TẦNG DƯỚI [F] — DÙNG KEO / BỘT CHÌ CẢN LÃO!";
+
+            float distToPlayer = Vector3.Distance(myPos, pPos);
+            if (distToPlayer < 1.15f)
+            {
+                // Non-lethal reset to West breaker wall while preserving all items & #07 pencil
+                StartDay7Chase();
+                gm.OnCaughtByProfessorInDay7Chase();
+            }
         }
     }
 }

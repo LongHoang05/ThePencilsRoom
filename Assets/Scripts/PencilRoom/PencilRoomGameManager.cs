@@ -46,11 +46,20 @@ namespace ThePencilRoom
         public GameObject MemoryFlowerProp;
         public Transform ExhaustFanBlades;
         public ProfessorStealthController ProfessorStealth;
+        public GameObject ChaseGlueBarrelProp;
+        public GameObject ChaseGluePuddleVisual;
+        public GameObject ChaseGraphiteSackProp;
+        public GameObject ChaseGraphiteCloudVisual;
 
         public bool IsPlayerHidingInArchive { get; private set; }
+        public bool IsDay7ChaseActive { get; private set; }
+        public bool IsChaseGlueSpilled { get; private set; }
+        public bool IsChaseGraphiteThrown { get; private set; }
+        public bool BasementLockedFromInside { get; private set; }
         private Vector3 _preHidePlayerPos;
         private string _pendingArchiveNoiseReason;
         private float _pendingArchiveNoiseLoudness;
+        private float _graphiteCloudTimer;
 
         private ColorAdjustments _colorAdj;
         private DepthOfField _dof;
@@ -249,6 +258,12 @@ namespace ThePencilRoom
             if (ImpactStampTimer > 0f) ImpactStampTimer -= Time.deltaTime;
             if (ForemanSpeechTimer > 0f) ForemanSpeechTimer -= Time.deltaTime;
             if (MachinesPausedTimer > 0f) MachinesPausedTimer -= Time.deltaTime;
+            if (_graphiteCloudTimer > 0f)
+            {
+                _graphiteCloudTimer -= Time.deltaTime;
+                if (_graphiteCloudTimer <= 0f && ChaseGraphiteCloudVisual != null)
+                    ChaseGraphiteCloudVisual.SetActive(false);
+            }
 
             if (ScreenState != RoomScreenState.Playing) return;
 
@@ -379,6 +394,19 @@ namespace ThePencilRoom
         private void StepLightingAtmosphere()
         {
             if (CeilingFluorescents == null) return;
+            if (!Profile.PowerBreakerOn)
+            {
+                float pulse = 0.55f + 0.45f * Mathf.Sin(Time.time * 5.2f);
+                for (int i = 0; i < CeilingFluorescents.Length; i++)
+                {
+                    var lt = CeilingFluorescents[i];
+                    if (lt == null) continue;
+                    lt.color = new Color(0.85f, 0.14f, 0.12f); // Emergency blackout red
+                    lt.intensity = (i % 2 == 0) ? (0.45f + pulse * 1.95f) : (0.18f + (1f - pulse) * 0.75f);
+                }
+                return;
+            }
+
             _flickerTimer -= Time.deltaTime;
             if (_flickerTimer > 0f) return;
             _flickerTimer = Random.Range(0.20f, 0.75f);
@@ -388,12 +416,6 @@ namespace ThePencilRoom
             {
                 var lt = CeilingFluorescents[i];
                 if (lt == null) continue;
-                if (!Profile.PowerBreakerOn)
-                {
-                    lt.color = new Color(0.698f, 0.227f, 0.180f); // Art Bible #B23A2E emergency red
-                    lt.intensity = i == 0 ? 0.65f : 0f;
-                    continue;
-                }
                 // Cool-neutral fluorescent vs warm #F2D98D shift as Memory grows
                 Color coldFl = new Color(0.86f, 0.90f, 0.84f);
                 Color warmShift = new Color(0.96f, 0.85f, 0.58f);
@@ -430,7 +452,8 @@ namespace ThePencilRoom
         {
             RecalculateMemoryLevel();
             if (Profile.Day >= 4) Profile.MachineRoomOpen = true;
-            if (Profile.Day >= 7) Profile.BasementHatchOpen = true;
+            // Day 7 rule: Basement hatch ONLY unlocks when Main circuit breaker is flipped with Breaker Key!
+            if (Profile.Day < 7) Profile.BasementHatchOpen = false;
 
             if (CorridorDoorLeaf != null)
             {
@@ -861,17 +884,102 @@ namespace ThePencilRoom
 
         public void ToggleMasterPowerBreaker()
         {
+            if (Profile.Day >= 7)
+            {
+                if (!Profile.HasBreakerKey)
+                {
+                    PencilRoomAudio.Instance?.PlayJamBuzzer();
+                    NotifyToast("Hộp Cầu Dao Tổng đang khóa chặt! Bạn cần lấy Chìa Khóa Cầu Dao trong Kho Lưu Trữ (tường Bắc).", new Color(0.98f, 0.36f, 0.28f));
+                    return;
+                }
+                if (!Profile.PowerBreakerOn && IsDay7ChaseActive)
+                {
+                    NotifyToast("Cầu Dao Tổng đã ngắt! Chạy tới Hầm Tầng Dưới [Hatch] ngay!", new Color(0.98f, 0.42f, 0.28f));
+                    return;
+                }
+
+                Profile.PowerBreakerOn = false;
+                Profile.BasementHatchOpen = true;
+                IsDay7ChaseActive = true;
+                ResetChaseObstacles();
+                _flickerTimer = 0f;
+                SyncRoomEnvironment();
+                StepLightingAtmosphere();
+                PencilRoomAudio.Instance?.PlayPressClank();
+                PencilRoomAudio.Instance?.PlayJamBuzzer();
+                Player?.AddCameraImpulse(0.015f);
+                ProfessorStealth?.StartDay7Chase();
+                BroadcastForeman("CÔNG NHÂN #07! DỪNG LẠI NGAY! Đừng hòng chạm vào nắp hầm!", 8.0f);
+                NotifyToast("MẤT ĐIỆN TOÀN XƯỞNG! Đèn khẩn cấp bật đỏ — Nắp Hầm Tầng Dưới đã mở khóa! CHẠY NGAY!", new Color(0.98f, 0.28f, 0.24f));
+                PencilRoomSave.Save(Profile);
+                return;
+            }
+
             Profile.PowerBreakerOn = !Profile.PowerBreakerOn;
             _flickerTimer = 0f;
             StepLightingAtmosphere();
             PencilRoomAudio.Instance?.PlayPressClank();
             NotifyToast(Profile.PowerBreakerOn ? "Đã BẬT cầu dao điện phòng máy." : "Đã NGẮT cầu dao tổng! Đèn khẩn cấp bật sáng đỏ.", new Color(0.95f, 0.78f, 0.25f));
-
-            if (Profile.Day >= 7 && !Profile.PowerBreakerOn)
-            {
-                BroadcastForeman("Ông thật sự muốn nhớ lại sao, #04? Khi dừng lọc, tất cả ký ức cũ sẽ tràn ra...", 8.5f);
-            }
             PencilRoomSave.Save(Profile);
+        }
+
+        private void ResetChaseObstacles()
+        {
+            IsChaseGlueSpilled = false;
+            IsChaseGraphiteThrown = false;
+            _graphiteCloudTimer = 0f;
+            if (ChaseGlueBarrelProp != null) ChaseGlueBarrelProp.transform.localRotation = Quaternion.identity;
+            if (ChaseGluePuddleVisual != null) ChaseGluePuddleVisual.SetActive(false);
+            if (ChaseGraphiteSackProp != null) ChaseGraphiteSackProp.SetActive(true);
+            if (ChaseGraphiteCloudVisual != null) ChaseGraphiteCloudVisual.SetActive(false);
+        }
+
+        public void TriggerChaseGlueSpill(GameObject stationGo)
+        {
+            if (!IsDay7ChaseActive)
+            {
+                NotifyToast("Thùng keo công nghiệp đặt dọc lối đi — có thể đá đổ để cản bước truy đuổi!", new Color(0.88f, 0.84f, 0.72f));
+                return;
+            }
+            if (IsChaseGlueSpilled) return;
+            IsChaseGlueSpilled = true;
+            if (ChaseGlueBarrelProp != null) ChaseGlueBarrelProp.transform.localRotation = Quaternion.Euler(0f, 0f, 82f);
+            if (ChaseGluePuddleVisual != null) ChaseGluePuddleVisual.SetActive(true);
+            PencilRoomAudio.Instance?.PlayWoodBump(0.85f);
+            Player?.AddCameraImpulse(0.010f);
+            NotifyToast("ĐÃ ĐÁ ĐỔ THÙNG KEO! Dẫn Giáo sư bước qua vũng keo để làm chậm lão!", new Color(0.98f, 0.82f, 0.28f));
+        }
+
+        public void TriggerChaseGraphiteThrow(GameObject stationGo)
+        {
+            if (!IsDay7ChaseActive)
+            {
+                NotifyToast("Bao bột than chì mịn — có thể hất tung làm mù tầm nhìn khi bị rượt đuổi!", new Color(0.82f, 0.86f, 0.90f));
+                return;
+            }
+            if (IsChaseGraphiteThrown) return;
+            IsChaseGraphiteThrown = true;
+            if (ChaseGraphiteSackProp != null) ChaseGraphiteSackProp.SetActive(false);
+            if (ChaseGraphiteCloudVisual != null) ChaseGraphiteCloudVisual.SetActive(true);
+            _graphiteCloudTimer = 4.8f;
+            PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Black, false);
+            Player?.AddCameraImpulse(0.012f);
+
+            Vector3 cloudPos = stationGo != null ? stationGo.transform.position : new Vector3(1.45f, 0f, 1.35f);
+            bool hit = ProfessorStealth != null && ProfessorStealth.TryApplyGraphiteBlind(cloudPos, 5.5f, 4.5f);
+            if (!hit)
+                NotifyToast("Đã hất tung đám mây bụi than chì! (Giáo sư đang đứng hơi xa đám bụi)", new Color(0.78f, 0.82f, 0.88f));
+        }
+
+        public void OnCaughtByProfessorInDay7Chase()
+        {
+            ResetChaseObstacles();
+            Player?.ExitFocusMode();
+            Player?.InitializeSpawn(new Vector3(-6.2f, 0.9f, 0.05f), 90f, 4f);
+            Player?.AddCameraImpulse(0.015f);
+            PencilRoomAudio.Instance?.PlayJamBuzzer();
+            BroadcastForeman("Đừng hòng chạy thoát, #07! Đưa cây bút đó cho tôi!", 6.0f);
+            NotifyToast("BỊ GIÁO SƯ CHẶN LẠI! Thử chạy lại từ Cầu Dao Tổng — dùng Thùng Keo & Bao Bột Chì cản lão!", new Color(0.98f, 0.34f, 0.26f));
         }
 
         public void TryOpenLockedCorridor()
@@ -1058,19 +1166,28 @@ namespace ThePencilRoom
         {
             if (!Profile.BasementHatchOpen)
             {
-                NotifyToast("Nắp hầm Tầng Dưới đang hàn kín.", new Color(0.85f, 0.68f, 0.30f));
+                NotifyToast("Nắp hầm Tầng Dưới đang khóa chốt điện. Cần dùng Chìa Khóa gạt Cầu Dao Tổng (tường Tây) vào Ngày 7!", new Color(0.85f, 0.68f, 0.30f));
                 return;
             }
             if (Profile.PowerBreakerOn)
             {
-                NotifyToast("Cần NGẮT Cầu Dao Tổng ở tường trước khi mở nắp Tầng Dưới!", new Color(0.95f, 0.42f, 0.30f));
+                NotifyToast("Cần NGẮT Cầu Dao Tổng ở tường Tây trước khi mở nắp Hầm Tầng Dưới!", new Color(0.95f, 0.42f, 0.30f));
                 return;
             }
 
+            // Jump into Basement & lock hatch from inside (Point of No Return!)
+            IsDay7ChaseActive = false;
+            BasementLockedFromInside = true;
+            ProfessorStealth?.StopDay7Chase();
+            if (BasementHatchLid != null) BasementHatchLid.transform.localRotation = Quaternion.identity;
+
             Profile.EnteredControlRoom_Day7 = true;
             ScreenState = RoomScreenState.BasementChoice;
+            Player?.ExitFocusMode();
             Player?.SetCursorLocked(false);
+            PencilRoomAudio.Instance?.PlayPressClank();
             PencilRoomAudio.Instance?.PlayIntercomStatic();
+            NotifyToast("RẦM! Bạn nhảy xuống Hầm Tầng Dưới và gạt chốt khóa cứng nắp từ bên trong!", new Color(0.45f, 0.92f, 0.78f));
             PencilRoomSave.Save(Profile);
             Hud?.RefreshAll();
         }

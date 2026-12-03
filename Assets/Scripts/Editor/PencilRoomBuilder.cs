@@ -248,6 +248,7 @@ namespace ThePencilRoom.Editor
             // Day 6 Archive Interior: 6 Sealed Emotion Boxes (#01-#06), Empty #07 Slot, Breaker Key, File #06 & 2 Hiding Spots
             BuildArchiveInterior(room.transform, matSteel, matOak, matPaper, matRed, matYellow);
             var profStealth = BuildProfessorSilhouette(room.transform);
+            BuildDay7ChaseObstacles(room.transform, matYellow, matGraphite, matSteel, out var glueBarrel, out var gluePuddle, out var graphSack, out var graphCloud);
 
             // Industrial Chairs at Zone C & Tool Cart near Zone A
             SpawnGlb("Assets/Art/Models/SM_Chair_Industrial.glb", room.transform, new Vector3(-2.00f, 0f, -3.20f), 0.87f, Quaternion.Euler(0f, 180f, 0f));
@@ -579,6 +580,10 @@ namespace ThePencilRoom.Editor
             gm.MemoryFlowerProp = flowerProp;
             gm.ExhaustFanBlades = fanSpinPivot;
             gm.ProfessorStealth = profStealth;
+            gm.ChaseGlueBarrelProp = glueBarrel;
+            gm.ChaseGluePuddleVisual = gluePuddle;
+            gm.ChaseGraphiteSackProp = graphSack;
+            gm.ChaseGraphiteCloudVisual = graphCloud;
 
             EnhanceGlbPbrMaterials(room, texCedarNrm, texCedarMask, texSteelNrm, texSteelMask, texWallNrm, texWallMask);
             MarkArchitecturalStaticGI(room);
@@ -1412,6 +1417,61 @@ namespace ThePencilRoom.Editor
             ctrl.Flashlight = flash;
             ctrl.BacklitRimLight = rim;
             return ctrl;
+        }
+
+        private static void BuildDay7ChaseObstacles(
+            Transform room, Material matYellow, Material matGraphite, Material matSteel,
+            out GameObject glueBarrel, out GameObject gluePuddle, out GameObject graphSack, out GameObject graphCloud)
+        {
+            var chaseRoot = new GameObject("Day7_ChaseObstacles").transform;
+            chaseRoot.SetParent(room, false);
+
+            // Obstacle 1: Industrial Glue Drum in center-west aisle (-2.55, 0, 0.65) -> spills sticky amber puddle!
+            var glueSt = SpawnStation("Chase_GlueBarrel", chaseRoot, new Vector3(-2.55f, 0f, 0.65f), StationKind.ChaseGlueObstacle,
+                "THÙNG KEO [E/F]", new Vector3(0.95f, 1.15f, 0.95f));
+            var matAmberGlue = MakeMat(new Color(0.92f, 0.66f, 0.16f), 0.78f, 0.05f, new Color(0.28f, 0.16f, 0.02f));
+            glueBarrel = new GameObject("GlueBarrelVisual");
+            glueBarrel.transform.SetParent(glueSt.transform, false);
+            var drum = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            drum.name = "GlueDrumCyl";
+            drum.transform.SetParent(glueBarrel.transform, false);
+            drum.transform.localPosition = new Vector3(0f, 0.44f, 0f);
+            drum.transform.localScale = new Vector3(0.56f, 0.44f, 0.56f);
+            UnityEngine.Object.DestroyImmediate(drum.GetComponent<Collider>());
+            drum.GetComponent<Renderer>().sharedMaterial = matYellow;
+            MakeBoxNoCol("GlueRim", glueBarrel.transform, new Vector3(0f, 0.88f, 0f), new Vector3(0.58f, 0.04f, 0.58f), matSteel);
+
+            gluePuddle = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            gluePuddle.name = "GluePuddleVisual";
+            gluePuddle.transform.SetParent(glueSt.transform, false);
+            gluePuddle.transform.localPosition = new Vector3(0f, 0.012f, 0f);
+            gluePuddle.transform.localScale = new Vector3(2.55f, 0.012f, 2.35f);
+            UnityEngine.Object.DestroyImmediate(gluePuddle.GetComponent<Collider>());
+            gluePuddle.GetComponent<Renderer>().sharedMaterial = matAmberGlue;
+            gluePuddle.SetActive(false);
+
+            // Obstacle 2: Graphite Powder Sack near Zone B/D aisle (1.45, 0, 1.35) -> bursts blinding dust cloud!
+            var graphSt = SpawnStation("Chase_GraphiteSack", chaseRoot, new Vector3(1.45f, 0f, 1.35f), StationKind.ChaseGraphiteObstacle,
+                "BAO BỘT CHÌ [E/F]", new Vector3(0.95f, 1.05f, 0.95f));
+            var matDustCloud = MakeMat(new Color(0.14f, 0.14f, 0.16f), 0.05f, 0f);
+            graphSack = new GameObject("GraphiteSackVisual");
+            graphSack.transform.SetParent(graphSt.transform, false);
+            var sack = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            sack.name = "SackBody";
+            sack.transform.SetParent(graphSack.transform, false);
+            sack.transform.localPosition = new Vector3(0f, 0.36f, 0f);
+            sack.transform.localScale = new Vector3(0.68f, 0.72f, 0.58f);
+            UnityEngine.Object.DestroyImmediate(sack.GetComponent<Collider>());
+            sack.GetComponent<Renderer>().sharedMaterial = matGraphite;
+
+            graphCloud = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            graphCloud.name = "GraphiteCloudVisual";
+            graphCloud.transform.SetParent(graphSt.transform, false);
+            graphCloud.transform.localPosition = new Vector3(0f, 1.15f, 0f);
+            graphCloud.transform.localScale = new Vector3(2.8f, 1.9f, 2.8f);
+            UnityEngine.Object.DestroyImmediate(graphCloud.GetComponent<Collider>());
+            graphCloud.GetComponent<Renderer>().sharedMaterial = matDustCloud;
+            graphCloud.SetActive(false);
         }
     }
 }

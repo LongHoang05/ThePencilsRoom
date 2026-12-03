@@ -176,15 +176,19 @@ namespace ThePencilRoom
                 if (showStealth)
                 {
                     _stealthText.text = stMsg;
-                    bool danger = stMsg.Contains("NGUY HIỂM") || stMsg.Contains("NẤP NGAY") || stMsg.Contains("NGHE THẤY");
+                    bool danger = stMsg.Contains("NGUY HIỂM") || stMsg.Contains("NẤP NGAY") || stMsg.Contains("NGHE THẤY") || stMsg.Contains("TRUY ĐUỔI");
+                    bool advantage = stMsg.Contains("DÍNH KEO") || stMsg.Contains("BỊ MÙ");
                     bool hiding = gm.IsPlayerHidingInArchive;
                     if (_stealthBannerImg != null)
                     {
+                        float pulse = 0.85f + 0.15f * Mathf.Sin(Time.time * 8f);
                         _stealthBannerImg.color = hiding
                             ? new Color(0.12f, 0.28f, 0.22f, 0.92f)
-                            : (danger
-                                ? new Color(0.65f, 0.14f, 0.12f, 0.94f)
-                                : new Color(0.16f, 0.20f, 0.24f, 0.90f));
+                            : (advantage
+                                ? new Color(0.16f, 0.42f, 0.52f, 0.94f)
+                                : (danger
+                                    ? new Color(0.68f * pulse, 0.14f, 0.12f, 0.95f)
+                                    : new Color(0.16f, 0.20f, 0.24f, 0.90f)));
                     }
                 }
             }

@@ -29,7 +29,9 @@ namespace ThePencilRoom
         ArchiveBreakerKey,
         ArchiveFile06,
         ArchiveEmotionSlot,
-        ArchiveHideSpot
+        ArchiveHideSpot,
+        ChaseGlueObstacle,
+        ChaseGraphiteObstacle
     }
 
     /// <summary>
@@ -676,6 +678,8 @@ namespace ThePencilRoom
             if (Kind == StationKind.ArchiveFile06) { gm.CollectArchiveFile06(gameObject); return null; }
             if (Kind == StationKind.ArchiveEmotionSlot) { gm.InspectArchiveEmotionShelf(); return null; }
             if (Kind == StationKind.ArchiveHideSpot) { gm.ToggleArchiveHideSpot(transform.position); return null; }
+            if (Kind == StationKind.ChaseGlueObstacle) { gm.TriggerChaseGlueSpill(gameObject); return null; }
+            if (Kind == StationKind.ChaseGraphiteObstacle) { gm.TriggerChaseGraphiteThrow(gameObject); return null; }
             if (Kind == StationKind.SupplyWood) return gm.SpawnItem(RawPartKind.PencilWorkpiece, SlotAnchor.position + Vector3.up * 0.2f);
             if (Kind == StationKind.SupplyGraphite)
             {
@@ -1228,6 +1232,16 @@ namespace ThePencilRoom
             if (Kind == StationKind.ArchiveHideSpot && lmbDown)
             {
                 gm.ToggleArchiveHideSpot(transform.position);
+                return;
+            }
+            if (Kind == StationKind.ChaseGlueObstacle && lmbDown)
+            {
+                gm.TriggerChaseGlueSpill(gameObject);
+                return;
+            }
+            if (Kind == StationKind.ChaseGraphiteObstacle && lmbDown)
+            {
+                gm.TriggerChaseGraphiteThrow(gameObject);
                 return;
             }
 
@@ -2805,6 +2819,12 @@ namespace ThePencilRoom
                 case StationKind.ArchiveHideSpot:
                     gm.ToggleArchiveHideSpot(transform.position);
                     break;
+                case StationKind.ChaseGlueObstacle:
+                    gm.TriggerChaseGlueSpill(gameObject);
+                    break;
+                case StationKind.ChaseGraphiteObstacle:
+                    gm.TriggerChaseGraphiteThrow(gameObject);
+                    break;
             }
         }
 
@@ -2833,6 +2853,12 @@ namespace ThePencilRoom
                 StationKind.ArchiveHideSpot => gm.IsPlayerHidingInArchive
                     ? "[F / Ctrl] Bước ra khỏi chỗ nấp"
                     : "[F / Ctrl] Nấp sau tủ hồ sơ (Tránh tầm nhìn Giáo sư)",
+                StationKind.ChaseGlueObstacle => gm.IsDay7ChaseActive
+                    ? (gm.IsChaseGlueSpilled ? "Vũng keo đã đổ tràn sàn!" : "[E / F] ĐÁ ĐỔ THÙNG KEO — Làm chậm Giáo sư!")
+                    : "Thùng Keo Công Nghiệp",
+                StationKind.ChaseGraphiteObstacle => gm.IsDay7ChaseActive
+                    ? (gm.IsChaseGraphiteThrown ? "Đám mây bụi than chì đã tung ra!" : "[E / F] HẤT BỘT THAN CHÌ — Làm mù Giáo sư!")
+                    : "Bao Bột Than Chì Dự Phòng",
                 StationKind.ViseAndGroove => SlottedItem == null
                     ? (player.HeldItem != null ? "[E] Đặt gỗ vào hàm kẹp Ê-tô" : "Trạm 1: Kẹp & Đục Rãnh Vật Lý (Cầm thanh gỗ tới [E])")
                     : (SlottedItem.IsWoodRuined
@@ -2893,15 +2919,21 @@ namespace ThePencilRoom
                     ? "Vị trí Máy Ép & Nung Chì (Mở trong [Tab] giá 650 Cr)"
                     : (gm.Profile.GraphiteMachineJammed ? "[F] MÁY KẸT! Sửa ngay!" : $"Máy Ép & Nung Chì [Bụi: {gm.Profile.MachineDustLevel}%]  |  [E] Nạp bột / chì sống  |  [F] Dọn bụi"),
                 StationKind.SleepBunk => $"Giường Công Nhân  |  [F] Ngủ & Sang Ngày Mới (Ngày {gm.Profile.Day} -> {Mathf.Min(7, gm.Profile.Day + 1)})",
-                StationKind.WallBreaker => $"Cầu Dao Tổng Phòng Máy ({(gm.Profile.PowerBreakerOn ? "ĐANG BẬT" : "ĐÃ NGẮT")})  |  [F] Gạt cầu dao",
+                StationKind.WallBreaker => gm.Profile.Day >= 7
+                    ? (gm.Profile.HasBreakerKey
+                        ? (gm.Profile.PowerBreakerOn
+                            ? "[F] DÙNG CHÌA KHÓA NGẮT CẦU DAO TỔNG (Mở khóa Hầm Tầng Dưới!)"
+                            : "Cầu Dao Tổng ĐÃ NGẮT — Đèn khẩn cấp bật đỏ, Hầm Tầng Dưới đã mở!")
+                        : "Hộp Cầu Dao Tổng ĐANG KHÓA! (Cần Chìa Khóa Cầu Dao từ Kho Lưu Trữ)")
+                    : $"Cầu Dao Tổng Phòng Máy ({(gm.Profile.PowerBreakerOn ? "ĐANG BẬT" : "ĐÃ NGẮT")})  |  [F] Gạt cầu dao",
                 StationKind.LockedCorridorDoor => gm.Profile.Day >= 6
                     ? (gm.Profile.LockedCorridorOpen
                         ? "[F] Khép cửa Kho Lưu Trữ (Có vết cạy mới từ #06)"
                         : "[F] Đẩy mở cửa Kho Lưu Trữ (Ổ khóa bị #06 cạy hỏng!)")
                     : "Cửa Kho Lưu Trữ (Bị khóa chặt từ bên trong...)",
                 StationKind.BasementHatch => gm.Profile.BasementHatchOpen
-                    ? "[F] Cửa Hầm Tầng Dưới — Bấm để xuống Tầng Điều Khiển (Ending B / C)"
-                    : "Nắp Hầm Tầng Dưới (Bị hàn kín — Chưa tìm thấy chìa/mã)",
+                    ? "[F] NHẢY XUỐNG HẦM TẦNG DƯỚI & GẠT CHỐT KHÓA NẮP TỪ BÊN TRONG!"
+                    : "Nắp Hầm Tầng Dưới (Khóa chốt điện — Cần ngắt Cầu Dao Tổng vào Ngày 7)",
                 StationKind.LoreClueProp => "[E / F] Kiểm tra hiện vật & Manh mối",
                 _ => ""
             };

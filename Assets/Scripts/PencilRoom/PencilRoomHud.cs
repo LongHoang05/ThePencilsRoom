@@ -21,6 +21,9 @@ namespace ThePencilRoom
         private GameObject _day4LetterRoot;
         private GameObject _basementChoiceRoot;
         private GameObject _endingRoot;
+        private GameObject _dreamRoot;
+        private TextMeshProUGUI _dreamTitleText;
+        private TextMeshProUGUI _dreamBodyText;
 
         private TextMeshProUGUI _dayQuotaText;
         private TextMeshProUGUI _creditsRepText;
@@ -120,6 +123,7 @@ namespace ThePencilRoom
             _day4LetterRoot?.SetActive(gm.ScreenState == RoomScreenState.Day4LetterChoice);
             _basementChoiceRoot?.SetActive(gm.ScreenState == RoomScreenState.BasementChoice);
             _endingRoot?.SetActive(gm.ScreenState == RoomScreenState.EndingReached);
+            _dreamRoot?.SetActive(gm.ScreenState == RoomScreenState.NightDream);
 
             if (gm.ScreenState == RoomScreenState.Playing) UpdatePlayingHud(gm);
             else if (gm.ScreenState == RoomScreenState.ClipboardOpen) UpdateClipboardUi(gm);
@@ -132,6 +136,11 @@ namespace ThePencilRoom
             {
                 _endingTitleText.text = gm.EndingTitle;
                 _endingBodyText.text = gm.EndingBody;
+            }
+            else if (gm.ScreenState == RoomScreenState.NightDream)
+            {
+                if (_dreamTitleText != null) _dreamTitleText.text = gm.DreamTitle;
+                if (_dreamBodyText != null) _dreamBodyText.text = gm.DreamBody;
             }
         }
 
@@ -480,6 +489,7 @@ namespace ThePencilRoom
             BuildDay4LetterLayer();
             BuildBasementChoiceLayer();
             BuildEndingLayer();
+            BuildNightDreamLayer();
         }
 
         private void BuildHudLayer()
@@ -753,6 +763,21 @@ namespace ThePencilRoom
                         gm.ResetAndRestartDemo();
                 });
             _endingRoot.SetActive(false);
+        }
+
+        private void BuildNightDreamLayer()
+        {
+            _dreamRoot = CreateRect("NightDream", transform);
+            var bg = _dreamRoot.AddComponent<Image>();
+            bg.color = new Color(0.01f, 0.01f, 0.018f, 0.985f);
+
+            var card = CreatePanel("DreamCard", _dreamRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720f, 400f), new Color(0.04f, 0.045f, 0.06f, 0.92f));
+            card.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
+            _dreamTitleText = CreateText("DreamTitle", card.transform, "", 22f, FontStyles.Bold, new Color(0.86f, 0.78f, 0.56f), TextAlignmentOptions.Center, new Vector2(0f, -32f), new Vector2(660f, 36f), new Vector2(0.5f, 1f));
+            _dreamBodyText = CreateText("DreamBody", card.transform, "", 16.5f, FontStyles.Italic, new Color(0.88f, 0.87f, 0.85f), TextAlignmentOptions.TopLeft, new Vector2(0f, -92f), new Vector2(640f, 210f), new Vector2(0.5f, 1f));
+            CreateButton("WakeBtn", card.transform, "TỈNH DẬY SANG NGÀY TIẾP THEO  [Space]", new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(420f, 46f),
+                new Color(0.847f, 0.804f, 0.706f), new Color(0.12f, 0.12f, 0.14f), 15f, () => PencilRoomGameManager.Instance?.FinishNightDreamAndWakeUp());
+            _dreamRoot.SetActive(false);
         }
 
         private void CreateShopBtn(Transform parent, string label, Vector2 offsetFromTopCenter, UnityEngine.Events.UnityAction onClick)

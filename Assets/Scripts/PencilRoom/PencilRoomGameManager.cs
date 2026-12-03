@@ -14,7 +14,8 @@ namespace ThePencilRoom
         LorePopup,
         Day4LetterChoice,
         BasementChoice,
-        EndingReached
+        EndingReached,
+        NightDream
     }
 
     /// <summary>
@@ -77,6 +78,9 @@ namespace ThePencilRoom
         public string LastInspectSummary { get; private set; } = "";
         public string EndingTitle { get; private set; } = "";
         public string EndingBody { get; private set; } = "";
+        public string DreamTitle { get; private set; } = "";
+        public string DreamBody { get; private set; } = "";
+        private int _pendingDreamNight = 0;
 
         private bool _wallKnockPlayedToday;
         private bool _day5SlipPlayed;
@@ -86,74 +90,74 @@ namespace ThePencilRoom
         private static readonly OrderSpec[] DemoOrders =
         {
             new OrderSpec {
-                OrderNumber = 1, Day = 1, CodeName = "Đơn #001 — Công nhân #04",
+                OrderNumber = 1, Day = 1, CodeName = "Đơn #001 — Công nhân #07",
                 RequiredCount = 3, RequiredColor = PencilColor.Natural, RequiredGrade = GraphiteGrade.HB, MinQualityGrade = QualityGrade.C,
-                DueHour = 18f, ForbidMachines = false, NoBranding = false, RewardCredits = 180, ReputationGain = 20,
-                ForemanInstruction = "Công nhân #04. Chào buổi sáng. Hôm nay là ngày đầu tiên của ông. Giao 3 cây bút gỗ tự nhiên HB (không cần sơn hay tẩy). Xưởng không thích lãng phí.",
-                CreepyMemo = "\"Không cần sơn. Không cần tẩy. Chỉ cần chúng viết được.\""
+                DueHour = 18f, ForbidMachines = true, NoBranding = false, RewardCredits = 180, ReputationGain = 20,
+                ForemanInstruction = "Công nhân #07. Chào buổi sáng. Hôm nay là ngày đầu tiên của cậu. Giao 3 cây bút gỗ tự nhiên HB (không cần sơn hay tẩy). Làm thủ công hoàn toàn.",
+                CreepyMemo = "\"Tự tay đục gỗ, nặn chì, nung lò — cảm xúc chỉ thấm khi làm bằng tay.\""
             },
             new OrderSpec {
-                OrderNumber = 2, Day = 2, CodeName = "Đơn #002 — Ai đã ở đây?",
+                OrderNumber = 2, Day = 2, CodeName = "Đơn #002 — Bức vẽ vô hồn",
                 RequiredCount = 6, RequiredColor = PencilColor.Yellow, RequiredGrade = GraphiteGrade.HB, MinQualityGrade = QualityGrade.B,
-                DueHour = 18f, ForbidMachines = false, NoBranding = false, RewardCredits = 320, ReputationGain = 35,
-                ForemanInstruction = "Hôm nay cần 6 cây Vàng HB, hạng B trở lên. Sơn phải phủ đều. Nếu thấy màu bất thường, bỏ ngay vào thùng loại bỏ.",
-                CreepyMemo = "\"Sơn phải phủ đều. Không để lại vệt tay.\""
+                DueHour = 18f, ForbidMachines = true, NoBranding = false, RewardCredits = 320, ReputationGain = 35,
+                ForemanInstruction = "Ngày 2: 6 cây Vàng HB, hạng B trở lên. Nếu cửa giao hàng đẩy ra giấy nháp thừa, mang vứt ngay vào Thùng Phế Liệu.",
+                CreepyMemo = "\"Bức vẽ nguệch ngoạc một người phụ nữ nằm gục, nét cứng đơ, vô hồn.\""
             },
             new OrderSpec {
-                OrderNumber = 3, Day = 3, CodeName = "Đơn #003 — Graphite nhớ",
+                OrderNumber = 3, Day = 3, CodeName = "Đơn #003 — Lời cảnh báo của #06",
                 RequiredCount = 8, RequiredColor = PencilColor.Black, RequiredGrade = GraphiteGrade.B2, MinQualityGrade = QualityGrade.B,
-                DueHour = 19f, ForbidMachines = false, NoBranding = true, RewardCredits = 480, ReputationGain = 45,
-                ForemanInstruction = "8 cây Đen 2B, hạng B. Graphite phải khô — tuyệt đối KHÔNG mở hộp số 7 đã niêm phong.",
-                CreepyMemo = "\"Graphite phải khô. Đừng dùng graphite từ hộp số 7.\""
+                DueHour = 19f, ForbidMachines = true, NoBranding = true, RewardCredits = 480, ReputationGain = 45,
+                ForemanInstruction = "Ngày 3: 8 cây Đen 2B, hạng B. Tuyệt đối KHÔNG chạm vào Hộp #07 đã niêm phong ở tường Đông.",
+                CreepyMemo = "\"Đừng giao cây cuối. Coi chừng lão. #06\""
             },
             new OrderSpec {
-                OrderNumber = 4, Day = 4, CodeName = "Đơn #004 — Đơn hàng từ đâu?",
+                OrderNumber = 4, Day = 4, CodeName = "Đơn #004 — Phản xạ họa sĩ",
                 RequiredCount = 10, RequiredColor = PencilColor.Teal, RequiredGrade = GraphiteGrade.HB, MinQualityGrade = QualityGrade.B,
-                DueHour = 17f, ForbidMachines = false, NoBranding = false, RewardCredits = 680, ReputationGain = 60,
-                ForemanInstruction = "10 cây Xanh HB trước 17:00. Quy định yêu cầu mỗi cây mang ký ức về mưa. Máy cắt rãnh đã mở trong [Tab].",
-                CreepyMemo = "\"Mỗi cây phải chứa một ký ức về mưa.\""
+                DueHour = 17f, ForbidMachines = true, NoBranding = false, RewardCredits = 680, ReputationGain = 60,
+                ForemanInstruction = "Ngày 4: 10 cây Xanh Ngọc HB. Tập trung vào đường nét — đừng để tiếng đường ống cũ dưới sàn làm phân tâm.",
+                CreepyMemo = "\"Bàn tay tự kéo theo thói quen họa sĩ thành nét cong góc nghiêng khuôn mặt cô ấy.\""
             },
             new OrderSpec {
-                OrderNumber = 5, Day = 5, CodeName = "Đơn #005 — Quản đốc không phải người",
+                OrderNumber = 5, Day = 5, CodeName = "Đơn #005 — Vết tích dưới đáy thùng",
                 RequiredCount = 12, RequiredColor = PencilColor.Red, RequiredGrade = GraphiteGrade.B4, MinQualityGrade = QualityGrade.A,
-                DueHour = 20f, ForbidMachines = false, NoBranding = true, RewardCredits = 880, ReputationGain = 75,
-                ForemanInstruction = "12 cây Đỏ 4B, hạng A. KHÔNG đọc nội dung ký ức và không để lại dấu vết. Đừng ngắt quy trình máy.",
-                CreepyMemo = "\"Không được đọc nội dung ký ức. Không để lại bất kỳ dấu vết nào.\""
+                DueHour = 20f, ForbidMachines = true, NoBranding = true, RewardCredits = 880, ReputationGain = 75,
+                ForemanInstruction = "Ngày 5: 12 cây Đỏ 4B Hạng A. Chú ý kiểm tra kỹ đầu chì và bề mặt sơn. Mọi giấy thừa đều phải vứt vào Thùng Phế Liệu.",
+                CreepyMemo = "\"Dưới đáy thùng rác có mảnh áo rách dính máu khô và chiếc nút áo bằng đồng của #06.\""
             },
             new OrderSpec {
-                OrderNumber = 6, Day = 6, CodeName = "Đơn #006 — Bạn đã chọn quên",
+                OrderNumber = 6, Day = 6, CodeName = "Đơn #006 — Kho Lưu Trữ",
                 RequiredCount = 4, RequiredColor = PencilColor.Yellow, RequiredGrade = GraphiteGrade.B2, MinQualityGrade = QualityGrade.B,
                 DueHour = 18f, ForbidMachines = true, NoBranding = true, RewardCredits = 1050, ReputationGain = 95,
-                ForemanInstruction = "Công nhân #04. Cửa Kho Lưu Trữ đã mở khóa — lấy nguyên liệu chuẩn bị cho ngày mai. Cấm dùng máy. Đừng mở ngăn kéo có tem đỏ.",
-                CreepyMemo = "\"Cấm dùng máy. Đừng mở ngăn kéo có tem đỏ.\""
+                ForemanInstruction = "Công nhân #07. Ổ khóa cửa Kho Lưu Trữ đang hỏng, kỹ thuật chưa kịp sửa. Tuyệt đối KHÔNG ĐƯỢC bén mảng vào đó. Giao đủ 4 cây Vàng 2B.",
+                CreepyMemo = "\"Ổ khóa có vết cạy mới từ #06. 6 hộp cảm xúc + ô trống #07 — ÂN HẬN.\""
             },
             new OrderSpec {
-                OrderNumber = 7, Day = 7, CodeName = "Đơn #007 — Lựa chọn cuối cùng",
+                OrderNumber = 7, Day = 7, CodeName = "Đơn #007 — Mảnh ghép cuối cùng",
                 RequiredCount = 1, RequiredColor = PencilColor.Black, RequiredGrade = GraphiteGrade.B4, MinQualityGrade = QualityGrade.A,
                 DueHour = 12f, ForbidMachines = true, NoBranding = true, RewardCredits = 1500, ReputationGain = 150,
-                ForemanInstruction = "Đây là cây cuối cùng: 1 bút Đen 4B Hạng A. Graphite phải lấy từ Hộp số 7.",
-                CreepyMemo = "\"Đây là cây cuối cùng. Graphite phải lấy từ hộp số 7.\""
+                ForemanInstruction = "Ngày cuối cùng: mở Hộp #07 lấy bột than chì ẩm đặc biệt, tự tay nung và hoàn thiện 1 cây bút Đen 4B Hạng A. Giao qua Cửa Giao Hàng để kết thúc hợp đồng.",
+                CreepyMemo = "\"Giao đi -> quên vĩnh viễn. Gạt cầu dao xuống hầm bẻ gãy bút -> 100% ký ức trở về.\""
             }
         };
 
         public static readonly string[] LoreClueTitles =
         {
-            "Mảnh Giấy Trên Bàn & Ảnh Cháy (#1)",
-            "Hộp #02 & Ghi Chú Tiếng Gõ (#2)",
-            "Sổ Kiểm Tra Cũ (#3)",
-            "Bản Vẽ Tầng Dưới (#4)",
-            "Hồ Sơ Nhân Viên #04 (#5)",
-            "Thư Ướt Nước Mưa (#6)"
+            "Tiếng Xích Sắt Dưới Sàn (#1)",
+            "Bức Vẽ Vô Hồn (#2)",
+            "Dòng Khắc Của #06 Trong Lò Nung (#3)",
+            "Phản Xạ Họa Sĩ (#4)",
+            "Mảnh Áo & Nút Đồng Của #06 (#5)",
+            "Hồ Sơ Kho Lưu Trữ (#6)"
         };
 
         public static readonly string[] LoreClueTexts =
         {
-            "Trên bàn chỉ có mảnh giấy \"Đừng tin những gì bạn nhớ\" và tấm ảnh cháy có bốn chiếc ghế: \"Chúng ta từng bốn người.\"",
-            "\"Nếu ông nghe thấy tiếng gõ, đừng trả lời. Nó không gõ để được mở cửa. Nó gõ để kiểm tra ông còn nghe không.\"",
-            "\"Sản phẩm lỗi không phải là lỗi. Sản phẩm lỗi là ký ức chưa đủ ổn định. Nếu nó viết ra điều gì, hãy ghi lại — nếu nói tên ai, đừng ghi lại.\"",
-            "Sơ đồ đường ống chạy thẳng xuống dưới sàn, ghi một khu vực không đánh số: \"TẦNG DƯỚI — KHÔNG CÓ TRÊN SƠ ĐỒ.\"",
-            "Ảnh thẻ #04 là khuôn mặt của bạn. Ngày vào làm ghi \"Hôm nay\". Dòng cuối: \"Yêu cầu tự nguyện: xóa toàn bộ ký ức liên quan đến [bị che].\"",
-            "\"Nếu ông nhận được thư này, nghĩa là tôi vẫn còn nhớ ông. Đừng giao lô hàng ngày mai. Đừng để nó lấy tên con.\""
+            "Khi mũi dao khựng vào mắt gỗ cứng ở Trạm 1, tiếng xích sắt va đập dội ngược rõ mồn một từ bên dưới sàn bê tông.",
+            "Tờ giấy nháp dính bụi chì đen đẩy ngược từ Cửa Giao Hàng: bức vẽ nguệch ngoạc một người phụ nữ nằm gục, nét cứng đơ, vô hồn.",
+            "Nhiệt độ cao trong Lò Nung làm lộ dòng chữ khắc vội trên khay kim loại: \"Đừng giao cây cuối. Coi chừng lão. #06\".",
+            "Bàn tay bạn tự kéo thành nét cong góc nghiêng gương mặt cô gái. Tiếng cào cấu và tiếng xích vang rõ dưới nắp Hầm Tầng Dưới.",
+            "Dưới đáy Thùng Phế Liệu ẩn giấu mảnh áo rách dính máu khô cùng chiếc nút áo đồng sáng mờ của Công nhân #06.",
+            "Nhật ký Giáo sư và Hồ sơ #06: \"PHÁT HIỆN SỰ THẬT — ĐÃ XỬ LÝ\". Sáu hộp cảm xúc #01–#06 đã niêm phong; ô #07 ghi: ÂN HẬN (ĐANG XỬ LÝ)."
         };
 
         private readonly Vector3 _spawnPos = new Vector3(-5.2f, 0.9f, -3.4f);
@@ -225,6 +229,11 @@ namespace ThePencilRoom
                 if (ScreenState == RoomScreenState.LorePopup && (kb.escapeKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame))
                 {
                     CloseLorePopup();
+                    return;
+                }
+                if (ScreenState == RoomScreenState.NightDream && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame))
+                {
+                    FinishNightDreamAndWakeUp();
                     return;
                 }
             }
@@ -603,28 +612,18 @@ namespace ThePencilRoom
                 if (Profile.Day >= 7)
                 {
                     Profile.CompletedFinalOrder_Day7 = true;
-                    Profile.LoopResetCount = Mathf.Max(5, Profile.LoopResetCount + 1);
                     TriggerEnding(
-                        "KẾT THÚC A: TIẾP TỤC QUÊN",
-                        "Cửa giao hàng đóng lại sau cây bút Đen 4B cuối cùng từ Hộp #07.\n\nLoa phát thanh nói chậm rãi:\n\"Công nhân #04. Hiệu suất vượt mong đợi. Chu kỳ làm việc đã hoàn tất. Ông có quyền được nghỉ.\"\n\nKhí lạnh bắt đầu phả từ ống thông gió. Bạn nhìn lại mặt bàn một lần cuối — rồi quay về Ngày 01 với dòng chữ mới khắc sâu: \"LẦN THỨ 0" + Profile.LoopResetCount + ". ĐỪNG QUÊN CÔ ẤY.\""
+                        "FALSE ENDING: TỜ GIẤY TRẮNG",
+                        "Cánh cửa chính bật mở. Bạn bước ra ngoài với tâm trí nhẹ bẫng, quên sạch vụ tai nạn và khuôn mặt người yêu cũ.\n\n" +
+                        "Dưới tầng hầm tối, cậu con trai cầm cây bút #07 vẽ một nét lên tường — ánh mắt chỉ khẽ khựng lại đúng một giây rồi lại trống rỗng.\n\n" +
+                        "Giáo sư thở dài thất vọng, gạt cây bút #07 sang một bên, mở một tập hồ sơ trắng mới tinh và dán nhãn: \"#08\"."
                     );
                 }
                 else
                 {
                     SyncRoomEnvironment();
                     TriggerPostOrderReturnDrop(Profile.Day);
-                    if (Profile.Day == 4 && !Profile.Day4LetterTriggered)
-                    {
-                        Profile.Day4LetterTriggered = true;
-                        ScreenState = RoomScreenState.Day4LetterChoice;
-                        Player?.SetCursorLocked(false);
-                    }
-                    else
-                    {
-                        BroadcastForeman(Profile.Day == 3
-                            ? "Ông đã xử lý 8 đơn vị. Tốt. Ngày mai sẽ mở máy cắt rãnh — dễ hơn không có nghĩa là ít quan trọng hơn."
-                            : $"Hoàn thành {ord.CodeName}! Thưởng +{ord.RewardCredits} Credits. Kiểm tra khay giao hàng xem có gì trả ngược, rồi về Giường [F] ngủ sang Ngày {Profile.Day + 1}.", 9.0f);
-                    }
+                    BroadcastForeman($"Hoàn thành {ord.CodeName}! Kiểm tra khay giao hàng nếu có giấy thừa, rồi về Giường [F] ngủ sang Ngày {Profile.Day + 1}.", 9.0f);
                 }
             }
 
@@ -636,40 +635,91 @@ namespace ThePencilRoom
         {
             int bit = 1 << day;
             if ((Profile.ReturnDropsMask & bit) != 0) return;
-            if (day != 1 && day != 3 && day != 5) return;
+            if (day != 2 && day != 5) return;
 
             Profile.ReturnDropsMask |= bit;
             PencilRoomAudio.Instance?.PlayReturnDropChute();
 
-            Vector3 dropPos = DeliveryReturnSpawn != null ? DeliveryReturnSpawn.position : new Vector3(7.15f, 1.12f, -1.6f);
+            Vector3 dropPos = DeliveryReturnSpawn != null ? DeliveryReturnSpawn.position : new Vector3(7.15f, 1.12f, -2.4f);
             var ev = SpawnItem(RawPartKind.PencilWorkpiece, dropPos);
             ev.Stage = PencilStage.Completed;
             ev.IsReturnedEvidence = true;
             ev.HasSecretText = true;
 
-            if (day == 1)
+            if (day == 2)
             {
-                ev.Color = PencilColor.Natural;
+                Profile.SawDrawingDay2 = true;
+                Profile.CollectedCluesMask |= (1 << 1);
+                ev.Color = PencilColor.Yellow;
                 ev.Grade = GraphiteGrade.HB;
-                ev.SecretCarvedText = "4 GHẾ — CHÚNG TA";
-                ev.MemoryWhisper = "Cửa đẩy ngược ra một phong bì chứa mảnh ảnh cháy: 4 chiếc ghế quanh bàn làm việc — 'Chúng ta từng bốn người.'";
-            }
-            else if (day == 3)
-            {
-                ev.Color = PencilColor.Black;
-                ev.Grade = GraphiteGrade.B2;
-                ev.SecretCarvedText = "#03 x 37";
-                ev.MemoryWhisper = "Cây bút lỗi từ Ngày 3 ghi: '#03 đã viết tên mình 37 lần. Bây giờ không còn ai nhớ tên ấy.'";
+                ev.SecretCarvedText = "BỨC VẼ VÔ HỒN";
+                ev.MemoryWhisper = "Tờ giấy nháp dính bụi chì đen: bức vẽ nguệch ngoạc một người phụ nữ nằm gục, nét cứng đơ, vô hồn.";
+                BroadcastForeman("Công nhân #07. Giấy nháp hỏng bị đẩy nhầm lên khay — mang vứt ngay vào Thùng Phế Liệu.", 8.0f);
             }
             else
             {
                 ev.Color = PencilColor.Red;
                 ev.Grade = GraphiteGrade.B4;
-                ev.SecretCarvedText = "#03 CÒN ĐÂY";
-                ev.MemoryWhisper = "Vết chì 4B Đỏ khắc mảnh giấy chỉ lối xuống Tầng Hầm Điều Khiển dưới sàn.";
+                ev.SecretCarvedText = "BỨC VẼ RUN RẨY";
+                ev.MemoryWhisper = "Vẫn là người phụ nữ nằm gục, nhưng nét chì lần này run rẩy, giận dữ và sợ hãi — 6 cảm xúc trước đã ngấm vào người vẽ.";
+                BroadcastForeman("Lại giấy nháp hỏng. Đem vứt vào Thùng Phế Liệu rồi về ngủ đi, #07.", 8.0f);
             }
             ev.RefreshVisuals();
-            NotifyToast($"CẠCH! Cửa Giao Hàng vừa đẩy ngược ra một vật chứng! ({ev.SecretCarvedText})", new Color(0.95f, 0.62f, 0.35f));
+            NotifyToast($"CẠCH! Cửa Giao Hàng đẩy ngược ra một bức vẽ dính bụi chì! Mang vứt Thùng Phế Liệu [E].", new Color(0.95f, 0.62f, 0.35f));
+        }
+
+        public void TriggerDay1KnotChains()
+        {
+            if (Profile.Day != 1 || Profile.HeardChainsDay1) return;
+            Profile.HeardChainsDay1 = true;
+            Profile.CollectedCluesMask |= (1 << 0);
+            PencilRoomAudio.Instance?.PlayWallKnock();
+            Player?.AddCameraImpulse(0.012f);
+            NotifyToast("[Dưới sàn bê tông]: Tiếng xích sắt va đập dội ngược rõ mồn một ngay khi mũi dao khựng vào mắt gỗ!", new Color(0.95f, 0.65f, 0.38f));
+            PencilRoomSave.Save(Profile);
+        }
+
+        public void TriggerDay3KilnWarning()
+        {
+            if (Profile.Day != 3 || Profile.SawKilnWarningDay3) return;
+            Profile.SawKilnWarningDay3 = true;
+            Profile.CollectedCluesMask |= (1 << 2);
+            PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Black, false);
+            NotifyToast("[Khắc trong khay Lò Nung]: \"Đừng giao cây cuối. Coi chừng lão. #06\" — Thoáng bóng Giáo sư ngoài ô kính!", new Color(0.98f, 0.52f, 0.32f));
+            PencilRoomSave.Save(Profile);
+        }
+
+        public void TriggerDay4ArtistReflex()
+        {
+            if (Profile.Day != 4 || Profile.TriggeredArtistReflexDay4) return;
+            Profile.TriggeredArtistReflexDay4 = true;
+            Profile.CollectedCluesMask |= (1 << 3);
+            Profile.MemoryLevel = Mathf.Min(100, Profile.MemoryLevel + 18);
+            PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Teal, false);
+            PencilRoomAudio.Instance?.PlayWallKnock();
+            Player?.AddCameraImpulse(0.010f);
+            NotifyToast("[Phản xạ họa sĩ]: Tay bạn tự vẽ nét nghiêng gương mặt cô ấy! Dưới nắp hầm vang tiếng cào cấu & xích sắt...", new Color(0.45f, 0.90f, 0.96f));
+            BroadcastForeman("Chỉ là đường ống áp suất cũ dưới hầm thôi, #07. Đừng để ý — tiếp tục làm việc đi.", 8.5f);
+            PencilRoomSave.Save(Profile);
+        }
+
+        public void TriggerDay5ScrapDiscovery()
+        {
+            if (Profile.Day < 5 || Profile.FoundCloth06Day5) return;
+            Profile.FoundCloth06Day5 = true;
+            Profile.CollectedCluesMask |= (1 << 4);
+            Profile.MemoryLevel = Mathf.Min(100, Profile.MemoryLevel + 20);
+            ActivePopupTitle = "VẾT TÍCH DƯỚI ĐÁY THÙNG PHẾ LIỆU";
+            ActivePopupBody =
+                "Khi thả bức vẽ run rẩy xuống đáy Thùng Phế Liệu, tay bạn chạm phải một vật cứng lạnh:\n\n" +
+                "• Một mảnh áo đồng phục rách dính vết máu đã khô sẫm.\n" +
+                "• Một chiếc nút áo bằng đồng khắc số nhỏ: #06.\n\n" +
+                "Người công nhân trước bạn chưa bao giờ được rời khỏi căn xưởng này.";
+            ScreenState = RoomScreenState.LorePopup;
+            Player?.SetCursorLocked(false);
+            PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Red, false);
+            PencilRoomSave.Save(Profile);
+            Hud?.RefreshAll();
         }
 
         public void ResolveDay4Letter(int choice)
@@ -737,20 +787,60 @@ namespace ThePencilRoom
 
             if (Profile.Day < 7)
             {
-                Profile.Day++;
-                Profile.ActiveOrderIndex = Profile.Day - 1;
-                Profile.DeliveredToday = 0;
-                Profile.RejectedToday = 0;
-                Profile.OrderCompletedToday = false;
-                Profile.HourOfDay = 8.0f;
-                _wallKnockPlayedToday = false;
-
-                SyncRoomEnvironment();
-                PencilRoomSave.Save(Profile);
-                BroadcastForeman(GetCurrentOrder().ForemanInstruction, 9.5f);
-                NotifyToast($"NGÀY {Profile.Day}/7 BẮT ĐẦU", new Color(0.40f, 0.88f, 0.98f));
+                _pendingDreamNight = Profile.Day;
+                BuildNightDream(_pendingDreamNight);
+                ScreenState = RoomScreenState.NightDream;
+                Player?.ExitFocusMode();
+                Player?.SetCursorLocked(false);
+                PencilRoomAudio.Instance?.PlayMemoryEcho(Profile.Day >= 5 ? PencilColor.Red : PencilColor.Black, false);
                 Hud?.RefreshAll();
             }
+        }
+
+        private void BuildNightDream(int night)
+        {
+            DreamTitle = $"ĐÊM {night} — MẢNH KÝ ỨC";
+            DreamBody = night switch
+            {
+                1 => "Tiếng mưa đập rào rào lên kính xe, tiếng radio rè rè giữa đêm.\n\n" +
+                     "Trong bóng tối, bàn tay bạn vô thức phác thảo góc nghiêng một cô gái đang cười rất tươi — nhưng khuôn mặt cô ấy nhòe đi như bị nước mưa xóa mất.",
+                2 => "Tiếng còi xe chói tai xé toạc màn mưa.\n\n" +
+                     "Ánh đèn pha trắng xóa ập thẳng vào mắt. Chiếc vô lăng trượt khỏi đôi tay ướt đẫm mồ hôi.\n\n" +
+                     "Bạn giật mình bật dậy trên giường sắt, hai bàn tay vẫn còn run bần bật.",
+                3 => "Đôi bàn tay bạn phủ đầy bụi chì đỏ sẫm như máu.\n\n" +
+                     "Giữa tiếng mưa tầm tã, một giọng nữ yếu ớt gọi tên bạn — nhưng ngay trước khi nghe rõ tên mình, tiếng cửa sắt đóng sầm cắt ngang giấc mơ.",
+                4 => "Một căn phòng trắng toát lạnh lẽo. Tay bạn run rẩy đặt bút ký vào tờ đơn xin xóa bỏ ký ức.\n\n" +
+                     "Đối diện bàn, vị Giáo sư nhìn bạn đầy toan tính rồi khẽ mỉm cười:\n" +
+                     "\"Nỗi ân hận của một họa sĩ… đây chính là mảnh ghép cuối cùng.\"",
+                5 => "Những mảnh vỡ của vụ tai nạn ghép lại ngày càng sắc nét: tiếng kính vỡ, mùi khói, bàn tay nắm chặt không buông.\n\n" +
+                     "Chỉ duy nhất khuôn mặt và cái tên của cô ấy vẫn bị xóa trắng như vừa có ai dùng cục tẩy chà mạnh lên trang giấy.",
+                6 => Profile.EnteredArchiveDay6
+                    ? "Mọi mảnh ghép trong Kho Lưu Trữ đã khớp lại trọn vẹn: 6 chiếc hộp cảm xúc, số phận bi thảm của #06, cậu con trai vô cảm bị xích dưới hầm và giao kèo của chính bạn.\n\n" +
+                      "Chỉ còn khuôn mặt và tên người yêu đang bị khóa chặt trong Hộp #07. Sáng mai là ngày cuối cùng."
+                    : "Tiếng mưa, ánh đèn pha trắng xóa và tiếng xích sắt dưới sàn hòa thành một nhịp dồn dập không dứt.\n\n" +
+                      "Bạn tỉnh dậy trong cơn bất an mơ hồ — cảm giác như mình vừa bỏ lỡ điều gì đó rất quan trọng phía sau cánh cửa Kho Lưu Trữ.",
+                _ => "Bóng tối yên ắng chờ đợi lựa chọn cuối cùng."
+            };
+        }
+
+        public void FinishNightDreamAndWakeUp()
+        {
+            if (ScreenState != RoomScreenState.NightDream) return;
+            Profile.Day = Mathf.Clamp(_pendingDreamNight + 1, 1, 7);
+            Profile.ActiveOrderIndex = Profile.Day - 1;
+            Profile.DeliveredToday = 0;
+            Profile.RejectedToday = 0;
+            Profile.OrderCompletedToday = false;
+            Profile.HourOfDay = 8.0f;
+            _wallKnockPlayedToday = false;
+
+            ScreenState = RoomScreenState.Playing;
+            Player?.SetCursorLocked(true);
+            SyncRoomEnvironment();
+            PencilRoomSave.Save(Profile);
+            BroadcastForeman(GetCurrentOrder().ForemanInstruction, 9.5f);
+            NotifyToast($"NGÀY {Profile.Day}/7 BẮT ĐẦU", new Color(0.40f, 0.88f, 0.98f));
+            Hud?.RefreshAll();
         }
 
         public void ToggleMasterPowerBreaker()
@@ -810,12 +900,19 @@ namespace ThePencilRoom
 
         public void ChooseEndingB_Remember()
         {
+            bool fullEvidence = Profile.HasDiary && Profile.HasFile06;
+            string epilogue = fullEvidence
+                ? "Khi bạn dẫn cảnh sát quay lại, tầng hầm đã trống không — cả Giáo sư lẫn cậu con trai đều đã biến mất, chỉ còn vài nét vẽ nguệch ngoạc và mùi bụi than chì.\n\n" +
+                  "[ĐỦ BẰNG CHỨNG — NHẬT KÝ & HỒ SƠ #06]: Cảnh sát chính thức phát lệnh truy nã hai cha con và xác nhận danh tính của #06, trả tên anh ta về với gia đình."
+                : "Khi bạn dẫn cảnh sát quay lại, tầng hầm đã trống không — cả Giáo sư lẫn cậu con trai đều đã biến mất, chỉ còn vài nét vẽ nguệch ngoạc và mùi bụi than chì.\n\n" +
+                  "[THIẾU BẰNG CHỨNG]: Cảnh sát nghi ngờ lời khai và khép hồ sơ. #06 vẫn mãi là một cái tên mất tích.";
+
             TriggerEnding(
-                "KẾT THÚC B: NHỚ LẠI — CÓ NHỮNG ĐIỀU KHÔNG NÊN BỊ XÓA",
-                "Bạn khắc chính tên mình lên cây bút Đen từ Hộp #07. Khi gọt qua lớp chì, ký ức bị nén vỡ òa:\n" +
-                "Tiếng mưa, tiếng cửa đóng, lời xin lỗi chưa kịp nói và khuôn mặt người thân bạn từng cầu xin được quên.\n\n" +
-                "Quản đốc cảnh báo: \"Ông đang mở khóa dữ liệu chưa được xử lý.\"\n" +
-                "Bạn trả lời: \"Tôi muốn nhớ.\" Cửa giao hàng mở toang ra hành lang đầy tiếng mưa. Bạn bước ra, mang theo trọn vẹn cả ký ức lẫn nỗi đau."
+                "TRUE ENDING: ĐỐI DIỆN",
+                "Bạn tự tay bẻ gãy đôi cây bút #07 dưới tầng hầm. Giọng Giáo sư phía trên lập tức im bặt.\n" +
+                "100% ký ức về khuôn mặt, giọng nói của cô ấy và nỗi ân hận trào ngược lại trọn vẹn. Bạn mở khóa xích cho cậu thiếu niên hoảng loạn, rồi mở cửa thoát hiểm chạy đi báo cảnh sát.\n\n" +
+                epilogue + "\n\n" +
+                "Vài tuần sau, đi ngang qua góc phố, bạn thấy tờ rơi: \"Xóa bỏ một đoạn ký ức — Miễn phí.\" Bạn bước qua. Dưới ánh nắng, bàn tay bạn cầm một cây bút chì bình thường, bắt đầu phác thảo chân dung người yêu."
             );
         }
 
@@ -964,7 +1061,7 @@ namespace ThePencilRoom
 
         public void BroadcastForeman(string line, float dur = 7.5f)
         {
-            ForemanSpeech = $"[LOA QUẢN ĐỐC]: {line}";
+            ForemanSpeech = $"[LOA GIÁO SƯ]: {line}";
             ForemanSpeechTimer = dur;
             PencilRoomAudio.Instance?.PlayIntercomStatic();
         }

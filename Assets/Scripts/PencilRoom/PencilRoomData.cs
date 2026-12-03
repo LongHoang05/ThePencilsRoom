@@ -221,6 +221,17 @@ namespace ThePencilRoom
         public bool CompletedFinalOrder_Day7 = false;
         public bool EnteredControlRoom_Day7 = false;
         public bool DestroyedSystem_Day7 = false;
+
+        // FINAL Script Story Flags (#07 Painter / Professor / #06 Surprise)
+        public bool EnteredArchiveDay6 = false;
+        public bool HasBreakerKey = false;
+        public bool HasDiary = false;
+        public bool HasFile06 = false;
+        public bool HeardChainsDay1 = false;
+        public bool SawDrawingDay2 = false;
+        public bool SawKilnWarningDay3 = false;
+        public bool TriggeredArtistReflexDay4 = false;
+        public bool FoundCloth06Day5 = false;
     }
 
     public static class PencilRoomSave

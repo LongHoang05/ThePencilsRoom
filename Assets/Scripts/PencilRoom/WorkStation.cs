@@ -683,17 +683,21 @@ namespace ThePencilRoom
             {
                 if (gm.Profile.Day < 7)
                 {
-                    gm.NotifyToast("Hộp Graphite #07 đang niêm phong băng đen: 'Đã xử lý. Đừng mở.'", new Color(0.95f, 0.45f, 0.30f));
+                    gm.NotifyToast("Hộp Graphite #07 đang niêm phong băng đen: 'ÂN HẬN — ĐANG XỬ LÝ. ĐỪNG MỞ.'", new Color(0.95f, 0.45f, 0.30f));
                     return null;
                 }
-                var rod7 = gm.SpawnItem(RawPartKind.GraphiteRod, SlotAnchor.position + Vector3.up * 0.2f);
-                rod7.Grade = GraphiteGrade.B4;
-                rod7.IsFromBox7 = true;
-                rod7.HasResidualMemory = true;
-                rod7.RefreshVisuals();
+                // Day 7 FINAL script: Box #07 holds special moist graphite powder locking your remorse/memory -> must knead, roll, kiln-bake & craft!
+                var pouch7 = gm.SpawnItem(RawPartKind.PowderPouch, SlotAnchor.position + Vector3.up * 0.2f);
+                pouch7.Grade = GraphiteGrade.B4;
+                pouch7.GraphiteRatio = 0.81f;
+                pouch7.MixMoisture = 0.62f;
+                pouch7.MixHomogeneity = 0f;
+                pouch7.IsFromBox7 = true;
+                pouch7.HasResidualMemory = true;
+                pouch7.RefreshVisuals();
                 PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Black, false);
-                gm.NotifyToast("[Giọng nữ từ lõi chì #07]: \"Nếu ông còn nghe được… đừng để nó lấy đi tên con.\"", new Color(0.88f, 0.72f, 0.98f));
-                return rod7;
+                gm.NotifyToast("[Bột than chì ẩm #07]: Nỗi ân hận của chính bạn đang khóa bên trong! Đem nhào, nung lò & hoàn thiện cây bút #07!", new Color(0.88f, 0.72f, 0.98f));
+                return pouch7;
             }
             if (Kind == StationKind.RedTapeDrawer)
             {
@@ -710,10 +714,18 @@ namespace ThePencilRoom
 
             if (Kind == StationKind.ScrapBin)
             {
-                if (item.IsAnomalyRed)
+                if (item.IsReturnedEvidence && gm.Profile.Day >= 5)
+                {
+                    gm.TriggerDay5ScrapDiscovery();
+                }
+                else if (item.IsReturnedEvidence && gm.Profile.Day == 2)
+                {
+                    gm.NotifyToast("Đã vứt bức vẽ nguệch ngoạc vô hồn vào Thùng Phế Liệu.", new Color(0.85f, 0.68f, 0.30f));
+                }
+                else if (item.IsAnomalyRed)
                 {
                     gm.Profile.KeptRedPencil_Day2 = false;
-                    gm.BroadcastForeman("Tốt lắm, #04. Sản phẩm lỗi đã được tiêu hủy. Tiếp tục ca làm việc.", 5.5f);
+                    gm.BroadcastForeman("Tốt lắm, #07. Sản phẩm lỗi đã được tiêu hủy. Tiếp tục ca làm việc.", 5.5f);
                 }
                 else
                 {
@@ -1393,9 +1405,10 @@ namespace ThePencilRoom
                 meshDirty = true;
             }
 
-            // Reward clean passing across knots automatically!
+            // Reward clean passing across knots automatically! (Day 1: hitting wood knot vibrates chains below floor!)
             if (nearKnotZone && SlottedItem.SegDepth[nearKnotSeg] >= 0.72f)
             {
+                if (gm.Profile.Day == 1) gm.TriggerDay1KnotChains();
                 if (nearKnotSeg == SlottedItem.KnotSeg && !SlottedItem.Knot1Cleared)
                 {
                     SlottedItem.Knot1Cleared = true;
@@ -1854,7 +1867,10 @@ namespace ThePencilRoom
                 gm.TriggerImpactStamp("CHÌ CHÍN CHUẨN! MỞ LÒ HẠ NHIỆT", new Color(0.32f, 0.94f, 0.58f), true);
             else
                 gm.TriggerImpactStamp("MỞ LÒ — RUỘT CHÌ HƠI CONG!", new Color(0.95f, 0.56f, 0.28f), false, true);
-            gm.NotifyToast("Đang mở cửa trượt lõi chì ra ngoài và xì hơi hạ nhiệt...", new Color(0.95f, 0.84f, 0.34f));
+            if (gm.Profile.Day == 3)
+                gm.TriggerDay3KilnWarning();
+            else
+                gm.NotifyToast("Đang mở cửa trượt lõi chì ra ngoài và xì hơi hạ nhiệt...", new Color(0.95f, 0.84f, 0.34f));
         }
 
         private void StepGlueAndPress(
@@ -2301,7 +2317,9 @@ namespace ThePencilRoom
             gm.NotifyToast($"Đã sơn {PencilItem.GetColorName(_selectedPaint)} bóng đều! Bấm [E] mang sang Bàn 6 (Gắn Tẩy & Chuốt Nhọn).", new Color(0.32f, 0.95f, 0.62f));
 
             SlottedItem.RefreshVisuals();
-            if (gm.Profile.Day >= 3 || _selectedPaint == PencilColor.Red)
+            if (gm.Profile.Day == 4)
+                gm.TriggerDay4ArtistReflex();
+            else if (gm.Profile.Day >= 3 || _selectedPaint == PencilColor.Red)
                 gm.TriggerMemoryReaction(_selectedPaint, false);
         }
 

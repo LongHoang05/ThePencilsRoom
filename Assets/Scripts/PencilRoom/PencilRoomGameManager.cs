@@ -848,7 +848,7 @@ namespace ThePencilRoom
             if (Profile.Day != 1 || Profile.HeardChainsDay1) return;
             Profile.HeardChainsDay1 = true;
             Profile.CollectedCluesMask |= (1 << 0);
-            PencilRoomAudio.Instance?.PlayWallKnock();
+            PencilRoomAudio.Instance?.PlayCreepyKnock();
             Player?.AddCameraImpulse(0.012f);
             NotifyToast("[Dưới sàn bê tông]: Tiếng xích sắt va đập dội ngược rõ mồn một ngay khi mũi dao khựng vào mắt gỗ!", new Color(0.95f, 0.65f, 0.38f));
             PencilRoomSave.Save(Profile);
@@ -872,7 +872,7 @@ namespace ThePencilRoom
             Profile.CollectedCluesMask |= (1 << 3);
             Profile.MemoryLevel = Mathf.Min(100, Profile.MemoryLevel + 18);
             PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Teal, false);
-            PencilRoomAudio.Instance?.PlayWallKnock();
+            PencilRoomAudio.Instance?.PlayCreepyKnock();
             Player?.AddCameraImpulse(0.010f);
             NotifyToast("[Phản xạ họa sĩ]: Tay bạn tự vẽ nét nghiêng gương mặt cô ấy! Dưới nắp hầm vang tiếng cào cấu & xích sắt...", new Color(0.45f, 0.90f, 0.96f));
             BroadcastForeman("Chỉ là đường ống áp suất cũ dưới hầm thôi, #07. Đừng để ý — tiếp tục làm việc đi.", 8.5f);

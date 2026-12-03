@@ -41,6 +41,7 @@ namespace ThePencilRoom
         public TextMesh BenchCarvingTextMesh;
         public Transform DeliveryReturnSpawn;
         public Volume GlobalPostVolume;
+        public Volume FocusModePostVolume;
         public GameObject LinhPaintingProp;
         public Light LinhMemoryLight;
         public GameObject MemoryFlowerProp;
@@ -495,36 +496,35 @@ namespace ThePencilRoom
             EnsurePostRefs();
             float mem01 = Mathf.Clamp01(Profile.MemoryLevel / 100f);
 
-            // Fog subtly shifts from cool industrial #2E3842 to warmer rain-slate #526373 as memories surface
-            Color coldFog = new Color(0.18f, 0.22f, 0.26f);
-            Color warmFog = new Color(0.32f, 0.39f, 0.45f);
+            // Stylized dark industrial teal haze, subtly warming as memories surface
+            Color coldFog = new Color(0.07f, 0.11f, 0.13f);
+            Color warmFog = new Color(0.11f, 0.15f, 0.17f);
             RenderSettings.fogColor = Color.Lerp(coldFog, warmFog, mem01);
 
             bool inFocus = Player != null && Player.IsFocusMode;
+            bool closeFocus = inFocus || (Player != null && Player.IsInspecting) || ScreenState == RoomScreenState.LorePopup;
+
+            // Smoothly blend between Gameplay Volume (Priority 0) and FocusMode Volume (Priority 1, includes DoF)
+            if (FocusModePostVolume != null)
+                FocusModePostVolume.weight = Mathf.Lerp(FocusModePostVolume.weight, closeFocus ? 1f : 0f, Time.deltaTime * 8f);
+
             if (_colorAdj != null)
             {
-                Color coldTint = new Color(0.99f, 1.00f, 1.01f);
-                Color warmTint = new Color(1.05f, 0.99f, 0.92f);
+                Color coldTint = new Color(0.97f, 1.00f, 1.01f);
+                Color warmTint = new Color(1.03f, 0.99f, 0.94f);
                 _colorAdj.colorFilter.value = Color.Lerp(coldTint, warmTint, mem01);
-                _colorAdj.postExposure.value = Mathf.Lerp(_colorAdj.postExposure.value, inFocus ? 1.34f : 1.18f, Time.deltaTime * 6f);
-                _colorAdj.contrast.value = inFocus ? 15f : 14f;
-                _colorAdj.saturation.value = Mathf.Lerp(10f, 18f, mem01) + (inFocus ? 4f : 0f);
+                _colorAdj.postExposure.value = Mathf.Lerp(_colorAdj.postExposure.value, 0.28f, Time.deltaTime * 6f);
+                _colorAdj.contrast.value = 20f;
+                _colorAdj.saturation.value = Mathf.Lerp(-14f, -6f, mem01);
             }
             if (_vignette != null)
             {
-                float targetVig = IsPlayerHidingInArchive ? 0.38f : (Profile.PowerBreakerOn ? Mathf.Lerp(0.16f, 0.12f, mem01) : 0.30f);
+                float targetVig = IsPlayerHidingInArchive ? 0.44f : (Profile.PowerBreakerOn ? 0.28f : 0.38f);
                 _vignette.intensity.value = Mathf.Lerp(_vignette.intensity.value, targetVig, Time.deltaTime * 8f);
             }
-            if (_dof != null)
+            if (_dof != null && FocusModePostVolume == null)
             {
-                bool closeFocus = inFocus || (Player != null && Player.IsInspecting) || ScreenState == RoomScreenState.LorePopup;
                 _dof.active = closeFocus;
-                if (closeFocus)
-                {
-                    _dof.gaussianStart.value = inFocus ? 0.72f : 0.65f;
-                    _dof.gaussianEnd.value = inFocus ? 2.40f : 2.30f;
-                    _dof.gaussianMaxRadius.value = 0.85f;
-                }
             }
         }
 

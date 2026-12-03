@@ -106,6 +106,12 @@ namespace ThePencilRoom
                 return;
             }
 
+            if (kb != null && gm.IsPlayerHidingInArchive && (kb.fKey.wasPressedThisFrame || kb.leftCtrlKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame))
+            {
+                gm.ExitArchiveHideSpot();
+                return;
+            }
+
             if (FocusedStation != null && !FocusedStation.KeepsFocusActive)
                 FocusedStation = null;
 
@@ -150,8 +156,9 @@ namespace ThePencilRoom
                 crouch = kb.leftCtrlKey.isPressed || kb.cKey.isPressed;
             }
 
-            _isCrouching = !IsFocusMode && crouch;
-            float targetEye = _isCrouching ? 0.98f : 1.64f;
+            bool hidingInArchive = PencilRoomGameManager.Instance != null && PencilRoomGameManager.Instance.IsPlayerHidingInArchive;
+            _isCrouching = hidingInArchive || (!IsFocusMode && crouch);
+            float targetEye = hidingInArchive ? 0.94f : (_isCrouching ? 0.98f : 1.64f);
             _eyeHeight = Mathf.Lerp(_eyeHeight, targetEye, Time.deltaTime * 10f);
 
             if (move.sqrMagnitude > 1f) move.Normalize();
@@ -198,8 +205,8 @@ namespace ThePencilRoom
                 }
             }
 
-            // Lock WASD while in Focus Mode or actively holding a station tool
-            if (IsFocusMode || ((IsWorkingStation || IsStationZooming) && HoveredStation != null && HoveredStation.LocksCameraWhileWorking))
+            // Lock WASD while hiding, in Focus Mode, or actively holding a station tool
+            if (hidingInArchive || IsFocusMode || ((IsWorkingStation || IsStationZooming) && HoveredStation != null && HoveredStation.LocksCameraWhileWorking))
                 move = Vector2.zero;
 
             float spd = _isCrouching ? CrouchSpeed : (sprint ? SprintSpeed : MoveSpeed);
@@ -476,7 +483,7 @@ namespace ThePencilRoom
             }
             MoveForwardAxis = pushAxis;
             ShiftHeld = kb != null && kb.leftShiftKey.isPressed;
-            CtrlHeld = kb != null && kb.leftCtrlKey.isPressed;
+            CtrlHeld = kb != null && (kb.leftCtrlKey.isPressed || kb.cKey.isPressed);
             bool rDown = kb != null && kb.rKey.wasPressedThisFrame;
             bool spaceDown = kb != null && kb.spaceKey.wasPressedThisFrame;
 

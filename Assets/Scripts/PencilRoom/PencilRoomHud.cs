@@ -24,6 +24,9 @@ namespace ThePencilRoom
         private GameObject _dreamRoot;
         private TextMeshProUGUI _dreamTitleText;
         private TextMeshProUGUI _dreamBodyText;
+        private GameObject _stealthBanner;
+        private Image _stealthBannerImg;
+        private TextMeshProUGUI _stealthText;
 
         private TextMeshProUGUI _dayQuotaText;
         private TextMeshProUGUI _creditsRepText;
@@ -158,9 +161,33 @@ namespace ThePencilRoom
                 (ord.ForbidMachines ? "\n[LUẬT: CẤM DÙNG MÁY]" : "");
 
             string streakTxt = gm.CraftPerfectStreak >= 2 ? $"  |  Chuỗi: x{gm.CraftPerfectStreak}" : "";
+            string evLine = p.Day >= 6
+                ? $"\nChìa cầu dao: {(p.HasBreakerKey ? "CÓ" : "CHƯA")} | Nhật ký: {(p.HasDiary ? "CÓ" : "-")} | Hồ sơ #06: {(p.HasFile06 ? "CÓ" : "-")}"
+                : "";
             _creditsRepText.text =
                 $"CREDITS: {p.Credits} Cr  |  DANH TIẾNG: {p.Reputation}{streakTxt}\n" +
-                $"Keo: {p.GlueStock}  |  Sơn: {p.PaintStock}  |  Điện: {(p.PowerBreakerOn ? "BẬT" : "TẮT")}";
+                $"Keo: {p.GlueStock}  |  Sơn: {p.PaintStock}  |  Điện: {(p.PowerBreakerOn ? "BẬT" : "TẮT")}{evLine}";
+
+            if (_stealthBanner != null)
+            {
+                string stMsg = gm.ProfessorStealth != null ? gm.ProfessorStealth.HudAlertText : "";
+                bool showStealth = !string.IsNullOrEmpty(stMsg);
+                _stealthBanner.SetActive(showStealth);
+                if (showStealth)
+                {
+                    _stealthText.text = stMsg;
+                    bool danger = stMsg.Contains("NGUY HIỂM") || stMsg.Contains("NẤP NGAY") || stMsg.Contains("NGHE THẤY");
+                    bool hiding = gm.IsPlayerHidingInArchive;
+                    if (_stealthBannerImg != null)
+                    {
+                        _stealthBannerImg.color = hiding
+                            ? new Color(0.12f, 0.28f, 0.22f, 0.92f)
+                            : (danger
+                                ? new Color(0.65f, 0.14f, 0.12f, 0.94f)
+                                : new Color(0.16f, 0.20f, 0.24f, 0.90f));
+                    }
+                }
+            }
 
             string prompt = gm.Player != null ? gm.Player.GetInteractionPrompt() : "";
             bool activePrompt = !string.IsNullOrEmpty(prompt) && !prompt.StartsWith("Tìm nguyên liệu");
@@ -518,6 +545,12 @@ namespace ThePencilRoom
 
             _toastText = CreateText("Toast", _hudRoot.transform, "", 15.5f, FontStyles.Bold, rustCol, TextAlignmentOptions.Center, new Vector2(0f, -104f), new Vector2(780f, 34f), new Vector2(0.5f, 1f));
             _toastText.gameObject.SetActive(false);
+
+            _stealthBanner = CreatePaperPanel("StealthBanner", _hudRoot.transform, new Vector2(0.5f, 1f), new Vector2(0f, -138f), new Vector2(680f, 34f), new Color(0.16f, 0.20f, 0.24f, 0.90f));
+            _stealthBanner.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
+            _stealthBannerImg = _stealthBanner.GetComponent<Image>();
+            _stealthText = CreateText("StealthTxt", _stealthBanner.transform, "", 13.5f, FontStyles.Bold, new Color(0.96f, 0.94f, 0.88f), TextAlignmentOptions.Center, Vector2.zero, new Vector2(660f, 28f), new Vector2(0.5f, 0.5f));
+            _stealthBanner.SetActive(false);
 
             _impactStampText = CreateText("ImpactStamp", _hudRoot.transform, "", 22f, FontStyles.Bold, rustCol, TextAlignmentOptions.Center, new Vector2(0f, 92f), new Vector2(680f, 38f), new Vector2(0.5f, 0.5f));
             _impactStampText.gameObject.SetActive(false);

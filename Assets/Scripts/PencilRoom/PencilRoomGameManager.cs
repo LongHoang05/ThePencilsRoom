@@ -45,6 +45,12 @@ namespace ThePencilRoom
         public Light LinhMemoryLight;
         public GameObject MemoryFlowerProp;
         public Transform ExhaustFanBlades;
+        public ProfessorStealthController ProfessorStealth;
+
+        public bool IsPlayerHidingInArchive { get; private set; }
+        private Vector3 _preHidePlayerPos;
+        private string _pendingArchiveNoiseReason;
+        private float _pendingArchiveNoiseLoudness;
 
         private ColorAdjustments _colorAdj;
         private DepthOfField _dof;
@@ -174,6 +180,7 @@ namespace ThePencilRoom
         {
             if (Player == null) Player = FindAnyObjectByType<PlayerController>();
             if (Hud == null) Hud = FindAnyObjectByType<PencilRoomHud>();
+            if (ProfessorStealth == null) ProfessorStealth = FindAnyObjectByType<ProfessorStealthController>();
         }
 
         private void Start()
@@ -353,7 +360,8 @@ namespace ThePencilRoom
             }
             if (_vignette != null)
             {
-                _vignette.intensity.value = Profile.PowerBreakerOn ? Mathf.Lerp(0.16f, 0.12f, mem01) : 0.30f;
+                float targetVig = IsPlayerHidingInArchive ? 0.38f : (Profile.PowerBreakerOn ? Mathf.Lerp(0.16f, 0.12f, mem01) : 0.30f);
+                _vignette.intensity.value = Mathf.Lerp(_vignette.intensity.value, targetVig, Time.deltaTime * 8f);
             }
             if (_dof != null)
             {
@@ -422,13 +430,20 @@ namespace ThePencilRoom
         {
             RecalculateMemoryLevel();
             if (Profile.Day >= 4) Profile.MachineRoomOpen = true;
-            if (Profile.Day >= 6) Profile.LockedCorridorOpen = true;
             if (Profile.Day >= 7) Profile.BasementHatchOpen = true;
 
-            if (CorridorDoorLeaf != null) CorridorDoorLeaf.SetActive(!Profile.LockedCorridorOpen);
+            if (CorridorDoorLeaf != null)
+            {
+                CorridorDoorLeaf.SetActive(true);
+                float doorAngle = Profile.Day < 6
+                    ? 0f
+                    : (Profile.LockedCorridorOpen ? -92f : -14f); // Cracked ajar on Day 6 from #06's pry marks
+                CorridorDoorLeaf.transform.localRotation = Quaternion.Euler(0f, doorAngle, 0f);
+            }
             if (BasementHatchLid != null) BasementHatchLid.transform.localRotation = Profile.BasementHatchOpen ? Quaternion.Euler(-78f, 0f, 0f) : Quaternion.identity;
             if (GrooveMachineVisual != null) GrooveMachineVisual.SetActive(Profile.HasGrooveMachine);
             if (GraphiteMachineVisual != null) GraphiteMachineVisual.SetActive(Profile.HasGraphiteMachine);
+            ProfessorStealth?.SyncActiveForDay();
 
             // Art Bible v2.0: Memory leaks into the factory (Linh's painting & flower sprout)
             if (LinhPaintingProp != null) LinhPaintingProp.SetActive(Profile.MemoryLevel >= 20 || Profile.Day >= 3);
@@ -684,6 +699,7 @@ namespace ThePencilRoom
             if (Profile.Day != 3 || Profile.SawKilnWarningDay3) return;
             Profile.SawKilnWarningDay3 = true;
             Profile.CollectedCluesMask |= (1 << 2);
+            ProfessorStealth?.TriggerDay3ObservationCameo();
             PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Black, false);
             NotifyToast("[Khắc trong khay Lò Nung]: \"Đừng giao cây cuối. Coi chừng lão. #06\" — Thoáng bóng Giáo sư ngoài ô kính!", new Color(0.98f, 0.52f, 0.32f));
             PencilRoomSave.Save(Profile);
@@ -862,14 +878,180 @@ namespace ThePencilRoom
         {
             if (Profile.Day < 6)
             {
-                NotifyToast("Cửa bị khóa chốt từ phía bên kia... Có tiếng bước chân rất khẽ.", new Color(0.95f, 0.45f, 0.35f));
+                NotifyToast("Cửa Kho Lưu Trữ bị khóa chặt từ phía bên trong... Có tiếng bước chân rất khẽ.", new Color(0.95f, 0.45f, 0.35f));
                 return;
             }
-            Profile.LockedCorridorOpen = true;
+            Profile.LockedCorridorOpen = !Profile.LockedCorridorOpen;
             SyncRoomEnvironment();
             PencilRoomAudio.Instance?.PlayPressClank();
-            NotifyToast("Cánh cửa hành lang lưu trữ bật mở!", new Color(0.45f, 0.90f, 0.98f));
+            NotifyToast(Profile.LockedCorridorOpen
+                ? "Cánh cửa Kho Lưu Trữ bật mở — trên ổ khóa có vết cạy mới từ #06! Giữ [Ctrl] đi khẽ."
+                : "Bạn khép nhẹ cửa Kho Lưu Trữ.", new Color(0.45f, 0.90f, 0.98f));
+            if (Profile.LockedCorridorOpen && Profile.Day == 6)
+                ProfessorStealth?.RegisterNoise(new Vector3(3.8f, 0f, 5.2f), 0.35f, "Bản lề cửa rít nhẹ");
             PencilRoomSave.Save(Profile);
+        }
+
+        public void ForceArchiveDoorAjarForProfessor()
+        {
+            Profile.LockedCorridorOpen = true;
+            if (CorridorDoorLeaf != null)
+                CorridorDoorLeaf.transform.localRotation = Quaternion.Euler(0f, -92f, 0f);
+            PencilRoomAudio.Instance?.PlayPressClank();
+        }
+
+        public void MarkEnteredArchiveDay6()
+        {
+            if (Profile.EnteredArchiveDay6) return;
+            Profile.EnteredArchiveDay6 = true;
+            Profile.MemoryLevel = Mathf.Min(100, Profile.MemoryLevel + 10);
+            NotifyToast("Bạn đã lẻn vào Kho Lưu Trữ! Tìm Chìa Cầu Dao, Nhật ký & Hồ sơ #06 — nhớ nấp [F/Ctrl] nếu gây tiếng động!", new Color(0.45f, 0.90f, 0.98f));
+            PencilRoomSave.Save(Profile);
+        }
+
+        public void CollectArchiveBreakerKey(GameObject propGo)
+        {
+            if (Profile.Day < 6)
+            {
+                NotifyToast("Kho Lưu Trữ đang khóa.", new Color(0.85f, 0.55f, 0.35f));
+                return;
+            }
+            if (Profile.HasBreakerKey)
+            {
+                NotifyToast("Bạn đã giữ Chìa Khóa Hộp Cầu Dao trong túi (dùng cho Ngày 7).", new Color(0.45f, 0.90f, 0.65f));
+                return;
+            }
+            Profile.HasBreakerKey = true;
+            Profile.EnteredArchiveDay6 = true;
+            if (propGo != null) propGo.SetActive(false);
+            PencilRoomAudio.Instance?.PlayInspectBell(true);
+            NotifyToast("ĐÃ NHẶT: Chìa Khóa Hộp Cầu Dao (Mở Cầu Dao Tổng vào Ngày 7)! Cẩn thận tiếng động!", new Color(0.98f, 0.84f, 0.32f));
+            ProfessorStealth?.RegisterNoise(Player != null ? Player.transform.position : new Vector3(5.68f, 0f, 8.80f), 0.80f, "Chìa khóa va chạm bàn sắt");
+            PencilRoomSave.Save(Profile);
+        }
+
+        public void InteractArchiveDiary(Vector3 drawerPos)
+        {
+            if (Profile.Day < 6)
+            {
+                NotifyToast("Ngăn kéo tem đỏ đang khóa.", new Color(0.85f, 0.55f, 0.35f));
+                return;
+            }
+            bool firstTime = !Profile.HasDiary;
+            Profile.HasDiary = true;
+            Profile.EnteredArchiveDay6 = true;
+            Profile.ListenedToOwnRecording_Day6 = true;
+            Profile.CollectedCluesMask |= (1 << 5);
+
+            ActivePopupTitle = "NHẬT KÝ CỦA GIÁO SƯ (BẰNG CHỨNG)";
+            ActivePopupBody =
+                "\"Con trai tôi sinh ra là một cái vỏ rỗng nguy hiểm — nó tự tay sát hại mẹ mình mà không hề biến sắc. Tôi không thể giao nó cho cảnh sát. Tôi buộc phải xích nó dưới tầng hầm để bảo vệ cả hai.\n\n" +
+                "Nó chỉ suốt ngày vẽ nguệch ngoạc lên tường. Khi tôi đưa những cây bút chiết xuất cảm xúc xuống (#01 Vui đến #06 Ngạc nhiên), nét vẽ của nó bắt đầu run rẩy — nhưng nó vẫn chưa hiểu việc giết mẹ là sai.\n\n" +
+                "Công nhân #07 là một họa sĩ ngập tràn ân hận sau vụ tai nạn. Sự Ân Hận nguyên chất từ cây bút #07 sẽ là mảnh ghép cuối cùng.\"";
+
+            ScreenState = RoomScreenState.LorePopup;
+            Player?.SetCursorLocked(false);
+            PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Black, false);
+            if (firstTime && Profile.Day == 6)
+            {
+                _pendingArchiveNoiseLoudness = 0.86f;
+                _pendingArchiveNoiseReason = "Ngăn kéo sắt rít mạnh";
+            }
+            PencilRoomSave.Save(Profile);
+            Hud?.RefreshAll();
+        }
+
+        public void CollectArchiveFile06(GameObject propGo)
+        {
+            if (Profile.Day < 6)
+            {
+                NotifyToast("Kho Lưu Trữ đang khóa.", new Color(0.85f, 0.55f, 0.35f));
+                return;
+            }
+            bool firstTime = !Profile.HasFile06;
+            Profile.HasFile06 = true;
+            Profile.EnteredArchiveDay6 = true;
+            Profile.CollectedCluesMask |= (1 << 5);
+            if (propGo != null) propGo.SetActive(false);
+
+            ActivePopupTitle = "HỒ SƠ #06 — NGẠC NHIÊN (BẰNG CHỨNG)";
+            ActivePopupBody =
+                "MÃ CÔNG NHÂN: #06  |  CẢM XÚC CHIẾT XUẤT: NGẠC NHIÊN\n" +
+                "TRẠNG THÁI (ĐÓNG DẤU MỰC ĐỎ GẠCH CHÉO):\n" +
+                "\"PHÁT HIỆN SỰ THẬT — ĐÃ XỬ LÝ.\"\n\n" +
+                "Ghi chú tay của Giáo sư:\n" +
+                "\"#06 chưa giao cây bút cuối nên giữ nguyên tỉnh táo, nghe thấy tiếng xích dưới sàn và cạy dở khóa Kho Lưu Trữ. Đã xử lý tại xưởng và tự niêm phong hộp #06. Cần dọn gấp thùng phế liệu trước khi đón #07.\"";
+
+            ScreenState = RoomScreenState.LorePopup;
+            Player?.SetCursorLocked(false);
+            PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Red, false);
+            if (firstTime && Profile.Day == 6)
+            {
+                _pendingArchiveNoiseLoudness = 0.82f;
+                _pendingArchiveNoiseReason = "Tập hồ sơ va mạnh xuống bàn";
+            }
+            PencilRoomSave.Save(Profile);
+            Hud?.RefreshAll();
+        }
+
+        public void InspectArchiveEmotionShelf()
+        {
+            Profile.EnteredArchiveDay6 = true;
+            ActivePopupTitle = "KỆ LƯU TRỮ CẢM XÚC (#01 — #07)";
+            ActivePopupBody =
+                "Sáu chiếc hộp kim loại đã niêm phong kín, xếp thẳng hàng trên kệ:\n" +
+                "• #01 — VUI (Đã niêm phong)\n" +
+                "• #02 — BUỒN (Đã niêm phong)\n" +
+                "• #03 — GIẬN DỮ (Đã niêm phong)\n" +
+                "• #04 — SỢ HÃI (Đã niêm phong)\n" +
+                "• #05 — GHÊ TỞM (Đã niêm phong)\n" +
+                "• #06 — NGẠC NHIÊN (Băng niêm phong dán lệch, vội vàng)\n\n" +
+                "Ở ô cuối cùng bên phải là một khoảng trống có đèn đỏ nhấp nháy:\n" +
+                "► #07 — ÂN HẬN (ĐANG XỬ LÝ)";
+
+            ScreenState = RoomScreenState.LorePopup;
+            Player?.SetCursorLocked(false);
+            PencilRoomAudio.Instance?.PlayIntercomStatic();
+            PencilRoomSave.Save(Profile);
+            Hud?.RefreshAll();
+        }
+
+        public void ToggleArchiveHideSpot(Vector3 spotPos)
+        {
+            if (Player == null) return;
+            if (!IsPlayerHidingInArchive)
+            {
+                _preHidePlayerPos = Player.transform.position;
+                IsPlayerHidingInArchive = true;
+                Vector3 hidePos = new Vector3(spotPos.x, 0.9f, spotPos.z);
+                float lookYaw = spotPos.x < 3.8f ? 65f : -135f;
+                Player.InitializeSpawn(hidePos, lookYaw, 6f);
+                NotifyToast("Đã nấp sau tủ! Giữ im lặng chờ Giáo sư rời khỏi Kho Lưu Trữ ([F / Ctrl] để đứng dậy).", new Color(0.55f, 0.86f, 0.72f));
+            }
+            else
+            {
+                ExitArchiveHideSpot();
+            }
+        }
+
+        public void ExitArchiveHideSpot()
+        {
+            if (!IsPlayerHidingInArchive) return;
+            IsPlayerHidingInArchive = false;
+            if (Player != null && _preHidePlayerPos.sqrMagnitude > 0.1f)
+                Player.InitializeSpawn(_preHidePlayerPos, Player.transform.eulerAngles.y, 4f);
+            NotifyToast("Đã bước ra khỏi chỗ nấp.", new Color(0.84f, 0.86f, 0.82f));
+        }
+
+        public void OnCaughtByProfessorInArchive()
+        {
+            IsPlayerHidingInArchive = false;
+            Player?.ExitFocusMode();
+            Player?.InitializeSpawn(new Vector3(0.8f, 0.9f, -0.2f), 180f, 4f);
+            Player?.AddCameraImpulse(0.015f);
+            PencilRoomAudio.Instance?.PlayJamBuzzer();
+            BroadcastForeman("Công nhân #07! Tôi đã cảnh báo tuyệt đối KHÔNG ĐƯỢC bén mảng vào Kho Lưu Trữ! Quay lại bàn làm việc hoàn thành đơn hàng ngay!", 9.5f);
+            NotifyToast("BỊ GIÁO SƯ PHÁT HIỆN! Bạn bị đẩy về xưởng chính (vật phẩm đã nhặt vẫn được giữ nguyên).", new Color(0.98f, 0.34f, 0.28f));
         }
 
         public void TryEnterBasementEnding()
@@ -986,12 +1168,13 @@ namespace ThePencilRoom
         {
             ScreenState = RoomScreenState.Playing;
             Player?.SetCursorLocked(true);
-            if (Profile.Day == 6 && Profile.ListenedToOwnRecording_Day6 && !Profile.BasementHatchOpen)
+            if (_pendingArchiveNoiseLoudness > 0f)
             {
-                Profile.BasementHatchOpen = true;
-                SyncRoomEnvironment();
-                NotifyToast("[Giọng nói của chính bạn trong bóng tối]: \"Đừng mở tầng dưới.\"", new Color(0.88f, 0.72f, 0.96f));
-                BroadcastForeman("Công nhân #04. Ngày mai là ngày cuối cùng của chu kỳ. Sau đó, ông sẽ được nghỉ... nghỉ... nghỉ...", 9.0f);
+                float loud = _pendingArchiveNoiseLoudness;
+                string reason = _pendingArchiveNoiseReason;
+                _pendingArchiveNoiseLoudness = 0f;
+                _pendingArchiveNoiseReason = null;
+                ProfessorStealth?.RegisterNoise(Player != null ? Player.transform.position : new Vector3(3.8f, 0f, 8.6f), loud, reason);
             }
             Hud?.RefreshAll();
         }

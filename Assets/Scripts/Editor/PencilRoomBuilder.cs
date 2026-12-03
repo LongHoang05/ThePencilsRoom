@@ -165,15 +165,16 @@ namespace ThePencilRoom.Editor
             CreatePointLight("DeliveryAccentLight", room.transform, new Vector3(6.6f, 2.20f, -2.2f), new Color(0.92f, 0.66f, 0.40f), 7.8f, 4.8f);
             CreatePointLight("SouthAisleFill", room.transform, new Vector3(-0.2f, 2.60f, -4.4f), new Color(0.86f, 0.88f, 0.84f), 11.0f, 4.2f);
 
-            // Locked Corridor Door (North-Right at X=3.8, opens Day 6)
+            // Locked Corridor Door (North-Right at X=3.8, hinged on left so it swings open on Day 6!)
             var corridorDoor = SpawnStation("Door_LockedCorridor", room.transform, new Vector3(3.8f, 0f, 5.2f), StationKind.LockedCorridorDoor, "", new Vector3(2.2f, 2.6f, 0.4f));
             var doorLeaf = new GameObject("DoorLeaf");
             doorLeaf.transform.SetParent(corridorDoor.transform, false);
+            doorLeaf.transform.localPosition = new Vector3(-1.1f, 0f, 0f);
             var doorCol = doorLeaf.AddComponent<BoxCollider>();
-            doorCol.center = new Vector3(0f, 1.35f, 0f);
+            doorCol.center = new Vector3(1.1f, 1.35f, 0f);
             doorCol.size = new Vector3(2.2f, 2.7f, 0.2f);
-            SpawnGlb("Assets/Art/Models/SM_Door_Corridor.glb", doorLeaf.transform, Vector3.zero, 2.68f, Quaternion.identity);
-            CreateSign(corridorDoor.transform, new Vector3(0f, 2.2f, -0.18f), "KHO LƯU TRỮ [KHOA]");
+            SpawnGlb("Assets/Art/Models/SM_Door_Corridor.glb", doorLeaf.transform, new Vector3(1.1f, 0f, 0f), 2.68f, Quaternion.identity);
+            CreateSign(corridorDoor.transform, new Vector3(0f, 2.2f, -0.18f), "KHO LƯU TRỮ [KHÓA]");
 
             // Basement Hatch (right in front of Locked Archive Door at X=3.8, Z=2.3)
             var hatchSt = SpawnStation("Hatch_Basement", room.transform, new Vector3(3.8f, 0f, 2.3f), StationKind.BasementHatch, "HẦM TẦNG DƯỚI", new Vector3(1.6f, 0.6f, 1.6f));
@@ -241,8 +242,12 @@ namespace ThePencilRoom.Editor
             CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(4.70f, 0f, -4.15f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Art/Models/SM_Supply_FerruleBox.glb", Quaternion.Euler(0f, -90f, 0f));
             CreateSupplyCrate("Supply_Box7_Sealed", room.transform, new Vector3(7.00f, 0f, 0.60f), StationKind.SealedBox7, "HỘP #07 [NIÊM PHONG]", "Assets/Art/Models/SM_Box07_Sealed.glb", Quaternion.Euler(0f, -90f, 0f));
 
-            var drawerSt = SpawnStation("Archive_RedTapeDrawer", room.transform, new Vector3(3.80f, 0f, 8.60f), StationKind.RedTapeDrawer, "NGĂN KÉO TEM ĐỎ [E/F]", new Vector3(1.1f, 1.3f, 0.9f));
+            var drawerSt = SpawnStation("Archive_RedTapeDrawer", room.transform, new Vector3(3.80f, 0f, 8.60f), StationKind.RedTapeDrawer, "NGĂN KÉO TEM ĐỎ — NHẬT KÝ [E/F]", new Vector3(1.1f, 1.3f, 0.9f));
             SpawnGlb("Assets/Art/Models/SM_Archive_Drawer.glb", drawerSt.transform, Vector3.zero, 1.20f, Quaternion.Euler(0f, 180f, 0f));
+
+            // Day 6 Archive Interior: 6 Sealed Emotion Boxes (#01-#06), Empty #07 Slot, Breaker Key, File #06 & 2 Hiding Spots
+            BuildArchiveInterior(room.transform, matSteel, matOak, matPaper, matRed, matYellow);
+            var profStealth = BuildProfessorSilhouette(room.transform);
 
             // Industrial Chairs at Zone C & Tool Cart near Zone A
             SpawnGlb("Assets/Art/Models/SM_Chair_Industrial.glb", room.transform, new Vector3(-2.00f, 0f, -3.20f), 0.87f, Quaternion.Euler(0f, 180f, 0f));
@@ -573,6 +578,7 @@ namespace ThePencilRoom.Editor
             gm.LinhMemoryLight = linhLt;
             gm.MemoryFlowerProp = flowerProp;
             gm.ExhaustFanBlades = fanSpinPivot;
+            gm.ProfessorStealth = profStealth;
 
             EnhanceGlbPbrMaterials(room, texCedarNrm, texCedarMask, texSteelNrm, texSteelMask, texWallNrm, texWallMask);
             MarkArchitecturalStaticGI(room);
@@ -1266,6 +1272,146 @@ namespace ThePencilRoom.Editor
             SpawnRawGlb("Assets/Art/Models/SM_Clutter_WallVent.glb", clutter, new Vector3(7.98f, 2.55f, 3.65f), 1.0f, Quaternion.Euler(0f, -90f, 0f));
             SpawnRawGlb("Assets/Art/Models/SM_Clutter_WallVent.glb", clutter, new Vector3(-2.0f, 2.55f, -5.98f), 1.0f, Quaternion.identity);
             SpawnRawGlb("Assets/Art/Models/SM_Clutter_WallVent.glb", clutter, new Vector3(2.2f, 2.55f, -5.98f), 1.0f, Quaternion.identity);
+        }
+
+        private static void BuildArchiveInterior(Transform room, Material matSteel, Material matOak, Material matPaper, Material matRed, Material matYellow)
+        {
+            var archRoot = new GameObject("Archive_Interior").transform;
+            archRoot.SetParent(room, false);
+
+            var matDarkSteel = MakeMat(new Color(0.20f, 0.22f, 0.25f), 0.45f, 0.65f);
+            var matBrass = MakeMat(new Color(0.86f, 0.68f, 0.26f), 0.72f, 0.85f, new Color(0.28f, 0.20f, 0.05f));
+
+            // 1. West-Wall Emotion Shelf (X=1.68, Z=7.90) holding 6 Sealed Emotion Boxes (#01-#06) + Empty #07 Slot
+            var shelfSt = SpawnStation("Archive_EmotionShelf", archRoot, new Vector3(1.68f, 0f, 7.90f), StationKind.ArchiveEmotionSlot,
+                "KỆ CẢM XÚC #01–#07 [E/F]", new Vector3(0.75f, 1.90f, 3.30f));
+            // 4 uprights + 3 horizontal steel shelves (grounded at y=0)
+            foreach (float sx in new[] { -0.26f, 0.26f })
+                foreach (float sz in new[] { -1.55f, 1.55f })
+                    MakeBoxNoCol("ShelfPost", shelfSt.transform, new Vector3(sx, 0.92f, sz), new Vector3(0.05f, 1.84f, 0.05f), matDarkSteel);
+            foreach (float sy in new[] { 0.14f, 0.82f, 1.48f })
+                MakeBox("ShelfTier", shelfSt.transform, new Vector3(0f, sy, 0f), new Vector3(0.56f, 0.04f, 3.16f), matSteel);
+
+            // 6 Sealed Emotion Boxes (#01 VUI .. #06 NGẠC NHIÊN)
+            string[] boxLabels = { "#01 VUI", "#02 BUỒN", "#03 GIẬN DỮ", "#04 SỢ HÃI", "#05 GHÊ TỞM", "#06 NGẠC NHIÊN" };
+            Color[] boxColors =
+            {
+                new Color(0.88f, 0.74f, 0.26f),
+                new Color(0.32f, 0.50f, 0.72f),
+                new Color(0.72f, 0.22f, 0.20f),
+                new Color(0.46f, 0.36f, 0.58f),
+                new Color(0.34f, 0.52f, 0.32f),
+                new Color(0.82f, 0.48f, 0.22f)
+            };
+            Vector3[] boxLocalPos =
+            {
+                new Vector3(0.02f, 1.66f, -1.10f),
+                new Vector3(0.02f, 1.66f, -0.35f),
+                new Vector3(0.02f, 1.66f,  0.40f),
+                new Vector3(0.02f, 1.00f, -1.10f),
+                new Vector3(0.02f, 1.00f, -0.35f),
+                new Vector3(0.02f, 1.00f,  0.40f)
+            };
+            for (int i = 0; i < 6; i++)
+            {
+                var boxMat = MakeMat(new Color(0.24f, 0.23f, 0.21f), 0.25f, 0.15f);
+                var bandMat = MakeMat(boxColors[i], 0.35f, 0.05f);
+                var boxGo = MakeBoxNoCol($"EmotionBox_{i + 1:00}", shelfSt.transform, boxLocalPos[i], new Vector3(0.38f, 0.30f, 0.52f), boxMat);
+                // #06 was sealed hastily by the Professor -> slightly crooked!
+                if (i == 5) boxGo.transform.localRotation = Quaternion.Euler(0f, 9f, 0f);
+                MakeBoxNoCol("SealTape", boxGo.transform, new Vector3(0.195f, 0f, 0f), new Vector3(0.015f, 0.08f, 0.48f), bandMat);
+                var tm = CreateSign(boxGo.transform, new Vector3(0.215f, 0.04f, 0f), boxLabels[i], 0.011f);
+                tm.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
+                tm.color = boxColors[i];
+            }
+
+            // Empty Slot #07 — ÂN HẬN (ĐANG XỬ LÝ) on top-right of shelf with pulsing red LED
+            var slot7Plaque = MakeBoxNoCol("Archive_EmotionSlot07", shelfSt.transform, new Vector3(0.22f, 1.66f, 1.15f), new Vector3(0.03f, 0.22f, 0.56f), matDarkSteel);
+            var tm7 = CreateSign(slot7Plaque.transform, new Vector3(0.025f, 0f, 0f), "#07 — ÂN HẬN\n(ĐANG XỬ LÝ)", 0.0095f);
+            tm7.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
+            tm7.color = new Color(0.98f, 0.32f, 0.26f);
+            var slot7Led = CreateLampBead("Slot07Led", shelfSt.transform, new Vector3(0.25f, 1.82f, 1.15f));
+            if (slot7Led != null)
+            {
+                var lm = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                lm.SetColor("_BaseColor", new Color(0.98f, 0.24f, 0.20f));
+                lm.EnableKeyword("_EMISSION");
+                lm.SetColor("_EmissionColor", new Color(0.98f, 0.24f, 0.20f) * 2.4f);
+                slot7Led.sharedMaterial = lm;
+            }
+
+            // 2. East Side Table + Mandatory Breaker Key (X=5.72, Z=8.85)
+            MakeBox("Archive_SideTable", archRoot, new Vector3(5.72f, 0.41f, 8.85f), new Vector3(0.90f, 0.82f, 1.05f), matOak);
+            var keySt = SpawnStation("Archive_BreakerKey", archRoot, new Vector3(5.68f, 0.82f, 8.80f), StationKind.ArchiveBreakerKey,
+                "CHÌA KHÓA CẦU DAO [E/F]", new Vector3(0.45f, 0.35f, 0.45f));
+            MakeBoxNoCol("KeyBow", keySt.transform, new Vector3(-0.04f, 0.025f, 0f), new Vector3(0.06f, 0.015f, 0.06f), matBrass);
+            MakeBoxNoCol("KeyBlade", keySt.transform, new Vector3(0.04f, 0.025f, 0f), new Vector3(0.11f, 0.012f, 0.022f), matBrass);
+            MakeBoxNoCol("KeyTag", keySt.transform, new Vector3(-0.12f, 0.022f, 0.03f), new Vector3(0.09f, 0.010f, 0.055f), matYellow);
+
+            // 3. North File Desk + Optional Evidence File #06 (X=2.85, Z=9.68)
+            MakeBox("Archive_NorthDesk", archRoot, new Vector3(2.85f, 0.41f, 9.68f), new Vector3(1.25f, 0.82f, 0.78f), matOak);
+            var fileSt = SpawnStation("Archive_File06", archRoot, new Vector3(2.85f, 0.82f, 9.66f), StationKind.ArchiveFile06,
+                "HỒ SƠ #06 — ĐÃ XỬ LÝ [E/F]", new Vector3(0.55f, 0.35f, 0.50f));
+            MakeBoxNoCol("FolderBase", fileSt.transform, new Vector3(0f, 0.018f, 0f), new Vector3(0.32f, 0.028f, 0.24f), matPaper);
+            MakeBoxNoCol("RedStampStripe", fileSt.transform, new Vector3(0f, 0.034f, 0f), new Vector3(0.24f, 0.006f, 0.055f), matRed);
+
+            // 4. Two Hiding Spots (West Filing Cabinet Alcove & North-East Desk Corner)
+            MakeBox("Archive_TallCabinetW", archRoot, new Vector3(1.62f, 0.95f, 6.20f), new Vector3(0.58f, 1.90f, 0.85f), matDarkSteel);
+            SpawnStation("Archive_HideCabinet_W", archRoot, new Vector3(2.15f, 0f, 6.02f), StationKind.ArchiveHideSpot,
+                "CHỖ NẤP SAU TỦ [F / Ctrl]", new Vector3(0.95f, 1.60f, 0.95f));
+
+            SpawnStation("Archive_HideDesk_E", archRoot, new Vector3(5.65f, 0f, 9.65f), StationKind.ArchiveHideSpot,
+                "CHỖ NẤP GÓC BÀN [F / Ctrl]", new Vector3(0.95f, 1.60f, 0.95f));
+        }
+
+        private static ProfessorStealthController BuildProfessorSilhouette(Transform room)
+        {
+            var profGo = new GameObject("Professor_Silhouette");
+            profGo.transform.SetParent(room, false);
+            profGo.transform.position = new Vector3(5.6f, 0f, 4.15f);
+
+            var matCoat = MakeMat(new Color(0.06f, 0.07f, 0.09f), 0.18f, 0.05f);
+            var matGlasses = MakeMat(new Color(0.85f, 0.92f, 0.98f), 0.95f, 0.1f, new Color(0.55f, 0.68f, 0.78f) * 1.6f);
+
+            // Tall backlit silhouette (1.88m): long coat, shoulders, head, subtle glinting glasses
+            MakeBoxNoCol("CoatLower", profGo.transform, new Vector3(0f, 0.56f, 0f), new Vector3(0.46f, 1.12f, 0.30f), matCoat);
+            MakeBoxNoCol("Torso", profGo.transform, new Vector3(0f, 1.32f, 0f), new Vector3(0.52f, 0.52f, 0.28f), matCoat);
+            var headPivot = new GameObject("HeadAndLightPivot").transform;
+            headPivot.SetParent(profGo.transform, false);
+            headPivot.localPosition = new Vector3(0f, 1.72f, 0f);
+            MakeBoxNoCol("Head", headPivot, Vector3.zero, new Vector3(0.24f, 0.28f, 0.24f), matCoat);
+            MakeBoxNoCol("GlassesL", headPivot, new Vector3(-0.055f, 0.02f, 0.125f), new Vector3(0.065f, 0.032f, 0.015f), matGlasses);
+            MakeBoxNoCol("GlassesR", headPivot, new Vector3(0.055f, 0.02f, 0.125f), new Vector3(0.065f, 0.032f, 0.015f), matGlasses);
+
+            // Sweeping Flashlight SpotLight
+            var flashGo = new GameObject("ProfessorFlashlight");
+            flashGo.transform.SetParent(headPivot, false);
+            flashGo.transform.localPosition = new Vector3(0.22f, -0.35f, 0.24f);
+            flashGo.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);
+            var flash = flashGo.AddComponent<Light>();
+            flash.type = LightType.Spot;
+            flash.color = new Color(0.95f, 0.92f, 0.76f);
+            flash.range = 8.5f;
+            flash.spotAngle = 48f;
+            flash.innerSpotAngle = 22f;
+            flash.intensity = 9.0f;
+            flash.shadows = LightShadows.Soft;
+
+            // Eerie cool backlit rim light behind shoulders
+            var rimGo = new GameObject("ProfessorRimLight");
+            rimGo.transform.SetParent(profGo.transform, false);
+            rimGo.transform.localPosition = new Vector3(0f, 1.55f, -0.42f);
+            var rim = rimGo.AddComponent<Light>();
+            rim.type = LightType.Point;
+            rim.color = new Color(0.52f, 0.72f, 0.88f);
+            rim.range = 2.6f;
+            rim.intensity = 2.2f;
+
+            var ctrl = profGo.AddComponent<ProfessorStealthController>();
+            ctrl.HeadAndLightPivot = headPivot;
+            ctrl.Flashlight = flash;
+            ctrl.BacklitRimLight = rim;
+            return ctrl;
         }
     }
 }

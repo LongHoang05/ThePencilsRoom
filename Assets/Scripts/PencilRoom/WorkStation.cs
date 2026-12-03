@@ -25,7 +25,11 @@ namespace ThePencilRoom
         LoreClueProp,
         SealedBox7,
         RedTapeDrawer,
-        LeadKiln
+        LeadKiln,
+        ArchiveBreakerKey,
+        ArchiveFile06,
+        ArchiveEmotionSlot,
+        ArchiveHideSpot
     }
 
     /// <summary>
@@ -667,6 +671,11 @@ namespace ThePencilRoom
                 return item;
             }
 
+            if (Kind == StationKind.RedTapeDrawer) { gm.InteractArchiveDiary(transform.position); return null; }
+            if (Kind == StationKind.ArchiveBreakerKey) { gm.CollectArchiveBreakerKey(gameObject); return null; }
+            if (Kind == StationKind.ArchiveFile06) { gm.CollectArchiveFile06(gameObject); return null; }
+            if (Kind == StationKind.ArchiveEmotionSlot) { gm.InspectArchiveEmotionShelf(); return null; }
+            if (Kind == StationKind.ArchiveHideSpot) { gm.ToggleArchiveHideSpot(transform.position); return null; }
             if (Kind == StationKind.SupplyWood) return gm.SpawnItem(RawPartKind.PencilWorkpiece, SlotAnchor.position + Vector3.up * 0.2f);
             if (Kind == StationKind.SupplyGraphite)
             {
@@ -1198,7 +1207,27 @@ namespace ThePencilRoom
             }
             if (Kind == StationKind.RedTapeDrawer && lmbDown)
             {
-                gm.PlayOwnRecordingTapeDay6();
+                gm.InteractArchiveDiary(transform.position);
+                return;
+            }
+            if (Kind == StationKind.ArchiveBreakerKey && lmbDown)
+            {
+                gm.CollectArchiveBreakerKey(gameObject);
+                return;
+            }
+            if (Kind == StationKind.ArchiveFile06 && lmbDown)
+            {
+                gm.CollectArchiveFile06(gameObject);
+                return;
+            }
+            if (Kind == StationKind.ArchiveEmotionSlot && lmbDown)
+            {
+                gm.InspectArchiveEmotionShelf();
+                return;
+            }
+            if (Kind == StationKind.ArchiveHideSpot && lmbDown)
+            {
+                gm.ToggleArchiveHideSpot(transform.position);
                 return;
             }
 
@@ -2737,7 +2766,7 @@ namespace ThePencilRoom
                         gm.TriggerEndingB_CarveOwnName();
                     break;
                 case StationKind.RedTapeDrawer:
-                    gm.PlayOwnRecordingTapeDay6();
+                    gm.InteractArchiveDiary(transform.position);
                     break;
                 case StationKind.GraphiteMachine:
                     if (!gm.Profile.HasGraphiteMachine) gm.NotifyToast("Chưa mua Máy Cắt Graphite (650 Cr trong [Tab]).", new Color(0.95f, 0.72f, 0.25f));
@@ -2764,6 +2793,18 @@ namespace ThePencilRoom
                 case StationKind.LoreClueProp:
                     gm.InteractLoreClue(LoreIndex);
                     break;
+                case StationKind.ArchiveBreakerKey:
+                    gm.CollectArchiveBreakerKey(gameObject);
+                    break;
+                case StationKind.ArchiveFile06:
+                    gm.CollectArchiveFile06(gameObject);
+                    break;
+                case StationKind.ArchiveEmotionSlot:
+                    gm.InspectArchiveEmotionShelf();
+                    break;
+                case StationKind.ArchiveHideSpot:
+                    gm.ToggleArchiveHideSpot(transform.position);
+                    break;
             }
         }
 
@@ -2778,8 +2819,20 @@ namespace ThePencilRoom
                     ? "[E] Mở HỘP #07 lấy lõi Graphite Đen 4B đặc biệt"
                     : "Hộp Graphite #07 (Niêm phong băng đen: 'Đã xử lý. Đừng mở.')",
                 StationKind.RedTapeDrawer => gm.Profile.Day >= 6
-                    ? "[E / F] Mở Ngăn Kéo Tem Đỏ — Nghe Băng Ghi Âm #04"
+                    ? (gm.Profile.HasDiary
+                        ? "[E / F] Đọc lại Nhật Ký Giáo Sư (Ngăn kéo tem đỏ)"
+                        : "[E / F] Lục Ngăn Kéo Tem Đỏ — Nhật Ký Giáo Sư (Gây tiếng động!)")
                     : "Ngăn Kéo Tem Đỏ (Đang khóa)",
+                StationKind.ArchiveBreakerKey => gm.Profile.HasBreakerKey
+                    ? "Chìa Khóa Hộp Cầu Dao (Đã nhặt)"
+                    : "[E / F] Nhặt Chìa Khóa Hộp Cầu Dao (Bắt buộc cho Ngày 7!)",
+                StationKind.ArchiveFile06 => gm.Profile.HasFile06
+                    ? "[E / F] Xem lại Hồ Sơ #06 (Đã thu thập)"
+                    : "[E / F] Thu thập Hồ Sơ #06 (Bằng chứng — Gây tiếng động!)",
+                StationKind.ArchiveEmotionSlot => "[E / F] Kiểm tra Kệ 6 Hộp Cảm Xúc (#01–#06) & Ô Trống #07 — ÂN HẬN",
+                StationKind.ArchiveHideSpot => gm.IsPlayerHidingInArchive
+                    ? "[F / Ctrl] Bước ra khỏi chỗ nấp"
+                    : "[F / Ctrl] Nấp sau tủ hồ sơ (Tránh tầm nhìn Giáo sư)",
                 StationKind.ViseAndGroove => SlottedItem == null
                     ? (player.HeldItem != null ? "[E] Đặt gỗ vào hàm kẹp Ê-tô" : "Trạm 1: Kẹp & Đục Rãnh Vật Lý (Cầm thanh gỗ tới [E])")
                     : (SlottedItem.IsWoodRuined
@@ -2841,9 +2894,11 @@ namespace ThePencilRoom
                     : (gm.Profile.GraphiteMachineJammed ? "[F] MÁY KẸT! Sửa ngay!" : $"Máy Ép & Nung Chì [Bụi: {gm.Profile.MachineDustLevel}%]  |  [E] Nạp bột / chì sống  |  [F] Dọn bụi"),
                 StationKind.SleepBunk => $"Giường Công Nhân  |  [F] Ngủ & Sang Ngày Mới (Ngày {gm.Profile.Day} -> {Mathf.Min(7, gm.Profile.Day + 1)})",
                 StationKind.WallBreaker => $"Cầu Dao Tổng Phòng Máy ({(gm.Profile.PowerBreakerOn ? "ĐANG BẬT" : "ĐÃ NGẮT")})  |  [F] Gạt cầu dao",
-                StationKind.LockedCorridorDoor => gm.Profile.LockedCorridorOpen
-                    ? "Hành lang Kho Lưu Trữ (Đã mở)"
-                    : (gm.Profile.Day >= 6 ? "[F] Đẩy cửa Hành Lang Lưu Trữ (Vừa mở khóa!)" : "Cửa Hành Lang Bị Khóa Từ Bên Trong..."),
+                StationKind.LockedCorridorDoor => gm.Profile.Day >= 6
+                    ? (gm.Profile.LockedCorridorOpen
+                        ? "[F] Khép cửa Kho Lưu Trữ (Có vết cạy mới từ #06)"
+                        : "[F] Đẩy mở cửa Kho Lưu Trữ (Ổ khóa bị #06 cạy hỏng!)")
+                    : "Cửa Kho Lưu Trữ (Bị khóa chặt từ bên trong...)",
                 StationKind.BasementHatch => gm.Profile.BasementHatchOpen
                     ? "[F] Cửa Hầm Tầng Dưới — Bấm để xuống Tầng Điều Khiển (Ending B / C)"
                     : "Nắp Hầm Tầng Dưới (Bị hàn kín — Chưa tìm thấy chìa/mã)",

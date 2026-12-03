@@ -157,16 +157,13 @@ namespace ThePencilRoom
             _dayQuotaText.text =
                 $"NGÀY {p.Day}/7   |   {hh:00}:{mm:00}\n" +
                 $"Đơn: {ord.CodeName}\n" +
-                $"Yêu cầu: {p.DeliveredToday}/{ord.RequiredCount} Bút {PencilItem.GetColorName(ord.RequiredColor)} {ord.RequiredGrade} (Tối thiểu {ord.MinQualityGrade})" +
-                (ord.ForbidMachines ? "\n[LUẬT: CẤM DÙNG MÁY]" : "");
+                $"Yêu cầu: {p.DeliveredToday}/{ord.RequiredCount} Bút {PencilItem.GetColorName(ord.RequiredColor)} {ord.RequiredGrade} (Tối thiểu {ord.MinQualityGrade})";
 
-            string streakTxt = gm.CraftPerfectStreak >= 2 ? $"  |  Chuỗi: x{gm.CraftPerfectStreak}" : "";
             string evLine = p.Day >= 6
                 ? $"\nChìa cầu dao: {(p.HasBreakerKey ? "CÓ" : "CHƯA")} | Nhật ký: {(p.HasDiary ? "CÓ" : "-")} | Hồ sơ #06: {(p.HasFile06 ? "CÓ" : "-")}"
                 : "";
             _creditsRepText.text =
-                $"CREDITS: {p.Credits} Cr  |  DANH TIẾNG: {p.Reputation}{streakTxt}\n" +
-                $"Keo: {p.GlueStock}  |  Sơn: {p.PaintStock}  |  Điện: {(p.PowerBreakerOn ? "BẬT" : "TẮT")}{evLine}";
+                $"CÔNG NHÂN #07  |  ĐIỆN XƯỞNG: {(p.PowerBreakerOn ? "BẬT" : "CÚP ĐIỆN")}{evLine}";
 
             if (_stealthBanner != null)
             {

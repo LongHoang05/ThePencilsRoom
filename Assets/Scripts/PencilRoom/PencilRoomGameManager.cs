@@ -115,44 +115,44 @@ namespace ThePencilRoom
         {
             new OrderSpec {
                 OrderNumber = 1, Day = 1, CodeName = "Đơn #001 — Công nhân #07",
-                RequiredCount = 3, RequiredColor = PencilColor.Natural, RequiredGrade = GraphiteGrade.HB, MinQualityGrade = QualityGrade.C,
+                RequiredCount = 2, RequiredColor = PencilColor.Natural, RequiredGrade = GraphiteGrade.HB, MinQualityGrade = QualityGrade.C,
                 DueHour = 18f, ForbidMachines = true, NoBranding = false, RewardCredits = 180, ReputationGain = 20,
-                ForemanInstruction = "Công nhân #07. Chào buổi sáng. Hôm nay là ngày đầu tiên của cậu. Giao 3 cây bút gỗ tự nhiên HB (không cần sơn hay tẩy). Làm thủ công hoàn toàn.",
+                ForemanInstruction = "Công nhân #07. Chào buổi sáng. Hôm nay là ngày đầu tiên của cậu. Giao 2 cây bút gỗ tự nhiên HB (không cần sơn hay tẩy). Làm thủ công hoàn toàn.",
                 CreepyMemo = "\"Tự tay đục gỗ, nặn chì, nung lò — cảm xúc chỉ thấm khi làm bằng tay.\""
             },
             new OrderSpec {
                 OrderNumber = 2, Day = 2, CodeName = "Đơn #002 — Bức vẽ vô hồn",
-                RequiredCount = 6, RequiredColor = PencilColor.Yellow, RequiredGrade = GraphiteGrade.HB, MinQualityGrade = QualityGrade.B,
+                RequiredCount = 3, RequiredColor = PencilColor.Yellow, RequiredGrade = GraphiteGrade.HB, MinQualityGrade = QualityGrade.B,
                 DueHour = 18f, ForbidMachines = true, NoBranding = false, RewardCredits = 320, ReputationGain = 35,
-                ForemanInstruction = "Ngày 2: 6 cây Vàng HB, hạng B trở lên. Nếu cửa giao hàng đẩy ra giấy nháp thừa, mang vứt ngay vào Thùng Phế Liệu.",
+                ForemanInstruction = "Ngày 2: 3 cây Vàng HB, hạng B trở lên. Nếu cửa giao hàng đẩy ra giấy nháp thừa, mang vứt ngay vào Thùng Phế Liệu.",
                 CreepyMemo = "\"Bức vẽ nguệch ngoạc một người phụ nữ nằm gục, nét cứng đơ, vô hồn.\""
             },
             new OrderSpec {
                 OrderNumber = 3, Day = 3, CodeName = "Đơn #003 — Lời cảnh báo của #06",
-                RequiredCount = 8, RequiredColor = PencilColor.Black, RequiredGrade = GraphiteGrade.B2, MinQualityGrade = QualityGrade.B,
+                RequiredCount = 3, RequiredColor = PencilColor.Black, RequiredGrade = GraphiteGrade.B2, MinQualityGrade = QualityGrade.B,
                 DueHour = 19f, ForbidMachines = true, NoBranding = true, RewardCredits = 480, ReputationGain = 45,
-                ForemanInstruction = "Ngày 3: 8 cây Đen 2B, hạng B. Tuyệt đối KHÔNG chạm vào Hộp #07 đã niêm phong ở tường Đông.",
+                ForemanInstruction = "Ngày 3: 3 cây Đen 2B, hạng B. Tuyệt đối KHÔNG chạm vào Hộp #07 đã niêm phong ở tường Đông.",
                 CreepyMemo = "\"Đừng giao cây cuối. Coi chừng lão. #06\""
             },
             new OrderSpec {
                 OrderNumber = 4, Day = 4, CodeName = "Đơn #004 — Phản xạ họa sĩ",
-                RequiredCount = 10, RequiredColor = PencilColor.Teal, RequiredGrade = GraphiteGrade.HB, MinQualityGrade = QualityGrade.B,
+                RequiredCount = 4, RequiredColor = PencilColor.Teal, RequiredGrade = GraphiteGrade.HB, MinQualityGrade = QualityGrade.B,
                 DueHour = 17f, ForbidMachines = true, NoBranding = false, RewardCredits = 680, ReputationGain = 60,
-                ForemanInstruction = "Ngày 4: 10 cây Xanh Ngọc HB. Tập trung vào đường nét — đừng để tiếng đường ống cũ dưới sàn làm phân tâm.",
+                ForemanInstruction = "Ngày 4: 4 cây Xanh Ngọc HB. Tập trung vào đường nét — đừng để tiếng đường ống cũ dưới sàn làm phân tâm.",
                 CreepyMemo = "\"Bàn tay tự kéo theo thói quen họa sĩ thành nét cong góc nghiêng khuôn mặt cô ấy.\""
             },
             new OrderSpec {
                 OrderNumber = 5, Day = 5, CodeName = "Đơn #005 — Vết tích dưới đáy thùng",
-                RequiredCount = 12, RequiredColor = PencilColor.Red, RequiredGrade = GraphiteGrade.B4, MinQualityGrade = QualityGrade.A,
+                RequiredCount = 4, RequiredColor = PencilColor.Red, RequiredGrade = GraphiteGrade.B4, MinQualityGrade = QualityGrade.A,
                 DueHour = 20f, ForbidMachines = true, NoBranding = true, RewardCredits = 880, ReputationGain = 75,
-                ForemanInstruction = "Ngày 5: 12 cây Đỏ 4B Hạng A. Chú ý kiểm tra kỹ đầu chì và bề mặt sơn. Mọi giấy thừa đều phải vứt vào Thùng Phế Liệu.",
+                ForemanInstruction = "Ngày 5: 4 cây Đỏ 4B Hạng A. Chú ý kiểm tra kỹ đầu chì và bề mặt sơn. Mọi giấy thừa đều phải vứt vào Thùng Phế Liệu.",
                 CreepyMemo = "\"Dưới đáy thùng rác có mảnh áo rách dính máu khô và chiếc nút áo bằng đồng của #06.\""
             },
             new OrderSpec {
                 OrderNumber = 6, Day = 6, CodeName = "Đơn #006 — Kho Lưu Trữ",
-                RequiredCount = 4, RequiredColor = PencilColor.Yellow, RequiredGrade = GraphiteGrade.B2, MinQualityGrade = QualityGrade.B,
+                RequiredCount = 2, RequiredColor = PencilColor.Yellow, RequiredGrade = GraphiteGrade.B2, MinQualityGrade = QualityGrade.B,
                 DueHour = 18f, ForbidMachines = true, NoBranding = true, RewardCredits = 1050, ReputationGain = 95,
-                ForemanInstruction = "Công nhân #07. Ổ khóa cửa Kho Lưu Trữ đang hỏng, kỹ thuật chưa kịp sửa. Tuyệt đối KHÔNG ĐƯỢC bén mảng vào đó. Giao đủ 4 cây Vàng 2B.",
+                ForemanInstruction = "Công nhân #07. Ổ khóa cửa Kho Lưu Trữ đang hỏng, kỹ thuật chưa kịp sửa. Tuyệt đối KHÔNG ĐƯỢC bén mảng vào đó. Giao đủ 2 cây Vàng 2B.",
                 CreepyMemo = "\"Ổ khóa có vết cạy mới từ #06. 6 hộp cảm xúc + ô trống #07 — ÂN HẬN.\""
             },
             new OrderSpec {
@@ -226,9 +226,24 @@ namespace ThePencilRoom
         {
             PencilRoomSave.Delete();
             Profile = new PencilRoomProfile();
+            IsPlayerHidingInArchive = false;
+            IsDay7ChaseActive = false;
+            IsInBasementClimax = false;
+            HasSnappedPencil07 = false;
+            HasUnlockedSonChains = false;
+            BasementLockedFromInside = false;
+            Pencil07SnapProgress = 0f;
+            _pendingArchiveNoiseLoudness = 0f;
+            _pendingArchiveNoiseReason = null;
+            _wallKnockPlayedToday = false;
+            _day5SlipPlayed = false;
+            ResetChaseObstacles();
+            ProfessorStealth?.StopDay7Chase();
+
             foreach (var item in FindObjectsByType<PencilItem>())
                 if (item != null) Destroy(item.gameObject);
             ScreenState = RoomScreenState.Playing;
+            Player?.ExitFocusMode();
             Player?.InitializeSpawn(_spawnPos, 48f, 4f);
             Player?.SetCursorLocked(true);
             SyncRoomEnvironment();
@@ -280,20 +295,12 @@ namespace ThePencilRoom
             Profile.HourOfDay += Time.deltaTime / 40f;
             if (Profile.HourOfDay >= 23.9f) Profile.HourOfDay = 23.9f;
 
-            // Day 1-5 Environmental Beats: Wall knocks (Day 1 late / Day 2 / Day 5 rhythm 3-pause-4) & Day 5 slip-up
-            if (Profile.Day >= 1 && !_wallKnockPlayedToday && ((Profile.Day == 1 && Profile.OrderCompletedToday) || Profile.HourOfDay >= 10.5f))
+            // Subtle ambient chain rattle beneath the concrete floor on Days 2-5
+            if (Profile.Day >= 2 && Profile.Day <= 5 && !_wallKnockPlayedToday && Profile.HourOfDay >= 10.5f)
             {
                 _wallKnockPlayedToday = true;
                 PencilRoomAudio.Instance?.PlayCreepyKnock();
-                string kMsg = Profile.Day == 5
-                    ? "Tiếng gõ từ tường theo nhịp: 3 nhịp — dừng — 4 nhịp... '#03 CÒN ĐÂY.'"
-                    : "Có tiếng gõ rất chậm từ phía sau bức tường...";
-                NotifyToast(kMsg, new Color(0.95f, 0.55f, 0.45f));
-            }
-            if (Profile.Day == 5 && !_day5SlipPlayed && Profile.HourOfDay >= 11.2f)
-            {
-                _day5SlipPlayed = true;
-                BroadcastForeman("Công nhân #03, tiến độ— ... xin lỗi. Công nhân #04. #03 không còn trong danh sách nhân sự.", 9.0f);
+                NotifyToast("Có tiếng xích sắt kéo lê rất khẽ từ bên dưới sàn bê tông...", new Color(0.95f, 0.55f, 0.45f));
             }
 
             StepLightingAtmosphere();
@@ -1309,6 +1316,25 @@ namespace ThePencilRoom
             if (Profile.PowerBreakerOn)
             {
                 NotifyToast("Cần NGẮT Cầu Dao Tổng ở tường Tây trước khi mở nắp Hầm Tầng Dưới!", new Color(0.95f, 0.42f, 0.30f));
+                return;
+            }
+
+            // Require the player to have actually crafted the #07 pencil (holding it or present in workshop)
+            bool hasCraftedPencil07 = Player != null && Player.HeldItem != null && Player.HeldItem.IsFromBox7 && Player.HeldItem.Stage >= PencilStage.Assembled;
+            if (!hasCraftedPencil07)
+            {
+                foreach (var it in FindObjectsByType<PencilItem>())
+                {
+                    if (it != null && it.IsFromBox7 && it.Stage >= PencilStage.Assembled)
+                    {
+                        hasCraftedPencil07 = true;
+                        break;
+                    }
+                }
+            }
+            if (!hasCraftedPencil07)
+            {
+                NotifyToast("Bạn chưa chế tác xong cây bút #07 từ Hộp Niêm Phong! Hãy hoàn thiện cây bút #07 trước khi xuống hầm.", new Color(0.98f, 0.55f, 0.28f));
                 return;
             }
 

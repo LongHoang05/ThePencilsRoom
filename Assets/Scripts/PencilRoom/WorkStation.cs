@@ -2353,24 +2353,6 @@ namespace ThePencilRoom
             if (AnimatedLeverOrHead != null && _capturedToolOrigin)
                 AnimatedLeverOrHead.localPosition = new Vector3(GetPotOffsetX(_selectedPaint), _baseToolLocalPos.y, _baseToolLocalPos.z);
 
-            bool triggerDay2Red = gm.Profile.Day == 2 && !gm.Profile.Day2AnomalyTriggered && _selectedPaint == PencilColor.Yellow && gm.Profile.DeliveredToday >= 1;
-            if (triggerDay2Red)
-            {
-                gm.Profile.Day2AnomalyTriggered = true;
-                gm.Profile.KeptRedPencil_Day2 = true;
-                SlottedItem.Color = PencilColor.Red;
-                SlottedItem.IsAnomalyRed = true;
-                SlottedItem.MemoryWhisper = "Thoáng tiếng cửa đóng & giọng nữ: \"Đừng đi.\"";
-                SlottedItem.Stage = PencilStage.Painted;
-                SlottedItem.Quality.PaintCoverage = 15;
-                SlottedItem.RefreshVisuals();
-                PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Red, false);
-                EmitColoredParticles(PencilItem.GetUnityColor(PencilColor.Red), 12);
-                gm.BroadcastForeman("Công nhân #04. Sản phẩm đó đột ngột biến Đỏ — KHÔNG ĐẠT. Bỏ ngay vào Thùng Phế Liệu. Đừng hỏi tại sao.", 8.5f);
-                gm.NotifyToast("[Giọng nữ thoảng qua]: \"Đừng đi.\"", new Color(0.96f, 0.35f, 0.35f));
-                return;
-            }
-
             SlottedItem.Color = _selectedPaint;
             SlottedItem.Stage = PencilStage.Painted;
             SlottedItem.LivePaintFill = 1f;
@@ -2791,14 +2773,7 @@ namespace ThePencilRoom
                     }
                     break;
                 case StationKind.ViseAndGroove:
-                    if (gm.Profile.Day >= 7 && gm.Profile.ListenedToOwnRecording_Day6 && SlottedItem != null && SlottedItem.IsFromBox7)
-                    {
-                        gm.TriggerEndingB_CarveOwnName();
-                    }
-                    break;
                 case StationKind.InspectionTray:
-                    if (gm.Profile.Day >= 7 && gm.Profile.ListenedToOwnRecording_Day6 && SlottedItem != null && SlottedItem.IsFromBox7)
-                        gm.TriggerEndingB_CarveOwnName();
                     break;
                 case StationKind.RedTapeDrawer:
                     gm.InteractArchiveDiary(transform.position);
@@ -2937,19 +2912,15 @@ namespace ThePencilRoom
                         ? $"[Tiện tròn {Mathf.RoundToInt(_workProgress * 100)}%] Giữ [Chuột trái] + Di chuột Trái/Phải bào tròn thân gỗ"
                         : "[E] Thân bút đã tiện tròn mượt — Lấy ra mang đi Sơn"),
                 StationKind.PaintAndFerrule => SlottedItem == null
-                    ? $"Trạm 5: Quét Sơn & Dập Tẩy [{PencilItem.GetColorName(_selectedPaint)}] (Còn {gm.Profile.PaintStock}) | [F / Scroll] Đổi màu"
+                    ? $"Trạm 5: Quét Sơn Thân Bút [{PencilItem.GetColorName(_selectedPaint)}] | [F / Scroll] Đổi màu"
                     : (SlottedItem.Stage == PencilStage.Sanded
                         ? $"[Giữ LMB + Quét ngang & A/D] Sơn {CountBits(_sectorMask & 0x3F)}/6 mặt ({Mathf.RoundToInt(_paintLoad * 100)}% / 60–85%) | [F] Đổi màu"
-                        : (_crimpPending
-                            ? "[Chuột X] Căn vòng đồng vào tâm xanh -> CLICK [LMB] / [Space] DẬP TẨY!"
-                            : "[E] Gắn [Tẩy & Ferrule] hoặc lấy bút ra")),
+                        : "[E] Lấy bút đã sơn mang sang Bàn 6 (Gắn Tẩy & Chuốt Nhọn)"),
                 StationKind.InspectionTray => SlottedItem == null
-                    ? "Bàn 6: Chuốt Nhọn Đầu Bút & Soi Chất Lượng ([E] đặt bút vào gọt)"
+                    ? "Bàn 6: Gắn Tẩy, Chuốt Nhọn & Soi Chất Lượng ([E] đặt bút vào)"
                     : (!SlottedItem.IsTipSharpened && SlottedItem.Stage >= PencilStage.Sanded
                         ? $"[Giữ LMB + Xoay Chuột/A-D] Chuốt nhọn ({Mathf.RoundToInt(SlottedItem.TipSharpness * 100)}%) | [Scroll] Lực {Mathf.RoundToInt(_pressure * 100)}%"
-                        : (gm.Profile.Day >= 7 && gm.Profile.ListenedToOwnRecording_Day6 && SlottedItem.IsFromBox7
-                            ? $"[E] Lấy bút: {SlottedItem.Quality.TotalScore}/100  |  [F] KHẮC TÊN MÌNH LÊN BÚT (NHỚ LẠI)"
-                            : $"[E] Lấy bút: {SlottedItem.Quality.TotalScore}/100 (Hạng {SlottedItem.Quality.Grade}) — {SlottedItem.Quality.BuildDefectSummary()}")),
+                        : $"[E] Lấy bút: {SlottedItem.Quality.TotalScore}/100 (Hạng {SlottedItem.Quality.Grade}) — {SlottedItem.Quality.BuildDefectSummary()}"),
                 StationKind.DeliveryHatch => $"Cửa Giao Hàng (Trên khay: {TrayItems.Count} bút)  |  [E] Đặt/Lấy  |  [F] KÉO CẦN GỬI ĐƠN",
                 StationKind.ScrapBin => "[E] Vứt phôi hỏng vào Thùng Phế Liệu",
                 StationKind.GrooveMachine => !gm.Profile.HasGrooveMachine

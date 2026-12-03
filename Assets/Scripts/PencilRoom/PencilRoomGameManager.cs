@@ -85,7 +85,8 @@ namespace ThePencilRoom
 
         public RoomScreenState ScreenState { get; private set; } = RoomScreenState.Title;
         public PencilRoomProfile Profile { get; private set; }
-        public bool IsGameplayActive => ScreenState == RoomScreenState.Playing;
+        public bool IsGameplayActive => ScreenState == RoomScreenState.Playing
+            && (CutsceneTransitionManager.Instance == null || !CutsceneTransitionManager.Instance.IsTransitioning);
 
         public string ActivePopupTitle { get; private set; }
         public string ActivePopupBody { get; private set; }
@@ -190,6 +191,8 @@ namespace ThePencilRoom
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
+            if (CutsceneTransitionManager.Instance == null)
+                gameObject.AddComponent<CutsceneTransitionManager>();
             Profile = PencilRoomSave.Load();
             ResolveRefs();
         }
@@ -366,17 +369,26 @@ namespace ThePencilRoom
             Player?.AddCameraImpulse(0.015f);
             TriggerImpactStamp("RẮC!! CÂY BÚT #07 ĐÃ GÃY ĐÔI!", new Color(0.98f, 0.84f, 0.36f), true);
 
-            ActivePopupTitle = "100% KÝ ỨC TRỞ VỀ";
-            ActivePopupBody =
-                "Cây bút #07 gãy đôi trong lòng bàn tay bạn. Tiếng đập cửa điên cuồng của Giáo sư phía trên nắp hầm lập tức IM BẶT.\n\n" +
-                "Khuôn mặt, nụ cười dưới nắng chiều, giọng nói của cô ấy — cùng toàn bộ nỗi ân hận đau đớn của vụ tai nạn — ùa về nguyên vẹn trong tâm trí bạn.\n\n" +
-                "Bạn không còn muốn quên nữa.\n" +
-                "► Hãy tiến lại MỞ KHÓA XÍCH [E/F] cho cậu thiếu niên đang run rẩy, rồi mở Cửa Thoát Hiểm bên phải!";
+            void ShowSnapPopup()
+            {
+                ActivePopupTitle = "100% KÝ ỨC TRỞ VỀ";
+                ActivePopupBody =
+                    "Cây bút #07 gãy đôi trong lòng bàn tay bạn. Tiếng đập cửa điên cuồng của Giáo sư phía trên nắp hầm lập tức IM BẶT.\n\n" +
+                    "Khuôn mặt, nụ cười dưới nắng chiều, giọng nói của cô ấy — cùng toàn bộ nỗi ân hận đau đớn của vụ tai nạn — ùa về nguyên vẹn trong tâm trí bạn.\n\n" +
+                    "Bạn không còn muốn quên nữa.\n" +
+                    "► Hãy tiến lại MỞ KHÓA XÍCH [E/F] cho cậu thiếu niên đang run rẩy, rồi mở Cửa Thoát Hiểm bên phải!";
 
-            ScreenState = RoomScreenState.LorePopup;
-            Player?.SetCursorLocked(false);
-            PencilRoomSave.Save(Profile);
-            Hud?.RefreshAll();
+                ScreenState = RoomScreenState.LorePopup;
+                Player?.SetCursorLocked(false);
+                PencilRoomSave.Save(Profile);
+                Hud?.RefreshAll();
+            }
+
+            var cm = CutsceneTransitionManager.Instance;
+            if (cm != null && cm.HasCutsceneFile("Flashback_Snap07"))
+                cm.PlayCutscene("Flashback_Snap07", null, ShowSnapPopup, 0.55f);
+            else
+                ShowSnapPopup();
         }
 
         public void InspectBasementBadge06()
@@ -972,11 +984,45 @@ namespace ThePencilRoom
             {
                 _pendingDreamNight = Profile.Day;
                 BuildNightDream(_pendingDreamNight);
-                ScreenState = RoomScreenState.NightDream;
                 Player?.ExitFocusMode();
-                Player?.SetCursorLocked(false);
-                PencilRoomAudio.Instance?.PlayMemoryEcho(Profile.Day >= 5 ? PencilColor.Red : PencilColor.Black, false);
-                Hud?.RefreshAll();
+                string clipName = _pendingDreamNight == 6
+                    ? (Profile.EnteredArchiveDay6 ? "NightDream_6_Archive" : "NightDream_6_Missed")
+                    : $"NightDream_{_pendingDreamNight}";
+
+                var cm = CutsceneTransitionManager.Instance;
+                if (cm != null)
+                {
+                    bool hasVid = cm.HasCutsceneFile(clipName);
+                    cm.PlayCutscene(
+                        clipName,
+                        onMidBlackSwitch: () =>
+                        {
+                            PencilRoomAudio.Instance?.PlayMemoryEcho(Profile.Day >= 5 ? PencilColor.Red : PencilColor.Black, false);
+                        },
+                        onComplete: () =>
+                        {
+                            if (hasVid)
+                            {
+                                // Seamless RE-style wake-up straight into the next morning after video ends!
+                                ScreenState = RoomScreenState.NightDream;
+                                FinishNightDreamAndWakeUp();
+                            }
+                            else
+                            {
+                                ScreenState = RoomScreenState.NightDream;
+                                Player?.SetCursorLocked(false);
+                                Hud?.RefreshAll();
+                            }
+                        },
+                        fadeDuration: 0.60f);
+                }
+                else
+                {
+                    ScreenState = RoomScreenState.NightDream;
+                    Player?.SetCursorLocked(false);
+                    PencilRoomAudio.Instance?.PlayMemoryEcho(Profile.Day >= 5 ? PencilColor.Red : PencilColor.Black, false);
+                    Hud?.RefreshAll();
+                }
             }
         }
 
@@ -1573,13 +1619,27 @@ namespace ThePencilRoom
 
         private void TriggerEnding(string title, string body)
         {
-            EndingTitle = title;
-            EndingBody = body;
-            Profile.EndingReached = title;
-            ScreenState = RoomScreenState.EndingReached;
-            Player?.SetCursorLocked(false);
-            PencilRoomSave.Save(Profile);
-            Hud?.RefreshAll();
+            string clipName = title.Contains("TỜ GIẤY TRẮNG")
+                ? "Ending_False"
+                : (title.Contains("BIẾN THỂ A") ? "Ending_True_A" : "Ending_True_B");
+
+            void ShowEndingCard()
+            {
+                EndingTitle = title;
+                EndingBody = body;
+                Profile.EndingReached = title;
+                ScreenState = RoomScreenState.EndingReached;
+                Player?.ExitFocusMode();
+                Player?.SetCursorLocked(false);
+                PencilRoomSave.Save(Profile);
+                Hud?.RefreshAll();
+            }
+
+            var cm = CutsceneTransitionManager.Instance;
+            if (cm != null)
+                cm.PlayCutscene(clipName, null, ShowEndingCard, 0.70f);
+            else
+                ShowEndingCard();
         }
     }
 }

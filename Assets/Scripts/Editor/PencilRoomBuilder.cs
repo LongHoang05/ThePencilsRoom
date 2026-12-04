@@ -259,17 +259,17 @@ namespace ThePencilRoom.Editor
             SpawnGlb("Assets/Art/Models/SM_Tool_Cart.glb", room.transform, new Vector3(-7.25f, 0f, 1.85f), 0.86f, Quaternion.Euler(0f, 90f, 0f));
             SpawnWorkshopClutter(room.transform);
 
-            // Zone A Workbench (Station 1: Vise & Groove) — keep exact 0.92m height by spawning at 2.10f and scaling X only!
+            // Zone A Workbench (Station 1: Vise & Groove) — Ironwood Workbench scaled to exact 0.92m height!
             var benchACol = MakeBox("Workbench_ZoneA", room.transform, new Vector3(-5.60f, 0.46f, 3.20f), new Vector3(1.90f, 0.92f, 1.15f), matOak);
             benchACol.GetComponent<Renderer>().enabled = false;
-            var benchAVis = SpawnGlb("Assets/Art/Models/SM_Inspect_Desk.glb", room.transform, new Vector3(-5.60f, 0f, 3.20f), 2.10f, Quaternion.Euler(0f, 180f, 0f));
-            benchAVis.transform.localScale = new Vector3(1.90f / 2.10f, 1.0f, 1.0f);
+            var benchAVis = SpawnGlb("Assets/Art/Models/Meshy_AI_Ironwood_Workbench_20261204_texture.glb", room.transform, new Vector3(-5.60f, 0f, 3.20f), 1.90f, Quaternion.identity);
+            benchAVis.transform.localScale = new Vector3(1.0f, 0.92f / 0.814f, 1.0f);
 
-            // Zone B Workbench (Station 2: Graphite Dough & Rolling) — exact 0.92m height!
+            // Zone B Workbench (Station 2: Graphite Dough & Rolling) — Ironwood Workbench scaled to exact 0.92m height!
             var benchBCol = MakeBox("Workbench_ZoneB", room.transform, new Vector3(-0.20f, 0.46f, 3.20f), new Vector3(1.90f, 0.92f, 1.15f), matOak);
             benchBCol.GetComponent<Renderer>().enabled = false;
-            var benchBVis = SpawnGlb("Assets/Art/Models/SM_Inspect_Desk.glb", room.transform, new Vector3(-0.20f, 0f, 3.20f), 2.10f, Quaternion.Euler(0f, 180f, 0f));
-            benchBVis.transform.localScale = new Vector3(1.90f / 2.10f, 1.0f, 1.0f);
+            var benchBVis = SpawnGlb("Assets/Art/Models/Meshy_AI_Ironwood_Workbench_20261204_texture.glb", room.transform, new Vector3(-0.20f, 0f, 3.20f), 1.90f, Quaternion.identity);
+            benchBVis.transform.localScale = new Vector3(1.0f, 0.92f / 0.814f, 1.0f);
 
             // Zone C Main Carpenter's Assembly Workbench (5.4m x 1.25m, exact 0.92m height by scaling X only!)
             var benchColGo = MakeBox("MainWorkbench", room.transform, new Vector3(-0.10f, 0.46f, -1.80f), new Vector3(5.4f, 0.92f, 1.25f), matOak);
@@ -352,19 +352,19 @@ namespace ThePencilRoom.Editor
             viseSt.DiegeticDepthSlider = depthSlider.transform;
 
             var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-0.20f, 0.92f, 3.20f), StationKind.GraphiteCutter, "2. NHÀO & NẶN CHÌ");
-            SpawnRawGlb("Assets/Art/Models/SM_Station_LeadMixer.glb", cutSt.transform, Vector3.zero, 1.0f, Quaternion.identity);
-            cutSt.SlotAnchor.localPosition = new Vector3(-0.115f, 0.055f, -0.005f);
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Ironwood_Mortar_Station_20261203_texture.glb", cutSt.transform, Vector3.zero, 0.56f, Quaternion.identity);
+            cutSt.SlotAnchor.localPosition = new Vector3(-0.125f, 0.058f, -0.005f);
             var pestlePivot = new GameObject("KneadPestlePivot").transform;
             pestlePivot.SetParent(cutSt.transform, false);
-            pestlePivot.localPosition = new Vector3(-0.115f, 0.075f, -0.005f);
-            SpawnRawGlb("Assets/Art/Models/SM_Tool_KneadPestle.glb", pestlePivot, Vector3.zero, 1.0f, Quaternion.identity);
+            pestlePivot.localPosition = new Vector3(-0.125f, 0.075f, -0.005f);
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Wood_and_Steel_Mallet_20261203_texture.glb", pestlePivot, Vector3.zero, 0.24f, Quaternion.identity);
             cutSt.AnimatedLeverOrHead = pestlePivot;
             var rollingPinPivot = new GameObject("RollingPinPivot").transform;
             rollingPinPivot.SetParent(cutSt.transform, false);
             rollingPinPivot.localPosition = new Vector3(0.112f, 0.068f, 0.032f);
             rollingPinPivot.localRotation = Quaternion.Euler(0f, 90f, 0f);
             rollingPinPivot.localScale = Vector3.one * 0.86f;
-            SpawnRawGlb("Assets/Art/Models/SM_Tool_RollingPin.glb", rollingPinPivot, Vector3.zero, 1.0f, Quaternion.identity);
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Rustic_Rolling_Pin_20261203_texture.glb", rollingPinPivot, new Vector3(0f, -0.032f, 0f), 0.34f, Quaternion.Euler(0f, -90f, 0f));
             cutSt.SecondaryAnimatedPart = rollingPinPivot;
             var mixerCardAnchor = new GameObject("MixerGaugeAnchor").transform;
             mixerCardAnchor.SetParent(cutSt.transform, false);

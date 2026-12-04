@@ -383,15 +383,15 @@ namespace ThePencilRoom
                     // SlottedItem is parented under SlotAnchor (-0.115, 0.055, -0.005)!
                     // In Bowl = local (0, 0.003, 0); On PastryBoard FlourMat (cutSt y=0.044) lift by dough radius so bottom sits on mat.
                     float doughRad = Mathf.Lerp(0.042f, 0.0125f, Mathf.SmoothStep(0f, 1f, _rollProgress));
-                    float boardTargetY = -0.030f + doughRad * 0.90f;
+                    float boardTargetY = -0.070f + doughRad * 0.90f;
                     Vector3 bowlPos = new Vector3(0f, 0.003f, 0f);
-                    Vector3 boardPos = new Vector3(0.62f, boardTargetY, 0.0f);
+                    Vector3 boardPos = new Vector3(0.485f, boardTargetY, 0.0f);
 
                     if (isRolling && _doughTransferT < 1f)
                     {
                         float arcT = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((_doughTransferT - 0.12f) / 0.74f));
                         Vector3 arcPos = Vector3.Lerp(bowlPos, boardPos, arcT);
-                        arcPos.y += Mathf.Sin(arcT * Mathf.PI) * 0.22f;
+                        arcPos.y += Mathf.Sin(arcT * Mathf.PI) * 0.18f;
                         SlottedItem.transform.localPosition = arcPos;
                         SlottedItem.transform.localRotation = Quaternion.Euler(0f, 0f, -arcT * 180f);
                         if (arcT >= 0.99f && !_doughLandedFxPlayed)
@@ -413,19 +413,19 @@ namespace ThePencilRoom
                 }
                 else if (SlottedItem != null && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)
                 {
-                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(0.62f, -0.018f, 0.0f), Time.deltaTime * 14f);
+                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(0.485f, -0.058f, 0.0f), Time.deltaTime * 14f);
                 }
                 if (SecondaryAnimatedPart != null)
                 {
                     bool readyToRoll = isRolling && _doughTransferT >= 0.88f;
                     _rollDropT = Mathf.MoveTowards(_rollDropT, readyToRoll ? 1f : 0f, Time.deltaTime * 6f);
                     float doughRad = Mathf.Lerp(0.042f, 0.0125f, Mathf.SmoothStep(0f, 1f, _rollProgress));
-                    float doughTopCutSt = 0.115f + doughRad * 1.75f;
+                    float doughTopCutSt = 0.105f + doughRad * 1.70f;
                     float rollSweep = Mathf.Sin(_rollPinPhase);
                     // Oriented horizontally facing the player (handles Left & Right), pushed/pulled along Z by mouse Y!
-                    float pinZ = Mathf.Lerp(0.14f, -0.01f + _rollPinOffsetZ * 1.4f, _rollDropT);
-                    float pinY = Mathf.Lerp(0.175f, doughTopCutSt + 0.036f, _rollDropT);
-                    SecondaryAnimatedPart.localPosition = new Vector3(0.28f, pinY, pinZ);
+                    float pinZ = Mathf.Lerp(0.10f, -0.01f + _rollPinOffsetZ * 1.2f, _rollDropT);
+                    float pinY = Mathf.Lerp(0.140f, doughTopCutSt + 0.026f, _rollDropT);
+                    SecondaryAnimatedPart.localPosition = new Vector3(0.22f, pinY, pinZ);
                     SecondaryAnimatedPart.localScale = Vector3.one;
                     // Yaw 90° aligns barrel along Unity X (facing player); local Z rotation spins barrel directly with push/pull!
                     SecondaryAnimatedPart.localRotation = Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(0f, 0f, readyToRoll ? _rollPinPhase * Mathf.Rad2Deg : 0f);

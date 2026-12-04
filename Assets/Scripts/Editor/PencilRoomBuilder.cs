@@ -357,19 +357,19 @@ namespace ThePencilRoom.Editor
             viseSt.DiegeticDepthSlider = depthSlider.transform;
 
             var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-0.20f, 0.92f, 3.20f), StationKind.GraphiteCutter, "2. NHÀO & NẶN CHÌ");
-            // Keep cutSt scale at 1.0 so SlottedItem / lead rod stays true-to-life size while the Mortar & Board fill ~70% of the 1.90m desk!
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Ironwood_Mortar_Station_20261203_texture.glb", cutSt.transform, Vector3.zero, 1.35f, Quaternion.Euler(0f, 180f, 0f));
-            cutSt.SlotAnchor.localPosition = new Vector3(-0.34f, 0.145f, 0.0f);
+            // Balanced 1.05m Mortar & Board (~55% of 1.90m desk): bowl & dough clearly visible, rolling pin fits cleanly inside board rails!
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Ironwood_Mortar_Station_20261203_texture.glb", cutSt.transform, Vector3.zero, 1.05f, Quaternion.Euler(0f, 180f, 0f));
+            cutSt.SlotAnchor.localPosition = new Vector3(-0.265f, 0.175f, 0.0f);
             var pestlePivot = new GameObject("KneadPestlePivot").transform;
             pestlePivot.SetParent(cutSt.transform, false);
-            pestlePivot.localPosition = new Vector3(-0.34f, 0.165f, 0.0f);
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Wood_and_Steel_Mallet_20261203_texture.glb", pestlePivot, Vector3.zero, 0.44f, Quaternion.identity);
+            pestlePivot.localPosition = new Vector3(-0.265f, 0.190f, 0.0f);
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Wood_and_Steel_Mallet_20261203_texture.glb", pestlePivot, Vector3.zero, 0.32f, Quaternion.identity);
             cutSt.AnimatedLeverOrHead = pestlePivot;
             var rollingPinPivot = new GameObject("RollingPinPivot").transform;
             rollingPinPivot.SetParent(cutSt.transform, false);
-            rollingPinPivot.localPosition = new Vector3(0.28f, 0.175f, 0.14f);
+            rollingPinPivot.localPosition = new Vector3(0.22f, 0.140f, 0.10f);
             rollingPinPivot.localRotation = Quaternion.Euler(0f, 90f, 0f);
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Rustic_Rolling_Pin_20261203_texture.glb", rollingPinPivot, new Vector3(0f, -0.050f, 0f), 0.54f, Quaternion.Euler(0f, -90f, 0f));
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Rustic_Rolling_Pin_20261203_texture.glb", rollingPinPivot, new Vector3(0f, -0.034f, 0f), 0.36f, Quaternion.Euler(0f, -90f, 0f));
             cutSt.SecondaryAnimatedPart = rollingPinPivot;
             var mixerCardAnchor = new GameObject("MixerGaugeAnchor").transform;
             mixerCardAnchor.SetParent(cutSt.transform, false);

@@ -381,6 +381,7 @@ namespace ThePencilRoom
                 }
                 if (SlottedItem != null && isPowder)
                 {
+                    SlottedItem.transform.localScale = Vector3.one * 1.48f;
                     // SlottedItem is parented under SlotAnchor (-0.115, 0.055, -0.005)!
                     // In Bowl = local (0, 0.003, 0); On PastryBoard FlourMat (cutSt y=0.044) lift by dough radius so bottom sits on mat.
                     float doughRad = Mathf.Lerp(0.042f, 0.0125f, Mathf.SmoothStep(0f, 1f, _rollProgress));
@@ -414,7 +415,8 @@ namespace ThePencilRoom
                 }
                 else if (SlottedItem != null && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)
                 {
-                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(0.485f, -0.058f, 0.0f), Time.deltaTime * 14f);
+                    SlottedItem.transform.localScale = Vector3.one * 1.45f;
+                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(0.485f, -0.052f, 0.0f), Time.deltaTime * 14f);
                 }
                 if (SecondaryAnimatedPart != null)
                 {

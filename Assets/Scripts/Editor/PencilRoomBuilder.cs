@@ -369,7 +369,7 @@ namespace ThePencilRoom.Editor
             rollingPinPivot.SetParent(cutSt.transform, false);
             rollingPinPivot.localPosition = new Vector3(0.22f, 0.140f, 0.10f);
             rollingPinPivot.localRotation = Quaternion.Euler(0f, 90f, 0f);
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Rustic_Rolling_Pin_20261203_texture.glb", rollingPinPivot, new Vector3(0f, -0.034f, 0f), 0.36f, Quaternion.Euler(0f, -90f, 0f));
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Rustic_Rolling_Pin_20261203_texture.glb", rollingPinPivot, new Vector3(0f, -0.042f, 0f), 0.44f, Quaternion.Euler(0f, -90f, 0f));
             cutSt.SecondaryAnimatedPart = rollingPinPivot;
             var mixerCardAnchor = new GameObject("MixerGaugeAnchor").transform;
             mixerCardAnchor.SetParent(cutSt.transform, false);

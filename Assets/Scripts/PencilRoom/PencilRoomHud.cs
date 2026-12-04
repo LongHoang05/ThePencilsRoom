@@ -151,11 +151,8 @@ namespace ThePencilRoom
         {
             var p = gm.Profile;
             var ord = gm.GetCurrentOrder();
-            int hh = Mathf.FloorToInt(p.HourOfDay);
-            int mm = Mathf.FloorToInt((p.HourOfDay - hh) * 60f);
-
             _dayQuotaText.text =
-                $"NGÀY {p.Day}/7   |   {hh:00}:{mm:00}\n" +
+                $"NGÀY {p.Day}/7\n" +
                 $"Đơn: {ord.CodeName}\n" +
                 $"Yêu cầu: {p.DeliveredToday}/{ord.RequiredCount} Bút {PencilItem.GetColorName(ord.RequiredColor)} {ord.RequiredGrade} (Tối thiểu {ord.MinQualityGrade})";
 

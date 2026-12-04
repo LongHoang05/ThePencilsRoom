@@ -294,12 +294,8 @@ namespace ThePencilRoom
 
             if (ScreenState != RoomScreenState.Playing) return;
 
-            // Advance shift clock subtly (~1 in-game hour = 40s)
-            Profile.HourOfDay += Time.deltaTime / 40f;
-            if (Profile.HourOfDay >= 23.9f) Profile.HourOfDay = 23.9f;
-
-            // Subtle ambient chain rattle beneath the concrete floor on Days 2-5
-            if (Profile.Day >= 2 && Profile.Day <= 5 && !_wallKnockPlayedToday && Profile.HourOfDay >= 10.5f)
+            // Subtle ambient chain rattle beneath the concrete floor on Days 2-5 after first delivery
+            if (Profile.Day >= 2 && Profile.Day <= 5 && !_wallKnockPlayedToday && Profile.DeliveredToday >= 1)
             {
                 _wallKnockPlayedToday = true;
                 PencilRoomAudio.Instance?.PlayCreepyKnock();

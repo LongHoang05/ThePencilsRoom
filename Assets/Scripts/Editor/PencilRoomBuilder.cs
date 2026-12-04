@@ -298,6 +298,7 @@ namespace ThePencilRoom.Editor
             CreateAmbientDustMotes("BenchDustMotes", room.transform, new Vector3(-0.1f, 1.38f, -1.75f), new Vector3(4.6f, 0.65f, 0.95f), new Color(1.0f, 0.82f, 0.50f, 0.34f), 28);
 
             var viseSt = CreateBenchStation("Station_ViseGroove", room.transform, new Vector3(-5.60f, 0.92f, 3.20f), StationKind.ViseAndGroove, "1. KẸP & DAO RÃNH");
+            viseSt.transform.localScale = Vector3.one * 1.68f;
             SpawnRawGlb("Assets/Art/Models/SM_Station_Vise.glb", viseSt.transform, Vector3.zero, 1.0f, Quaternion.identity);
             var jawPivot = new GameObject("ViseFrontJawPivot").transform;
             jawPivot.SetParent(viseSt.transform, false);
@@ -356,7 +357,9 @@ namespace ThePencilRoom.Editor
             viseSt.DiegeticDepthSlider = depthSlider.transform;
 
             var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-0.20f, 0.92f, 3.20f), StationKind.GraphiteCutter, "2. NHÀO & NẶN CHÌ");
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Ironwood_Mortar_Station_20261203_texture.glb", cutSt.transform, Vector3.zero, 0.56f, Quaternion.identity);
+            cutSt.transform.localScale = Vector3.one * 1.85f;
+            // Rotate Mortar Station 180° Y so the mortar bowl is on the LEFT (-X under SlotAnchor & Pestle) and rolling board on the RIGHT (+X under RollingPin)!
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Ironwood_Mortar_Station_20261203_texture.glb", cutSt.transform, Vector3.zero, 0.56f, Quaternion.Euler(0f, 180f, 0f));
             cutSt.SlotAnchor.localPosition = new Vector3(-0.125f, 0.058f, -0.005f);
             var pestlePivot = new GameObject("KneadPestlePivot").transform;
             pestlePivot.SetParent(cutSt.transform, false);
@@ -405,6 +408,7 @@ namespace ThePencilRoom.Editor
             kilnSt.KilnGlowLight = kl;
 
             var glueSt = CreateBenchStation("Station_GluePress", room.transform, new Vector3(-2.00f, 0.92f, -1.80f), StationKind.GlueAndPress, "3. KEO & ÉP NẮP");
+            glueSt.transform.localScale = Vector3.one * 1.72f;
             SpawnGlb("Assets/Art/Models/SM_Station_GluePress.glb", glueSt.transform, new Vector3(0f, 0.02f, 0.03f), 0.42f, Quaternion.identity);
             glueSt.SlotAnchor.localPosition = new Vector3(0f, 0.062f, 0.02f);
             var pressPlate = SpawnGlb("Assets/Art/Models/SM_Tool_PressPlate.glb", glueSt.transform, new Vector3(0f, 0.140f, 0.03f), 0.29f, Quaternion.identity);
@@ -417,6 +421,7 @@ namespace ThePencilRoom.Editor
             glueSt.SecondaryAnimatedPart = glueNozzlePivot;
 
             var sandSt = CreateBenchStation("Station_TrimSand", room.transform, new Vector3(-0.10f, 0.92f, -1.80f), StationKind.TrimAndSand, "4. TIỆN TRÒN BÚT");
+            sandSt.transform.localScale = Vector3.one * 1.72f;
             SpawnGlb("Assets/Art/Models/SM_Station_SandWheel.glb", sandSt.transform, new Vector3(0f, 0.02f, 0.14f), 0.44f, Quaternion.identity);
             sandSt.SlotAnchor.localPosition = new Vector3(0f, 0.075f, -0.075f);
             var sandPivot = new GameObject("SandDrumPivot").transform;
@@ -426,6 +431,7 @@ namespace ThePencilRoom.Editor
             sandSt.AnimatedLeverOrHead = sandPivot;
 
             var paintSt = CreateBenchStation("Station_PaintFerrule", room.transform, new Vector3(1.80f, 0.92f, -1.80f), StationKind.PaintAndFerrule, "5. SƠN BÚT CHÌ");
+            paintSt.transform.localScale = Vector3.one * 1.70f;
             SpawnGlb("Assets/Art/Models/SM_Station_PaintTray.glb", paintSt.transform, new Vector3(0f, 0.02f, 0.18f), 0.56f, Quaternion.identity);
             paintSt.SlotAnchor.localPosition = new Vector3(0f, 0.075f, 0.08f);
             var brushPivot = new GameObject("PaintBrushTool").transform;
@@ -441,6 +447,7 @@ namespace ThePencilRoom.Editor
             float inspH = 0.814f * (2.10f / 1.899f);
             inspVis.transform.localScale = new Vector3(1.0f, 0.92f / inspH, 1.0f);
             var inspSt = CreateBenchStation("Station_InspectTray", room.transform, new Vector3(4.70f, 0.92f, -2.40f), StationKind.InspectionTray, "6. GẮN TẨY, CHUỐT & SOI");
+            inspSt.transform.localScale = Vector3.one * 1.65f;
             inspSt.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
             inspSt.SlotAnchor.localPosition = new Vector3(0f, 0.070f, 0.04f);
             inspSt.DustParticles = CreateDustEmitter(inspSt.transform);
@@ -697,8 +704,6 @@ namespace ThePencilRoom.Editor
             var slot = new GameObject("SlotAnchor").transform;
             slot.SetParent(go.transform, false);
             slot.localPosition = new Vector3(0f, 0.04f, 0f);
-
-            SpawnGlb("Assets/Art/Models/SM_Bench_WorkMat.glb", go.transform, Vector3.zero, 1.08f, Quaternion.identity);
 
             var ws = go.AddComponent<WorkStation>();
             ws.Kind = kind;

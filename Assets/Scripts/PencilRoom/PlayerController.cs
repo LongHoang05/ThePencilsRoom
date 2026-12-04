@@ -227,7 +227,22 @@ namespace ThePencilRoom
                 _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, targetFov, Time.deltaTime * 10f);
             }
             if (mouse == null || !_cursorLocked) return;
-            if (IsFocusMode && FocusedStation != null && FocusedStation.SlotAnchor != null && CameraTransform != null)
+
+            // === NEW: Orientation check before camera snaps to station ===
+            // Prevent camera from spinning wildly when player stands at wrong angle to station
+            bool playerFacingStation = true;
+            if (FocusedStation != null && FocusedStation.SlotAnchor != null && CameraTransform != null)
+            {
+                Vector3 toStation = FocusedStation.SlotAnchor.position - CameraTransform.position;
+                Vector3 playerForward = CameraTransform.forward;
+                playerForward.y = 0f; // Ignore vertical component for facing check
+                float dot = Vector3.Dot(playerForward.normalized, toStation.normalized);
+                // If dot < 0.3, player is mostly sideways/backward relative to station → don't auto-snap camera
+                if (dot < 0.3f) playerFacingStation = false;
+            }
+            // =======================================================
+
+            if (IsFocusMode && FocusedStation != null && FocusedStation.SlotAnchor != null && CameraTransform != null && playerFacingStation)
             {
                 Vector3 lookOffset = FocusedStation.Kind switch
                 {
@@ -261,6 +276,14 @@ namespace ThePencilRoom
                 }
                 return;
             }
+            if (IsFocusMode && FocusedStation != null && FocusedStation.SlotAnchor != null && CameraTransform != null && !playerFacingStation)
+            {
+                // Player is at wrong angle: don't snap camera, keep current rotation but optionally show hint
+                // Reset playerFacingStation flag so normal mouse look can work again next frame
+                // The camera will naturally adjust via normal mouse input
+                return;
+            }
+            
             if (IsInspecting || (HoveredStation != null && HoveredStation.LocksCameraWhileWorking && (IsWorkingStation || IsStationZooming)))
             {
                 if (HoveredStation != null && HoveredStation.Kind == StationKind.ViseAndGroove && IsWorkingStation && CameraTransform != null)
@@ -270,7 +293,7 @@ namespace ThePencilRoom
                 }
                 return;
             }
-
+            
             Vector2 d = mouse.delta.ReadValue();
             float sens = PencilRoomGameManager.Instance != null && PencilRoomGameManager.Instance.Profile.AssistMode
                 ? MouseSensitivity * 0.68f
@@ -468,6 +491,7 @@ namespace ThePencilRoom
             bool lmbDown = mouse != null && mouse.leftButton.wasPressedThisFrame && _cursorLocked;
             bool lmbUp = mouse != null && mouse.leftButton.wasReleasedThisFrame && _cursorLocked;
             bool rmbHeld = HeldItem == null && mouse != null && mouse.rightButton.isPressed && _cursorLocked;
+            bool rmbDown = HeldItem == null && mouse != null && mouse.rightButton.wasPressedThisFrame && _cursorLocked;
             float scrollY = mouse != null && _cursorLocked ? mouse.scroll.ReadValue().y : 0f;
             float scrollSteps = Mathf.Abs(scrollY) > 0.01f ? Mathf.Sign(scrollY) : 0f;
             Vector2 md = mouse != null && _cursorLocked ? mouse.delta.ReadValue() : Vector2.zero;
@@ -494,7 +518,7 @@ namespace ThePencilRoom
             {
                 HoveredStation.ProcessStationInput(
                     this, gm, HoveredHitPoint, md, scrollSteps, rotAxis,
-                    lmbHeld, lmbDown, lmbUp, rmbHeld, rDown, spaceDown, Time.deltaTime);
+                    lmbHeld, lmbDown, lmbUp, rmbHeld, rmbDown, rDown, spaceDown, Time.deltaTime);
             }
         }
 
@@ -506,6 +530,7 @@ namespace ThePencilRoom
             HeldItem = item;
             item.IsClamped = false;
             item.transform.SetParent(null, true);
+            item.transform.localScale = Vector3.one;
             item.Rb.isKinematic = true;
             item.Rb.useGravity = false;
             var col = item.GetComponent<Collider>();

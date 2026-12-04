@@ -286,7 +286,7 @@ namespace ThePencilRoom
                     mound.transform.localPosition = new Vector3(0f, 0.012f, 0.045f);
                     mound.transform.localScale = new Vector3(0.068f, 0.036f, 0.095f);
                     mound.GetComponent<Renderer>().sharedMaterial = _matGraphite;
-                    _baseWood = holder;
+                    _baseWood = holder.transform;
                 }
                 else
                 {

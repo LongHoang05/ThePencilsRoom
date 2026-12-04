@@ -185,7 +185,7 @@ namespace ThePencilRoom
                     {
                         StationKind.ViseAndGroove when FocusedStation.IsFittingLeadAnim => new Vector3(0.01f, 0.145f, -0.255f),
                         StationKind.GlueAndPress when FocusedStation.IsFittingLeadAnim => new Vector3(0.00f, 0.165f, -0.235f),
-                        StationKind.GraphiteCutter => new Vector3(0.115f, 0.30f, -0.37f),
+                        StationKind.GraphiteCutter => new Vector3(0.31f, 0.58f, -0.78f),
                         StationKind.LeadKiln => FocusedStation.transform.TransformDirection(new Vector3(-0.08f, 0.14f, -0.92f)),
                         StationKind.GlueAndPress => new Vector3(0f, 0.24f, -0.34f),
                         StationKind.TrimAndSand => new Vector3(0f, 0.26f, -0.36f),
@@ -248,7 +248,7 @@ namespace ThePencilRoom
                 {
                     StationKind.ViseAndGroove when FocusedStation.IsFittingLeadAnim => new Vector3(0f, 0.008f, 0f),
                     StationKind.GlueAndPress when FocusedStation.IsFittingLeadAnim => new Vector3(0f, 0.006f, 0f),
-                    StationKind.GraphiteCutter => new Vector3(0.115f, -0.055f, -0.02f),
+                    StationKind.GraphiteCutter => new Vector3(0.31f, -0.02f, 0.0f),
                     StationKind.LeadKiln => FocusedStation.transform.TransformDirection(new Vector3(-0.04f, 0.04f, 0f)),
                     StationKind.GlueAndPress => new Vector3(0f, -0.01f, 0.02f),
                     StationKind.TrimAndSand => new Vector3(0f, 0.01f, 0.03f),

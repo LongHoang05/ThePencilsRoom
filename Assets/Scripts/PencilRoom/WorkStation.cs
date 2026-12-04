@@ -383,15 +383,15 @@ namespace ThePencilRoom
                     // SlottedItem is parented under SlotAnchor (-0.115, 0.055, -0.005)!
                     // In Bowl = local (0, 0.003, 0); On PastryBoard FlourMat (cutSt y=0.044) lift by dough radius so bottom sits on mat.
                     float doughRad = Mathf.Lerp(0.042f, 0.0125f, Mathf.SmoothStep(0f, 1f, _rollProgress));
-                    float boardTargetY = -0.011f + doughRad * 0.82f;
+                    float boardTargetY = -0.030f + doughRad * 0.90f;
                     Vector3 bowlPos = new Vector3(0f, 0.003f, 0f);
-                    Vector3 boardPos = new Vector3(0.220f, boardTargetY, -0.030f);
+                    Vector3 boardPos = new Vector3(0.62f, boardTargetY, 0.0f);
 
                     if (isRolling && _doughTransferT < 1f)
                     {
                         float arcT = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((_doughTransferT - 0.12f) / 0.74f));
                         Vector3 arcPos = Vector3.Lerp(bowlPos, boardPos, arcT);
-                        arcPos.y += Mathf.Sin(arcT * Mathf.PI) * 0.145f;
+                        arcPos.y += Mathf.Sin(arcT * Mathf.PI) * 0.22f;
                         SlottedItem.transform.localPosition = arcPos;
                         SlottedItem.transform.localRotation = Quaternion.Euler(0f, 0f, -arcT * 180f);
                         if (arcT >= 0.99f && !_doughLandedFxPlayed)
@@ -413,20 +413,20 @@ namespace ThePencilRoom
                 }
                 else if (SlottedItem != null && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)
                 {
-                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(0.220f, -0.002f, -0.030f), Time.deltaTime * 14f);
+                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(0.62f, -0.018f, 0.0f), Time.deltaTime * 14f);
                 }
                 if (SecondaryAnimatedPart != null)
                 {
                     bool readyToRoll = isRolling && _doughTransferT >= 0.88f;
                     _rollDropT = Mathf.MoveTowards(_rollDropT, readyToRoll ? 1f : 0f, Time.deltaTime * 6f);
                     float doughRad = Mathf.Lerp(0.042f, 0.0125f, Mathf.SmoothStep(0f, 1f, _rollProgress));
-                    float doughTopCutSt = 0.044f + doughRad * 1.72f;
+                    float doughTopCutSt = 0.115f + doughRad * 1.75f;
                     float rollSweep = Mathf.Sin(_rollPinPhase);
                     // Oriented horizontally facing the player (handles Left & Right), pushed/pulled along Z by mouse Y!
-                    float pinZ = Mathf.Lerp(0.032f, -0.035f + _rollPinOffsetZ, _rollDropT);
-                    float pinY = Mathf.Lerp(0.068f, doughTopCutSt + 0.017f, _rollDropT);
-                    SecondaryAnimatedPart.localPosition = new Vector3(0.112f, pinY, pinZ);
-                    SecondaryAnimatedPart.localScale = Vector3.one * 0.86f;
+                    float pinZ = Mathf.Lerp(0.14f, -0.01f + _rollPinOffsetZ * 1.4f, _rollDropT);
+                    float pinY = Mathf.Lerp(0.175f, doughTopCutSt + 0.036f, _rollDropT);
+                    SecondaryAnimatedPart.localPosition = new Vector3(0.28f, pinY, pinZ);
+                    SecondaryAnimatedPart.localScale = Vector3.one;
                     // Yaw 90° aligns barrel along Unity X (facing player); local Z rotation spins barrel directly with push/pull!
                     SecondaryAnimatedPart.localRotation = Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(0f, 0f, readyToRoll ? _rollPinPhase * Mathf.Rad2Deg : 0f);
                 }
@@ -1192,7 +1192,7 @@ namespace ThePencilRoom
 
         public void OnWorkToolHeld(PlayerController player, Vector2 mouseDelta, float dt, PencilRoomGameManager gm, bool justPressed)
         {
-            ProcessStationInput(player, gm, SlotAnchor.position, mouseDelta, 0f, 0f, true, justPressed, false, false, false, false, dt);
+            ProcessStationInput(player, gm, SlotAnchor != null ? SlotAnchor.position : transform.position, mouseDelta, 0f, 0f, true, justPressed, false, false, false, false, false, dt);
         }
 
         public void ProcessStationInput(
@@ -1206,6 +1206,7 @@ namespace ThePencilRoom
             bool lmbDown,
             bool lmbUp,
             bool rmbHeld,
+            bool rmbDown,
             bool rDown,
             bool spaceDown,
             float dt)
@@ -1280,7 +1281,7 @@ namespace ThePencilRoom
                     StepViseAndGroove(gm, player, hitWorldPoint, mouseDelta, scrollSteps, rotateAxis, lmbHeld, lmbDown, rmbHeld, rDown, spaceDown, dt);
                     break;
                 case StationKind.GraphiteCutter:
-                    StepKneadAndMix(gm, player, mouseDelta, scrollSteps, rotateAxis, lmbHeld, lmbDown, spaceDown, dt);
+                    StepKneadAndMix(gm, player, mouseDelta, scrollSteps, rotateAxis, lmbHeld, lmbDown, rmbHeld, rmbDown, spaceDown, dt);
                     break;
                 case StationKind.LeadKiln:
                     StepLeadKiln(gm, player, scrollSteps, lmbHeld, lmbDown, spaceDown, dt);
@@ -1615,7 +1616,7 @@ namespace ThePencilRoom
 
         private void StepKneadAndMix(
             PencilRoomGameManager gm, PlayerController player, Vector2 md, float scrollSteps,
-            float rotateAxis, bool lmbHeld, bool lmbDown, bool spaceDown, float dt)
+            float rotateAxis, bool lmbHeld, bool lmbDown, bool rmbHeld, bool rmbDown, bool spaceDown, float dt)
         {
             if (SlottedItem.PartKind != RawPartKind.PowderPouch) return;
 
@@ -1721,23 +1722,49 @@ namespace ThePencilRoom
                 return;
             }
 
-            // Wait for bowl-to-board pour/hop animation to land before rolling starts!
-            if (_doughTransferT < 1f)
-            {
-                SlottedItem.LiveKneadSquish = Mathf.MoveTowards(SlottedItem.LiveKneadSquish, 0.10f, dt * 4f);
-                SlottedItem.RefreshVisuals();
-                return;
-            }
-
-            // Phase 2: Bakery Rolling Pin on Pastry Board — hold LMB (or roll mouse Y) to stretch dough ball into lead rod!
+            // Phase 2: Bakery Rolling Pin on Pastry Board — hold RMB (or LMB fallback) to press rolling pin, then move mouse UP/DOWN to roll!
             if (spaceDown && _rollProgress >= 0.70f)
             {
                 CompleteKneadIntoUnfiredRod(gm, player);
                 return;
             }
 
-            if (lmbHeld)
+            // --- NEW: Phase 2 Rolling uses RMB held + mouse Y axis ---
+            // User requested: Hold RMB to press rolling pin, then move mouse UP/DOWN to roll
+            if (rmbHeld)
             {
+                float pushY = Mathf.Abs(md.y);
+                if (pushY < 0.35f)
+                {
+                    SetWarning("Giữ [Chuột phải] để cây càn bấm xuống bột, rồi di chuột LÊN / KÉO XUỐNG để cán!", 0.4f);
+                }
+                else
+                {
+                    float deltaZ = Mathf.Clamp(md.y * 0.00045f, -0.014f, 0.014f);
+                    float prevZ = _rollPinOffsetZ;
+                    _rollPinOffsetZ = Mathf.Clamp(_rollPinOffsetZ + deltaZ, -0.046f, 0.046f);
+                    float movedZ = Mathf.Abs(_rollPinOffsetZ - prevZ);
+                    _rollPinPhase += (_rollPinOffsetZ - prevZ) * 85f;
+                    // Clamped per-frame gain so rolling takes a deliberate ~4.5-5.5 seconds of push-pull strokes!
+                    float rollStep = Mathf.Min(movedZ * 0.65f, 0.22f * dt);
+                    _rollProgress = Mathf.Clamp01(_rollProgress + rollStep);
+                    SlottedItem.LiveRollStretch = _rollProgress;
+                    SlottedItem.LiveKneadSquish = 0.35f + Mathf.InverseLerp(0f, 0.046f, Mathf.Abs(_rollPinOffsetZ)) * 0.45f;
+                    SlottedItem.RefreshVisuals();
+
+                    if (movedZ > 0.001f && Random.value < 0.40f)
+                    {
+                        PencilRoomAudio.Instance?.PlayMixSquish(_mixMoisture);
+                        EmitColoredParticles(new Color(0.55f, 0.56f, 0.58f), 2);
+                    }
+
+                    if (_rollProgress >= 1.0f)
+                        CompleteKneadIntoUnfiredRod(gm, player);
+                }
+            }
+            else if (lmbHeld)
+            {
+                // Backward compatibility fallback: LMB held also works for rolling
                 float pushY = Mathf.Abs(md.y);
                 if (pushY < 0.35f)
                 {
@@ -2952,3 +2979,5 @@ namespace ThePencilRoom
         }
     }
 }
+
+

@@ -271,11 +271,15 @@ namespace ThePencilRoom.Editor
             var benchBVis = SpawnGlb("Assets/Art/Models/Meshy_AI_Ironwood_Workbench_20261204_texture.glb", room.transform, new Vector3(-0.20f, 0f, 3.20f), 1.90f, Quaternion.identity);
             benchBVis.transform.localScale = new Vector3(1.0f, 0.92f / 0.814f, 1.0f);
 
-            // Zone C Main Carpenter's Assembly Workbench (5.4m x 1.25m, exact 0.92m height by scaling X only!)
+            // Zone C Main Carpenter's Assembly Workbench (3 seamlessly joined Ironwood Workbenches = 5.4m x 0.92m x 1.20m!)
             var benchColGo = MakeBox("MainWorkbench", room.transform, new Vector3(-0.10f, 0.46f, -1.80f), new Vector3(5.4f, 0.92f, 1.25f), matOak);
             benchColGo.GetComponent<Renderer>().enabled = false;
-            var mainBenchVis = SpawnGlb("Assets/Art/Models/SM_Workbench_Table.glb", room.transform, new Vector3(-0.10f, 0f, -1.80f), 7.40f, Quaternion.Euler(0f, 180f, 0f));
-            mainBenchVis.transform.localScale = new Vector3(5.40f / 7.40f, 1.0f, 1.0f);
+            float segH = 0.814f * (1.80f / 1.899f);
+            foreach (float bx in new[] { -1.90f, -0.10f, 1.70f })
+            {
+                var segVis = SpawnGlb("Assets/Art/Models/Meshy_AI_Ironwood_Workbench_20261204_texture.glb", room.transform, new Vector3(bx, 0f, -1.80f), 1.80f, Quaternion.identity);
+                segVis.transform.localScale = new Vector3(1.0f, 0.92f / segH, 1.20f / (1.050f * (1.80f / 1.899f)));
+            }
             SpawnGlb("Assets/Art/Models/SM_Workbench_Lamp.glb", room.transform, new Vector3(-1.8f, 0.92f, -1.26f), 0.62f, Quaternion.Euler(0f, 180f, 0f));
             SpawnGlb("Assets/Art/Models/SM_Workbench_Lamp.glb", room.transform, new Vector3(1.6f, 0.92f, -1.26f), 0.62f, Quaternion.Euler(0f, 180f, 0f));
             foreach (float lpx in new[] { -1.8f, 1.6f })
@@ -430,10 +434,12 @@ namespace ThePencilRoom.Editor
             SpawnGlb("Assets/Art/Models/SM_Tool_PaintBrush.glb", brushPivot, new Vector3(0f, -0.045f, 0f), 0.18f, Quaternion.identity);
             paintSt.AnimatedLeverOrHead = brushPivot;
 
-            // Zone D Inspection Desk (oriented along Z, rotated 90° so player stands on West side facing East toward Delivery Hatch!)
+            // Zone D Inspection Desk (Ironwood Workbench oriented along Z, front facing -X toward player, exact 0.92m height!)
             var inspDeskCol = MakeBox("InspectDesk", room.transform, new Vector3(4.70f, 0.46f, -2.40f), new Vector3(1.15f, 0.92f, 2.1f), matOak);
             inspDeskCol.GetComponent<Renderer>().enabled = false;
-            SpawnGlb("Assets/Art/Models/SM_Inspect_Desk.glb", room.transform, new Vector3(4.70f, 0f, -2.40f), 2.10f, Quaternion.Euler(0f, -90f, 0f));
+            var inspVis = SpawnGlb("Assets/Art/Models/Meshy_AI_Ironwood_Workbench_20261204_texture.glb", room.transform, new Vector3(4.70f, 0f, -2.40f), 2.10f, Quaternion.Euler(0f, 90f, 0f));
+            float inspH = 0.814f * (2.10f / 1.899f);
+            inspVis.transform.localScale = new Vector3(1.0f, 0.92f / inspH, 1.0f);
             var inspSt = CreateBenchStation("Station_InspectTray", room.transform, new Vector3(4.70f, 0.92f, -2.40f), StationKind.InspectionTray, "6. GẮN TẨY, CHUỐT & SOI");
             inspSt.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
             inspSt.SlotAnchor.localPosition = new Vector3(0f, 0.070f, 0.04f);

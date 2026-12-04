@@ -268,7 +268,30 @@ namespace ThePencilRoom
             }
             else if (PartKind == RawPartKind.PowderPouch)
             {
-                _baseWood = SpawnArtPart("Art/SM_Part_PowderPouch", "BaseWood", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.13f, 0.045f, 0.09f), _matWood);
+                var scoopPrefab = PencilRoomGameManager.Instance != null ? PencilRoomGameManager.Instance.GraphiteScoopPrefab : null;
+                if (scoopPrefab != null)
+                {
+                    var holder = new GameObject("BaseWood");
+                    holder.transform.SetParent(root, false);
+                    var inst = Instantiate(scoopPrefab, holder.transform);
+                    inst.transform.localPosition = Vector3.zero;
+                    inst.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                    inst.transform.localScale = Vector3.one * 0.16f;
+                    foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                    // Small graphite powder heap resting inside the scoop bowl
+                    var mound = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    mound.name = "ScoopPowderHeap";
+                    Destroy(mound.GetComponent<Collider>());
+                    mound.transform.SetParent(holder.transform, false);
+                    mound.transform.localPosition = new Vector3(0f, 0.012f, 0.045f);
+                    mound.transform.localScale = new Vector3(0.068f, 0.036f, 0.095f);
+                    mound.GetComponent<Renderer>().sharedMaterial = _matGraphite;
+                    _baseWood = holder;
+                }
+                else
+                {
+                    _baseWood = SpawnArtPart("Art/SM_Part_PowderPouch", "BaseWood", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.13f, 0.045f, 0.09f), _matWood);
+                }
                 _matDough = CreateMat(new Color(0.28f, 0.27f, 0.26f), 0.22f, 0.12f);
                 var doughGo = new GameObject("DoughBlob");
                 doughGo.transform.SetParent(root, false);
@@ -653,7 +676,7 @@ namespace ThePencilRoom
         {
             if (IsReturnedEvidence) return $"[VẬT TRẢ VỀ] Bút {GetColorName(Color)} {Grade} — Soi [Chuột phải] / Đọc [E]";
             string boxTag = IsFromBox7 ? " [HỘP #07]" : "";
-            if (PartKind == RawPartKind.PowderPouch) return $"Gói Bột Than Chì & Đất Sét ({Grade})";
+            if (PartKind == RawPartKind.PowderPouch) return $"Muỗng Bột Than Chì ({GraphiteScoops} muỗng)";
             if (PartKind == RawPartKind.UnfiredLeadRod) return LeadBurnedOrCracked
                 ? $"[CHÌ SỨT MẺ] Thanh Chì Sống ({Grade}) — Vứt Phế Liệu [E]"
                 : $"Thanh Chì Sống Chưa Nung ({Grade}) — Đem Nung Lò";

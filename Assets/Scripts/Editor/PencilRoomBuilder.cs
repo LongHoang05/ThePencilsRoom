@@ -240,7 +240,10 @@ namespace ThePencilRoom.Editor
             slt.type = LightType.Point; slt.lightmapBakeType = LightmapBakeType.Baked; slt.color = new Color(0.78f, 0.88f, 0.80f); slt.range = 8.5f; slt.intensity = 2.4f;
 
             CreateSupplyCrate("Supply_Wood", room.transform, new Vector3(-3.60f, 0f, 3.20f), StationKind.SupplyWood, "GỖ CEDAR [E]", "Assets/Art/Models/SM_Supply_WoodCrate.glb", Quaternion.Euler(0f, 180f, 0f));
-            CreateSupplyCrate("Supply_Graphite", room.transform, new Vector3(-1.90f, 0f, 3.20f), StationKind.SupplyGraphite, "BỘT CHÌ & ĐẤT SÉT [E/F]", "Assets/Art/Models/SM_Supply_GraphiteCrate.glb", Quaternion.Euler(0f, 180f, 0f));
+            var graphSt = SpawnStation("Supply_Graphite", room.transform, new Vector3(-1.90f, 0f, 3.20f), StationKind.SupplyGraphite, "THÙNG BỘT THAN CHÌ [E]", new Vector3(0.95f, 1.05f, 0.95f));
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Rustworn_Barrel_20261204_texture.glb", graphSt.transform, Vector3.zero, 0.94f, Quaternion.identity);
+            // Resting metal scoop perched visibly on top rim of the graphite barrel!
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Rustic_Metal_Scoop_20261204_texture.glb", graphSt.transform, new Vector3(0.06f, 0.86f, -0.06f), 0.36f, Quaternion.Euler(14f, 35f, -8f));
             CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(4.70f, 0f, -4.15f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Art/Models/SM_Supply_FerruleBox.glb", Quaternion.Euler(0f, -90f, 0f));
             CreateSupplyCrate("Supply_Box7_Sealed", room.transform, new Vector3(7.00f, 0f, 0.60f), StationKind.SealedBox7, "HỘP #07 [NIÊM PHONG]", "Assets/Art/Models/SM_Box07_Sealed.glb", Quaternion.Euler(0f, -90f, 0f));
 
@@ -640,6 +643,7 @@ namespace ThePencilRoom.Editor
             gm.BasementSonChains = sonChains;
             gm.BasementBulbLight = basementBulb;
             gm.BasementExitLight = exitLight;
+            gm.GraphiteScoopPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/Meshy_AI_Rustic_Metal_Scoop_20261204_texture.glb");
 
             EnhanceGlbPbrMaterials(room, texCedarNrm, texCedarMask, texSteelNrm, texSteelMask, texWallNrm, texWallMask);
             MarkArchitecturalStaticGI(room);

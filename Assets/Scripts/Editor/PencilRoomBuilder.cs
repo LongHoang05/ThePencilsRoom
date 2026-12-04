@@ -61,12 +61,12 @@ namespace ThePencilRoom.Editor
             var texSteelNrm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_BrushedSteel_Normal.png");
             var texSteelMask = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_BrushedSteel_Mask.png");
 
-            var matConcreteFloor = MakeMat(new Color(1.18f, 1.22f, 1.26f), 0.30f, 0f, null, texFloorBase, new Vector2(3.4f, 2.5f), texFloorNrm, 1.2f, texFloorMask);
-            var matConcreteDark = MakeMat(new Color(0.55f, 0.59f, 0.63f), 0.24f, 0f, null, texWallBase, new Vector2(3.2f, 1.4f), texWallNrm, 1.1f, texWallMask);
-            var matConcreteWall = MakeMat(new Color(0.88f, 0.92f, 0.96f), 0.16f, 0f, null, texWallBase, new Vector2(3.2f, 1.4f), texWallNrm, 1.35f, texWallMask);
-            var matCeiling = MakeMat(new Color(0.76f, 0.80f, 0.84f), 0.14f, 0f, null, texWallBase, new Vector2(3.0f, 2.2f), texWallNrm, 1.0f, texWallMask);
-            var matOak = MakeMat(new Color(0.95f, 0.90f, 0.85f), 0.34f, 0f, null, texBenchBase != null ? texBenchBase : texCedarBase, new Vector2(1.8f, 1.2f), texBenchNrm != null ? texBenchNrm : texCedarNrm, 0.95f, texBenchMask != null ? texBenchMask : texCedarMask);
-            var matSteel = MakeMat(new Color(0.85f, 0.88f, 0.90f), 0.52f, 0.72f, null, texSteelBase, null, texSteelNrm, 0.85f, texSteelMask);
+            var matConcreteFloor = MakeMat(new Color(1.08f, 1.10f, 1.12f), 0.15f, 0f, null, texFloorBase, new Vector2(3.4f, 2.5f), texFloorNrm, 1.25f, texFloorMask);
+            var matConcreteDark = MakeMat(new Color(0.55f, 0.59f, 0.63f), 0.16f, 0f, null, texWallBase, new Vector2(3.2f, 1.4f), texWallNrm, 1.1f, texWallMask);
+            var matConcreteWall = MakeMat(new Color(0.88f, 0.92f, 0.96f), 0.14f, 0f, null, texWallBase, new Vector2(3.2f, 1.4f), texWallNrm, 1.35f, texWallMask);
+            var matCeiling = MakeMat(new Color(0.76f, 0.80f, 0.84f), 0.12f, 0f, null, texWallBase, new Vector2(3.0f, 2.2f), texWallNrm, 1.0f, texWallMask);
+            var matOak = MakeMat(new Color(0.95f, 0.90f, 0.85f), 0.42f, 0f, null, texBenchBase != null ? texBenchBase : texCedarBase, new Vector2(1.8f, 1.2f), texBenchNrm != null ? texBenchNrm : texCedarNrm, 0.95f, texBenchMask != null ? texBenchMask : texCedarMask);
+            var matSteel = MakeMat(new Color(0.85f, 0.88f, 0.90f), 0.78f, 0.72f, null, texSteelBase, null, texSteelNrm, 0.85f, texSteelMask);
             var matGraphite = MakeMat(new Color(0.165f, 0.165f, 0.173f), 0.22f, 0.1f);// #2A2A2C Graphite Dust
             var matPaper = MakeMat(new Color(0.847f, 0.804f, 0.706f), 0.18f);         // #D8CDB4 Old Paper
             var matYellow = MakeMat(new Color(0.92f, 0.72f, 0.16f), 0.50f);
@@ -176,7 +176,6 @@ namespace ThePencilRoom.Editor
             doorCol.center = new Vector3(1.1f, 1.35f, 0f);
             doorCol.size = new Vector3(2.2f, 2.7f, 0.2f);
             SpawnGlb("Assets/Art/Models/SM_Door_Corridor.glb", doorLeaf.transform, new Vector3(1.1f, 0f, 0f), 2.68f, Quaternion.identity);
-            CreateSign(corridorDoor.transform, new Vector3(0f, 2.2f, -0.18f), "KHO LƯU TRỮ [KHÓA]");
 
             // Basement Hatch (right in front of Locked Archive Door at X=3.8, Z=2.3)
             var hatchSt = SpawnStation("Hatch_Basement", room.transform, new Vector3(3.8f, 0f, 2.3f), StationKind.BasementHatch, "HẦM TẦNG DƯỚI", new Vector3(1.6f, 0.6f, 1.6f));
@@ -703,9 +702,7 @@ namespace ThePencilRoom.Editor
             var ws = go.AddComponent<WorkStation>();
             ws.Kind = kind;
             ws.SlotAnchor = slot;
-
-            if (!string.IsNullOrEmpty(label))
-                CreateSign(go.transform, new Vector3(0f, colSize.y + 0.18f, 0f), label);
+            // Diegetic UI: no floating 3D signs above stations; player sees HUD prompt on look + physical wall boards.
             return ws;
         }
 
@@ -726,9 +723,7 @@ namespace ThePencilRoom.Editor
             ws.Kind = kind;
             ws.SlotAnchor = slot;
             ws.DustParticles = CreateDustEmitter(go.transform);
-            var benchSign = CreateSign(go.transform, new Vector3(0f, 0.10f, -0.45f), label, 0.011f);
-            benchSign.transform.localRotation = Quaternion.Euler(32f, 0f, 0f);
-            ws.StationSign = benchSign.gameObject;
+            // Diegetic UI: no floating 3D bench signs; rely on HUD interact prompt when looking at the station.
             return ws;
         }
 
@@ -766,8 +761,6 @@ namespace ThePencilRoom.Editor
             };
             float sz = idx switch { 2 => 0.34f, 3 or 4 => 0.30f, 5 => 0.28f, _ => 0.24f };
             SpawnGlb(glb, ws.transform, Vector3.zero, sz, Quaternion.Euler(0f, 180f, 0f));
-            var sign = CreateSign(ws.transform, new Vector3(0f, 0.20f, 0f), label, 0.0055f);
-            sign.color = new Color(0.95f, 0.65f, 0.48f);
             return ws.gameObject;
         }
 
@@ -1032,7 +1025,7 @@ namespace ThePencilRoom.Editor
                 m.SetTexture("_MetallicGlossMap", maskTex);
                 if (texScale.HasValue) m.SetTextureScale("_MetallicGlossMap", texScale.Value);
                 m.EnableKeyword("_METALLICSPECGLOSSMAP");
-                smooth = 1.0f;
+                // Keep caller's `smooth` as URP's Smoothness multiplier over _MetallicGlossMap.a
             }
             if (maskTex != null && m.HasProperty("_OcclusionMap"))
             {

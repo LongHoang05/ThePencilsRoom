@@ -19,7 +19,7 @@ LightingSettings:
   m_LightmapMaxSize: 1024
   m_LightmapSizeFixed: 0
   m_UseMipmapLimits: 1
-  m_BakeResolution: 14
+  m_BakeResolution: 16
   m_Padding: 2
   m_LightmapCompression: 3
   m_LightmapPackingMode: 0
@@ -29,9 +29,9 @@ LightingSettings:
   m_XAtlasBlockAlign: 0
   m_XAtlasRepackUnderutilizedLightmaps: 1
   m_AO: 1
-  m_AOMaxDistance: 1.2
-  m_CompAOExponent: 1.15
-  m_CompAOExponentDirect: 0
+  m_AOMaxDistance: 1.4
+  m_CompAOExponent: 1.25
+  m_CompAOExponentDirect: 0.35
   m_ExtractAO: 0
   m_MixedBakeMode: 2
   m_LightmapsBakeMode: 1

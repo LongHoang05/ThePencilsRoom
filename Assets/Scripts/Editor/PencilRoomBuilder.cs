@@ -380,6 +380,21 @@ namespace ThePencilRoom.Editor
             cutSt.DiegeticAngleNeedle = ratioSlider.transform;
             cutSt.DiegeticPressNeedle = moistSlider.transform;
 
+            // Wall Formula Chart right behind Station 2 on North Wall (Z=4.97) — players read this to solve HB / 2B / 4B!
+            var formulaBoard = MakeBoxNoCol("Wall_FormulaChart", room.transform, new Vector3(-0.20f, 1.92f, 4.96f), new Vector3(1.42f, 0.88f, 0.03f), matPaper);
+            var formulaFrame = MakeBoxNoCol("Wall_FormulaFrame", room.transform, new Vector3(-0.20f, 1.92f, 4.975f), new Vector3(1.48f, 0.94f, 0.02f), matConcreteDark);
+            var fTm = CreateSign(formulaBoard.transform, new Vector3(0f, 0.02f, -0.58f),
+                "CÔNG THỨC RUỘT CHÌ\n" +
+                "─────────────────────\n" +
+                "HB :  1 MUỖNG THAN  |  LÒ MỨC 3 (CAO)\n" +
+                "2B :  2 MUỖNG THAN  |  LÒ MỨC 2 (VỪA)\n" +
+                "4B :  3 MUỖNG THAN  |  LÒ MỨC 1 (THẤP)\n" +
+                "─────────────────────\n" +
+                "* Sai muỗng / sai nhiệt -> Chì GIÒN -> GÃY!",
+                0.0115f);
+            fTm.color = new Color(0.14f, 0.13f, 0.12f);
+            fTm.gameObject.name = "FormulaChartText"; // Keep always visible without distance-fading!
+
             // Industrial Lead Sintering Kiln right beside Station 2 in Zone B (door facing -Z)
             var kilnSt = SpawnStation("Station_LeadKiln", room.transform, new Vector3(1.75f, 0f, 3.25f), StationKind.LeadKiln, "LÒ NUNG CHÌ [E]", new Vector3(0.84f, 1.55f, 0.72f));
             kilnSt.transform.localRotation = Quaternion.identity;

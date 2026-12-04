@@ -19,6 +19,8 @@ namespace ThePencilRoom
         public float MixHomogeneity = 1f;   // 0..1 kneading smoothness
         public float MixMoisture = 0.55f;   // 0..1 water ratio during kneading
         public float GraphiteRatio = 0.60f; // ~0.60 HB, ~0.71 2B, ~0.81 4B
+        public int GraphiteScoops = 1;      // 1 = HB, 2 = 2B, 3 = 4B (scooped from Supply_Graphite into mortar)
+        public bool IsLeadBrittle;          // True if wrong scoop count or wrong kiln heat level -> snaps when fitted!
         public bool LeadBurnedOrCracked;    // True if kiln overheated or clay-mix cracked
         public float LiveKneadSquish;       // Live knead pulse while mixing inside mortar bowl
         public float LiveRollStretch;       // 0..1 rolling out from round dough ball -> slender lead rod

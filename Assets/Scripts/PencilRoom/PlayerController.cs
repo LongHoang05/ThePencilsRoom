@@ -415,6 +415,16 @@ namespace ThePencilRoom
                     gm.NotifyToast("Phôi gỗ đã nứt vỡ hoàn toàn — hãy vứt vào Thùng Phế Liệu [E]!", new Color(0.95f, 0.32f, 0.25f));
                     return true;
                 }
+                if (HeldItem.IsLeadBrittle)
+                {
+                    PencilRoomAudio.Instance?.PlayCrackError();
+                    AddCameraImpulse(0.015f);
+                    gm.TriggerImpactStamp("RẮC!! RUỘT CHÌ GIÒN GÃY VỤN!", new Color(0.96f, 0.24f, 0.20f), false, true);
+                    gm.NotifyToast("Ruột chì bị GIÒN/BỞ do sai số muỗng than hoặc mức nhiệt lò! Xem bảng công thức trên tường sau Trạm 2.", new Color(0.98f, 0.36f, 0.26f));
+                    Destroy(HeldItem.gameObject);
+                    HeldItem = null;
+                    return true;
+                }
                 float lenDiff = Mathf.Abs(HeldItem.CutLengthRatio - 0.80f);
                 bool badGroove = HoveredItem.Quality.Straightness < 14 || HoveredItem.Quality.WoodCracked;
                 HoveredItem.Quality.LengthAccuracy = Mathf.Clamp(Mathf.RoundToInt(10f - lenDiff * 24f), 2, 10);

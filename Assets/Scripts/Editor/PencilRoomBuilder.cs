@@ -240,15 +240,15 @@ namespace ThePencilRoom.Editor
 
             CreateSupplyCrate("Supply_Wood", room.transform, new Vector3(-3.60f, 0f, 3.20f), StationKind.SupplyWood, "GỖ CEDAR [E]", "Assets/Art/Models/SM_Supply_WoodCrate.glb", Quaternion.Euler(0f, 180f, 0f));
             var graphSt = SpawnStation("Supply_Graphite", room.transform, new Vector3(-2.08f, 0f, 3.20f), StationKind.SupplyGraphite, "THÙNG BỘT THAN CHÌ [E]", new Vector3(0.95f, 1.05f, 0.95f));
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Rustworn_Barrel_20261204_texture.glb", graphSt.transform, Vector3.zero, 0.94f, Quaternion.identity);
+            SpawnGlb("Assets/Art/Models/SM_Supply_GraphiteBarrel.glb", graphSt.transform, Vector3.zero, 0.94f, Quaternion.identity);
             // Resting metal scoop perched visibly on top rim of the graphite barrel!
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Rustic_Metal_Scoop_20261204_texture.glb", graphSt.transform, new Vector3(0.06f, 0.86f, -0.06f), 0.36f, Quaternion.Euler(14f, 35f, -8f));
+            SpawnGlb("Assets/Art/Models/SM_Tool_PowderScoop.glb", graphSt.transform, new Vector3(0.06f, 0.86f, -0.06f), 0.36f, Quaternion.Euler(14f, 35f, -8f));
             // Interactive white kaolin clay barrel right beside the graphite barrel in Zone B!
             var claySt = SpawnStation("Supply_Clay", room.transform, new Vector3(-2.90f, 0f, 3.35f), StationKind.SupplyClay, "", new Vector3(0.76f, 0.72f, 0.76f));
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Flour_Barrel_20261205_texture.glb", claySt.transform, Vector3.zero, 0.72f, Quaternion.Euler(0f, 25f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Supply_ClayBarrel.glb", claySt.transform, Vector3.zero, 0.72f, Quaternion.Euler(0f, 25f, 0f));
             // Interactive wooden water bucket + copper ladle right beside the graphite & clay barrels!
             var waterSt = SpawnStation("Supply_Water", room.transform, new Vector3(-2.15f, 0f, 2.25f), StationKind.SupplyWater, "", new Vector3(0.84f, 0.65f, 0.84f));
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Rustic_Wooden_Bucket_20261205_texture.glb", waterSt.transform, Vector3.zero, 0.78f, Quaternion.Euler(0f, -20f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Supply_WaterBucket.glb", waterSt.transform, Vector3.zero, 0.78f, Quaternion.Euler(0f, -20f, 0f));
             var waterSurf = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             waterSurf.name = "BucketWaterSurface";
             Object.DestroyImmediate(waterSurf.GetComponent<Collider>());
@@ -256,7 +256,7 @@ namespace ThePencilRoom.Editor
             waterSurf.transform.localPosition = new Vector3(0f, 0.34f, 0f);
             waterSurf.transform.localScale = new Vector3(0.64f, 0.01f, 0.64f);
             waterSurf.GetComponent<Renderer>().sharedMaterial = MakeMat(new Color(0.20f, 0.48f, 0.58f), 0.92f, 0.08f);
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Antique_Copper_Saucepan_20261205_texture.glb", waterSt.transform, new Vector3(0.10f, 0.35f, -0.06f), 0.38f, Quaternion.Euler(10f, 40f, -12f));
+            SpawnGlb("Assets/Art/Models/SM_Tool_WaterLadle.glb", waterSt.transform, new Vector3(0.10f, 0.35f, -0.06f), 0.38f, Quaternion.Euler(10f, 40f, -12f));
             CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(4.70f, 0f, -4.15f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Art/Models/SM_Supply_FerruleBox.glb", Quaternion.Euler(0f, -90f, 0f));
             CreateSupplyCrate("Supply_Box7_Sealed", room.transform, new Vector3(7.00f, 0f, 0.60f), StationKind.SealedBox7, "HỘP #07 [NIÊM PHONG]", "Assets/Art/Models/SM_Box07_Sealed.glb", Quaternion.Euler(0f, -90f, 0f));
 
@@ -278,24 +278,24 @@ namespace ThePencilRoom.Editor
             // Zone A Workbench (Station 1: Vise & Groove) — Ironwood Workbench scaled to exact 0.92m height!
             var benchACol = MakeBox("Workbench_ZoneA", room.transform, new Vector3(-5.60f, 0.46f, 3.20f), new Vector3(1.90f, 0.92f, 1.15f), matOak);
             benchACol.GetComponent<Renderer>().enabled = false;
-            var benchAVis = SpawnGlb("Assets/Art/Models/Meshy_AI_Ironwood_Workbench_20261204_texture.glb", room.transform, new Vector3(-5.60f, 0f, 3.20f), 1.90f, Quaternion.identity);
+            var benchAVis = SpawnGlb("Assets/Art/Models/SM_Env_WorkshopBench.glb", room.transform, new Vector3(-5.60f, 0f, 3.20f), 1.90f, Quaternion.identity);
             benchAVis.transform.localScale = new Vector3(1.0f, 0.92f / 0.814f, 1.0f);
 
-            // Zone B Workbench (Station 2: Mortar + Ironclad Grinder + Large Ceramic Catch Tray) — widened to 2.30m x 1.45m!
+            // Zone B Workbench (Station 2: Mortar + Lead Extruder + Large Ceramic Catch Tray) — widened to 2.30m x 1.45m!
             var benchBCol = MakeBox("Workbench_ZoneB", room.transform, new Vector3(-0.20f, 0.46f, 3.20f), new Vector3(2.30f, 0.92f, 1.45f), matOak);
             benchBCol.GetComponent<Renderer>().enabled = false;
-            var benchBVis = SpawnGlb("Assets/Art/Models/Meshy_AI_Ironwood_Workbench_20261204_texture.glb", room.transform, new Vector3(-0.20f, 0f, 3.20f), 2.30f, Quaternion.identity);
+            var benchBVis = SpawnGlb("Assets/Art/Models/SM_Env_WorkshopBench.glb", room.transform, new Vector3(-0.20f, 0f, 3.20f), 2.30f, Quaternion.identity);
             float benchBH = 0.814f * (2.30f / 1.899f);
             float benchBD = 1.050f * (2.30f / 1.899f);
             benchBVis.transform.localScale = new Vector3(1.0f, 0.92f / benchBH, 1.45f / benchBD);
 
-            // Zone C Main Carpenter's Assembly Workbench (3 seamlessly joined Ironwood Workbenches = 5.4m x 0.92m x 1.20m!)
+            // Zone C Main Carpenter's Assembly Workbench (3 seamlessly joined Workshop Benches = 5.4m x 0.92m x 1.20m!)
             var benchColGo = MakeBox("MainWorkbench", room.transform, new Vector3(-0.10f, 0.46f, -1.80f), new Vector3(5.4f, 0.92f, 1.25f), matOak);
             benchColGo.GetComponent<Renderer>().enabled = false;
             float segH = 0.814f * (1.80f / 1.899f);
             foreach (float bx in new[] { -1.90f, -0.10f, 1.70f })
             {
-                var segVis = SpawnGlb("Assets/Art/Models/Meshy_AI_Ironwood_Workbench_20261204_texture.glb", room.transform, new Vector3(bx, 0f, -1.80f), 1.80f, Quaternion.identity);
+                var segVis = SpawnGlb("Assets/Art/Models/SM_Env_WorkshopBench.glb", room.transform, new Vector3(bx, 0f, -1.80f), 1.80f, Quaternion.identity);
                 segVis.transform.localScale = new Vector3(1.0f, 0.92f / segH, 1.20f / (1.050f * (1.80f / 1.899f)));
             }
             SpawnGlb("Assets/Art/Models/SM_Workbench_Lamp.glb", room.transform, new Vector3(-1.8f, 0.92f, -1.26f), 0.62f, Quaternion.Euler(0f, 180f, 0f));
@@ -381,10 +381,10 @@ namespace ThePencilRoom.Editor
             var pestlePivot = new GameObject("KneadPestlePivot").transform;
             pestlePivot.SetParent(cutSt.transform, false);
             pestlePivot.localPosition = new Vector3(-0.56f, 0.190f, 0.08f);
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Wood_and_Steel_Mallet_20261203_texture.glb", pestlePivot, Vector3.zero, 0.32f, Quaternion.identity);
+            SpawnGlb("Assets/Art/Models/SM_Tool_MortarPestle.glb", pestlePivot, Vector3.zero, 0.32f, Quaternion.identity);
             cutSt.AnimatedLeverOrHead = pestlePivot;
-            // Right half of expanded bench: New Grinder (mayep.glb) with separated spinning gears + crank handle!
-            var grinderHolder = SpawnGlb("Assets/Art/Models/mayep.glb", cutSt.transform, new Vector3(0.40f, 0f, 0.26f), 0.74f, Quaternion.Euler(0f, 90f, 0f));
+            // Right half of expanded bench: Lead Extruder (SM_Station2_LeadExtruder.glb) with separated spinning gears + crank handle!
+            var grinderHolder = SpawnGlb("Assets/Art/Models/SM_Station2_LeadExtruder.glb", cutSt.transform, new Vector3(0.40f, 0f, 0.26f), 0.74f, Quaternion.Euler(0f, 90f, 0f));
             // Locate separated gear + crank mesh (Mesh_0.007), unpack prefab so we can reparent it under a true axle pivot!
             Transform gearMesh = null;
             foreach (Transform t in grinderHolder.GetComponentsInChildren<Transform>(true))
@@ -438,7 +438,7 @@ namespace ThePencilRoom.Editor
             // Sturdy steel-and-oak stand so the tabletop Rustbound Furnace sits at comfortable chest/eye height (0.78m..1.53m)
             MakeBox("Furnace_Stand", kilnSt.transform, new Vector3(0f, 0.39f, 0f), new Vector3(1.24f, 0.78f, 0.82f), matConcreteDark);
             MakeBoxNoCol("Furnace_StandTop", kilnSt.transform, new Vector3(0f, 0.78f, 0f), new Vector3(1.28f, 0.04f, 0.86f), matSteel);
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Rustbound_Furnace_20261205_texture.glb", kilnSt.transform, new Vector3(0f, 0.80f, 0f), 1.24f, Quaternion.Euler(0f, 180f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Station2_LeadFurnace.glb", kilnSt.transform, new Vector3(0f, 0.80f, 0f), 1.24f, Quaternion.Euler(0f, 180f, 0f));
             // Round steel exhaust chimney pipe seated into the furnace's top chimney stub rising to ceiling
             var pipeGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             pipeGo.name = "Furnace_ExhaustPipe";
@@ -491,7 +491,7 @@ namespace ThePencilRoom.Editor
             // Zone D Inspection Desk (Ironwood Workbench oriented along Z, front facing -X toward player, exact 0.92m height!)
             var inspDeskCol = MakeBox("InspectDesk", room.transform, new Vector3(4.70f, 0.46f, -2.40f), new Vector3(1.15f, 0.92f, 2.1f), matOak);
             inspDeskCol.GetComponent<Renderer>().enabled = false;
-            var inspVis = SpawnGlb("Assets/Art/Models/Meshy_AI_Ironwood_Workbench_20261204_texture.glb", room.transform, new Vector3(4.70f, 0f, -2.40f), 2.10f, Quaternion.Euler(0f, 90f, 0f));
+            var inspVis = SpawnGlb("Assets/Art/Models/SM_Env_WorkshopBench.glb", room.transform, new Vector3(4.70f, 0f, -2.40f), 2.10f, Quaternion.Euler(0f, 90f, 0f));
             float inspH = 0.814f * (2.10f / 1.899f);
             inspVis.transform.localScale = new Vector3(1.0f, 0.92f / inspH, 1.0f);
             var inspSt = CreateBenchStation("Station_InspectTray", room.transform, new Vector3(4.70f, 0.92f, -2.40f), StationKind.InspectionTray, "6. GẮN TẨY, CHUỐT & SOI");
@@ -683,8 +683,8 @@ namespace ThePencilRoom.Editor
             gm.BasementSonChains = sonChains;
             gm.BasementBulbLight = basementBulb;
             gm.BasementExitLight = exitLight;
-            gm.GraphiteScoopPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/Meshy_AI_Rustic_Metal_Scoop_20261204_texture.glb");
-            gm.WaterLadlePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/Meshy_AI_Antique_Copper_Saucepan_20261205_texture.glb");
+            gm.GraphiteScoopPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Tool_PowderScoop.glb");
+            gm.WaterLadlePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Tool_WaterLadle.glb");
             gm.LeadBakingTrayPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Material_LeadBakingTray.glb");
 
             EnhanceGlbPbrMaterials(room, texCedarNrm, texCedarMask, texSteelNrm, texSteelMask, texWallNrm, texWallMask);

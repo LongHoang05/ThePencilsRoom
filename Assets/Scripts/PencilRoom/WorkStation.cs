@@ -8,6 +8,7 @@ namespace ThePencilRoom
         SupplyWood,
         SupplyGraphite,
         SupplyClay,
+        SupplyWater,
         SupplyFerrule,
         ViseAndGroove,
         GraphiteCutter,
@@ -709,8 +710,22 @@ namespace ThePencilRoom
                 pouch.Grade = GraphiteGrade.HB;
                 pouch.GraphiteScoops = 0;
                 pouch.ClayScoops = 1;
+                pouch.WaterScoops = 0;
                 pouch.GraphiteRatio = 0.20f;
-                pouch.MixMoisture = 0.56f;
+                pouch.MixMoisture = 0.18f;
+                pouch.MixHomogeneity = 0f;
+                pouch.RefreshVisuals();
+                return pouch;
+            }
+            if (Kind == StationKind.SupplyWater)
+            {
+                var pouch = gm.SpawnItem(RawPartKind.PowderPouch, SlotAnchor.position + Vector3.up * 0.2f);
+                pouch.Grade = GraphiteGrade.HB;
+                pouch.GraphiteScoops = 0;
+                pouch.ClayScoops = 0;
+                pouch.WaterScoops = 1;
+                pouch.GraphiteRatio = 0.50f;
+                pouch.MixMoisture = 0.90f;
                 pouch.MixHomogeneity = 0f;
                 pouch.RefreshVisuals();
                 return pouch;
@@ -728,6 +743,7 @@ namespace ThePencilRoom
                 pouch7.Grade = GraphiteGrade.B4;
                 pouch7.GraphiteScoops = 3;
                 pouch7.ClayScoops = 1;
+                pouch7.WaterScoops = 1;
                 pouch7.GraphiteRatio = 0.81f;
                 pouch7.MixMoisture = 0.62f;
                 pouch7.MixHomogeneity = 0f;
@@ -801,27 +817,37 @@ namespace ThePencilRoom
                 return true;
             }
 
-            // Allow scooping multiple graphite & white clay scoops into the Station 2 mortar before kneading!
+            // Allow scooping multiple graphite, white clay, and water scoops into the Station 2 mortar before kneading!
             if (Kind == StationKind.GraphiteCutter && SlottedItem != null && SlottedItem.PartKind == RawPartKind.PowderPouch && item.PartKind == RawPartKind.PowderPouch && _bakeryStage == 0)
             {
-                int totalScoops = SlottedItem.GraphiteScoops + SlottedItem.ClayScoops;
-                if (totalScoops >= 6)
+                bool addingWaterOnly = item.WaterScoops > 0 && item.GraphiteScoops == 0 && item.ClayScoops == 0;
+                if (addingWaterOnly && SlottedItem.WaterScoops >= 2)
                 {
-                    gm.NotifyToast("Cối đã đầy 6 muỗng bột! Bấm [F] hoặc giữ [LMB] để nhào trong cối.", new Color(0.95f, 0.72f, 0.28f));
+                    gm.NotifyToast("Cối đã đủ nước rồi! Bấm [F] hoặc giữ [LMB] để nhào bột trong cối.", new Color(0.45f, 0.88f, 0.98f));
+                    return false;
+                }
+                int dryScoops = SlottedItem.GraphiteScoops + SlottedItem.ClayScoops;
+                if (!addingWaterOnly && dryScoops >= 6)
+                {
+                    gm.NotifyToast("Cối đã đầy 6 muỗng bột! Đổ thêm nước [E] (nếu chưa có) rồi bấm [F] / giữ [LMB] nhào.", new Color(0.95f, 0.72f, 0.28f));
                     return false;
                 }
                 SlottedItem.GraphiteScoops += Mathf.Max(0, item.GraphiteScoops);
                 SlottedItem.ClayScoops += Mathf.Max(0, item.ClayScoops);
+                SlottedItem.WaterScoops += Mathf.Max(0, item.WaterScoops);
                 SlottedItem.IsFromBox7 = SlottedItem.IsFromBox7 || item.IsFromBox7;
                 float gRatio = SlottedItem.GraphiteScoops / (float)Mathf.Max(1, SlottedItem.GraphiteScoops + SlottedItem.ClayScoops);
                 SlottedItem.GraphiteRatio = Mathf.Clamp(gRatio, 0.15f, 0.92f);
                 _mixGraphiteRatio = SlottedItem.GraphiteRatio;
+                _mixMoisture = SlottedItem.WaterScoops > 0 ? 0.58f : 0.18f;
+                SlottedItem.MixMoisture = _mixMoisture;
                 SlottedItem.RefreshVisuals();
                 bool addedClay = item.ClayScoops > 0 && item.GraphiteScoops == 0;
                 Destroy(item.gameObject);
-                PencilRoomAudio.Instance?.PlayMixSquish(0.55f);
-                EmitColoredParticles(addedClay ? new Color(0.90f, 0.88f, 0.82f) : new Color(0.15f, 0.15f, 0.17f), 6);
-                gm.NotifyToast($"Đã đổ thêm {(addedClay ? "Đất Sét" : "Than Chì")} vào cối! Hiện có: {SlottedItem.GraphiteScoops} Than + {SlottedItem.ClayScoops} Đất Sét  |  [F / LMB] Nhào!", new Color(0.32f, 0.90f, 0.95f));
+                PencilRoomAudio.Instance?.PlayMixSquish(addingWaterOnly ? 0.85f : 0.55f);
+                EmitColoredParticles(addingWaterOnly ? new Color(0.32f, 0.72f, 0.88f) : (addedClay ? new Color(0.90f, 0.88f, 0.82f) : new Color(0.15f, 0.15f, 0.17f)), addingWaterOnly ? 9 : 6);
+                string whatAdded = addingWaterOnly ? "Gáo Nước" : (addedClay ? "Đất Sét" : "Than Chì");
+                gm.NotifyToast($"Đã đổ thêm {whatAdded} vào cối! Hiện có: {SlottedItem.GraphiteScoops} Than + {SlottedItem.ClayScoops} Sét + {SlottedItem.WaterScoops} Nước  |  [F / LMB] Nhào!", new Color(0.32f, 0.90f, 0.95f));
                 return true;
             }
 
@@ -995,12 +1021,13 @@ namespace ThePencilRoom
                 float gRatio = item.GraphiteScoops / (float)Mathf.Max(1, item.GraphiteScoops + item.ClayScoops);
                 _mixGraphiteRatio = Mathf.Clamp(gRatio, 0.15f, 0.92f);
                 item.GraphiteRatio = _mixGraphiteRatio;
-                _mixMoisture = 0.56f;
+                _mixMoisture = item.WaterScoops > 0 ? 0.58f : 0.18f;
+                item.MixMoisture = _mixMoisture;
                 _kneadHomogeneity = Mathf.Clamp01(item.MixHomogeneity);
                 item.IsKneadingInBowl = true;
                 item.LiveKneadSquish = 0.1f;
                 item.RefreshVisuals();
-                gm.NotifyToast($"Đã đổ vào cối ({item.GraphiteScoops} Than + {item.ClayScoops} Đất Sét)! Múc thêm [E] theo bảng công thức, hoặc bấm [F] / giữ [LMB] để nhào!", new Color(0.95f, 0.84f, 0.34f));
+                gm.NotifyToast($"Đã đổ vào cối ({item.GraphiteScoops} Than + {item.ClayScoops} Sét + {item.WaterScoops} Nước)! Múc đủ Than, Đất Sét & 1 Gáo Nước rồi bấm [F] / giữ [LMB] nhào!", new Color(0.95f, 0.84f, 0.34f));
             }
             else if (Kind == StationKind.LeadKiln && item.PartKind == RawPartKind.UnfiredLeadRod)
             {
@@ -1699,11 +1726,24 @@ namespace ThePencilRoom
             if (lmbDown && player != null && !player.IsFocusMode)
                 player.EnterFocusMode(this);
 
-            // Phase 1: Knead scooped graphite powder smoothly into dough (formula solved by scoop count + kiln heat level!)
+            // Phase 1: Knead scooped graphite + clay + water smoothly into dough
             if (_bakeryStage == 0)
             {
-                _mixMoisture = 0.56f;
-                SlottedItem.MixMoisture = 0.56f;
+                _mixMoisture = SlottedItem.WaterScoops > 0 ? 0.58f : 0.18f;
+                SlottedItem.MixMoisture = _mixMoisture;
+
+                if (SlottedItem.WaterScoops <= 0)
+                {
+                    SetWarning("BỘT QUÁ KHÔ — Bấm [Esc] ra múc 1 GÁO NƯỚC từ Thùng Gỗ [E] đổ vào cối trước khi nhào!", 0.5f);
+                    if (lmbDown)
+                        gm.NotifyToast("Bột quá khô không thể nhào dẻo! Hãy múc 1 Gáo Nước từ Thùng Nước Gỗ [E] đổ vào cối.", new Color(0.45f, 0.86f, 0.98f));
+                    return;
+                }
+                if (SlottedItem.GraphiteScoops + SlottedItem.ClayScoops <= 0)
+                {
+                    SetWarning("Cối mới chỉ có nước — Bấm [Esc] múc Bột Than Chì & Đất Sét đổ vào cối!", 0.5f);
+                    return;
+                }
 
                 if (spaceDown && _kneadHomogeneity >= 0.85f)
                 {
@@ -2611,18 +2651,21 @@ namespace ThePencilRoom
                 {
                     int gSc = SlottedItem.GraphiteScoops;
                     int cSc = SlottedItem.ClayScoops;
-                    fb.Title = $"PHA 1 — NHÀO BỘT TRONG CỐI ({gSc} THAN + {cSc} ĐẤT SÉT) — Mịn: {hPct}%";
-                    fb.VerbHint = "Giữ [Chuột trái] + Xoay chuột để nhào bột | [Esc] Thoát để múc thêm Than/Đất Sét";
+                    int wSc = SlottedItem.WaterScoops;
+                    fb.Title = $"PHA 1 — NHÀO CỐI ({gSc} THAN + {cSc} SÉT + {wSc} NƯỚC) — Mịn: {hPct}%";
+                    fb.VerbHint = wSc <= 0
+                        ? "THIẾU NƯỚC! Bấm [Esc] múc 1 Gáo Nước từ Thùng Gỗ [E] đổ vào cối"
+                        : "Giữ [Chuột trái] + Xoay chuột để nhào bột | [Esc] Thoát để múc thêm";
                     fb.GaugeValue = _kneadHomogeneity;
                     fb.PrimaryProgress = _kneadHomogeneity;
                     fb.SweetMin = 0.85f;
                     fb.SweetMax = 1.00f;
                     fb.DangerMin = 1.00f;
                     fb.TrackDeviation = 0f;
-                    fb.IsInSweetSpot = true;
+                    fb.IsInSweetSpot = wSc > 0;
                     fb.StatusWarning = !string.IsNullOrEmpty(_liveWarning)
                         ? _liveWarning
-                        : $"Đang nhào {gSc} Than + {cSc} Đất Sét ({hPct}%) — Xong sẽ đổ vào máy đùn Ironclad Grinder!";
+                        : $"Đang nhào {gSc} Than + {cSc} Đất Sét + {wSc} Nước ({hPct}%) — Xong sẽ đổ vào máy đùn!";
                 }
                 else
                 {
@@ -2796,6 +2839,9 @@ namespace ThePencilRoom
                 case StationKind.SupplyClay:
                     gm.NotifyToast("Bấm [E] múc 1 muỗng Bột Đất Sét Trắng đổ vào Cối Trạm 2! Xem bảng công thức trên tường.", new Color(0.95f, 0.92f, 0.82f));
                     break;
+                case StationKind.SupplyWater:
+                    gm.NotifyToast("Bấm [E] múc 1 Gáo Nước từ Thùng Gỗ đổ vào Cối Trạm 2 để trộn ẩm bột!", new Color(0.45f, 0.88f, 0.98f));
+                    break;
                 case StationKind.GraphiteCutter:
                     if (SlottedItem != null && SlottedItem.PartKind == RawPartKind.PowderPouch)
                         player?.EnterFocusMode(this);
@@ -2923,6 +2969,7 @@ namespace ThePencilRoom
                 StationKind.SupplyWood => "[E] Lấy Thanh Gỗ Cedar thô",
                 StationKind.SupplyGraphite => "[E] Múc 1 muỗng Bột Than Chì (Thùng đen)",
                 StationKind.SupplyClay => "[E] Múc 1 muỗng Bột Đất Sét Trắng (Hũ trắng)",
+                StationKind.SupplyWater => "[E] Múc 1 Gáo Nước (Thùng nước gỗ)",
                 StationKind.SupplyFerrule => "[E] Lấy Bộ Vòng Kim Loại & Tẩy",
                 StationKind.SealedBox7 => gm.Profile.Day >= 7
                     ? "[E] Mở HỘP #07 lấy lõi Graphite Đen 4B đặc biệt"
@@ -2967,12 +3014,12 @@ namespace ThePencilRoom
                             ? $"Giữ [Chuột trái] để tự đục hết thanh gỗ ({Mathf.RoundToInt(_workProgress * 100)}%) | [Space] Rút dao | [Esc] Thoát"
                             : "[E] Nhấc phôi gỗ ra khỏi Kẹp")),
                 StationKind.GraphiteCutter => SlottedItem == null
-                    ? "Trạm 2: Cối Nhào & Máy Đùn Chì ([E] đổ từng muỗng Than Chì & Đất Sét vào cối)"
+                    ? "Trạm 2: Cối Nhào & Máy Đùn Chì ([E] đổ Than Chì, Đất Sét & 1 Gáo Nước vào cối)"
                     : (SlottedItem.PartKind == RawPartKind.PowderPouch
                         ? (_bakeryStage == 0
-                            ? $"[Cối: {SlottedItem.GraphiteScoops} Than + {SlottedItem.ClayScoops} Đất Sét] [E] Đổ thêm  |  [F / Giữ LMB] Nhào ({Mathf.RoundToInt(_kneadHomogeneity * 100)}%)"
+                            ? $"[Cối: {SlottedItem.GraphiteScoops} Than + {SlottedItem.ClayScoops} Sét + {SlottedItem.WaterScoops} Nước] [E] Đổ thêm  |  [F / Giữ LMB] Nhào ({Mathf.RoundToInt(_kneadHomogeneity * 100)}%)"
                             : $"[Pha 2: Quay Máy Đùn {Mathf.RoundToInt(_rollProgress * 100)}%] Giữ [LMB] + Xoay chuột để đùn Thanh Chì Sống")
-                        : $"[E] Lấy Thanh Chì Sống ({SlottedItem.GraphiteScoops} Than / {SlottedItem.ClayScoops} Sét) bỏ vào [Lò Nung]"),
+                        : $"[E] Lấy Khay Chì Sống ({SlottedItem.GraphiteScoops} Than / {SlottedItem.ClayScoops} Sét) bỏ vào [Lò Nung]"),
                 StationKind.LeadKiln => SlottedItem == null
                     ? $"Lò Nung [Nhiệt: Mức {_kilnHeatLevel} ({(_kilnHeatLevel == 1 ? "Thấp" : (_kilnHeatLevel == 2 ? "Vừa" : "Cao"))}) | Thời gian: {(_kilnTimeLevel == 1 ? "Ngắn 3s" : (_kilnTimeLevel == 2 ? "Vừa 4s" : "Dài 6s"))}]  |  [F] Đổi Nhiệt  |  [R] Đổi Giờ  |  [E] Đặt chì"
                     : (SlottedItem.PartKind == RawPartKind.UnfiredLeadRod

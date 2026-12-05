@@ -29,6 +29,7 @@ namespace ThePencilRoom
         public float GraphiteRatio = 0.60f; // ~0.60 HB, ~0.71 2B, ~0.81 4B
         public int GraphiteScoops = 1;      // Scooped from Supply_Graphite into mortar
         public int ClayScoops = 0;          // Scooped from Supply_Clay (white barrel) into mortar
+        public int WaterScoops = 0;         // Scooped from Supply_Water (wooden bucket + copper ladle) into mortar
         public int RemainingLeads = 1;      // 1 extruded lead rod per grind (can hold up to 4 on tray)
         public LeadBakeOutcome BakeOutcome = LeadBakeOutcome.Raw;
         public bool IsLeadBrittle;          // True if wrong scoop ratio or wrong kiln heat/time -> snaps when fitted!
@@ -147,6 +148,7 @@ namespace ThePencilRoom
         private Material _matDough;
         private Material _matTrayLeads;
         private readonly GameObject[] _trayLeadRods = new GameObject[4];
+        private GameObject _waterLadleVisual;
         private Texture2D _doughTex;
         private Color32[] _doughTexPixels;
         private float _lastDoughTexMix = -1f;
@@ -305,6 +307,27 @@ namespace ThePencilRoom
                 else
                 {
                     _baseWood = SpawnArtPart("Art/SM_Part_PowderPouch", "BaseWood", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.13f, 0.045f, 0.09f), _matWood);
+                }
+                // Optional Antique Copper Saucepan Ladle visual shown when holding a pure Water scoop
+                var ladlePrefab = PencilRoomGameManager.Instance != null ? PencilRoomGameManager.Instance.WaterLadlePrefab : null;
+                if (ladlePrefab != null)
+                {
+                    var ladleHolder = new GameObject("WaterLadleVisual");
+                    ladleHolder.transform.SetParent(root, false);
+                    var lInst = Instantiate(ladlePrefab, ladleHolder.transform);
+                    lInst.transform.localPosition = Vector3.zero;
+                    lInst.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                    lInst.transform.localScale = Vector3.one * 0.16f;
+                    foreach (var c in lInst.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                    var waterDisc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    waterDisc.name = "LadleWaterSurface";
+                    Destroy(waterDisc.GetComponent<Collider>());
+                    waterDisc.transform.SetParent(ladleHolder.transform, false);
+                    waterDisc.transform.localPosition = new Vector3(0f, 0.020f, 0.055f);
+                    waterDisc.transform.localScale = new Vector3(0.088f, 0.005f, 0.088f);
+                    waterDisc.GetComponent<Renderer>().sharedMaterial = CreateMat(new Color(0.24f, 0.56f, 0.68f), 0.90f, 0.08f);
+                    ladleHolder.SetActive(false);
+                    _waterLadleVisual = ladleHolder;
                 }
                 _matDough = CreateMat(new Color(0.28f, 0.27f, 0.26f), 0.22f, 0.12f);
                 var doughGo = new GameObject("DoughBlob");
@@ -551,19 +574,24 @@ namespace ThePencilRoom
             EnsureVisualHierarchy();
             if (PartKind == RawPartKind.PowderPouch)
             {
+                bool isWaterOnly = WaterScoops > 0 && GraphiteScoops == 0 && ClayScoops == 0;
+                if (_waterLadleVisual != null)
+                    _waterLadleVisual.SetActive(!IsKneadingInBowl && isWaterOnly);
                 if (_baseWood != null)
                 {
-                    _baseWood.gameObject.SetActive(!IsKneadingInBowl);
+                    _baseWood.gameObject.SetActive(!IsKneadingInBowl && (!isWaterOnly || _waterLadleVisual == null));
                     var heap = _baseWood.Find("ScoopPowderHeap");
                     if (heap != null)
                     {
                         var hr = heap.GetComponent<Renderer>();
                         if (hr != null)
                         {
-                            Color heapCol = (ClayScoops > 0 && GraphiteScoops == 0)
-                                ? new Color(0.88f, 0.86f, 0.80f)
-                                : new Color(0.14f, 0.14f, 0.16f);
-                            SetMatStyle(hr.material, heapCol, 0.12f, 0.04f);
+                            Color heapCol = isWaterOnly
+                                ? new Color(0.24f, 0.56f, 0.68f)
+                                : ((ClayScoops > 0 && GraphiteScoops == 0)
+                                    ? new Color(0.88f, 0.86f, 0.80f)
+                                    : new Color(0.14f, 0.14f, 0.16f));
+                            SetMatStyle(hr.material, heapCol, isWaterOnly ? 0.85f : 0.12f, 0.04f);
                         }
                     }
                 }
@@ -788,9 +816,10 @@ namespace ThePencilRoom
             string boxTag = IsFromBox7 ? " [HỘP #07]" : "";
             if (PartKind == RawPartKind.PowderPouch)
             {
-                if (ClayScoops > 0 && GraphiteScoops == 0) return $"Muỗng Bột Đất Sét Trắng ({ClayScoops} muỗng)";
-                if (GraphiteScoops > 0 && ClayScoops == 0) return $"Muỗng Bột Than Chì ({GraphiteScoops} muỗng)";
-                return $"Hỗn hợp Bột ({GraphiteScoops} Than + {ClayScoops} Đất Sét)";
+                if (WaterScoops > 0 && GraphiteScoops == 0 && ClayScoops == 0) return $"Gáo Nước ({WaterScoops} gáo)";
+                if (ClayScoops > 0 && GraphiteScoops == 0 && WaterScoops == 0) return $"Muỗng Bột Đất Sét Trắng ({ClayScoops} muỗng)";
+                if (GraphiteScoops > 0 && ClayScoops == 0 && WaterScoops == 0) return $"Muỗng Bột Than Chì ({GraphiteScoops} muỗng)";
+                return $"Hỗn hợp Bột ({GraphiteScoops} Than + {ClayScoops} Đất Sét + {WaterScoops} Nước)";
             }
             if (PartKind == RawPartKind.UnfiredLeadRod) return $"Khay Gốm Chì Sống ({Mathf.Clamp(RemainingLeads, 1, 4)} sợi — {GraphiteScoops} Than / {ClayScoops} Sét) — Đem Nung Lò";
             if (PartKind == RawPartKind.GraphiteRod)

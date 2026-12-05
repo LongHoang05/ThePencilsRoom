@@ -55,6 +55,7 @@ namespace ThePencilRoom
         public Light BasementBulbLight;
         public Light BasementExitLight;
         public GameObject GraphiteScoopPrefab;
+        public GameObject WaterLadlePrefab;
         public GameObject LeadBakingTrayPrefab;
 
         public bool IsPlayerHidingInArchive { get; private set; }

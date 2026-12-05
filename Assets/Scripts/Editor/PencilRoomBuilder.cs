@@ -372,9 +372,35 @@ namespace ThePencilRoom.Editor
             pestlePivot.localPosition = new Vector3(-0.56f, 0.190f, 0.08f);
             SpawnGlb("Assets/Art/Models/Meshy_AI_Wood_and_Steel_Mallet_20261203_texture.glb", pestlePivot, Vector3.zero, 0.32f, Quaternion.identity);
             cutSt.AnimatedLeverOrHead = pestlePivot;
-            // Right half of expanded bench: Cast-iron Ironclad Grinder pushed comfortably back (z = +0.26)
-            // with large 0.38m ceramic catch tray sitting completely on the table right beneath the brass nozzle (z = -0.28)!
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Ironclad_Grinder_20261205_texture.glb", cutSt.transform, new Vector3(0.40f, 0f, 0.26f), 0.74f, Quaternion.Euler(0f, 90f, 0f));
+            // Right half of expanded bench: New Grinder (mayep.glb) with separated spinning gears + crank handle!
+            var grinderHolder = SpawnGlb("Assets/Art/Models/mayep.glb", cutSt.transform, new Vector3(0.40f, 0f, 0.26f), 0.74f, Quaternion.Euler(0f, 90f, 0f));
+            // Locate separated gear + crank mesh (Mesh_0.007), unpack prefab so we can reparent it under a true axle pivot!
+            Transform gearMesh = null;
+            foreach (Transform t in grinderHolder.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "Mesh_0.007") { gearMesh = t; break; }
+            }
+            if (gearMesh != null)
+            {
+                var prefabRoot = PrefabUtility.GetNearestPrefabInstanceRoot(gearMesh.gameObject);
+                if (prefabRoot != null)
+                    PrefabUtility.UnpackPrefabInstance(prefabRoot, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                var gearRend = gearMesh.GetComponent<Renderer>();
+                if (gearRend != null)
+                {
+                    Bounds gb = gearRend.bounds;
+                    // Grinder is rotated +90Y, so gear wheel lies in world YZ plane (width along Z, axle along X).
+                    // Top of wheel is gb.max.y, wheel diameter is gb.size.z, so exact axle center Y = max.y - diameter * 0.5!
+                    float wheelDiam = gb.size.z;
+                    Vector3 axleWorldPos = new Vector3(gb.center.x, gb.max.y - wheelDiam * 0.5f, gb.center.z);
+                    var gearPivot = new GameObject("GrinderGearPivot").transform;
+                    gearPivot.SetParent(grinderHolder.transform, false);
+                    gearPivot.position = axleWorldPos;
+                    gearPivot.rotation = grinderHolder.transform.rotation; // local Z = exact gear axle!
+                    gearMesh.SetParent(gearPivot, true);
+                    cutSt.SecondaryAnimatedPart = gearPivot;
+                }
+            }
             var catchTray = SpawnGlb("Assets/Art/Models/SM_Material_LeadBakingTray.glb", cutSt.transform, new Vector3(0.40f, 0f, -0.28f), 0.38f, Quaternion.identity);
             catchTray.name = "CatchTrayVisual";
             cutSt.DiegeticBoardRoot = catchTray;

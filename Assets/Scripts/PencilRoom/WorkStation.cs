@@ -431,18 +431,8 @@ namespace ThePencilRoom
                 }
                 if (SecondaryAnimatedPart != null)
                 {
-                    bool readyToRoll = isRolling && _doughTransferT >= 0.88f;
-                    _rollDropT = Mathf.MoveTowards(_rollDropT, readyToRoll ? 1f : 0f, Time.deltaTime * 6f);
-                    float doughRad = Mathf.Lerp(0.042f, 0.0125f, Mathf.SmoothStep(0f, 1f, _rollProgress));
-                    float doughTopCutSt = 0.105f + doughRad * 1.70f;
-                    float rollSweep = Mathf.Sin(_rollPinPhase);
-                    // Oriented horizontally facing the player (handles Left & Right), pushed/pulled along Z by mouse Y!
-                    float pinZ = Mathf.Lerp(0.10f, -0.01f + _rollPinOffsetZ * 1.2f, _rollDropT);
-                    float pinY = Mathf.Lerp(0.140f, doughTopCutSt + 0.026f, _rollDropT);
-                    SecondaryAnimatedPart.localPosition = new Vector3(0.22f, pinY, pinZ);
-                    SecondaryAnimatedPart.localScale = Vector3.one;
-                    // Yaw 90° aligns barrel along Unity X (facing player); local Z rotation spins barrel directly with push/pull!
-                    SecondaryAnimatedPart.localRotation = Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(0f, 0f, readyToRoll ? _rollPinPhase * Mathf.Rad2Deg : 0f);
+                    // Spin the separated Grinder gear wheel + hand crank smoothly around its true axle (local Z)!
+                    SecondaryAnimatedPart.localRotation = Quaternion.Euler(0f, 0f, -_crankAngleDeg);
                 }
             }
             if (Kind == StationKind.InspectionTray)

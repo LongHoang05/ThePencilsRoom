@@ -19,8 +19,9 @@ namespace ThePencilRoom
         public float MixHomogeneity = 1f;   // 0..1 kneading smoothness
         public float MixMoisture = 0.55f;   // 0..1 water ratio during kneading
         public float GraphiteRatio = 0.60f; // ~0.60 HB, ~0.71 2B, ~0.81 4B
-        public int GraphiteScoops = 1;      // 1 = HB, 2 = 2B, 3 = 4B (scooped from Supply_Graphite into mortar)
-        public bool IsLeadBrittle;          // True if wrong scoop count or wrong kiln heat level -> snaps when fitted!
+        public int GraphiteScoops = 1;      // Scooped from Supply_Graphite into mortar
+        public int ClayScoops = 0;          // Scooped from Supply_Clay (white barrel) into mortar
+        public bool IsLeadBrittle;          // True if wrong scoop ratio or wrong kiln heat/time -> snaps when fitted!
         public bool LeadBurnedOrCracked;    // True if kiln overheated or clay-mix cracked
         public float LiveKneadSquish;       // Live knead pulse while mixing inside mortar bowl
         public float LiveRollStretch;       // 0..1 rolling out from round dough ball -> slender lead rod
@@ -285,7 +286,9 @@ namespace ThePencilRoom
                     mound.transform.SetParent(holder.transform, false);
                     mound.transform.localPosition = new Vector3(0f, 0.012f, 0.045f);
                     mound.transform.localScale = new Vector3(0.068f, 0.036f, 0.095f);
-                    mound.GetComponent<Renderer>().sharedMaterial = _matGraphite;
+                    mound.GetComponent<Renderer>().sharedMaterial = (ClayScoops > 0 && GraphiteScoops == 0)
+                        ? CreateMat(new Color(0.88f, 0.86f, 0.80f), 0.12f, 0f)
+                        : _matGraphite;
                     _baseWood = holder.transform;
                 }
                 else
@@ -449,7 +452,22 @@ namespace ThePencilRoom
             EnsureVisualHierarchy();
             if (PartKind == RawPartKind.PowderPouch)
             {
-                if (_baseWood != null) _baseWood.gameObject.SetActive(!IsKneadingInBowl);
+                if (_baseWood != null)
+                {
+                    _baseWood.gameObject.SetActive(!IsKneadingInBowl);
+                    var heap = _baseWood.Find("ScoopPowderHeap");
+                    if (heap != null)
+                    {
+                        var hr = heap.GetComponent<Renderer>();
+                        if (hr != null)
+                        {
+                            Color heapCol = (ClayScoops > 0 && GraphiteScoops == 0)
+                                ? new Color(0.88f, 0.86f, 0.80f)
+                                : new Color(0.14f, 0.14f, 0.16f);
+                            SetMatStyle(hr.material, heapCol, 0.12f, 0.04f);
+                        }
+                    }
+                }
                 if (_doughBlob != null)
                 {
                     _doughBlob.gameObject.SetActive(IsKneadingInBowl);
@@ -676,7 +694,12 @@ namespace ThePencilRoom
         {
             if (IsReturnedEvidence) return $"[VẬT TRẢ VỀ] Bút {GetColorName(Color)} {Grade} — Soi [Chuột phải] / Đọc [E]";
             string boxTag = IsFromBox7 ? " [HỘP #07]" : "";
-            if (PartKind == RawPartKind.PowderPouch) return $"Muỗng Bột Than Chì ({GraphiteScoops} muỗng)";
+            if (PartKind == RawPartKind.PowderPouch)
+            {
+                if (ClayScoops > 0 && GraphiteScoops == 0) return $"Muỗng Bột Đất Sét Trắng ({ClayScoops} muỗng)";
+                if (GraphiteScoops > 0 && ClayScoops == 0) return $"Muỗng Bột Than Chì ({GraphiteScoops} muỗng)";
+                return $"Hỗn hợp Bột ({GraphiteScoops} Than + {ClayScoops} Đất Sét)";
+            }
             if (PartKind == RawPartKind.UnfiredLeadRod) return LeadBurnedOrCracked
                 ? $"[CHÌ SỨT MẺ] Thanh Chì Sống ({Grade}) — Vứt Phế Liệu [E]"
                 : $"Thanh Chì Sống Chưa Nung ({Grade}) — Đem Nung Lò";

@@ -243,8 +243,9 @@ namespace ThePencilRoom.Editor
             SpawnGlb("Assets/Art/Models/Meshy_AI_Rustworn_Barrel_20261204_texture.glb", graphSt.transform, Vector3.zero, 0.94f, Quaternion.identity);
             // Resting metal scoop perched visibly on top rim of the graphite barrel!
             SpawnGlb("Assets/Art/Models/Meshy_AI_Rustic_Metal_Scoop_20261204_texture.glb", graphSt.transform, new Vector3(0.06f, 0.86f, -0.06f), 0.36f, Quaternion.Euler(14f, 35f, -8f));
-            // White kaolin clay / flour binder barrel right beside the graphite barrel in Zone B!
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Flour_Barrel_20261205_texture.glb", room.transform, new Vector3(-2.72f, 0f, 3.35f), 0.72f, Quaternion.Euler(0f, 25f, 0f));
+            // Interactive white kaolin clay barrel right beside the graphite barrel in Zone B!
+            var claySt = SpawnStation("Supply_Clay", room.transform, new Vector3(-2.72f, 0f, 3.35f), StationKind.SupplyClay, "", new Vector3(0.76f, 0.72f, 0.76f));
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Flour_Barrel_20261205_texture.glb", claySt.transform, Vector3.zero, 0.72f, Quaternion.Euler(0f, 25f, 0f));
             CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(4.70f, 0f, -4.15f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Art/Models/SM_Supply_FerruleBox.glb", Quaternion.Euler(0f, -90f, 0f));
             CreateSupplyCrate("Supply_Box7_Sealed", room.transform, new Vector3(7.00f, 0f, 0.60f), StationKind.SealedBox7, "HỘP #07 [NIÊM PHONG]", "Assets/Art/Models/SM_Box07_Sealed.glb", Quaternion.Euler(0f, -90f, 0f));
 
@@ -361,23 +362,30 @@ namespace ThePencilRoom.Editor
             viseSt.DiegeticDepthSlider = depthSlider.transform;
 
             var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-0.20f, 0.92f, 3.20f), StationKind.GraphiteCutter, "2. NHÀO & NẶN CHÌ");
-            // Cast-iron Ironclad Grinder (hopper on top, hand crank facing player, brass extruder nozzle pointing left)
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Ironclad_Grinder_20261205_texture.glb", cutSt.transform, new Vector3(0.14f, 0f, 0.02f), 0.96f, Quaternion.Euler(0f, 180f, 0f));
-            // SlotAnchor sits inside the top funnel hopper; extruded lead rod exits from the left brass nozzle onto the bench!
-            cutSt.SlotAnchor.localPosition = new Vector3(0.14f, 0.54f, 0.02f);
+            // Left half of bench: Old Mortar Bowl + Mallet for kneading Graphite + Clay ratio
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Ironwood_Mortar_Station_20261203_texture.glb", cutSt.transform, new Vector3(-0.46f, 0f, 0.0f), 0.72f, Quaternion.Euler(0f, 180f, 0f));
+            cutSt.SlotAnchor.localPosition = new Vector3(-0.64f, 0.135f, 0.0f);
+            var pestlePivot = new GameObject("KneadPestlePivot").transform;
+            pestlePivot.SetParent(cutSt.transform, false);
+            pestlePivot.localPosition = new Vector3(-0.64f, 0.145f, 0.0f);
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Wood_and_Steel_Mallet_20261203_texture.glb", pestlePivot, Vector3.zero, 0.25f, Quaternion.identity);
+            cutSt.AnimatedLeverOrHead = pestlePivot;
+            // Right half of bench: Cast-iron Ironclad Grinder (hopper on top, hand crank facing player, brass nozzle pointing left)
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Ironclad_Grinder_20261205_texture.glb", cutSt.transform, new Vector3(0.46f, 0f, 0.02f), 0.78f, Quaternion.Euler(0f, 180f, 0f));
 
-            // Wall Formula Chart right behind Station 2 on North Wall (Z=4.97) — players read this to solve HB / 2B / 4B!
-            var formulaBoard = MakeBoxNoCol("Wall_FormulaChart", room.transform, new Vector3(-0.20f, 1.92f, 4.96f), new Vector3(1.42f, 0.88f, 0.03f), matPaper);
-            var formulaFrame = MakeBoxNoCol("Wall_FormulaFrame", room.transform, new Vector3(-0.20f, 1.92f, 4.975f), new Vector3(1.48f, 0.94f, 0.02f), matConcreteDark);
+            // Wall Formula Chart right behind Station 2 on North Wall (Z=4.96) — Graphite/Clay ratio + Kiln Heat & Time!
+            var formulaBoard = MakeBoxNoCol("Wall_FormulaChart", room.transform, new Vector3(-0.20f, 1.92f, 4.96f), new Vector3(1.62f, 0.94f, 0.03f), matPaper);
+            var formulaFrame = MakeBoxNoCol("Wall_FormulaFrame", room.transform, new Vector3(-0.20f, 1.92f, 4.975f), new Vector3(1.68f, 1.00f, 0.02f), matConcreteDark);
             var fTm = CreateSign(formulaBoard.transform, new Vector3(0f, 0.02f, -0.58f),
                 "CÔNG THỨC RUỘT CHÌ\n" +
-                "─────────────────────\n" +
-                "HB :  1 MUỖNG THAN  |  LÒ MỨC 3 (CAO)\n" +
-                "2B :  2 MUỖNG THAN  |  LÒ MỨC 2 (VỪA)\n" +
-                "4B :  3 MUỖNG THAN  |  LÒ MỨC 1 (THẤP)\n" +
-                "─────────────────────\n" +
-                "* Sai muỗng / sai nhiệt -> Chì GIÒN -> GÃY!",
-                0.0115f);
+                "──────────────────────────────\n" +
+                "HB : 1 THAN + 2 ĐẤT SÉT | LÒ: CAO (3) + DÀI (6s)\n" +
+                "2B : 2 THAN + 1 ĐẤT SÉT | LÒ: VỪA (2) + VỪA (4s)\n" +
+                "4B : 3 THAN + 1 ĐẤT SÉT | LÒ: THẤP (1) + NGẮN (3s)\n" +
+                "──────────────────────────────\n" +
+                "* Nhào Cối -> Quay Máy Đùn -> Nung Lò\n" +
+                "* Sai tỷ lệ / nhiệt / giờ -> Chì GIÒN -> GÃY!",
+                0.0098f);
             fTm.color = new Color(0.14f, 0.13f, 0.12f);
             fTm.gameObject.name = "FormulaChartText"; // Keep always visible without distance-fading!
 

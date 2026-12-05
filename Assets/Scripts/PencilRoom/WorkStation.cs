@@ -7,6 +7,7 @@ namespace ThePencilRoom
     {
         SupplyWood,
         SupplyGraphite,
+        SupplyClay,
         SupplyFerrule,
         ViseAndGroove,
         GraphiteCutter,
@@ -152,6 +153,7 @@ namespace ThePencilRoom
         private float _kilnBakeProgress;
         private float _kilnOverheat;
         private int _kilnHeatLevel = 2; // 1 = Thấp (4B), 2 = Vừa (2B), 3 = Cao (HB)
+        private int _kilnTimeLevel = 2; // 1 = Ngắn 3s (4B), 2 = Vừa 4s (2B), 3 = Dài 6s (HB)
         private bool _kilnDoneBellPlayed;
 
         private float _glueLevel;
@@ -331,8 +333,10 @@ namespace ThePencilRoom
                 if (_kilnAutoBaking && SlottedItem != null && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)
                 {
                     _kilnDoorClosed = true;
-                    _kilnTempC = Mathf.MoveTowards(_kilnTempC, 900f, Time.deltaTime * 340f);
-                    _kilnBakeProgress = Mathf.MoveTowards(_kilnBakeProgress, 1f, Time.deltaTime / 4.5f);
+                    float targetTemp = _kilnHeatLevel == 1 ? 650f : (_kilnHeatLevel == 2 ? 850f : 1050f);
+                    float bakeDur = _kilnTimeLevel == 1 ? 3.0f : (_kilnTimeLevel == 2 ? 4.0f : 6.0f);
+                    _kilnTempC = Mathf.MoveTowards(_kilnTempC, targetTemp, Time.deltaTime * 340f);
+                    _kilnBakeProgress = Mathf.MoveTowards(_kilnBakeProgress, 1f, Time.deltaTime / bakeDur);
                     if (_kilnBakeProgress >= 1f)
                     {
                         _kilnAutoBaking = false;
@@ -382,11 +386,13 @@ namespace ThePencilRoom
                 if (SlottedItem != null && isPowder)
                 {
                     SlottedItem.transform.localScale = Vector3.one * 1.48f;
-                    // SlottedItem is parented under SlotAnchor (0.14, 0.54, 0.02 = top hopper of Ironclad Grinder).
-                    // Phase 1: inside hopper (0, -0.02, 0). Phase 2: extrudes out the left brass nozzle onto benchtop!
-                    float doughRad = Mathf.Lerp(0.042f, 0.0125f, Mathf.SmoothStep(0f, 1f, _rollProgress));
-                    Vector3 bowlPos = new Vector3(0f, -0.02f, 0f);
-                    Vector3 boardPos = new Vector3(-0.56f, -0.49f + doughRad, 0.0f);
+                    // SlottedItem is parented under SlotAnchor (in the Mortar Bowl on left of Workbench_ZoneB).
+                    // Phase 1: inside mortar bowl (0, 0, 0). Transfer: arcs into Ironclad Grinder top funnel on right!
+                    // Phase 2: extrudes from Grinder's left brass nozzle onto the benchtop as a lead rod.
+                    Vector3 bowlPos = new Vector3(0f, 0.005f, 0f);
+                    Vector3 hopperPos = new Vector3(1.10f, 0.36f, 0.02f);
+                    Vector3 nozzlePos = new Vector3(0.68f - _rollProgress * 0.12f, 0.04f, 0.02f);
+                    Vector3 boardPos = _doughTransferT < 1f ? hopperPos : nozzlePos;
 
                     if (isRolling && _doughTransferT < 1f)
                     {
@@ -415,7 +421,7 @@ namespace ThePencilRoom
                 else if (SlottedItem != null && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)
                 {
                     SlottedItem.transform.localScale = Vector3.one * 1.45f;
-                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(-0.56f, -0.48f, 0.0f), Time.deltaTime * 14f);
+                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(0.56f, -0.08f, 0.02f), Time.deltaTime * 14f);
                 }
                 if (SecondaryAnimatedPart != null)
                 {
@@ -694,7 +700,20 @@ namespace ThePencilRoom
                 var pouch = gm.SpawnItem(RawPartKind.PowderPouch, SlotAnchor.position + Vector3.up * 0.2f);
                 pouch.Grade = GraphiteGrade.HB;
                 pouch.GraphiteScoops = 1;
-                pouch.GraphiteRatio = 0.60f;
+                pouch.ClayScoops = 0;
+                pouch.GraphiteRatio = 0.85f;
+                pouch.MixMoisture = 0.56f;
+                pouch.MixHomogeneity = 0f;
+                pouch.RefreshVisuals();
+                return pouch;
+            }
+            if (Kind == StationKind.SupplyClay)
+            {
+                var pouch = gm.SpawnItem(RawPartKind.PowderPouch, SlotAnchor.position + Vector3.up * 0.2f);
+                pouch.Grade = GraphiteGrade.HB;
+                pouch.GraphiteScoops = 0;
+                pouch.ClayScoops = 1;
+                pouch.GraphiteRatio = 0.20f;
                 pouch.MixMoisture = 0.56f;
                 pouch.MixHomogeneity = 0f;
                 pouch.RefreshVisuals();
@@ -712,6 +731,7 @@ namespace ThePencilRoom
                 var pouch7 = gm.SpawnItem(RawPartKind.PowderPouch, SlotAnchor.position + Vector3.up * 0.2f);
                 pouch7.Grade = GraphiteGrade.B4;
                 pouch7.GraphiteScoops = 3;
+                pouch7.ClayScoops = 1;
                 pouch7.GraphiteRatio = 0.81f;
                 pouch7.MixMoisture = 0.62f;
                 pouch7.MixHomogeneity = 0f;
@@ -785,22 +805,27 @@ namespace ThePencilRoom
                 return true;
             }
 
-            // Allow scooping multiple graphite scoops (1, 2, 3...) into the Station 2 mortar before kneading!
+            // Allow scooping multiple graphite & white clay scoops into the Station 2 mortar before kneading!
             if (Kind == StationKind.GraphiteCutter && SlottedItem != null && SlottedItem.PartKind == RawPartKind.PowderPouch && item.PartKind == RawPartKind.PowderPouch && _bakeryStage == 0)
             {
-                if (SlottedItem.GraphiteScoops >= 4)
+                int totalScoops = SlottedItem.GraphiteScoops + SlottedItem.ClayScoops;
+                if (totalScoops >= 6)
                 {
-                    gm.NotifyToast("Cối đã đầy 4 muỗng bột than! Bấm [F] hoặc giữ [LMB] để nhào & cán thành sợi.", new Color(0.95f, 0.72f, 0.28f));
+                    gm.NotifyToast("Cối đã đầy 6 muỗng bột! Bấm [F] hoặc giữ [LMB] để nhào trong cối.", new Color(0.95f, 0.72f, 0.28f));
                     return false;
                 }
-                SlottedItem.GraphiteScoops += Mathf.Max(1, item.GraphiteScoops);
+                SlottedItem.GraphiteScoops += Mathf.Max(0, item.GraphiteScoops);
+                SlottedItem.ClayScoops += Mathf.Max(0, item.ClayScoops);
                 SlottedItem.IsFromBox7 = SlottedItem.IsFromBox7 || item.IsFromBox7;
-                SlottedItem.GraphiteRatio = Mathf.Clamp(0.45f + SlottedItem.GraphiteScoops * 0.12f, 0.50f, 0.90f);
+                float gRatio = SlottedItem.GraphiteScoops / (float)Mathf.Max(1, SlottedItem.GraphiteScoops + SlottedItem.ClayScoops);
+                SlottedItem.GraphiteRatio = Mathf.Clamp(gRatio, 0.15f, 0.92f);
+                _mixGraphiteRatio = SlottedItem.GraphiteRatio;
                 SlottedItem.RefreshVisuals();
+                bool addedClay = item.ClayScoops > 0 && item.GraphiteScoops == 0;
                 Destroy(item.gameObject);
                 PencilRoomAudio.Instance?.PlayMixSquish(0.55f);
-                EmitColoredParticles(new Color(0.15f, 0.15f, 0.17f), 6);
-                gm.NotifyToast($"Đã đổ thêm bột than vào cối! Hiện có: {SlottedItem.GraphiteScoops} muỗng — [E] Đổ thêm | [F / LMB] Nhào & Cán!", new Color(0.32f, 0.90f, 0.95f));
+                EmitColoredParticles(addedClay ? new Color(0.90f, 0.88f, 0.82f) : new Color(0.15f, 0.15f, 0.17f), 6);
+                gm.NotifyToast($"Đã đổ thêm {(addedClay ? "Đất Sét" : "Than Chì")} vào cối! Hiện có: {SlottedItem.GraphiteScoops} Than + {SlottedItem.ClayScoops} Đất Sét  |  [F / LMB] Nhào!", new Color(0.32f, 0.90f, 0.95f));
                 return true;
             }
 
@@ -955,13 +980,15 @@ namespace ThePencilRoom
             if (Kind == StationKind.GraphiteCutter && item.PartKind == RawPartKind.PowderPouch)
             {
                 _selectedGrade = item.Grade;
-                _mixGraphiteRatio = Mathf.Clamp(0.45f + item.GraphiteScoops * 0.12f, 0.50f, 0.90f);
+                float gRatio = item.GraphiteScoops / (float)Mathf.Max(1, item.GraphiteScoops + item.ClayScoops);
+                _mixGraphiteRatio = Mathf.Clamp(gRatio, 0.15f, 0.92f);
+                item.GraphiteRatio = _mixGraphiteRatio;
                 _mixMoisture = 0.56f;
                 _kneadHomogeneity = Mathf.Clamp01(item.MixHomogeneity);
                 item.IsKneadingInBowl = true;
                 item.LiveKneadSquish = 0.1f;
                 item.RefreshVisuals();
-                gm.NotifyToast($"Đã đổ {item.GraphiteScoops} muỗng bột than vào cối! Múc thêm [E] theo bảng công thức trên tường, hoặc bấm [F] / giữ [LMB] để nhào & cán!", new Color(0.95f, 0.84f, 0.34f));
+                gm.NotifyToast($"Đã đổ vào cối ({item.GraphiteScoops} Than + {item.ClayScoops} Đất Sét)! Múc thêm [E] theo bảng công thức, hoặc bấm [F] / giữ [LMB] để nhào!", new Color(0.95f, 0.84f, 0.34f));
             }
             else if (Kind == StationKind.LeadKiln && item.PartKind == RawPartKind.UnfiredLeadRod)
             {
@@ -974,7 +1001,8 @@ namespace ThePencilRoom
                 _kilnDoneBellPlayed = false;
                 PencilRoomAudio.Instance?.PlayPressClank();
                 string lvlName = _kilnHeatLevel == 1 ? "Mức 1 (Thấp)" : (_kilnHeatLevel == 2 ? "Mức 2 (Vừa)" : "Mức 3 (Cao)");
-                gm.NotifyToast($"Lò Nung đóng cửa & nung tự động ở {lvlName} (~4 giây)...", new Color(0.98f, 0.68f, 0.28f));
+                string timeName = _kilnTimeLevel == 1 ? "Ngắn (3s)" : (_kilnTimeLevel == 2 ? "Vừa (4s)" : "Dài (6s)");
+                gm.NotifyToast($"Lò Nung đóng cửa & nung ở {lvlName} — Thời gian {timeName}...", new Color(0.98f, 0.68f, 0.28f));
             }
             else if (Kind == StationKind.GlueAndPress && item.Stage == PencilStage.Grooved)
             {
@@ -1715,8 +1743,8 @@ namespace ThePencilRoom
                             SlottedItem.IsRollingOnBoard = true;
                             PencilRoomAudio.Instance?.PlayConfirmSpace();
                             gm.Player?.AddCameraImpulse(0.006f);
-                            gm.TriggerImpactStamp("BỘT NHUYỄN! ĐỔ SANG THỚT", new Color(0.35f, 0.90f, 0.58f), true);
-                            gm.NotifyToast("Đang đổ khối bột sang thớt gỗ... Giữ [LMB] + Đẩy LÊN / Kéo XUỐNG để cán thành sợi chì!", new Color(0.95f, 0.84f, 0.34f));
+                            gm.TriggerImpactStamp("BỘT NHUYỄN! ĐỔ VÀO MÁY ĐÙN", new Color(0.35f, 0.90f, 0.58f), true);
+                            gm.NotifyToast("Đang đổ khối bột vào phễu máy Ironclad Grinder... Giữ [LMB] + Xoay chuột quay tay quay để đùn thanh chì!", new Color(0.95f, 0.84f, 0.34f));
                         }
                     }
                 }
@@ -1729,73 +1757,36 @@ namespace ThePencilRoom
                 return;
             }
 
-            // Phase 2: Bakery Rolling Pin on Pastry Board — hold RMB (or LMB fallback) to press rolling pin, then move mouse UP/DOWN to roll!
+            // Phase 2: Crank the Ironclad Grinder — hold LMB (or RMB) + swirl mouse in circles to extrude unfired lead rod!
             if (spaceDown && _rollProgress >= 0.70f)
             {
                 CompleteKneadIntoUnfiredRod(gm, player);
                 return;
             }
 
-            // --- NEW: Phase 2 Rolling uses RMB held + mouse Y axis ---
-            // User requested: Hold RMB to press rolling pin, then move mouse UP/DOWN to roll
             if (lmbHeld || rmbHeld)
             {
-                float pushY = Mathf.Abs(md.y);
-                if (pushY < 0.35f)
+                float swirl = Mathf.Clamp(md.magnitude, 0f, 36f);
+                if (swirl < 0.40f)
                 {
-                    SetWarning("Giữ [Chuột phải] để cây càn bấm xuống bột, rồi di chuột LÊN / KÉO XUỐNG để cán!", 0.4f);
+                    SetWarning("Giữ [Chuột trái] + Xoay chuột vòng tròn để quay tay quay máy đùn chì!", 0.4f);
                 }
                 else
                 {
-                    float deltaZ = Mathf.Clamp(md.y * 0.00045f, -0.014f, 0.014f);
-                    float prevZ = _rollPinOffsetZ;
-                    _rollPinOffsetZ = Mathf.Clamp(_rollPinOffsetZ + deltaZ, -0.046f, 0.046f);
-                    float movedZ = Mathf.Abs(_rollPinOffsetZ - prevZ);
-                    _rollPinPhase += (_rollPinOffsetZ - prevZ) * 85f;
-                    // Clamped per-frame gain so rolling takes a deliberate ~4.5-5.5 seconds of push-pull strokes!
-                    float rollStep = Mathf.Min(movedZ * 0.65f, 0.22f * dt);
-                    _rollProgress = Mathf.Clamp01(_rollProgress + rollStep);
+                    _rollPinPhase += Mathf.Min(swirl * 0.16f, 8.5f * dt);
+                    _crankAngleDeg += Mathf.Min(swirl * 12f, 420f * dt);
+                    float extrudeStep = Mathf.Min(swirl * 0.00024f, 0.28f * dt);
+                    _rollProgress = Mathf.Clamp01(_rollProgress + extrudeStep);
                     SlottedItem.LiveRollStretch = _rollProgress;
-                    SlottedItem.LiveKneadSquish = 0.35f + Mathf.InverseLerp(0f, 0.046f, Mathf.Abs(_rollPinOffsetZ)) * 0.45f;
+                    SlottedItem.LiveKneadSquish = 0.25f + Mathf.Abs(Mathf.Sin(_rollPinPhase)) * 0.35f;
                     SlottedItem.RefreshVisuals();
 
-                    if (movedZ > 0.001f && Random.value < 0.40f)
+                    if (Random.value < 0.32f)
                     {
-                        PencilRoomAudio.Instance?.PlayMixSquish(_mixMoisture);
-                        EmitColoredParticles(new Color(0.55f, 0.56f, 0.58f), 2);
+                        PencilRoomAudio.Instance?.PlayMixSquish(0.45f);
+                        EmitColoredParticles(new Color(0.22f, 0.22f, 0.25f), 2);
                     }
-
-                    if (_rollProgress >= 1.0f)
-                        CompleteKneadIntoUnfiredRod(gm, player);
-                }
-            }
-            else if (lmbHeld)
-            {
-                // Backward compatibility fallback: LMB held also works for rolling
-                float pushY = Mathf.Abs(md.y);
-                if (pushY < 0.35f)
-                {
-                    SetWarning("Đẩy chuột LÊN / KÉO XUỐNG trong khi giữ [Chuột trái] để cán bột!", 0.4f);
-                }
-                else
-                {
-                    float deltaZ = Mathf.Clamp(md.y * 0.00045f, -0.014f, 0.014f);
-                    float prevZ = _rollPinOffsetZ;
-                    _rollPinOffsetZ = Mathf.Clamp(_rollPinOffsetZ + deltaZ, -0.046f, 0.046f);
-                    float movedZ = Mathf.Abs(_rollPinOffsetZ - prevZ);
-                    _rollPinPhase += (_rollPinOffsetZ - prevZ) * 85f;
-                    // Clamped per-frame gain so rolling takes a deliberate ~4.5-5.5 seconds of push-pull strokes!
-                    float rollStep = Mathf.Min(movedZ * 0.65f, 0.22f * dt);
-                    _rollProgress = Mathf.Clamp01(_rollProgress + rollStep);
-                    SlottedItem.LiveRollStretch = _rollProgress;
-                    SlottedItem.LiveKneadSquish = 0.35f + Mathf.InverseLerp(0f, 0.046f, Mathf.Abs(_rollPinOffsetZ)) * 0.45f;
-                    SlottedItem.RefreshVisuals();
-
-                    if (movedZ > 0.001f && Random.value < 0.40f)
-                    {
-                        PencilRoomAudio.Instance?.PlayMixSquish(_mixMoisture);
-                        EmitColoredParticles(new Color(0.55f, 0.56f, 0.58f), 2);
-                    }
+                    if (gm.Player != null && Random.value < 0.16f) gm.Player.AddCameraImpulse(0.0014f);
 
                     if (_rollProgress >= 1.0f)
                         CompleteKneadIntoUnfiredRod(gm, player);
@@ -1810,13 +1801,18 @@ namespace ThePencilRoom
 
         private void CompleteKneadIntoUnfiredRod(PencilRoomGameManager gm, PlayerController player)
         {
-            int scoops = Mathf.Max(1, SlottedItem.GraphiteScoops);
+            int gScoops = SlottedItem.GraphiteScoops;
+            int cScoops = SlottedItem.ClayScoops;
             SlottedItem.IsKneadingInBowl = false;
             SlottedItem.IsRollingOnBoard = false;
             SlottedItem.LiveRollStretch = 0f;
             SlottedItem.PartKind = RawPartKind.UnfiredLeadRod;
-            SlottedItem.GraphiteScoops = scoops;
-            SlottedItem.Grade = scoops <= 1 ? GraphiteGrade.HB : (scoops == 2 ? GraphiteGrade.B2 : GraphiteGrade.B4);
+            SlottedItem.GraphiteScoops = gScoops;
+            SlottedItem.ClayScoops = cScoops;
+            if (gScoops == 1 && cScoops == 2) SlottedItem.Grade = GraphiteGrade.HB;
+            else if (gScoops == 2 && cScoops == 1) SlottedItem.Grade = GraphiteGrade.B2;
+            else if (gScoops == 3 && cScoops == 1) SlottedItem.Grade = GraphiteGrade.B4;
+            else SlottedItem.Grade = gScoops <= 1 ? GraphiteGrade.HB : (gScoops == 2 ? GraphiteGrade.B2 : GraphiteGrade.B4);
             SlottedItem.MixMoisture = 0.56f;
             SlottedItem.MixHomogeneity = 1f;
             SlottedItem.LeadBurnedOrCracked = false;
@@ -1827,8 +1823,8 @@ namespace ThePencilRoom
             PencilRoomAudio.Instance?.PlayConfirmSpace();
             gm.Player?.AddCameraImpulse(0.010f);
             player?.ExitFocusMode();
-            gm.TriggerImpactStamp($"CÁN XONG SỢI CHÌ ({scoops} MUỖNG)!", new Color(0.32f, 0.88f, 0.94f), true);
-            gm.NotifyToast($"Đã cán xong Sợi Chì Sống ({scoops} muỗng than)! Bấm [E] lấy, chỉnh đúng Mức Nhiệt [F] ở Lò Nung rồi bỏ vào nung!", new Color(0.32f, 0.92f, 0.62f));
+            gm.TriggerImpactStamp($"ĐÙN XONG THANH CHÌ ({gScoops} THAN / {cScoops} SÉT)!", new Color(0.32f, 0.88f, 0.94f), true);
+            gm.NotifyToast($"Đã đùn xong Thanh Chì Sống ({gScoops} Than + {cScoops} Đất Sét)! Bấm [E] lấy, chỉnh Nhiệt [F] & Thời gian [R] ở Lò Nung rồi bỏ vào!", new Color(0.32f, 0.92f, 0.62f));
         }
 
         private void StepLeadKiln(
@@ -1938,10 +1934,11 @@ namespace ThePencilRoom
         {
             _kilnDoorClosed = false;
             _kilnPower = 0.0f;
-            int scoops = Mathf.Max(1, SlottedItem.GraphiteScoops);
-            bool matchHB = scoops == 1 && _kilnHeatLevel == 3;
-            bool match2B = scoops == 2 && _kilnHeatLevel == 2;
-            bool match4B = scoops == 3 && _kilnHeatLevel == 1;
+            int gScoops = SlottedItem.GraphiteScoops;
+            int cScoops = SlottedItem.ClayScoops;
+            bool matchHB = gScoops == 1 && cScoops == 2 && _kilnHeatLevel == 3 && _kilnTimeLevel == 3;
+            bool match2B = gScoops == 2 && cScoops == 1 && _kilnHeatLevel == 2 && _kilnTimeLevel == 2;
+            bool match4B = gScoops == 3 && cScoops == 1 && _kilnHeatLevel == 1 && _kilnTimeLevel == 1;
             bool formulaValid = matchHB || match2B || match4B;
 
             SlottedItem.PartKind = RawPartKind.GraphiteRod;
@@ -2583,9 +2580,10 @@ namespace ThePencilRoom
                 fb.Mode = MiniMechanicMode.KneadAndExtrude;
                 if (_bakeryStage == 0)
                 {
-                    int scoops = Mathf.Max(1, SlottedItem.GraphiteScoops);
-                    fb.Title = $"PHA 1 — NHÀO BỘT THAN ({scoops} MUỖNG) — Mịn: {hPct}%";
-                    fb.VerbHint = "Giữ [Chuột trái] + Xoay chuột để nhào bột | [Esc] Thoát để múc thêm bột than";
+                    int gSc = SlottedItem.GraphiteScoops;
+                    int cSc = SlottedItem.ClayScoops;
+                    fb.Title = $"PHA 1 — NHÀO BỘT TRONG CỐI ({gSc} THAN + {cSc} ĐẤT SÉT) — Mịn: {hPct}%";
+                    fb.VerbHint = "Giữ [Chuột trái] + Xoay chuột để nhào bột | [Esc] Thoát để múc thêm Than/Đất Sét";
                     fb.GaugeValue = _kneadHomogeneity;
                     fb.PrimaryProgress = _kneadHomogeneity;
                     fb.SweetMin = 0.85f;
@@ -2595,26 +2593,26 @@ namespace ThePencilRoom
                     fb.IsInSweetSpot = true;
                     fb.StatusWarning = !string.IsNullOrEmpty(_liveWarning)
                         ? _liveWarning
-                        : $"Đang nhào {scoops} muỗng bột than ({hPct}%) — Xong sẽ tự đổ sang thớt cán!";
+                        : $"Đang nhào {gSc} Than + {cSc} Đất Sét ({hPct}%) — Xong sẽ đổ vào máy đùn Ironclad Grinder!";
                 }
                 else
                 {
                     if (_doughTransferT < 1f)
                     {
-                        fb.Title = "ĐANG ĐỔ KHỐI BỘT TỪ CỐI SANG THỚT CÁN...";
-                        fb.VerbHint = "Chờ khối bột rơi lên thớt gỗ xong rồi giữ [LMB] để cán!";
+                        fb.Title = "ĐANG ĐỔ KHỐI BỘT VÀO PHỄU MÁY IRONCLAD GRINDER...";
+                        fb.VerbHint = "Chờ khối bột rơi vào phễu xong rồi giữ [LMB] + Xoay chuột quay tay quay!";
                         fb.GaugeValue = _doughTransferT;
                         fb.PrimaryProgress = _doughTransferT;
                         fb.SweetMin = 0f;
                         fb.SweetMax = 1f;
                         fb.DangerMin = 1f;
                         fb.IsInSweetSpot = true;
-                        fb.StatusWarning = "Đang đổ bột sang thớt...";
+                        fb.StatusWarning = "Đang đổ bột vào phễu máy đùn...";
                     }
                     else
                     {
-                        fb.Title = $"PHA 2 — CÁN & LĂN BỘT THÀNH THANH [{ClassifyGradeFromRatio(_mixGraphiteRatio)}] — Dài: {rPct}%";
-                        fb.VerbHint = "Giữ [Chuột trái] + Đẩy chuột LÊN / KÉO XUỐNG để cán bột thành Thanh Chì Sống!";
+                        fb.Title = $"PHA 2 — QUAY MÁY ĐÙN THANH CHÌ ({SlottedItem.GraphiteScoops} THAN + {SlottedItem.ClayScoops} SÉT) — {rPct}%";
+                        fb.VerbHint = "Giữ [Chuột trái] + Xoay chuột vòng tròn để quay tay quay đùn Thanh Chì Sống!";
                         fb.GaugeValue = _rollProgress;
                         fb.PrimaryProgress = _rollProgress;
                         fb.SweetMin = 0.85f;
@@ -2622,7 +2620,7 @@ namespace ThePencilRoom
                         fb.DangerMin = 1.0f;
                         fb.TrackDeviation = Mathf.Sin(_rollPinPhase) * 0.45f;
                         fb.IsInSweetSpot = true;
-                        fb.StatusWarning = !string.IsNullOrEmpty(_liveWarning) ? _liveWarning : $"Đang lăn cán thành thanh chì... {rPct}%";
+                        fb.StatusWarning = !string.IsNullOrEmpty(_liveWarning) ? _liveWarning : $"Đang quay máy đùn thanh chì... {rPct}%";
                     }
                 }
             }
@@ -2764,7 +2762,10 @@ namespace ThePencilRoom
             switch (Kind)
             {
                 case StationKind.SupplyGraphite:
-                    gm.NotifyToast("Bấm [E] múc 1 muỗng bột than đổ vào Cối Trạm 2! Xem bảng công thức trên tường để múc đúng số muỗng.", new Color(0.45f, 0.88f, 0.98f));
+                    gm.NotifyToast("Bấm [E] múc 1 muỗng Bột Than Chì đổ vào Cối Trạm 2! Xem bảng công thức trên tường để trộn đúng tỷ lệ Than + Đất Sét.", new Color(0.45f, 0.88f, 0.98f));
+                    break;
+                case StationKind.SupplyClay:
+                    gm.NotifyToast("Bấm [E] múc 1 muỗng Bột Đất Sét Trắng đổ vào Cối Trạm 2! Xem bảng công thức trên tường.", new Color(0.95f, 0.92f, 0.82f));
                     break;
                 case StationKind.GraphiteCutter:
                     if (SlottedItem != null && SlottedItem.PartKind == RawPartKind.PowderPouch)
@@ -2871,12 +2872,28 @@ namespace ThePencilRoom
             }
         }
 
+        public void OnInteractKeyR(PlayerController player, PencilRoomGameManager gm)
+        {
+            if (Kind != StationKind.LeadKiln) return;
+            if (_kilnAutoBaking)
+            {
+                gm.NotifyToast("Lò đang nung! Chờ nung xong rồi mới đổi thời gian.", new Color(0.95f, 0.65f, 0.25f));
+                return;
+            }
+            _kilnTimeLevel = (_kilnTimeLevel % 3) + 1;
+            PencilRoomAudio.Instance?.PlayPressClank();
+            gm.Player?.AddCameraImpulse(0.005f);
+            string tLabel = _kilnTimeLevel == 1 ? "NGẮN (3 giây — 4B)" : (_kilnTimeLevel == 2 ? "VỪA (4 giây — 2B)" : "DÀI (6 giây — HB)");
+            gm.NotifyToast($"Đã vặn núm Thời Gian Lò Nung sang: {tLabel}!", new Color(0.42f, 0.90f, 0.98f));
+        }
+
         public string GetPromptText(PlayerController player, PencilRoomGameManager gm)
         {
             return Kind switch
             {
                 StationKind.SupplyWood => "[E] Lấy Thanh Gỗ Cedar thô",
-                StationKind.SupplyGraphite => "[E] Múc 1 muỗng Bột Than Chì (Xem bảng công thức trên tường sau Trạm 2)",
+                StationKind.SupplyGraphite => "[E] Múc 1 muỗng Bột Than Chì (Thùng đen)",
+                StationKind.SupplyClay => "[E] Múc 1 muỗng Bột Đất Sét Trắng (Hũ trắng)",
                 StationKind.SupplyFerrule => "[E] Lấy Bộ Vòng Kim Loại & Tẩy",
                 StationKind.SealedBox7 => gm.Profile.Day >= 7
                     ? "[E] Mở HỘP #07 lấy lõi Graphite Đen 4B đặc biệt"
@@ -2921,16 +2938,16 @@ namespace ThePencilRoom
                             ? $"Giữ [Chuột trái] để tự đục hết thanh gỗ ({Mathf.RoundToInt(_workProgress * 100)}%) | [Space] Rút dao | [Esc] Thoát"
                             : "[E] Nhấc phôi gỗ ra khỏi Kẹp")),
                 StationKind.GraphiteCutter => SlottedItem == null
-                    ? "Trạm 2: Cối & Thớt Cán Chì ([E] đổ từng muỗng bột than vào cối)"
+                    ? "Trạm 2: Cối Nhào & Máy Đùn Chì ([E] đổ từng muỗng Than Chì & Đất Sét vào cối)"
                     : (SlottedItem.PartKind == RawPartKind.PowderPouch
                         ? (_bakeryStage == 0
-                            ? $"[Cối đang có {SlottedItem.GraphiteScoops} muỗng than] [E] Đổ thêm muỗng  |  [F / Giữ LMB] Nhào ({Mathf.RoundToInt(_kneadHomogeneity * 100)}%)"
-                            : $"[Pha 2: Cán sợi chì {Mathf.RoundToInt(_rollProgress * 100)}%] Giữ [LMB] + Đẩy Lên/Xuống để cán dài")
-                        : $"[E] Lấy Sợi Chì Sống ({SlottedItem.GraphiteScoops} muỗng) bỏ vào [Lò Nung]"),
+                            ? $"[Cối: {SlottedItem.GraphiteScoops} Than + {SlottedItem.ClayScoops} Đất Sét] [E] Đổ thêm  |  [F / Giữ LMB] Nhào ({Mathf.RoundToInt(_kneadHomogeneity * 100)}%)"
+                            : $"[Pha 2: Quay Máy Đùn {Mathf.RoundToInt(_rollProgress * 100)}%] Giữ [LMB] + Xoay chuột để đùn Thanh Chì Sống")
+                        : $"[E] Lấy Thanh Chì Sống ({SlottedItem.GraphiteScoops} Than / {SlottedItem.ClayScoops} Sét) bỏ vào [Lò Nung]"),
                 StationKind.LeadKiln => SlottedItem == null
-                    ? $"Lò Nung Chì [Đang đặt: Mức {_kilnHeatLevel} ({(_kilnHeatLevel == 1 ? "Thấp" : (_kilnHeatLevel == 2 ? "Vừa" : "Cao"))})]  |  [F] Đổi Mức 1/2/3  |  [E] Đặt sợi chì"
+                    ? $"Lò Nung [Nhiệt: Mức {_kilnHeatLevel} ({(_kilnHeatLevel == 1 ? "Thấp" : (_kilnHeatLevel == 2 ? "Vừa" : "Cao"))}) | Thời gian: {(_kilnTimeLevel == 1 ? "Ngắn 3s" : (_kilnTimeLevel == 2 ? "Vừa 4s" : "Dài 6s"))}]  |  [F] Đổi Nhiệt  |  [R] Đổi Giờ  |  [E] Đặt chì"
                     : (SlottedItem.PartKind == RawPartKind.UnfiredLeadRod
-                        ? $"Lò đang nung ở Mức {_kilnHeatLevel}... ({Mathf.RoundToInt(_kilnBakeProgress * 100)}%)"
+                        ? $"Lò đang nung (Mức {_kilnHeatLevel}, {(_kilnTimeLevel == 1 ? "3s" : (_kilnTimeLevel == 2 ? "4s" : "6s"))})... {Mathf.RoundToInt(_kilnBakeProgress * 100)}%"
                         : (SlottedItem.IsLeadBrittle
                             ? "[E] Lấy Ruột Chì Đã Nung (có vẻ hơi giòn/bở...)"
                             : $"[E] Lấy Ruột Chì {SlottedItem.Grade} Chuẩn mang sang Trạm 3")),

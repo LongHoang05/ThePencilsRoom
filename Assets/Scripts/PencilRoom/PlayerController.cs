@@ -484,6 +484,11 @@ namespace ThePencilRoom
                 HoveredStation.OnInteractKeyF(this, gm);
                 return;
             }
+            if (kb != null && kb.rKey.wasPressedThisFrame && HoveredStation != null && !IsFocusMode)
+            {
+                HoveredStation.OnInteractKeyR(this, gm);
+                return;
+            }
 
             if (kb != null && kb.qKey.wasPressedThisFrame)
             {

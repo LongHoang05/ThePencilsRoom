@@ -390,8 +390,8 @@ namespace ThePencilRoom
                     // Phase 1: inside mortar bowl (0, 0, 0). Transfer: arcs into Ironclad Grinder top funnel on right!
                     // Phase 2: extrudes from Grinder's left brass nozzle onto the benchtop as a lead rod.
                     Vector3 bowlPos = new Vector3(0f, 0.005f, 0f);
-                    Vector3 hopperPos = new Vector3(0.84f, 0.36f, 0.16f);
-                    Vector3 nozzlePos = new Vector3(0.84f, 0.03f, -0.16f - _rollProgress * 0.16f);
+                    Vector3 hopperPos = new Vector3(0.78f, 0.34f, 0.12f);
+                    Vector3 nozzlePos = new Vector3(0.78f, 0.01f, -0.14f - _rollProgress * 0.14f);
                     Vector3 boardPos = _doughTransferT < 1f ? hopperPos : nozzlePos;
 
                     if (isRolling && _doughTransferT < 1f)
@@ -420,8 +420,14 @@ namespace ThePencilRoom
                 }
                 else if (SlottedItem != null && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)
                 {
-                    SlottedItem.transform.localScale = Vector3.one * 1.45f;
-                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(0.84f, -0.145f, -0.32f), Time.deltaTime * 14f);
+                    SlottedItem.transform.localScale = Vector3.one;
+                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(0.78f, -0.160f, -0.28f), Time.deltaTime * 14f);
+                }
+                if (DiegeticBoardRoot != null)
+                {
+                    // Hide the empty static catch tray while the filled UnfiredLeadRod ceramic tray is sitting in its exact spot!
+                    bool showEmptyCatch = SlottedItem == null || SlottedItem.PartKind != RawPartKind.UnfiredLeadRod;
+                    if (DiegeticBoardRoot.activeSelf != showEmptyCatch) DiegeticBoardRoot.SetActive(showEmptyCatch);
                 }
                 if (SecondaryAnimatedPart != null)
                 {

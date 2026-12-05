@@ -468,7 +468,7 @@ namespace ThePencilRoom
                 inst.transform.localScale = Vector3.one;
                 foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Destroy(c);
 
-                // Normalize tray to ~0.22m width, pivot centered at bottom (0, 0, 0) BEFORE scaling!
+                // Normalize tray to 0.30m width, pivot centered at bottom (0, 0, 0) BEFORE scaling!
                 var rends = inst.GetComponentsInChildren<Renderer>(true);
                 if (rends.Length > 0)
                 {
@@ -477,7 +477,7 @@ namespace ThePencilRoom
                     Vector3 localCenter = holder.transform.InverseTransformPoint(b.center);
                     Vector3 localMin = holder.transform.InverseTransformPoint(b.min);
                     float maxHoriz = Mathf.Max(0.01f, Mathf.Max(b.size.x, b.size.z));
-                    float s = 0.22f / maxHoriz;
+                    float s = 0.30f / maxHoriz;
                     inst.transform.localScale = Vector3.one * s;
                     inst.transform.localPosition = new Vector3(-localCenter.x * s, -localMin.y * s, -localCenter.z * s);
                 }
@@ -488,27 +488,27 @@ namespace ThePencilRoom
                 fallback.name = "FallbackCeramicTray";
                 Destroy(fallback.GetComponent<Collider>());
                 fallback.transform.SetParent(holder.transform, false);
-                fallback.transform.localPosition = new Vector3(0f, 0.015f, 0f);
-                fallback.transform.localScale = new Vector3(0.22f, 0.03f, 0.14f);
+                fallback.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+                fallback.transform.localScale = new Vector3(0.30f, 0.04f, 0.28f);
                 fallback.GetComponent<Renderer>().sharedMaterial = CreateMat(new Color(0.84f, 0.80f, 0.72f), 0.18f, 0f);
             }
 
-            // 4 clean parallel Cylinder lead rods nestled along Z inside the 4 U-grooves of SM_Material_LeadBakingTray
+            // 4 slender parallel Cylinder lead rods nestled cleanly inside the 4 U-grooves (never overhanging rims)
             _matTrayLeads = CreateMat(new Color(0.18f, 0.18f, 0.20f), 0.16f, 0.0f);
-            float[] xSlots = { -0.054f, -0.018f, 0.018f, 0.054f };
+            float[] xSlots = { -0.072f, -0.024f, 0.024f, 0.072f };
             for (int i = 0; i < 4; i++)
             {
                 var rod = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 rod.name = $"TrayLeadRod_{i}";
                 Destroy(rod.GetComponent<Collider>());
                 rod.transform.SetParent(holder.transform, false);
-                rod.transform.localPosition = new Vector3(xSlots[i], 0.032f, 0f);
+                rod.transform.localPosition = new Vector3(xSlots[i], 0.036f, 0f);
                 rod.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                rod.transform.localScale = new Vector3(0.013f, 0.088f, 0.013f);
+                rod.transform.localScale = new Vector3(0.014f, 0.105f, 0.014f);
                 rod.GetComponent<Renderer>().sharedMaterial = _matTrayLeads;
                 _trayLeadRods[i] = rod;
             }
-            EnsureBoxCollider(new Vector3(0.24f, 0.06f, 0.22f));
+            EnsureBoxCollider(new Vector3(0.32f, 0.07f, 0.30f));
         }
 
         private void RefreshCeramicLeadTrayVisuals()

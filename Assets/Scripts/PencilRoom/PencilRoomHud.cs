@@ -54,6 +54,17 @@ namespace ThePencilRoom
         private GameObject _miniSectorRow;
         private Image[] _miniSectorDots;
 
+        // Diegetic 3D-projected Handle Grab Ring for Station 3 Screw Press
+        private RectTransform _pressHandleRingRoot;
+        private Image _pressHandleRingImg;
+        private RectTransform _pressHandleKnobRt;
+        private Image _pressHandleKnobImg;
+        private TextMeshProUGUI _pressHandleLabelText;
+        private float _pressRingDisplayAngleDeg;
+        private bool _pressRingInit;
+        private static Sprite _circleRingSprite;
+        private static Sprite _circleDotSprite;
+
         // Right-side Physical Chisel Telemetry UI (keeps center 3D workbench unobstructed!)
         private GameObject _chiselTelPanel;
         private TextMeshProUGUI _chiselTitleText;
@@ -251,7 +262,67 @@ namespace ThePencilRoom
             if (_machineStatusText != null) _machineStatusText.text = "";
 
             UpdateMiniMechanicHud(gm);
+            UpdatePressHandleRingHud(gm);
             UpdateDay1TutorialHud(gm);
+        }
+
+        private void UpdatePressHandleRingHud(PencilRoomGameManager gm)
+        {
+            if (_pressHandleRingRoot == null) return;
+            var st = gm.Player != null && gm.Player.IsFocusMode ? gm.Player.FocusedStation : null;
+            bool show = st != null && st.UsesFreeCursorDrag && Camera.main != null;
+            _pressHandleRingRoot.gameObject.SetActive(show);
+            if (!show) return;
+
+            Vector3 sp = Camera.main.WorldToScreenPoint(st.GetPressHandleWorldPos());
+            if (sp.z <= 0.05f)
+            {
+                _pressHandleRingRoot.gameObject.SetActive(false);
+                return;
+            }
+            float res = st.PressResistance01;
+            bool heavyZone = res >= 0.65f && res < 0.95f;
+            bool overStrain = res >= 0.95f;
+            float jitterPx = (st.IsGrabbingPressHandle && res > 0.35f) ? Mathf.Sin(Time.unscaledTime * 62f) * (2.5f * res) : 0f;
+            _pressHandleRingRoot.position = new Vector3(sp.x + jitterPx, sp.y + jitterPx * 0.6f, 0f);
+
+            // Subtle tactile color shift without any numeric bar: ivory-gold (light) -> warm amber (heavy/tight) -> warning rust-red (over-strain)
+            Color ringCol = overStrain
+                ? new Color(0.96f, 0.28f, 0.22f, 0.95f)
+                : (heavyZone ? new Color(0.96f, 0.62f, 0.24f, 0.95f) : new Color(0.94f, 0.85f, 0.56f, st.IsGrabbingPressHandle ? 0.90f : 0.68f));
+            _pressHandleRingImg.color = ringCol;
+            _pressHandleKnobImg.color = st.IsGrabbingPressHandle ? Color.white : ringCol;
+
+            // Elastic lag on the knob visually amplifies the heavy resistance as the press tightens!
+            float targetAngle = st.IsGrabbingPressHandle
+                ? st.PressHandleGrabAngleDeg
+                : ((-Time.unscaledTime * 145f) % 360f);
+            if (!_pressRingInit || !st.IsGrabbingPressHandle)
+            {
+                _pressRingDisplayAngleDeg = targetAngle;
+                _pressRingInit = true;
+            }
+            else
+            {
+                float followSpeed = Mathf.Lerp(26f, 4.5f, res);
+                _pressRingDisplayAngleDeg = Mathf.LerpAngle(_pressRingDisplayAngleDeg, targetAngle, Time.unscaledDeltaTime * followSpeed);
+            }
+
+            float rad = _pressRingDisplayAngleDeg * Mathf.Deg2Rad;
+            const float radius = 64f;
+            _pressHandleKnobRt.anchoredPosition = new Vector2(Mathf.Cos(rad) * radius, Mathf.Sin(rad) * radius);
+
+            if (overStrain)
+                _pressHandleLabelText.text = "⚠ QUÁ CĂNG — SẮP XÌ KEO! XOAY NGƯỢC LẠI!";
+            else if (heavyZone)
+                _pressHandleLabelText.text = "NẶNG CHẮC TAY — THẢ CHUỘT ĐỂ CHỐT!";
+            else if (st.IsGrabbingPressHandle && res >= 0.10f)
+                _pressHandleLabelText.text = "↻ BẮT ĐẦU KHÍT NẮP...";
+            else if (st.IsGrabbingPressHandle)
+                _pressHandleLabelText.text = "↻ NHẸ — ĐANG HẠ TẤM ÉP...";
+            else
+                _pressHandleLabelText.text = "↻ NẮM & XOAY TAY CẦM THEO CHIỀU KIM ĐỒNG HỒ";
+            _pressHandleLabelText.color = ringCol;
         }
 
         private void UpdateMiniMechanicHud(PencilRoomGameManager gm)
@@ -273,9 +344,9 @@ namespace ThePencilRoom
                 return;
             }
 
-            if (fb.Mode == MiniMechanicMode.PhysicalChisel)
+            if (fb.Mode == MiniMechanicMode.PhysicalChisel || fb.Mode == MiniMechanicMode.ScrewPressClamp)
             {
-                // Diegetic 3D analog paper + brass gauge card on the vise shows Pressure, Angle & Depth directly!
+                // Diegetic 3D feedback (Station 1 brass gauge / Station 3 tactile heavy screw feel) — no center progress bar!
                 _miniPanel.SetActive(false);
                 if (_chiselTelPanel != null) _chiselTelPanel.SetActive(false);
                 return;
@@ -446,7 +517,7 @@ namespace ThePencilRoom
                     PencilStage.Glued => held != null && held.IsTopWoodHalf
                         ? "HƯỚNG DẪN NGÀY 1: Cầm gỗ đã đục rãnh bấm [E] vào Trạm 3 để úp làm nắp trên!"
                         : "HƯỚNG DẪN NGÀY 1: Lấy thêm 1 [GỖ CEDAR] -> đục rãnh ở Trạm 1 rồi đem về Trạm 3 [E] úp nắp!",
-                    PencilStage.Assembled when glue.GetHudFeedback(gm).Mode == MiniMechanicMode.ScrewPressClamp => "HƯỚNG DẪN NGÀY 1: Giữ [Chuột trái] ép thủy lực -> THẢ CHUỘT đúng vùng Xanh (65–88%)!",
+                    PencilStage.Assembled when glue.GetHudFeedback(gm).Mode == MiniMechanicMode.ScrewPressClamp => "HƯỚNG DẪN NGÀY 1: Bấm [F / LMB] vào Trạm 3 rồi nắm tay cầm xoay theo chiều kim đồng hồ — khi thấy NẶNG CHẮC TAY thì thả chuột!",
                     _ => "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy phôi sang Trạm 4 (Máy Tiện Tròn)."
                 };
             }
@@ -632,6 +703,37 @@ namespace ThePencilRoom
 
             _miniStatusText = CreateText("MiniStat", _miniPanel.transform, "", 11.5f, FontStyles.Bold, inkFg, TextAlignmentOptions.Center, new Vector2(0f, -90f), new Vector2(486f, 20f), new Vector2(0.5f, 1f));
             _miniPanel.SetActive(false);
+
+            // Diegetic Handle Crank Ring overlaid onto the 3D PressScrew T-Handle during Phase 3
+            EnsureCircleSprites();
+            var ringGo = new GameObject("PressHandleRing");
+            ringGo.transform.SetParent(_hudRoot.transform, false);
+            _pressHandleRingRoot = ringGo.AddComponent<RectTransform>();
+            _pressHandleRingRoot.sizeDelta = new Vector2(140f, 140f);
+            _pressHandleRingImg = ringGo.AddComponent<Image>();
+            _pressHandleRingImg.sprite = _circleRingSprite;
+            _pressHandleRingImg.raycastTarget = false;
+
+            var centerDot = new GameObject("CenterAxle");
+            centerDot.transform.SetParent(ringGo.transform, false);
+            var cdRt = centerDot.AddComponent<RectTransform>();
+            cdRt.sizeDelta = new Vector2(10f, 10f);
+            var cdImg = centerDot.AddComponent<Image>();
+            cdImg.sprite = _circleDotSprite;
+            cdImg.color = new Color(0.95f, 0.88f, 0.62f, 0.85f);
+            cdImg.raycastTarget = false;
+
+            var knobGo = new GameObject("GrabKnob");
+            knobGo.transform.SetParent(ringGo.transform, false);
+            _pressHandleKnobRt = knobGo.AddComponent<RectTransform>();
+            _pressHandleKnobRt.sizeDelta = new Vector2(20f, 20f);
+            _pressHandleKnobImg = knobGo.AddComponent<Image>();
+            _pressHandleKnobImg.sprite = _circleDotSprite;
+            _pressHandleKnobImg.raycastTarget = false;
+
+            _pressHandleLabelText = CreateText("PressHandleLbl", ringGo.transform, "", 12.5f, FontStyles.Bold, new Color(0.96f, 0.82f, 0.36f), TextAlignmentOptions.Center, new Vector2(0f, 88f), new Vector2(390f, 28f), new Vector2(0.5f, 0.5f));
+            _pressHandleLabelText.raycastTarget = false;
+            ringGo.SetActive(false);
 
             // Right-Side Craftsman Telemetry Card for Physical Chisel (keeps center wood slab 100% clear)
             _chiselTelPanel = CreatePaperPanel("ChiselTelemetry", _hudRoot.transform, new Vector2(1f, 0.5f), new Vector2(-16f, 20f), new Vector2(288f, 282f), darkSlate);
@@ -895,6 +997,57 @@ namespace ThePencilRoom
             btn.onClick.AddListener(onClick);
             CreateText("Lbl", go.transform, label, fontSize, FontStyles.Bold, fg, TextAlignmentOptions.Center, Vector2.zero, size - new Vector2(14f, 4f), new Vector2(0.5f, 0.5f));
             return go;
+        }
+
+        private static void EnsureCircleSprites()
+        {
+            if (_circleRingSprite == null)
+            {
+                const int sz = 128;
+                var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
+                tex.wrapMode = TextureWrapMode.Clamp;
+                tex.filterMode = FilterMode.Bilinear;
+                float half = (sz - 1) * 0.5f;
+                var px = new Color32[sz * sz];
+                for (int y = 0; y < sz; y++)
+                {
+                    for (int x = 0; x < sz; x++)
+                    {
+                        float dx = x - half;
+                        float dy = y - half;
+                        float r = Mathf.Sqrt(dx * dx + dy * dy);
+                        float distFromRing = Mathf.Abs(r - 56f);
+                        float a = Mathf.Clamp01(1f - Mathf.Max(0f, distFromRing - 2.2f) / 1.8f);
+                        px[y * sz + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                    }
+                }
+                tex.SetPixels32(px);
+                tex.Apply(false, true);
+                _circleRingSprite = Sprite.Create(tex, new Rect(0, 0, sz, sz), new Vector2(0.5f, 0.5f), 100f);
+            }
+            if (_circleDotSprite == null)
+            {
+                const int sz = 32;
+                var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
+                tex.wrapMode = TextureWrapMode.Clamp;
+                tex.filterMode = FilterMode.Bilinear;
+                float half = (sz - 1) * 0.5f;
+                var px = new Color32[sz * sz];
+                for (int y = 0; y < sz; y++)
+                {
+                    for (int x = 0; x < sz; x++)
+                    {
+                        float dx = x - half;
+                        float dy = y - half;
+                        float r = Mathf.Sqrt(dx * dx + dy * dy);
+                        float a = Mathf.Clamp01((13.5f - r) / 1.5f);
+                        px[y * sz + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                    }
+                }
+                tex.SetPixels32(px);
+                tex.Apply(false, true);
+                _circleDotSprite = Sprite.Create(tex, new Rect(0, 0, sz, sz), new Vector2(0.5f, 0.5f), 100f);
+            }
         }
     }
 }

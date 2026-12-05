@@ -457,13 +457,88 @@ namespace ThePencilRoom.Editor
 
             var glueSt = CreateBenchStation("Station_GluePress", room.transform, new Vector3(-2.00f, 0.92f, -1.80f), StationKind.GlueAndPress, "3. KEO & ÉP NẮP");
             glueSt.transform.localScale = Vector3.one * 1.72f;
-            SpawnGlb("Assets/Art/Models/SM_Station_GluePress.glb", glueSt.transform, new Vector3(0f, 0.02f, 0.03f), 0.42f, Quaternion.identity);
-            glueSt.SlotAnchor.localPosition = new Vector3(0f, 0.062f, 0.02f);
-            var pressPlate = SpawnGlb("Assets/Art/Models/SM_Tool_PressPlate.glb", glueSt.transform, new Vector3(0f, 0.140f, 0.03f), 0.29f, Quaternion.identity);
-            glueSt.AnimatedLeverOrHead = pressPlate.transform;
+            var gluePressHolder = SpawnGlb("Assets/Art/Models/SM_Station3_GluePress.fbx", glueSt.transform, new Vector3(0f, 0.0f, 0.03f), 0.68f, Quaternion.identity);
+            ApplyStation3FbxMaterial(gluePressHolder);
+
+            // Unpack FBX instance so we can separate PressBase (static), PressPlate (vertical clamp), and PressScrew (spin + descend)!
+            Transform fbxPressBase = null, fbxPressPlate = null, fbxPressScrew = null;
+            foreach (Transform t in gluePressHolder.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "PressBase") fbxPressBase = t;
+                else if (t.name == "PressPlate") fbxPressPlate = t;
+                else if (t.name == "PressScrew") fbxPressScrew = t;
+            }
+
+            Vector3 glueSlotLocal = new Vector3(0f, 0.062f, 0.02f);
+            if (fbxPressBase != null && fbxPressPlate != null)
+            {
+                var prefabRoot = PrefabUtility.GetNearestPrefabInstanceRoot(fbxPressPlate.gameObject);
+                if (prefabRoot != null)
+                    PrefabUtility.UnpackPrefabInstance(prefabRoot, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+
+                var baseRend = fbxPressBase.GetComponent<Renderer>();
+                var plateRend = fbxPressPlate.GetComponent<Renderer>();
+                var screwRend = fbxPressScrew != null ? fbxPressScrew.GetComponent<Renderer>() : null;
+
+                if (baseRend != null && plateRend != null)
+                {
+                    Bounds baseB = baseRend.bounds;
+                    Bounds plateB = plateRend.bounds;
+                    // Exact C-frame bed top & top-arm underside ratios from PressBase mesh geometry (height = 1.7044 units: bed top = +0.21, bridge underside = +1.31)
+                    float bedTopWorldY = baseB.min.y + baseB.size.y * (0.21f / 1.7044f);
+                    float bridgeBottomWorldY = baseB.min.y + baseB.size.y * (1.31f / 1.7044f);
+
+                    // Place SlotAnchor dead-center underneath PressPlate, resting flush on top of PressBase anvil (+0.014 local = half cedar BaseWood thickness)
+                    Vector3 plateCenterLocal = glueSt.transform.InverseTransformPoint(plateB.center);
+                    float bedTopLocalY = glueSt.transform.InverseTransformPoint(new Vector3(plateB.center.x, bedTopWorldY, plateB.center.z)).y;
+                    glueSlotLocal = new Vector3(plateCenterLocal.x, bedTopLocalY + 0.014f, plateCenterLocal.z);
+                    glueSt.SlotAnchor.localPosition = glueSlotLocal;
+
+                    // Raise PressPlate + PressScrew into clean OPEN resting pose just below the overhanging top bridge
+                    float openPlateTopWorldY = bridgeBottomWorldY - baseB.size.y * 0.06f;
+                    float raiseDeltaWorldY = Mathf.Max(0f, openPlateTopWorldY - plateB.max.y);
+                    fbxPressPlate.position += Vector3.up * raiseDeltaWorldY;
+                    if (fbxPressScrew != null) fbxPressScrew.position += Vector3.up * raiseDeltaWorldY;
+
+                    Bounds raisedPlateB = plateRend.bounds;
+                    Vector3 axisWorldXZ = screwRend != null ? screwRend.bounds.center : raisedPlateB.center;
+
+                    // Carriage pivot moves straight down along Y (holds PressPlate + PressScrewPivot)
+                    var pressCarriagePivot = new GameObject("PressCarriagePivot").transform;
+                    pressCarriagePivot.SetParent(glueSt.transform, false);
+                    pressCarriagePivot.position = new Vector3(axisWorldXZ.x, raisedPlateB.center.y, axisWorldXZ.z);
+                    pressCarriagePivot.rotation = glueSt.transform.rotation;
+                    fbxPressPlate.SetParent(pressCarriagePivot, true);
+                    glueSt.AnimatedLeverOrHead = pressCarriagePivot;
+
+                    if (fbxPressScrew != null && screwRend != null)
+                    {
+                        Bounds raisedScrewB = screwRend.bounds;
+                        // Screw spin pivot sits on the exact vertical axle of the screw shaft (local Y = spin axis)
+                        var pressScrewPivot = new GameObject("PressScrewPivot").transform;
+                        pressScrewPivot.SetParent(pressCarriagePivot, false);
+                        pressScrewPivot.position = new Vector3(raisedScrewB.center.x, raisedScrewB.min.y, raisedScrewB.center.z);
+                        pressScrewPivot.rotation = glueSt.transform.rotation;
+                        fbxPressScrew.SetParent(pressScrewPivot, true);
+                        glueSt.PressScrewSpinPivot = pressScrewPivot;
+                    }
+
+                    // Calibrate exact downward stroke so 75% sweet-spot kisses assembled wood top (slotY + 0.042) and 100% clamps tightly to slotY + 0.032
+                    float openPlateBottomLocalY = glueSt.transform.InverseTransformPoint(new Vector3(raisedPlateB.center.x, raisedPlateB.min.y, raisedPlateB.center.z)).y;
+                    float targetClampedBottomLocalY = glueSlotLocal.y + 0.032f;
+                    glueSt.PressStrokeDistance = Mathf.Clamp(openPlateBottomLocalY - targetClampedBottomLocalY, 0.040f, 0.140f);
+                }
+            }
+            else
+            {
+                glueSt.SlotAnchor.localPosition = glueSlotLocal;
+                var pressPlate = SpawnGlb("Assets/Art/Models/SM_Tool_PressPlate.glb", glueSt.transform, new Vector3(0f, 0.140f, 0.03f), 0.29f, Quaternion.identity);
+                glueSt.AnimatedLeverOrHead = pressPlate.transform;
+            }
+
             var glueNozzlePivot = new GameObject("GlueNozzlePivot").transform;
             glueNozzlePivot.SetParent(glueSt.transform, false);
-            glueNozzlePivot.localPosition = new Vector3(0f, 0.088f, 0.02f);
+            glueNozzlePivot.localPosition = new Vector3(glueSlotLocal.x, glueSlotLocal.y + 0.036f, glueSlotLocal.z);
             SpawnRawGlb("Assets/Art/Models/SM_Tool_GlueNozzle.glb", glueNozzlePivot, Vector3.zero, 1.0f, Quaternion.identity);
             glueNozzlePivot.gameObject.SetActive(false);
             glueSt.SecondaryAnimatedPart = glueNozzlePivot;
@@ -1164,6 +1239,61 @@ namespace ThePencilRoom.Editor
                     ti.SaveAndReimport();
                 }
             }
+
+            EnsureFbxEmbeddedTextures("Assets/Art/Models/SM_Station3_GluePress.fbx", "Assets/Art/Textures/Station3_GluePress");
+        }
+
+        private static void EnsureFbxEmbeddedTextures(string fbxPath, string texFolder)
+        {
+            var mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+            if (mi == null)
+            {
+                AssetDatabase.ImportAsset(fbxPath, ImportAssetOptions.ForceSynchronousImport);
+                mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+            }
+            if (mi == null) return;
+            if (!AssetDatabase.IsValidFolder(texFolder))
+            {
+                string parent = System.IO.Path.GetDirectoryName(texFolder).Replace('\\', '/');
+                string leaf = System.IO.Path.GetFileName(texFolder);
+                AssetDatabase.CreateFolder(parent, leaf);
+            }
+            string[] existing = AssetDatabase.FindAssets("t:Texture2D", new[] { texFolder });
+            if (existing == null || existing.Length == 0)
+            {
+                mi.ExtractTextures(texFolder);
+                mi.SaveAndReimport();
+            }
+        }
+
+        private static void ApplyStation3FbxMaterial(GameObject holder)
+        {
+            if (holder == null) return;
+            const string texFolder = "Assets/Art/Textures/Station3_GluePress";
+            const string matPath = "Assets/Art/Materials/M_Station3_GluePress.mat";
+            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { texFolder });
+            Texture2D tex = (guids != null && guids.Length > 0)
+                ? AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GUIDToAssetPath(guids[0]))
+                : null;
+            if (tex == null) return;
+
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                mat = new Material(shader);
+                mat.name = "M_Station3_GluePress";
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+            if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.32f);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.36f);
+            EditorUtility.SetDirty(mat);
+
+            foreach (var r in holder.GetComponentsInChildren<Renderer>(true))
+                r.sharedMaterial = mat;
         }
 
         private static void EnsureUrpRealisticSettings()

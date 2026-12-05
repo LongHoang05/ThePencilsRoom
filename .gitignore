@@ -7,6 +7,11 @@
 [Uu]ser[Ss]ettings/
 [Mm]emoryCaptures/
 Assets/Captures/
+Assets/_Recovery/
+Assets/_Recovery.meta
+.vs/
+.idea/
+*.slnx
 *.csproj
 *.unityproj
 *.sln

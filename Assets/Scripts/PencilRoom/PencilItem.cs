@@ -2,6 +2,14 @@ using UnityEngine;
 
 namespace ThePencilRoom
 {
+    public enum LeadBakeOutcome
+    {
+        Raw,
+        Underbaked,
+        Ideal,
+        Overbaked
+    }
+
     /// <summary>
     /// Physical Rigidbody workpiece in The Pencil Room (Raw Wood Block, Graphite Rod, Cedar Top Half,
     /// or full Assembled Pencil with Blender-authored beveled meshes, baked PBR textures, and 0-100 QualityReport).
@@ -21,6 +29,8 @@ namespace ThePencilRoom
         public float GraphiteRatio = 0.60f; // ~0.60 HB, ~0.71 2B, ~0.81 4B
         public int GraphiteScoops = 1;      // Scooped from Supply_Graphite into mortar
         public int ClayScoops = 0;          // Scooped from Supply_Clay (white barrel) into mortar
+        public int RemainingLeads = 4;      // 4 extruded lead rods per ceramic baking tray (pulled 1-by-1 at Station 3)
+        public LeadBakeOutcome BakeOutcome = LeadBakeOutcome.Raw;
         public bool IsLeadBrittle;          // True if wrong scoop ratio or wrong kiln heat/time -> snaps when fitted!
         public bool LeadBurnedOrCracked;    // True if kiln overheated or clay-mix cracked
         public float LiveKneadSquish;       // Live knead pulse while mixing inside mortar bowl
@@ -135,6 +145,8 @@ namespace ThePencilRoom
         private int _paintCanvasPaintedCount;
         private Material _matPaintCanvas;
         private Material _matDough;
+        private Material _matTrayLeads;
+        private readonly GameObject[] _trayLeadRods = new GameObject[4];
         private Texture2D _doughTex;
         private Color32[] _doughTexPixels;
         private float _lastDoughTexMix = -1f;
@@ -262,10 +274,9 @@ namespace ThePencilRoom
             root.SetParent(transform, false);
             _visualRoot = root;
 
-            if (PartKind == RawPartKind.GraphiteRod)
+            if (PartKind == RawPartKind.GraphiteRod || PartKind == RawPartKind.UnfiredLeadRod)
             {
-                _baseWood = SpawnArtPart("Art/SM_Part_GraphiteRod", "BaseWood", root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.022f, 0.16f, 0.022f), _matGraphite, true);
-                EnsureBoxCollider(new Vector3(0.32f, 0.036f, 0.036f));
+                BuildCeramicLeadTrayVisual(root);
             }
             else if (PartKind == RawPartKind.PowderPouch)
             {
@@ -306,11 +317,6 @@ namespace ThePencilRoom
                 _doughBlob = doughGo.transform;
                 _doughBlob.gameObject.SetActive(false);
                 EnsureBoxCollider(new Vector3(0.16f, 0.06f, 0.12f));
-            }
-            else if (PartKind == RawPartKind.UnfiredLeadRod)
-            {
-                _baseWood = SpawnArtPart("Art/SM_Part_UnfiredLeadRod", "BaseWood", root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.024f, 0.13f, 0.024f), _matWood, true);
-                EnsureBoxCollider(new Vector3(0.28f, 0.038f, 0.038f));
             }
             else if (PartKind == RawPartKind.CedarTopHalf)
             {
@@ -447,6 +453,97 @@ namespace ThePencilRoom
             if (st != null) _secretLabel = st.GetComponent<TextMesh>();
         }
 
+        private void BuildCeramicLeadTrayVisual(Transform root)
+        {
+            var holder = new GameObject("BaseWood");
+            holder.transform.SetParent(root, false);
+            _baseWood = holder.transform;
+
+            var trayPrefab = PencilRoomGameManager.Instance != null ? PencilRoomGameManager.Instance.LeadBakingTrayPrefab : null;
+            if (trayPrefab != null)
+            {
+                var inst = Instantiate(trayPrefab, holder.transform);
+                inst.transform.localPosition = Vector3.zero;
+                inst.transform.localRotation = Quaternion.identity;
+                inst.transform.localScale = Vector3.one;
+                foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Destroy(c);
+
+                // Normalize tray to ~0.22m width, pivot centered at bottom (0, 0, 0)
+                var rends = inst.GetComponentsInChildren<Renderer>(true);
+                if (rends.Length > 0)
+                {
+                    Bounds b = rends[0].bounds;
+                    for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
+                    float maxHoriz = Mathf.Max(0.01f, Mathf.Max(b.size.x, b.size.z));
+                    float s = 0.22f / maxHoriz;
+                    inst.transform.localScale = Vector3.one * s;
+                    Vector3 centerOff = inst.transform.InverseTransformPoint(b.center);
+                    Vector3 minOff = inst.transform.InverseTransformPoint(b.min);
+                    inst.transform.localPosition = new Vector3(-centerOff.x * s, -minOff.y * s, -centerOff.z * s);
+                }
+            }
+            else
+            {
+                var fallback = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                fallback.name = "FallbackCeramicTray";
+                Destroy(fallback.GetComponent<Collider>());
+                fallback.transform.SetParent(holder.transform, false);
+                fallback.transform.localPosition = new Vector3(0f, 0.015f, 0f);
+                fallback.transform.localScale = new Vector3(0.22f, 0.03f, 0.14f);
+                fallback.GetComponent<Renderer>().sharedMaterial = CreateMat(new Color(0.84f, 0.80f, 0.72f), 0.18f, 0f);
+            }
+
+            // 4 clean parallel Cylinder lead rods resting neatly inside the ceramic tray grooves
+            _matTrayLeads = CreateMat(new Color(0.18f, 0.18f, 0.20f), 0.16f, 0.0f);
+            float[] zSlots = { -0.048f, -0.016f, 0.016f, 0.048f };
+            for (int i = 0; i < 4; i++)
+            {
+                var rod = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                rod.name = $"TrayLeadRod_{i}";
+                Destroy(rod.GetComponent<Collider>());
+                rod.transform.SetParent(holder.transform, false);
+                rod.transform.localPosition = new Vector3(0f, 0.036f, zSlots[i]);
+                rod.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                rod.transform.localScale = new Vector3(0.012f, 0.088f, 0.012f);
+                rod.GetComponent<Renderer>().sharedMaterial = _matTrayLeads;
+                _trayLeadRods[i] = rod;
+            }
+            EnsureBoxCollider(new Vector3(0.24f, 0.06f, 0.22f));
+        }
+
+        private void RefreshCeramicLeadTrayVisuals()
+        {
+            int count = Mathf.Clamp(RemainingLeads, 0, 4);
+            for (int i = 0; i < 4; i++)
+            {
+                if (_trayLeadRods[i] != null)
+                    _trayLeadRods[i].SetActive(i < count);
+            }
+            if (_matTrayLeads != null)
+            {
+                if (PartKind == RawPartKind.UnfiredLeadRod || BakeOutcome == LeadBakeOutcome.Raw)
+                {
+                    // Raw unbaked matte charcoal lead rods
+                    SetMatStyle(_matTrayLeads, new Color(0.20f, 0.20f, 0.22f), 0.14f, 0.0f);
+                }
+                else if (BakeOutcome == LeadBakeOutcome.Underbaked)
+                {
+                    // Underbaked / crumbly: dull grey (Roughness 0.90 -> Smoothness 0.10, Metallic 0.0)
+                    SetMatStyle(_matTrayLeads, new Color(0.42f, 0.42f, 0.45f), 0.10f, 0.0f);
+                }
+                else if (BakeOutcome == LeadBakeOutcome.Overbaked)
+                {
+                    // Overbaked / burnt brittle: charred soot black (Roughness 0.95 -> Smoothness 0.05, Metallic 0.0)
+                    SetMatStyle(_matTrayLeads, new Color(0.05f, 0.05f, 0.06f), 0.05f, 0.0f);
+                }
+                else
+                {
+                    // Ideal baked HB / 2B / 4B: rich metallic charcoal (Roughness 0.45 -> Smoothness 0.55, Metallic 0.35)
+                    SetMatStyle(_matTrayLeads, new Color(0.13f, 0.135f, 0.15f), 0.55f, 0.35f);
+                }
+            }
+        }
+
         public void RefreshVisuals()
         {
             EnsureVisualHierarchy();
@@ -486,16 +583,9 @@ namespace ThePencilRoom
                 }
                 return;
             }
-            if (PartKind == RawPartKind.UnfiredLeadRod)
+            if (PartKind == RawPartKind.UnfiredLeadRod || PartKind == RawPartKind.GraphiteRod)
             {
-                if (_baseWood != null)
-                    _baseWood.localScale = new Vector3(Mathf.Clamp(CutLengthRatio, 0.55f, 1.05f), 1f, 1f);
-                return;
-            }
-            if (PartKind == RawPartKind.GraphiteRod)
-            {
-                if (_baseWood != null)
-                    _baseWood.localScale = new Vector3(Mathf.Clamp(CutLengthRatio, 0.35f, 1.05f), 1f, 1f);
+                RefreshCeramicLeadTrayVisuals();
                 return;
             }
             if (PartKind != RawPartKind.PencilWorkpiece) return;
@@ -700,12 +790,17 @@ namespace ThePencilRoom
                 if (GraphiteScoops > 0 && ClayScoops == 0) return $"Muỗng Bột Than Chì ({GraphiteScoops} muỗng)";
                 return $"Hỗn hợp Bột ({GraphiteScoops} Than + {ClayScoops} Đất Sét)";
             }
-            if (PartKind == RawPartKind.UnfiredLeadRod) return LeadBurnedOrCracked
-                ? $"[CHÌ SỨT MẺ] Thanh Chì Sống ({Grade}) — Vứt Phế Liệu [E]"
-                : $"Thanh Chì Sống Chưa Nung ({Grade}) — Đem Nung Lò";
-            if (PartKind == RawPartKind.GraphiteRod) return LeadBurnedOrCracked
-                ? $"Thanh Graphite ({Grade}) [BỊ CHÁY/CONG]{boxTag}"
-                : $"Thanh Graphite Đã Nung ({Grade}){boxTag}";
+            if (PartKind == RawPartKind.UnfiredLeadRod) return $"Khay Gốm Chì Sống ({Mathf.Clamp(RemainingLeads, 1, 4)} sợi — {GraphiteScoops} Than / {ClayScoops} Sét) — Đem Nung Lò";
+            if (PartKind == RawPartKind.GraphiteRod)
+            {
+                string stateTag = BakeOutcome switch
+                {
+                    LeadBakeOutcome.Underbaked => " [CHÌ BỞ — THIẾU NHIỆT/GIỜ]",
+                    LeadBakeOutcome.Overbaked => " [CHÌ CHÁY GIÒN — QUÁ NHIỆT/GIỜ]",
+                    _ => ""
+                };
+                return $"Khay Gốm Ruột Chì {Grade} (còn {Mathf.Clamp(RemainingLeads, 0, 4)}/4 sợi){stateTag}{boxTag}";
+            }
             if (PartKind == RawPartKind.CedarTopHalf) return "Nắp Gỗ Cedar (Đã duỗi phẳng)";
             if (PartKind == RawPartKind.FerruleKit) return "Bộ Vòng Kim Loại & Tẩy";
 

@@ -390,8 +390,8 @@ namespace ThePencilRoom
                     // Phase 1: inside mortar bowl (0, 0, 0). Transfer: arcs into Ironclad Grinder top funnel on right!
                     // Phase 2: extrudes from Grinder's left brass nozzle onto the benchtop as a lead rod.
                     Vector3 bowlPos = new Vector3(0f, 0.005f, 0f);
-                    Vector3 hopperPos = new Vector3(1.10f, 0.36f, 0.02f);
-                    Vector3 nozzlePos = new Vector3(0.68f - _rollProgress * 0.12f, 0.04f, 0.02f);
+                    Vector3 hopperPos = new Vector3(0.88f, 0.36f, 0.02f);
+                    Vector3 nozzlePos = new Vector3(0.46f - _rollProgress * 0.08f, 0.02f, 0.02f);
                     Vector3 boardPos = _doughTransferT < 1f ? hopperPos : nozzlePos;
 
                     if (isRolling && _doughTransferT < 1f)
@@ -421,7 +421,7 @@ namespace ThePencilRoom
                 else if (SlottedItem != null && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)
                 {
                     SlottedItem.transform.localScale = Vector3.one * 1.45f;
-                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(0.56f, -0.08f, 0.02f), Time.deltaTime * 14f);
+                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(0.44f, -0.145f, 0.02f), Time.deltaTime * 14f);
                 }
                 if (SecondaryAnimatedPart != null)
                 {
@@ -845,13 +845,24 @@ namespace ThePencilRoom
                     }
                     if (item.IsLeadBrittle)
                     {
-                        Destroy(item.gameObject);
+                        item.RemainingLeads = Mathf.Max(0, item.RemainingLeads - 1);
+                        bool trayEmpty = item.RemainingLeads <= 0;
+                        if (trayEmpty) Destroy(item.gameObject);
+                        else item.RefreshVisuals();
                         PencilRoomAudio.Instance?.PlayCrackError();
                         gm.Player?.AddCameraImpulse(0.015f);
-                        EmitColoredParticles(new Color(0.14f, 0.14f, 0.16f), 14);
-                        gm.TriggerImpactStamp("RẮC!! RUỘT CHÌ GIÒN GÃY VỤN!", new Color(0.96f, 0.24f, 0.20f), false, true);
-                        gm.NotifyToast("Ruột chì bị GIÒN/BỞ do sai số muỗng than hoặc mức nhiệt lò! Xem bảng công thức trên tường sau Trạm 2.", new Color(0.98f, 0.36f, 0.26f));
-                        return true;
+                        EmitColoredParticles(item.BakeOutcome == LeadBakeOutcome.Underbaked ? new Color(0.45f, 0.45f, 0.48f) : new Color(0.08f, 0.08f, 0.10f), 14);
+                        if (item.BakeOutcome == LeadBakeOutcome.Underbaked)
+                        {
+                            gm.TriggerImpactStamp("CHÌ BỞ NÁT VỤN! (THIẾU NHIỆT/GIỜ)", new Color(0.96f, 0.42f, 0.22f), false, true);
+                            gm.NotifyToast($"Chì nung thiếu nhiệt hoặc thiếu giờ nên bở nát vụn! {(trayEmpty ? "Khay đã hết chì." : $"Còn {item.RemainingLeads}/4 sợi trên khay — vứt thùng phế liệu [E]!")}", new Color(0.98f, 0.45f, 0.26f));
+                        }
+                        else
+                        {
+                            gm.TriggerImpactStamp("RẮC!! CHÌ CHÁY GIÒN GÃY VỤN!", new Color(0.96f, 0.24f, 0.20f), false, true);
+                            gm.NotifyToast($"Chì bị quá nhiệt / quá giờ hoặc sai tỷ lệ nên giòn gãy! {(trayEmpty ? "Khay đã hết chì." : $"Còn {item.RemainingLeads}/4 sợi — vứt thùng phế liệu [E]!")}", new Color(0.98f, 0.36f, 0.26f));
+                        }
+                        return trayEmpty;
                     }
                     float diff = Mathf.Abs(item.CutLengthRatio - 0.80f);
                     bool badGroove = SlottedItem.Quality.Straightness < 14 || SlottedItem.Quality.WoodCracked;
@@ -866,21 +877,26 @@ namespace ThePencilRoom
                     SlottedItem.ResetGlueSegs();
                     SlottedItem.RefreshVisuals();
                     SlottedItem.SetLeadCoreAnimOffset(0.055f, 0f, 5f);
-                    Destroy(item.gameObject);
+                    item.RemainingLeads = Mathf.Max(0, item.RemainingLeads - 1);
+                    bool consumedAllLeads = item.RemainingLeads <= 0;
+                    if (consumedAllLeads) Destroy(item.gameObject);
+                    else item.RefreshVisuals();
                     _leadFitAnimActive = true;
                     _leadFitAnimT = 0f;
                     _leadFitSnapped = false;
                     _leadFitBadGroove = badGroove;
                     _glueLevel = 0f;
                     _glueCoverage = 0f;
-                    _glueSegMask = 0;
                     _glueNozzleX = -0.12f;
-                    gm.Player?.EnterFocusMode(this);
-                    if (badGroove)
-                        gm.NotifyToast("RÃNH BỊ LỆCH/NỨT — Đang đặt lõi chì vào Trạm 3...", new Color(0.96f, 0.55f, 0.25f));
-                    else
-                        gm.NotifyToast($"Pha 1: Đang đặt lõi {SlottedItem.Grade} vào rãnh gỗ trên bàn ép...", new Color(0.30f, 0.88f, 0.95f));
-                    return true;
+                    _glueSegMask = 0;
+                    PencilRoomAudio.Instance?.PlayPressClank();
+                    gm.Player?.AddCameraImpulse(0.008f);
+                    EmitColoredParticles(new Color(0.22f, 0.22f, 0.24f), 6);
+                    gm.NotifyToast(consumedAllLeads
+                        ? "Đã rút sợi chì cuối cùng đặt vào rãnh gỗ! Bôi keo [LMB] rồi úp nắp."
+                        : $"Đã rút 1 sợi chì {SlottedItem.Grade} đặt vào rãnh gỗ! (Khay trên tay còn {item.RemainingLeads}/4 sợi)", new Color(0.32f, 0.90f, 0.62f));
+                    if (consumedAllLeads) gm.Player?.EnterFocusMode(this);
+                    return consumedAllLeads;
                 }
                 if (item.IsTopWoodHalf)
                 {
@@ -1809,6 +1825,8 @@ namespace ThePencilRoom
             SlottedItem.PartKind = RawPartKind.UnfiredLeadRod;
             SlottedItem.GraphiteScoops = gScoops;
             SlottedItem.ClayScoops = cScoops;
+            SlottedItem.RemainingLeads = 4;
+            SlottedItem.BakeOutcome = LeadBakeOutcome.Raw;
             if (gScoops == 1 && cScoops == 2) SlottedItem.Grade = GraphiteGrade.HB;
             else if (gScoops == 2 && cScoops == 1) SlottedItem.Grade = GraphiteGrade.B2;
             else if (gScoops == 3 && cScoops == 1) SlottedItem.Grade = GraphiteGrade.B4;
@@ -1823,8 +1841,8 @@ namespace ThePencilRoom
             PencilRoomAudio.Instance?.PlayConfirmSpace();
             gm.Player?.AddCameraImpulse(0.010f);
             player?.ExitFocusMode();
-            gm.TriggerImpactStamp($"ĐÙN XONG THANH CHÌ ({gScoops} THAN / {cScoops} SÉT)!", new Color(0.32f, 0.88f, 0.94f), true);
-            gm.NotifyToast($"Đã đùn xong Thanh Chì Sống ({gScoops} Than + {cScoops} Đất Sét)! Bấm [E] lấy, chỉnh Nhiệt [F] & Thời gian [R] ở Lò Nung rồi bỏ vào!", new Color(0.32f, 0.92f, 0.62f));
+            gm.TriggerImpactStamp($"ĐÙN XONG KHAY 4 SỢI CHÌ ({gScoops} THAN / {cScoops} SÉT)!", new Color(0.32f, 0.88f, 0.94f), true);
+            gm.NotifyToast($"Đã xếp 4 sợi chì sống lên Khay Gốm ({gScoops} Than + {cScoops} Đất Sét)! Bấm [E] cầm khay, chỉnh Nhiệt [F] & Thời gian [R] ở Lò Nung rồi đút vào!", new Color(0.32f, 0.92f, 0.62f));
         }
 
         private void StepLeadKiln(
@@ -1936,17 +1954,27 @@ namespace ThePencilRoom
             _kilnPower = 0.0f;
             int gScoops = SlottedItem.GraphiteScoops;
             int cScoops = SlottedItem.ClayScoops;
-            bool matchHB = gScoops == 1 && cScoops == 2 && _kilnHeatLevel == 3 && _kilnTimeLevel == 3;
-            bool match2B = gScoops == 2 && cScoops == 1 && _kilnHeatLevel == 2 && _kilnTimeLevel == 2;
-            bool match4B = gScoops == 3 && cScoops == 1 && _kilnHeatLevel == 1 && _kilnTimeLevel == 1;
-            bool formulaValid = matchHB || match2B || match4B;
+            bool ratioHB = gScoops == 1 && cScoops == 2;
+            bool ratio2B = gScoops == 2 && cScoops == 1;
+            bool ratio4B = gScoops == 3 && cScoops == 1;
+            int targetHeat = ratioHB ? 3 : (ratio2B ? 2 : 1);
+            int targetTime = ratioHB ? 3 : (ratio2B ? 2 : 1);
+            bool ratioValid = ratioHB || ratio2B || ratio4B;
+            bool formulaValid = ratioValid && _kilnHeatLevel == targetHeat && _kilnTimeLevel == targetTime;
+
+            LeadBakeOutcome outcome;
+            if (formulaValid) outcome = LeadBakeOutcome.Ideal;
+            else if (_kilnHeatLevel > targetHeat || _kilnTimeLevel > targetTime) outcome = LeadBakeOutcome.Overbaked;
+            else outcome = LeadBakeOutcome.Underbaked;
 
             SlottedItem.PartKind = RawPartKind.GraphiteRod;
+            SlottedItem.BakeOutcome = outcome;
+            SlottedItem.RemainingLeads = 4;
             SlottedItem.IsLeadBrittle = !formulaValid;
             SlottedItem.LeadBurnedOrCracked = !formulaValid;
-            if (matchHB) SlottedItem.Grade = GraphiteGrade.HB;
-            else if (match2B) SlottedItem.Grade = GraphiteGrade.B2;
-            else if (match4B) SlottedItem.Grade = GraphiteGrade.B4;
+            if (ratioHB) SlottedItem.Grade = GraphiteGrade.HB;
+            else if (ratio2B) SlottedItem.Grade = GraphiteGrade.B2;
+            else if (ratio4B) SlottedItem.Grade = GraphiteGrade.B4;
             SlottedItem.CutLengthRatio = formulaValid ? 0.80f : 0.65f;
             SlottedItem.RefreshVisuals();
 
@@ -1956,12 +1984,17 @@ namespace ThePencilRoom
 
             PencilRoomAudio.Instance?.PlayPressClank();
             gm.Player?.AddCameraImpulse(0.010f);
-            EmitColoredParticles(new Color(0.86f, 0.88f, 0.92f), 10);
-
-            if (_kilnExtractIdeal)
-                gm.TriggerImpactStamp("CHÌ CHÍN CHUẨN! MỞ LÒ HẠ NHIỆT", new Color(0.32f, 0.94f, 0.58f), true);
+            if (outcome == LeadBakeOutcome.Overbaked)
+                EmitColoredParticles(new Color(0.10f, 0.10f, 0.12f), 18); // Light black burnt smoke puff!
             else
-                gm.TriggerImpactStamp("MỞ LÒ — RUỘT CHÌ GIÒN / BỞ!", new Color(0.95f, 0.56f, 0.28f), false, true);
+                EmitColoredParticles(new Color(0.86f, 0.88f, 0.92f), 10);
+
+            if (outcome == LeadBakeOutcome.Ideal)
+                gm.TriggerImpactStamp($"CHÌ {SlottedItem.Grade} CHÍN CHUẨN! (KHAY 4 SỢI)", new Color(0.32f, 0.94f, 0.58f), true);
+            else if (outcome == LeadBakeOutcome.Underbaked)
+                gm.TriggerImpactStamp("CHÌ BỞ XÁM XỈN — THIẾU NHIỆT / THIẾU GIỜ!", new Color(0.95f, 0.62f, 0.26f), false, true);
+            else
+                gm.TriggerImpactStamp("CHÌ CHÁY KHÉT — QUÁ NHIỆT / QUÁ GIỜ!", new Color(0.95f, 0.28f, 0.22f), false, true);
             if (gm.Profile.Day == 3)
                 gm.TriggerDay3KilnWarning();
             else

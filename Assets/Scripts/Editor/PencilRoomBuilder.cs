@@ -370,8 +370,10 @@ namespace ThePencilRoom.Editor
             pestlePivot.localPosition = new Vector3(-0.46f, 0.165f, 0.0f);
             SpawnGlb("Assets/Art/Models/Meshy_AI_Wood_and_Steel_Mallet_20261203_texture.glb", pestlePivot, Vector3.zero, 0.28f, Quaternion.identity);
             cutSt.AnimatedLeverOrHead = pestlePivot;
-            // Right half of bench: Cast-iron Ironclad Grinder (hopper on top, hand crank facing player, brass nozzle pointing left)
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Ironclad_Grinder_20261205_texture.glb", cutSt.transform, new Vector3(0.42f, 0f, 0.02f), 0.80f, Quaternion.Euler(0f, 180f, 0f));
+            // Right half of bench: Cast-iron Ironclad Grinder rotated +90Y so brass extruder nozzle points TOWARD the player (-Z)
+            // and the catch ceramic tray sits directly underneath the nozzle so extruded lead pours straight into the mold!
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Ironclad_Grinder_20261205_texture.glb", cutSt.transform, new Vector3(0.38f, 0f, 0.16f), 0.78f, Quaternion.Euler(0f, 90f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Material_LeadBakingTray.glb", cutSt.transform, new Vector3(0.38f, 0f, -0.32f), 0.24f, Quaternion.identity);
 
             // Wall Formula Chart right behind Station 2 on North Wall (Z=4.96) — Graphite/Clay ratio + Kiln Heat & Time!
             var formulaBoard = MakeBoxNoCol("Wall_FormulaChart", room.transform, new Vector3(-0.20f, 1.92f, 4.96f), new Vector3(1.62f, 0.94f, 0.03f), matPaper);
@@ -542,6 +544,14 @@ namespace ThePencilRoom.Editor
             gloveGo.transform.localPosition = new Vector3(0.24f, -0.24f, 0.38f);
             SpawnGlb("Assets/Art/Models/SM_WorkerGloveHand.glb", gloveGo.transform, Vector3.zero, 0.24f, Quaternion.Euler(-10f, 0f, 0f));
             pc.GloveHandTransform = gloveGo.transform;
+
+            var leftGloveGo = new GameObject("LeftWorkerGloveHand");
+            leftGloveGo.transform.SetParent(camGo.transform, false);
+            leftGloveGo.transform.localPosition = new Vector3(-0.145f, -0.185f, 0.44f);
+            leftGloveGo.transform.localScale = new Vector3(-1f, 1f, 1f);
+            SpawnGlb("Assets/Art/Models/SM_WorkerGloveHand.glb", leftGloveGo.transform, Vector3.zero, 0.24f, Quaternion.Euler(-10f, 0f, 0f));
+            leftGloveGo.SetActive(false);
+            pc.LeftGloveHandTransform = leftGloveGo.transform;
 
             // Two URP Global Post-Processing Volumes: Gameplay (Priority 0) & FocusMode (Priority 1, adds Depth of Field!)
             var volGo = new GameObject("PostProcessVolume_Gameplay");

@@ -468,18 +468,18 @@ namespace ThePencilRoom
                 inst.transform.localScale = Vector3.one;
                 foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Destroy(c);
 
-                // Normalize tray to ~0.22m width, pivot centered at bottom (0, 0, 0)
+                // Normalize tray to ~0.22m width, pivot centered at bottom (0, 0, 0) BEFORE scaling!
                 var rends = inst.GetComponentsInChildren<Renderer>(true);
                 if (rends.Length > 0)
                 {
                     Bounds b = rends[0].bounds;
                     for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
+                    Vector3 localCenter = holder.transform.InverseTransformPoint(b.center);
+                    Vector3 localMin = holder.transform.InverseTransformPoint(b.min);
                     float maxHoriz = Mathf.Max(0.01f, Mathf.Max(b.size.x, b.size.z));
                     float s = 0.22f / maxHoriz;
                     inst.transform.localScale = Vector3.one * s;
-                    Vector3 centerOff = inst.transform.InverseTransformPoint(b.center);
-                    Vector3 minOff = inst.transform.InverseTransformPoint(b.min);
-                    inst.transform.localPosition = new Vector3(-centerOff.x * s, -minOff.y * s, -centerOff.z * s);
+                    inst.transform.localPosition = new Vector3(-localCenter.x * s, -localMin.y * s, -localCenter.z * s);
                 }
             }
             else
@@ -493,18 +493,18 @@ namespace ThePencilRoom
                 fallback.GetComponent<Renderer>().sharedMaterial = CreateMat(new Color(0.84f, 0.80f, 0.72f), 0.18f, 0f);
             }
 
-            // 4 clean parallel Cylinder lead rods resting neatly inside the ceramic tray grooves
+            // 4 clean parallel Cylinder lead rods nestled along Z inside the 4 U-grooves of SM_Material_LeadBakingTray
             _matTrayLeads = CreateMat(new Color(0.18f, 0.18f, 0.20f), 0.16f, 0.0f);
-            float[] zSlots = { -0.048f, -0.016f, 0.016f, 0.048f };
+            float[] xSlots = { -0.054f, -0.018f, 0.018f, 0.054f };
             for (int i = 0; i < 4; i++)
             {
                 var rod = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 rod.name = $"TrayLeadRod_{i}";
                 Destroy(rod.GetComponent<Collider>());
                 rod.transform.SetParent(holder.transform, false);
-                rod.transform.localPosition = new Vector3(0f, 0.036f, zSlots[i]);
-                rod.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-                rod.transform.localScale = new Vector3(0.012f, 0.088f, 0.012f);
+                rod.transform.localPosition = new Vector3(xSlots[i], 0.032f, 0f);
+                rod.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                rod.transform.localScale = new Vector3(0.013f, 0.088f, 0.013f);
                 rod.GetComponent<Renderer>().sharedMaterial = _matTrayLeads;
                 _trayLeadRods[i] = rod;
             }

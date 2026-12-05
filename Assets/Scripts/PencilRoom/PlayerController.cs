@@ -17,6 +17,7 @@ namespace ThePencilRoom
     {
         public Transform CameraTransform;
         public Transform GloveHandTransform;
+        public Transform LeftGloveHandTransform;
         public float MoveSpeed = 4.4f;
         public float SprintSpeed = 6.6f;
         public float CrouchSpeed = 2.4f;
@@ -575,19 +576,35 @@ namespace ThePencilRoom
 
         private void UpdateHeldTransform()
         {
+            bool twoHandTray = HeldItem != null && (HeldItem.PartKind == RawPartKind.UnfiredLeadRod || HeldItem.PartKind == RawPartKind.GraphiteRod);
             if (GloveHandTransform != null)
             {
                 GloveHandTransform.gameObject.SetActive(!IsFocusMode);
-                Vector3 handTarget = IsInspecting
-                    ? new Vector3(0.05f, -0.18f, 0.36f)
-                    : (HeldItem != null ? new Vector3(0.20f, -0.17f, 0.42f) : new Vector3(0.24f, -0.24f, 0.38f));
+                Vector3 handTarget = twoHandTray
+                    ? new Vector3(0.145f, -0.185f, 0.44f)
+                    : (IsInspecting
+                        ? new Vector3(0.05f, -0.18f, 0.36f)
+                        : (HeldItem != null ? new Vector3(0.20f, -0.17f, 0.42f) : new Vector3(0.24f, -0.24f, 0.38f)));
                 GloveHandTransform.localPosition = Vector3.Lerp(GloveHandTransform.localPosition, handTarget, Time.deltaTime * 14f);
             }
+            if (LeftGloveHandTransform != null)
+            {
+                LeftGloveHandTransform.gameObject.SetActive(!IsFocusMode && twoHandTray);
+                if (twoHandTray)
+                {
+                    Vector3 leftTarget = new Vector3(-0.145f, -0.185f, 0.44f);
+                    LeftGloveHandTransform.localPosition = Vector3.Lerp(LeftGloveHandTransform.localPosition, leftTarget, Time.deltaTime * 14f);
+                }
+            }
             if (HeldItem == null || CameraTransform == null) return;
-            float targetDist = IsInspecting ? 0.36f : _holdDistance;
-            Vector3 targetPos = CameraTransform.position + CameraTransform.forward * targetDist + CameraTransform.right * (IsInspecting ? 0f : 0.16f) - CameraTransform.up * (IsInspecting ? 0.03f : 0.12f);
+            float targetDist = twoHandTray ? 0.44f : (IsInspecting ? 0.36f : _holdDistance);
+            Vector3 targetPos = twoHandTray
+                ? (CameraTransform.position + CameraTransform.forward * targetDist - CameraTransform.up * 0.165f)
+                : (CameraTransform.position + CameraTransform.forward * targetDist + CameraTransform.right * (IsInspecting ? 0f : 0.16f) - CameraTransform.up * (IsInspecting ? 0.03f : 0.12f));
             HeldItem.transform.position = Vector3.Lerp(HeldItem.transform.position, targetPos, Time.deltaTime * 18f);
-            Quaternion baseRot = CameraTransform.rotation * Quaternion.Euler(0f, 90f, 0f);
+            Quaternion baseRot = twoHandTray
+                ? (CameraTransform.rotation * Quaternion.Euler(14f, 0f, 0f))
+                : (CameraTransform.rotation * Quaternion.Euler(0f, 90f, 0f));
             HeldItem.transform.rotation = Quaternion.Slerp(HeldItem.transform.rotation, IsInspecting ? (CameraTransform.rotation * _inspectRotOffset) : baseRot, Time.deltaTime * 16f);
         }
 

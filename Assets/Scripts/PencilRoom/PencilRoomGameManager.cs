@@ -529,13 +529,13 @@ namespace ThePencilRoom
                 Color coldTint = new Color(0.97f, 1.00f, 1.01f);
                 Color warmTint = new Color(1.03f, 0.99f, 0.94f);
                 _colorAdj.colorFilter.value = Color.Lerp(coldTint, warmTint, mem01);
-                _colorAdj.postExposure.value = Mathf.Lerp(_colorAdj.postExposure.value, 0.28f, Time.deltaTime * 6f);
-                _colorAdj.contrast.value = 20f;
-                _colorAdj.saturation.value = Mathf.Lerp(-14f, -6f, mem01);
+                _colorAdj.postExposure.value = Mathf.Lerp(_colorAdj.postExposure.value, 0.95f, Time.deltaTime * 6f);
+                _colorAdj.contrast.value = 6f;
+                _colorAdj.saturation.value = Mathf.Lerp(-8f, -2f, mem01);
             }
             if (_vignette != null)
             {
-                float targetVig = IsPlayerHidingInArchive ? 0.44f : (Profile.PowerBreakerOn ? 0.28f : 0.38f);
+                float targetVig = IsPlayerHidingInArchive ? 0.40f : (Profile.PowerBreakerOn ? 0.16f : 0.34f);
                 _vignette.intensity.value = Mathf.Lerp(_vignette.intensity.value, targetVig, Time.deltaTime * 8f);
             }
             if (_dof != null && FocusModePostVolume == null)
@@ -577,7 +577,7 @@ namespace ThePencilRoom
                 // Art Bible Section 7: Rare purposeful flicker (corridor Day 5+, or machine jam)
                 bool eerieCorridor = Profile.Day >= 5 && i == CeilingFluorescents.Length - 1;
                 bool jamFlicker = anyJam && i == CeilingFluorescents.Length - 2;
-                float steadyI = (i == 0 || i == 1 || i == 3) ? 8.2f : 7.0f;
+                float steadyI = (i == 0 || i == 1 || i == 3) ? 10.5f : 9.0f;
                 lt.intensity = (eerieCorridor || jamFlicker) && Random.value < 0.25f ? Random.Range(1.8f, 3.8f) : steadyI;
             }
         }

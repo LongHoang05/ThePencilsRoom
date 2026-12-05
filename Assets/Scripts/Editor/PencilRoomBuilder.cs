@@ -32,13 +32,13 @@ namespace ThePencilRoom.Editor
                 Object.DestroyImmediate(root);
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.09f, 0.14f, 0.16f);     // Deep cold teal-slate shadows
-            RenderSettings.ambientEquatorColor = new Color(0.07f, 0.10f, 0.11f);
-            RenderSettings.ambientGroundColor = new Color(0.05f, 0.05f, 0.05f);
+            RenderSettings.ambientSkyColor = new Color(0.24f, 0.30f, 0.33f);     // Readable industrial teal-slate fill
+            RenderSettings.ambientEquatorColor = new Color(0.18f, 0.22f, 0.24f);
+            RenderSettings.ambientGroundColor = new Color(0.12f, 0.13f, 0.14f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.07f, 0.11f, 0.13f);            // Moody dark industrial teal haze
-            RenderSettings.fogDensity = 0.020f;
+            RenderSettings.fogColor = new Color(0.12f, 0.16f, 0.18f);            // Subtle industrial haze
+            RenderSettings.fogDensity = 0.012f;
 
             // Load 1024px PBR Texture Suites (Albedo + Normal + Metallic/Smoothness Mask)
             var texFloorBase = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_ConcreteFloor_Base.png");
@@ -129,14 +129,14 @@ namespace ThePencilRoom.Editor
                 lGo.transform.SetParent(room.transform, false);
                 lGo.transform.position = lightSpots[li] + Vector3.down * 0.22f;
                 var lt = lGo.AddComponent<Light>();
-                // Overhead ceiling fluorescents: pale sickly green, fully Baked to keep realtime light cost minimal!
+                // Overhead ceiling fluorescents: Mixed so GI bounce bakes AND Day 7 blackout/flicker works live
                 lt.type = LightType.Point;
-                lt.lightmapBakeType = LightmapBakeType.Baked;
-                lt.color = new Color(0.745f, 0.910f, 0.776f); // #BEE8C6 pale industrial green
-                lt.range = 12.5f;
-                lt.intensity = 4.2f;
+                lt.lightmapBakeType = LightmapBakeType.Mixed;
+                lt.color = new Color(0.84f, 0.94f, 0.87f); // Crisp pale industrial fluorescent
+                lt.range = 14.5f;
+                lt.intensity = 9.5f;
                 lt.shadows = LightShadows.Soft;
-                lt.shadowStrength = 0.65f;
+                lt.shadowStrength = 0.55f;
                 lightsList.Add(lt);
             }
             CreateAmbientDustMotes("FluorescentDustMotes", room.transform, new Vector3(-0.2f, 2.55f, 2.2f), new Vector3(3.6f, 0.9f, 2.2f), new Color(0.76f, 0.92f, 0.80f, 0.22f), 26);
@@ -565,22 +565,22 @@ namespace ThePencilRoom.Editor
             tonemap.mode.value = TonemappingMode.ACES;
             AssetDatabase.AddObjectToAsset(tonemap, profile);
             var split = profile.Add<SplitToning>(true);
-            split.shadows.value = new Color(0.10f, 0.23f, 0.29f);    // Deep blue-teal shadows
-            split.highlights.value = new Color(0.96f, 0.75f, 0.45f); // Warm amber highlights
-            split.balance.value = -16f;
+            split.shadows.value = new Color(0.16f, 0.26f, 0.30f);    // Subtle cool teal shadows (not crushed)
+            split.highlights.value = new Color(0.98f, 0.82f, 0.58f); // Warm amber highlights
+            split.balance.value = 0f;
             AssetDatabase.AddObjectToAsset(split, profile);
             var bloom = profile.Add<Bloom>(true);
-            bloom.intensity.value = 0.22f; bloom.threshold.value = 1.35f; bloom.scatter.value = 0.56f;
-            bloom.tint.value = new Color(1.0f, 0.90f, 0.72f);
+            bloom.intensity.value = 0.20f; bloom.threshold.value = 1.40f; bloom.scatter.value = 0.54f;
+            bloom.tint.value = new Color(1.0f, 0.92f, 0.76f);
             AssetDatabase.AddObjectToAsset(bloom, profile);
             var vignette = profile.Add<Vignette>(true);
-            vignette.intensity.value = 0.28f; vignette.smoothness.value = 0.45f; vignette.color.value = new Color(0.03f, 0.05f, 0.07f);
+            vignette.intensity.value = 0.16f; vignette.smoothness.value = 0.45f; vignette.color.value = new Color(0.04f, 0.06f, 0.08f);
             AssetDatabase.AddObjectToAsset(vignette, profile);
             var grain = profile.Add<FilmGrain>(true);
-            grain.intensity.value = 0.07f; grain.type.value = FilmGrainLookup.Thin1;
+            grain.intensity.value = 0.05f; grain.type.value = FilmGrainLookup.Thin1;
             AssetDatabase.AddObjectToAsset(grain, profile);
             var colAdj = profile.Add<ColorAdjustments>(true);
-            colAdj.postExposure.value = 0.28f; colAdj.contrast.value = 20f; colAdj.saturation.value = -14f;
+            colAdj.postExposure.value = 0.95f; colAdj.contrast.value = 6f; colAdj.saturation.value = -8f;
             AssetDatabase.AddObjectToAsset(colAdj, profile);
             var chrom = profile.Add<ChromaticAberration>(true);
             chrom.intensity.value = 0.01f;
@@ -600,10 +600,10 @@ namespace ThePencilRoom.Editor
             fDof.gaussianStart.value = 0.70f; fDof.gaussianEnd.value = 2.35f; fDof.gaussianMaxRadius.value = 0.72f;
             AssetDatabase.AddObjectToAsset(fDof, focusProfile);
             var fColAdj = focusProfile.Add<ColorAdjustments>(true);
-            fColAdj.postExposure.value = 0.40f; fColAdj.contrast.value = 22f; fColAdj.saturation.value = -10f;
+            fColAdj.postExposure.value = 1.05f; fColAdj.contrast.value = 8f; fColAdj.saturation.value = -6f;
             AssetDatabase.AddObjectToAsset(fColAdj, focusProfile);
             var fVig = focusProfile.Add<Vignette>(true);
-            fVig.intensity.value = 0.32f; fVig.smoothness.value = 0.46f; fVig.color.value = new Color(0.03f, 0.05f, 0.07f);
+            fVig.intensity.value = 0.20f; fVig.smoothness.value = 0.46f; fVig.color.value = new Color(0.04f, 0.06f, 0.08f);
             AssetDatabase.AddObjectToAsset(fVig, focusProfile);
             EditorUtility.SetDirty(focusProfile);
             AssetDatabase.SaveAssets();

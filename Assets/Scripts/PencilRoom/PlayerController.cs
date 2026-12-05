@@ -32,6 +32,7 @@ namespace ThePencilRoom
         public bool IsStationZooming { get; private set; }
         public WorkStation FocusedStation { get; private set; }
         public bool IsFocusMode => FocusedStation != null;
+        public bool UsesFreeCursor => IsFocusMode && FocusedStation != null && FocusedStation.UsesFreeCursorDrag;
         public float MoveForwardAxis { get; private set; }
         public bool ShiftHeld { get; private set; }
         public bool CtrlHeld { get; private set; }
@@ -44,6 +45,7 @@ namespace ThePencilRoom
         private float _holdDistance = 0.48f; // Art Bible Section 8: 0.35-0.55m
         private Quaternion _inspectRotOffset = Quaternion.identity;
         private bool _cursorLocked = true;
+        private bool _wasUsingFreeCursor;
         private float _eyeHeight = 1.64f;
         private float _headBobTimer;
         private float _baseFov = 74f;
@@ -96,14 +98,32 @@ namespace ThePencilRoom
             var kb = Keyboard.current;
             var mouse = Mouse.current;
 
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame && !_cursorLocked)
+            if (FocusedStation != null && !FocusedStation.KeepsFocusActive)
+                FocusedStation = null;
+
+            bool freeCur = UsesFreeCursor;
+            if (freeCur)
+            {
+                if (_cursorLocked || Cursor.lockState != CursorLockMode.None || !Cursor.visible)
+                    SetCursorLocked(false);
+                _wasUsingFreeCursor = true;
+            }
+            else if (_wasUsingFreeCursor)
+            {
+                SetCursorLocked(true);
+                _wasUsingFreeCursor = false;
+            }
+
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame && !_cursorLocked && !freeCur)
                 SetCursorLocked(true);
 
             if (kb != null && kb.escapeKey.wasPressedThisFrame && IsFocusMode)
             {
                 ExitFocusMode();
+                IsWorkingStation = false;
+                IsStationZooming = false;
                 PencilRoomAudio.Instance?.PlayScrollTick(0.65f);
-                gm.NotifyToast("Đã thoát Focus Mode — WASD & Camera mở lại bình thường.", new Color(0.84f, 0.84f, 0.78f));
+                gm.NotifyToast("Đã thoát Focus Mode — nhìn vào trạm bấm [F] hoặc [Chuột trái] để tiếp tục.", new Color(0.84f, 0.84f, 0.78f));
                 return;
             }
 
@@ -112,9 +132,6 @@ namespace ThePencilRoom
                 gm.ExitArchiveHideSpot();
                 return;
             }
-
-            if (FocusedStation != null && !FocusedStation.KeepsFocusActive)
-                FocusedStation = null;
 
             HandleMovementAndCrouch(kb);
             UpdateRaycast();
@@ -134,11 +151,35 @@ namespace ThePencilRoom
         public void ExitFocusMode()
         {
             FocusedStation = null;
+            if (_wasUsingFreeCursor)
+            {
+                _wasUsingFreeCursor = false;
+                var gm = PencilRoomGameManager.Instance;
+                if (gm != null && gm.IsGameplayActive)
+                    SetCursorLocked(true);
+            }
         }
 
         public void AddCameraImpulse(float intensity)
         {
             _shakeIntensity = Mathf.Min(0.015f, Mathf.Max(_shakeIntensity, intensity));
+        }
+
+        private Vector3 GetFocusCameraOffset(WorkStation st)
+        {
+            return st.Kind switch
+            {
+                StationKind.ViseAndGroove when st.IsFittingLeadAnim => new Vector3(0.01f, 0.145f, -0.255f),
+                StationKind.GlueAndPress when st.IsFittingLeadAnim => new Vector3(0.00f, 0.165f, -0.235f),
+                StationKind.GlueAndPress when st.IsPressingPhase => new Vector3(0.00f, 0.86f, -0.94f),
+                StationKind.GraphiteCutter => new Vector3(0.24f, 0.48f, -0.64f),
+                StationKind.LeadKiln => st.transform.TransformDirection(new Vector3(-0.08f, 0.14f, -0.92f)),
+                StationKind.GlueAndPress => new Vector3(0f, 0.22f, -0.35f),
+                StationKind.TrimAndSand => new Vector3(0f, 0.26f, -0.36f),
+                StationKind.PaintAndFerrule => new Vector3(0f, 0.22f, -0.34f),
+                StationKind.InspectionTray => st.transform.TransformDirection(new Vector3(-0.08f, 0.20f, -0.36f)),
+                _ => new Vector3(-0.005f, 0.008f, -0.340f)
+            };
         }
 
         private void HandleMovementAndCrouch(Keyboard kb)
@@ -182,19 +223,7 @@ namespace ThePencilRoom
             {
                 if (IsFocusMode && FocusedStation != null && FocusedStation.SlotAnchor != null)
                 {
-                    Vector3 offset = FocusedStation.Kind switch
-                    {
-                        StationKind.ViseAndGroove when FocusedStation.IsFittingLeadAnim => new Vector3(0.01f, 0.145f, -0.255f),
-                        StationKind.GlueAndPress when FocusedStation.IsFittingLeadAnim => new Vector3(0.00f, 0.165f, -0.235f),
-                        StationKind.GraphiteCutter => new Vector3(0.24f, 0.48f, -0.64f),
-                        StationKind.LeadKiln => FocusedStation.transform.TransformDirection(new Vector3(-0.08f, 0.14f, -0.92f)),
-                        StationKind.GlueAndPress => new Vector3(0f, 0.24f, -0.34f),
-                        StationKind.TrimAndSand => new Vector3(0f, 0.26f, -0.36f),
-                        StationKind.PaintAndFerrule => new Vector3(0f, 0.22f, -0.34f),
-                        StationKind.InspectionTray => FocusedStation.transform.TransformDirection(new Vector3(-0.08f, 0.20f, -0.36f)),
-                        _ => new Vector3(-0.005f, 0.008f, -0.340f)
-                    };
-                    Vector3 targetFocusWorld = FocusedStation.SlotAnchor.position + offset;
+                    Vector3 targetFocusWorld = FocusedStation.SlotAnchor.position + GetFocusCameraOffset(FocusedStation);
                     CameraTransform.position = Vector3.Lerp(CameraTransform.position, targetFocusWorld, Time.deltaTime * 9f) + shakeVec;
                 }
                 else
@@ -223,32 +252,21 @@ namespace ThePencilRoom
         {
             if (_cam != null)
             {
-                float pressPunch = (IsFocusMode && FocusedStation != null) ? FocusedStation.PressWeight01 * 5.5f : 0f;
-                float targetFov = IsFocusMode ? (44f - pressPunch) : ((IsInspecting || IsStationZooming) ? (_baseFov - 13f) : _baseFov);
+                bool isPressing = IsFocusMode && FocusedStation != null && FocusedStation.IsPressingPhase;
+                float pressPunch = isPressing ? FocusedStation.PressResistance01 * 4.5f : 0f;
+                float baseFocusFov = isPressing ? 56f : 44f;
+                float targetFov = IsFocusMode ? (baseFocusFov - pressPunch) : ((IsInspecting || IsStationZooming) ? (_baseFov - 13f) : _baseFov);
                 _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, targetFov, Time.deltaTime * 10f);
             }
-            if (mouse == null || !_cursorLocked) return;
+            if (mouse == null || (!_cursorLocked && !UsesFreeCursor)) return;
 
-            // === NEW: Orientation check before camera snaps to station ===
-            // Prevent camera from spinning wildly when player stands at wrong angle to station
-            bool playerFacingStation = true;
-            if (FocusedStation != null && FocusedStation.SlotAnchor != null && CameraTransform != null)
-            {
-                Vector3 toStation = FocusedStation.SlotAnchor.position - CameraTransform.position;
-                Vector3 playerForward = CameraTransform.forward;
-                playerForward.y = 0f; // Ignore vertical component for facing check
-                float dot = Vector3.Dot(playerForward.normalized, toStation.normalized);
-                // If dot < 0.3, player is mostly sideways/backward relative to station → don't auto-snap camera
-                if (dot < 0.3f) playerFacingStation = false;
-            }
-            // =======================================================
-
-            if (IsFocusMode && FocusedStation != null && FocusedStation.SlotAnchor != null && CameraTransform != null && playerFacingStation)
+            if (IsFocusMode && FocusedStation != null && FocusedStation.SlotAnchor != null && CameraTransform != null)
             {
                 Vector3 lookOffset = FocusedStation.Kind switch
                 {
                     StationKind.ViseAndGroove when FocusedStation.IsFittingLeadAnim => new Vector3(0f, 0.008f, 0f),
                     StationKind.GlueAndPress when FocusedStation.IsFittingLeadAnim => new Vector3(0f, 0.006f, 0f),
+                    StationKind.GlueAndPress when FocusedStation.IsPressingPhase => new Vector3(0f, 0.36f, 0f),
                     StationKind.GraphiteCutter => new Vector3(0.24f, -0.02f, 0.0f),
                     StationKind.LeadKiln => FocusedStation.transform.TransformDirection(new Vector3(-0.04f, 0.04f, 0f)),
                     StationKind.GlueAndPress => new Vector3(0f, -0.01f, 0.02f),
@@ -257,7 +275,10 @@ namespace ThePencilRoom
                     StationKind.InspectionTray => FocusedStation.transform.TransformDirection(new Vector3(-0.10f, 0.03f, 0.04f)),
                     _ => new Vector3(0.005f, -0.010f, 0f)
                 };
-                Vector3 toSlot = (FocusedStation.SlotAnchor.position + lookOffset) - CameraTransform.position;
+                // Compute aim vector from the final focus camera anchor so approaching from the back/opposite side of the bench
+                // rotates cleanly in one smooth arc straight onto the workpiece (never stuck staring away at the chair!).
+                Vector3 targetCamPos = FocusedStation.SlotAnchor.position + GetFocusCameraOffset(FocusedStation);
+                Vector3 toSlot = (FocusedStation.SlotAnchor.position + lookOffset) - targetCamPos;
                 if (toSlot.sqrMagnitude > 0.001f)
                 {
                     Vector3 flat = new Vector3(toSlot.x, 0f, toSlot.z);
@@ -275,13 +296,6 @@ namespace ThePencilRoom
                     _pitch = Mathf.Lerp(_pitch, targetPitch, Time.deltaTime * 10f);
                     CameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
                 }
-                return;
-            }
-            if (IsFocusMode && FocusedStation != null && FocusedStation.SlotAnchor != null && CameraTransform != null && !playerFacingStation)
-            {
-                // Player is at wrong angle: don't snap camera, keep current rotation but optionally show hint
-                // Reset playerFacingStation flag so normal mouse look can work again next frame
-                // The camera will naturally adjust via normal mouse input
                 return;
             }
             
@@ -369,8 +383,9 @@ namespace ThePencilRoom
 
                 if (HeldItem != null)
                 {
-                    // Check if combining held GraphiteRod or CedarTopHalf or FerruleKit onto a hovered workpiece!
-                    if (HoveredItem != null && TryCombineHeldOntoHovered(gm))
+                    // Only combine directly on loose (unclamped) items; items inside a WorkStation MUST go through TryAcceptHeldItem
+                    // so Station 3 always triggers Lead Fit / Glue / Screw Press and Station 6 triggers Ferrule Crimp!
+                    if (HoveredItem != null && !HoveredItem.IsClamped && HoveredStation == null && TryCombineHeldOntoHovered(gm))
                         return;
 
                     // Check if placing held item cleanly into a hovered WorkStation slot!
@@ -385,8 +400,8 @@ namespace ThePencilRoom
                 }
                 else
                 {
-                    // Pick up physical item OR ask SupplyDispenser to hand one!
-                    if (HoveredItem != null)
+                    // Pick up loose physical item OR ask WorkStation.TryTakeItem (enforces clamp/kiln locks!)
+                    if (HoveredItem != null && !HoveredItem.IsClamped)
                     {
                         GrabItem(HoveredItem);
                     }
@@ -406,7 +421,7 @@ namespace ThePencilRoom
 
         private bool TryCombineHeldOntoHovered(PencilRoomGameManager gm)
         {
-            if (HeldItem == null || HoveredItem == null) return false;
+            if (HeldItem == null || HoveredItem == null || HoveredItem.IsClamped) return false;
             if (HoveredItem.PartKind != RawPartKind.PencilWorkpiece) return false;
 
             if (HeldItem.PartKind == RawPartKind.GraphiteRod && HoveredItem.Stage == PencilStage.Grooved)
@@ -503,14 +518,15 @@ namespace ThePencilRoom
                 }
             }
 
-            bool lmbHeld = mouse != null && mouse.leftButton.isPressed && _cursorLocked;
-            bool lmbDown = mouse != null && mouse.leftButton.wasPressedThisFrame && _cursorLocked;
-            bool lmbUp = mouse != null && mouse.leftButton.wasReleasedThisFrame && _cursorLocked;
+            bool mouseActive = _cursorLocked || UsesFreeCursor;
+            bool lmbHeld = mouse != null && mouse.leftButton.isPressed && mouseActive;
+            bool lmbDown = mouse != null && mouse.leftButton.wasPressedThisFrame && mouseActive;
+            bool lmbUp = mouse != null && mouse.leftButton.wasReleasedThisFrame && mouseActive;
             bool rmbHeld = HeldItem == null && mouse != null && mouse.rightButton.isPressed && _cursorLocked;
             bool rmbDown = HeldItem == null && mouse != null && mouse.rightButton.wasPressedThisFrame && _cursorLocked;
-            float scrollY = mouse != null && _cursorLocked ? mouse.scroll.ReadValue().y : 0f;
+            float scrollY = mouse != null && mouseActive ? mouse.scroll.ReadValue().y : 0f;
             float scrollSteps = Mathf.Abs(scrollY) > 0.01f ? Mathf.Sign(scrollY) : 0f;
-            Vector2 md = mouse != null && _cursorLocked ? mouse.delta.ReadValue() : Vector2.zero;
+            Vector2 md = mouse != null && mouseActive ? mouse.delta.ReadValue() : Vector2.zero;
 
             float rotAxis = 0f;
             float pushAxis = 0f;

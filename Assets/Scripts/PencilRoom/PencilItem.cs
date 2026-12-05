@@ -636,7 +636,7 @@ namespace ThePencilRoom
             bool showLathe = IsLatheRounding && (Stage == PencilStage.Assembled || Stage == PencilStage.Trimmed);
             bool showCarveBody = !isShapedPencil && !showLathe;
             bool showLead = Stage >= PencilStage.LeadFitted && !isShapedPencil && !showLathe;
-            bool showGlue = (Stage >= PencilStage.Glued || LiveGlueFill > 0.04f) && Stage < PencilStage.Assembled;
+            bool showGlue = (Stage >= PencilStage.Glued && Stage < PencilStage.Assembled) || (LiveGlueFill > 0.04f && Stage <= PencilStage.Assembled && !showLathe);
             bool showTop = Stage == PencilStage.Assembled && !showLathe;
             bool showPaintCanvas = IsLivePainting && Stage == PencilStage.Sanded;
             bool showCoat = (isShapedPencil || LivePaintFill > 0.05f) && !showLathe && !showPaintCanvas;

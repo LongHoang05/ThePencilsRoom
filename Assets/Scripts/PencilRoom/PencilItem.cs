@@ -29,7 +29,7 @@ namespace ThePencilRoom
         public float GraphiteRatio = 0.60f; // ~0.60 HB, ~0.71 2B, ~0.81 4B
         public int GraphiteScoops = 1;      // Scooped from Supply_Graphite into mortar
         public int ClayScoops = 0;          // Scooped from Supply_Clay (white barrel) into mortar
-        public int RemainingLeads = 4;      // 4 extruded lead rods per ceramic baking tray (pulled 1-by-1 at Station 3)
+        public int RemainingLeads = 1;      // 1 extruded lead rod per grind (can hold up to 4 on tray)
         public LeadBakeOutcome BakeOutcome = LeadBakeOutcome.Raw;
         public bool IsLeadBrittle;          // True if wrong scoop ratio or wrong kiln heat/time -> snaps when fitted!
         public bool LeadBurnedOrCracked;    // True if kiln overheated or clay-mix cracked
@@ -468,7 +468,7 @@ namespace ThePencilRoom
                 inst.transform.localScale = Vector3.one;
                 foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Destroy(c);
 
-                // Normalize tray to 0.30m width, pivot centered at bottom (0, 0, 0) BEFORE scaling!
+                // Normalize tray to 0.38m width, pivot centered at bottom (0, 0, 0) BEFORE scaling!
                 var rends = inst.GetComponentsInChildren<Renderer>(true);
                 if (rends.Length > 0)
                 {
@@ -477,7 +477,7 @@ namespace ThePencilRoom
                     Vector3 localCenter = holder.transform.InverseTransformPoint(b.center);
                     Vector3 localMin = holder.transform.InverseTransformPoint(b.min);
                     float maxHoriz = Mathf.Max(0.01f, Mathf.Max(b.size.x, b.size.z));
-                    float s = 0.30f / maxHoriz;
+                    float s = 0.38f / maxHoriz;
                     inst.transform.localScale = Vector3.one * s;
                     inst.transform.localPosition = new Vector3(-localCenter.x * s, -localMin.y * s, -localCenter.z * s);
                 }
@@ -488,27 +488,29 @@ namespace ThePencilRoom
                 fallback.name = "FallbackCeramicTray";
                 Destroy(fallback.GetComponent<Collider>());
                 fallback.transform.SetParent(holder.transform, false);
-                fallback.transform.localPosition = new Vector3(0f, 0.02f, 0f);
-                fallback.transform.localScale = new Vector3(0.30f, 0.04f, 0.28f);
+                fallback.transform.localPosition = new Vector3(0f, 0.025f, 0f);
+                fallback.transform.localScale = new Vector3(0.38f, 0.05f, 0.36f);
                 fallback.GetComponent<Renderer>().sharedMaterial = CreateMat(new Color(0.84f, 0.80f, 0.72f), 0.18f, 0f);
             }
 
             // 4 slender parallel Cylinder lead rods nestled cleanly inside the 4 U-grooves (never overhanging rims)
             _matTrayLeads = CreateMat(new Color(0.18f, 0.18f, 0.20f), 0.16f, 0.0f);
-            float[] xSlots = { -0.072f, -0.024f, 0.024f, 0.072f };
+            float[] xSlots = { -0.092f, -0.031f, 0.031f, 0.092f };
             for (int i = 0; i < 4; i++)
             {
                 var rod = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 rod.name = $"TrayLeadRod_{i}";
                 Destroy(rod.GetComponent<Collider>());
                 rod.transform.SetParent(holder.transform, false);
-                rod.transform.localPosition = new Vector3(xSlots[i], 0.036f, 0f);
+                rod.transform.localPosition = new Vector3(xSlots[i], 0.044f, 0f);
                 rod.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                rod.transform.localScale = new Vector3(0.014f, 0.105f, 0.014f);
+                rod.transform.localScale = new Vector3(0.016f, 0.132f, 0.016f);
                 rod.GetComponent<Renderer>().sharedMaterial = _matTrayLeads;
                 _trayLeadRods[i] = rod;
             }
-            EnsureBoxCollider(new Vector3(0.32f, 0.07f, 0.30f));
+            EnsureBoxCollider(new Vector3(0.40f, 0.09f, 0.38f));
+            var trayCol = GetComponent<BoxCollider>();
+            if (trayCol != null) trayCol.center = new Vector3(0f, 0.045f, 0f);
         }
 
         private void RefreshCeramicLeadTrayVisuals()

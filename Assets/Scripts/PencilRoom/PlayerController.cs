@@ -569,6 +569,30 @@ namespace ThePencilRoom
             item.transform.SetParent(null, true);
             var col = item.GetComponent<Collider>();
             if (col != null) col.enabled = true;
+
+            bool isCeramicTray = item.PartKind == RawPartKind.UnfiredLeadRod || item.PartKind == RawPartKind.GraphiteRod;
+            if (isCeramicTray && CameraTransform != null)
+            {
+                // Place the ceramic lead tray neatly flat & upright on ANY aimed surface (workbench, floor, shelf, etc.)!
+                Ray ray = new Ray(CameraTransform.position, CameraTransform.forward);
+                if (Physics.Raycast(ray, out RaycastHit hit, 2.8f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    item.transform.position = hit.point + Vector3.up * 0.005f;
+                    item.transform.rotation = Quaternion.Euler(0f, CameraTransform.eulerAngles.y, 0f);
+                }
+                else
+                {
+                    item.transform.position = CameraTransform.position + CameraTransform.forward * 0.75f - Vector3.up * 0.15f;
+                    item.transform.rotation = Quaternion.Euler(0f, CameraTransform.eulerAngles.y, 0f);
+                }
+                item.Rb.isKinematic = false;
+                item.Rb.useGravity = true;
+                item.Rb.linearVelocity = Vector3.zero;
+                item.Rb.angularVelocity = Vector3.zero;
+                PencilRoomAudio.Instance?.PlayWoodBump(0.45f);
+                return;
+            }
+
             item.Rb.isKinematic = false;
             item.Rb.useGravity = true;
             item.Rb.AddForce(CameraTransform.forward * 1.4f, ForceMode.Impulse);

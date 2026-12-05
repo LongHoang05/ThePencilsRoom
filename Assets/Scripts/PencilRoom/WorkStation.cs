@@ -390,8 +390,8 @@ namespace ThePencilRoom
                     // Phase 1: inside mortar bowl (0, 0, 0). Transfer: arcs into Ironclad Grinder top funnel on right!
                     // Phase 2: extrudes from Grinder's left brass nozzle onto the benchtop as a lead rod.
                     Vector3 bowlPos = new Vector3(0f, 0.005f, 0f);
-                    Vector3 hopperPos = new Vector3(0.78f, 0.34f, 0.12f);
-                    Vector3 nozzlePos = new Vector3(0.78f, 0.01f, -0.14f - _rollProgress * 0.14f);
+                    Vector3 hopperPos = new Vector3(0.96f, 0.36f, 0.18f);
+                    Vector3 nozzlePos = new Vector3(0.96f, 0.01f, -0.14f - _rollProgress * 0.18f);
                     Vector3 boardPos = _doughTransferT < 1f ? hopperPos : nozzlePos;
 
                     if (isRolling && _doughTransferT < 1f)
@@ -421,7 +421,7 @@ namespace ThePencilRoom
                 else if (SlottedItem != null && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)
                 {
                     SlottedItem.transform.localScale = Vector3.one;
-                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(0.78f, -0.160f, -0.28f), Time.deltaTime * 14f);
+                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(0.96f, -0.170f, -0.36f), Time.deltaTime * 14f);
                 }
                 if (DiegeticBoardRoot != null)
                 {
@@ -1831,7 +1831,7 @@ namespace ThePencilRoom
             SlottedItem.PartKind = RawPartKind.UnfiredLeadRod;
             SlottedItem.GraphiteScoops = gScoops;
             SlottedItem.ClayScoops = cScoops;
-            SlottedItem.RemainingLeads = 4;
+            SlottedItem.RemainingLeads = 1;
             SlottedItem.BakeOutcome = LeadBakeOutcome.Raw;
             if (gScoops == 1 && cScoops == 2) SlottedItem.Grade = GraphiteGrade.HB;
             else if (gScoops == 2 && cScoops == 1) SlottedItem.Grade = GraphiteGrade.B2;
@@ -1847,8 +1847,8 @@ namespace ThePencilRoom
             PencilRoomAudio.Instance?.PlayConfirmSpace();
             gm.Player?.AddCameraImpulse(0.010f);
             player?.ExitFocusMode();
-            gm.TriggerImpactStamp($"ĐÙN XONG KHAY 4 SỢI CHÌ ({gScoops} THAN / {cScoops} SÉT)!", new Color(0.32f, 0.88f, 0.94f), true);
-            gm.NotifyToast($"Đã xếp 4 sợi chì sống lên Khay Gốm ({gScoops} Than + {cScoops} Đất Sét)! Bấm [E] cầm khay, chỉnh Nhiệt [F] & Thời gian [R] ở Lò Nung rồi đút vào!", new Color(0.32f, 0.92f, 0.62f));
+            gm.TriggerImpactStamp($"ĐÙN XONG 1 THANH CHÌ ({gScoops} THAN / {cScoops} SÉT)!", new Color(0.32f, 0.88f, 0.94f), true);
+            gm.NotifyToast($"Đã đùn xong 1 Thanh Chì Sống nằm trong Khay Gốm ({gScoops} Than + {cScoops} Đất Sét)! Bấm [E] cầm 2 tay mang đi Nung Lò (hoặc đặt lên bất kỳ mặt bàn nào)!", new Color(0.32f, 0.92f, 0.62f));
         }
 
         private void StepLeadKiln(
@@ -1975,7 +1975,7 @@ namespace ThePencilRoom
 
             SlottedItem.PartKind = RawPartKind.GraphiteRod;
             SlottedItem.BakeOutcome = outcome;
-            SlottedItem.RemainingLeads = 4;
+            SlottedItem.RemainingLeads = Mathf.Max(1, SlottedItem.RemainingLeads);
             SlottedItem.IsLeadBrittle = !formulaValid;
             SlottedItem.LeadBurnedOrCracked = !formulaValid;
             if (ratioHB) SlottedItem.Grade = GraphiteGrade.HB;

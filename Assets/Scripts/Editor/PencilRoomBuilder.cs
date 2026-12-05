@@ -243,6 +243,8 @@ namespace ThePencilRoom.Editor
             SpawnGlb("Assets/Art/Models/Meshy_AI_Rustworn_Barrel_20261204_texture.glb", graphSt.transform, Vector3.zero, 0.94f, Quaternion.identity);
             // Resting metal scoop perched visibly on top rim of the graphite barrel!
             SpawnGlb("Assets/Art/Models/Meshy_AI_Rustic_Metal_Scoop_20261204_texture.glb", graphSt.transform, new Vector3(0.06f, 0.86f, -0.06f), 0.36f, Quaternion.Euler(14f, 35f, -8f));
+            // White kaolin clay / flour binder barrel right beside the graphite barrel in Zone B!
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Flour_Barrel_20261205_texture.glb", room.transform, new Vector3(-2.72f, 0f, 3.35f), 0.72f, Quaternion.Euler(0f, 25f, 0f));
             CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(4.70f, 0f, -4.15f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Art/Models/SM_Supply_FerruleBox.glb", Quaternion.Euler(0f, -90f, 0f));
             CreateSupplyCrate("Supply_Box7_Sealed", room.transform, new Vector3(7.00f, 0f, 0.60f), StationKind.SealedBox7, "HỘP #07 [NIÊM PHONG]", "Assets/Art/Models/SM_Box07_Sealed.glb", Quaternion.Euler(0f, -90f, 0f));
 
@@ -359,28 +361,10 @@ namespace ThePencilRoom.Editor
             viseSt.DiegeticDepthSlider = depthSlider.transform;
 
             var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-0.20f, 0.92f, 3.20f), StationKind.GraphiteCutter, "2. NHÀO & NẶN CHÌ");
-            // Balanced 1.05m Mortar & Board (~55% of 1.90m desk): bowl & dough clearly visible, rolling pin fits cleanly inside board rails!
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Ironwood_Mortar_Station_20261203_texture.glb", cutSt.transform, Vector3.zero, 1.05f, Quaternion.Euler(0f, 180f, 0f));
-            cutSt.SlotAnchor.localPosition = new Vector3(-0.265f, 0.175f, 0.0f);
-            var pestlePivot = new GameObject("KneadPestlePivot").transform;
-            pestlePivot.SetParent(cutSt.transform, false);
-            pestlePivot.localPosition = new Vector3(-0.265f, 0.190f, 0.0f);
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Wood_and_Steel_Mallet_20261203_texture.glb", pestlePivot, Vector3.zero, 0.32f, Quaternion.identity);
-            cutSt.AnimatedLeverOrHead = pestlePivot;
-            var rollingPinPivot = new GameObject("RollingPinPivot").transform;
-            rollingPinPivot.SetParent(cutSt.transform, false);
-            rollingPinPivot.localPosition = new Vector3(0.22f, 0.140f, 0.10f);
-            rollingPinPivot.localRotation = Quaternion.Euler(0f, 90f, 0f);
-            SpawnGlb("Assets/Art/Models/Meshy_AI_Rustic_Rolling_Pin_20261203_texture.glb", rollingPinPivot, new Vector3(0f, -0.042f, 0f), 0.44f, Quaternion.Euler(0f, -90f, 0f));
-            cutSt.SecondaryAnimatedPart = rollingPinPivot;
-            var mixerCardAnchor = new GameObject("MixerGaugeAnchor").transform;
-            mixerCardAnchor.SetParent(cutSt.transform, false);
-            mixerCardAnchor.localPosition = new Vector3(-0.115f, 0.053f, -0.140f);
-            mixerCardAnchor.localRotation = Quaternion.Euler(-25.8f, 0f, 0f);
-            var ratioSlider = SpawnRawGlb("Assets/Art/Models/SM_Mixer_Slider.glb", mixerCardAnchor, new Vector3(0f, 0.015f, -0.002f), 1.0f, Quaternion.identity);
-            var moistSlider = SpawnRawGlb("Assets/Art/Models/SM_Mixer_Slider.glb", mixerCardAnchor, new Vector3(0f, -0.014f, -0.002f), 1.0f, Quaternion.identity);
-            cutSt.DiegeticAngleNeedle = ratioSlider.transform;
-            cutSt.DiegeticPressNeedle = moistSlider.transform;
+            // Cast-iron Ironclad Grinder (hopper on top, hand crank facing player, brass extruder nozzle pointing left)
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Ironclad_Grinder_20261205_texture.glb", cutSt.transform, new Vector3(0.14f, 0f, 0.02f), 0.96f, Quaternion.Euler(0f, 180f, 0f));
+            // SlotAnchor sits inside the top funnel hopper; extruded lead rod exits from the left brass nozzle onto the bench!
+            cutSt.SlotAnchor.localPosition = new Vector3(0.14f, 0.54f, 0.02f);
 
             // Wall Formula Chart right behind Station 2 on North Wall (Z=4.97) — players read this to solve HB / 2B / 4B!
             var formulaBoard = MakeBoxNoCol("Wall_FormulaChart", room.transform, new Vector3(-0.20f, 1.92f, 4.96f), new Vector3(1.42f, 0.88f, 0.03f), matPaper);
@@ -397,29 +381,27 @@ namespace ThePencilRoom.Editor
             fTm.color = new Color(0.14f, 0.13f, 0.12f);
             fTm.gameObject.name = "FormulaChartText"; // Keep always visible without distance-fading!
 
-            // Industrial Lead Sintering Kiln right beside Station 2 in Zone B (door facing -Z)
-            var kilnSt = SpawnStation("Station_LeadKiln", room.transform, new Vector3(1.75f, 0f, 3.25f), StationKind.LeadKiln, "LÒ NUNG CHÌ [E]", new Vector3(0.84f, 1.55f, 0.72f));
+            // Industrial Lead Sintering Furnace right beside Station 2 in Zone B (door, gauge & knobs facing -Z)
+            var kilnSt = SpawnStation("Station_LeadKiln", room.transform, new Vector3(1.85f, 0f, 3.25f), StationKind.LeadKiln, "LÒ NUNG CHÌ [E]", new Vector3(1.30f, 1.55f, 0.90f));
             kilnSt.transform.localRotation = Quaternion.identity;
-            var kilnSign = kilnSt.transform.Find("Sign_LÒ NUNG CHÌ [E]");
-            if (kilnSign != null) kilnSign.localPosition = new Vector3(0f, 1.38f, -0.34f);
-            SpawnRawGlb("Assets/Art/Models/SM_Station_LeadKiln.glb", kilnSt.transform, Vector3.zero, 1.0f, Quaternion.identity);
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_KilnFlue.glb", kilnSt.transform, Vector3.zero, 1.0f, Quaternion.identity);
-            kilnSt.SlotAnchor.localPosition = new Vector3(0.06f, 0.935f, -0.05f);
-            var kilnDoorPivot = new GameObject("KilnDoorPivot").transform;
-            kilnDoorPivot.SetParent(kilnSt.transform, false);
-            kilnDoorPivot.localPosition = new Vector3(0.22f, 0.99f, -0.24f);
-            SpawnRawGlb("Assets/Art/Models/SM_Kiln_Door.glb", kilnDoorPivot, Vector3.zero, 1.0f, Quaternion.identity);
-            kilnSt.AnimatedLeverOrHead = kilnDoorPivot;
-            var kilnNeedlePivot = new GameObject("KilnTempNeedlePivot").transform;
-            kilnNeedlePivot.SetParent(kilnSt.transform, false);
-            kilnNeedlePivot.localPosition = new Vector3(-0.265f, 1.04f, -0.236f);
-            SpawnRawGlb("Assets/Art/Models/SM_Kiln_TempNeedle.glb", kilnNeedlePivot, Vector3.zero, 1.0f, Quaternion.identity);
-            kilnSt.SecondaryAnimatedPart = kilnNeedlePivot;
+            // Sturdy steel-and-oak stand so the tabletop Rustbound Furnace sits at comfortable chest/eye height (0.78m..1.53m)
+            MakeBox("Furnace_Stand", kilnSt.transform, new Vector3(0f, 0.39f, 0f), new Vector3(1.24f, 0.78f, 0.82f), matConcreteDark);
+            MakeBoxNoCol("Furnace_StandTop", kilnSt.transform, new Vector3(0f, 0.78f, 0f), new Vector3(1.28f, 0.04f, 0.86f), matSteel);
+            SpawnGlb("Assets/Art/Models/Meshy_AI_Rustbound_Furnace_20261205_texture.glb", kilnSt.transform, new Vector3(0f, 0.80f, 0f), 1.24f, Quaternion.Euler(0f, 180f, 0f));
+            // Round steel exhaust chimney pipe seated into the furnace's top chimney stub rising to ceiling
+            var pipeGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pipeGo.name = "Furnace_ExhaustPipe";
+            Object.DestroyImmediate(pipeGo.GetComponent<Collider>());
+            pipeGo.transform.SetParent(kilnSt.transform, false);
+            pipeGo.transform.localPosition = new Vector3(0f, 2.44f, -0.14f);
+            pipeGo.transform.localScale = new Vector3(0.105f, 0.96f, 0.105f);
+            pipeGo.GetComponent<Renderer>().sharedMaterial = matSteel;
+            kilnSt.SlotAnchor.localPosition = new Vector3(-0.18f, 1.12f, -0.18f);
             var kilnGlowGo = new GameObject("KilnGlowLight");
             kilnGlowGo.transform.SetParent(kilnSt.transform, false);
-            kilnGlowGo.transform.localPosition = new Vector3(0.06f, 1.02f, -0.06f);
+            kilnGlowGo.transform.localPosition = new Vector3(-0.18f, 1.14f, -0.52f);
             var kl = kilnGlowGo.AddComponent<Light>();
-            kl.type = LightType.Point; kl.color = new Color(1.0f, 0.45f, 0.14f); kl.range = 2.8f; kl.intensity = 1.2f;
+            kl.type = LightType.Point; kl.color = new Color(1.0f, 0.45f, 0.14f); kl.range = 3.0f; kl.intensity = 1.4f;
             kilnSt.KilnGlowLight = kl;
 
             var glueSt = CreateBenchStation("Station_GluePress", room.transform, new Vector3(-2.00f, 0.92f, -1.80f), StationKind.GlueAndPress, "3. KEO & ÉP NẮP");

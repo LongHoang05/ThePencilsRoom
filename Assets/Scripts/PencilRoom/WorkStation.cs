@@ -382,12 +382,11 @@ namespace ThePencilRoom
                 if (SlottedItem != null && isPowder)
                 {
                     SlottedItem.transform.localScale = Vector3.one * 1.48f;
-                    // SlottedItem is parented under SlotAnchor (-0.115, 0.055, -0.005)!
-                    // In Bowl = local (0, 0.003, 0); On PastryBoard FlourMat (cutSt y=0.044) lift by dough radius so bottom sits on mat.
+                    // SlottedItem is parented under SlotAnchor (0.14, 0.54, 0.02 = top hopper of Ironclad Grinder).
+                    // Phase 1: inside hopper (0, -0.02, 0). Phase 2: extrudes out the left brass nozzle onto benchtop!
                     float doughRad = Mathf.Lerp(0.042f, 0.0125f, Mathf.SmoothStep(0f, 1f, _rollProgress));
-                    float boardTargetY = -0.070f + doughRad * 0.90f;
-                    Vector3 bowlPos = new Vector3(0f, 0.003f, 0f);
-                    Vector3 boardPos = new Vector3(0.485f, boardTargetY, 0.0f);
+                    Vector3 bowlPos = new Vector3(0f, -0.02f, 0f);
+                    Vector3 boardPos = new Vector3(-0.56f, -0.49f + doughRad, 0.0f);
 
                     if (isRolling && _doughTransferT < 1f)
                     {
@@ -416,7 +415,7 @@ namespace ThePencilRoom
                 else if (SlottedItem != null && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)
                 {
                     SlottedItem.transform.localScale = Vector3.one * 1.45f;
-                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(0.485f, -0.052f, 0.0f), Time.deltaTime * 14f);
+                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, new Vector3(-0.56f, -0.48f, 0.0f), Time.deltaTime * 14f);
                 }
                 if (SecondaryAnimatedPart != null)
                 {

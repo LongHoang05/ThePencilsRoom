@@ -17,12 +17,14 @@ namespace ThePencilRoom
     public sealed class TweenHandle
     {
         internal Transform Target;
-        internal int PropKind; // 0 = LocalPos, 1 = LocalRot, 2 = LocalPosY, 3 = LocalScale, 4 = ShakePos
+        internal int PropKind; // 0 = LocalPos, 1 = LocalRot, 2 = LocalPosY, 3 = LocalScale, 4 = ShakePos, 5 = PunchScale, 6 = WorldJump, 7 = WorldRot
         internal Vector3 StartVec;
         internal Vector3 EndVec;
         internal Quaternion StartRot;
         internal Quaternion EndRot;
         internal float ShakeStrength;
+        internal float JumpPower;
+        internal int NumJumps;
         internal float Duration;
         internal float Delay;
         internal float Elapsed;
@@ -114,6 +116,44 @@ namespace ThePencilRoom
             });
         }
 
+        public static TweenHandle DOPunchScale(this Transform tr, Vector3 punch, float duration)
+        {
+            return TweenRunner.Add(new TweenHandle
+            {
+                Target = tr,
+                PropKind = 5,
+                StartVec = tr.localScale,
+                EndVec = punch,
+                Duration = Mathf.Max(0.01f, duration)
+            });
+        }
+
+        public static TweenHandle DOJump(this Transform tr, Vector3 endWorldPos, float jumpPower, int numJumps, float duration)
+        {
+            return TweenRunner.Add(new TweenHandle
+            {
+                Target = tr,
+                PropKind = 6,
+                StartVec = tr.position,
+                EndVec = endWorldPos,
+                JumpPower = jumpPower,
+                NumJumps = Mathf.Max(1, numJumps),
+                Duration = Mathf.Max(0.01f, duration)
+            });
+        }
+
+        public static TweenHandle DORotateQuaternion(this Transform tr, Quaternion endWorldRot, float duration)
+        {
+            return TweenRunner.Add(new TweenHandle
+            {
+                Target = tr,
+                PropKind = 7,
+                StartRot = tr.rotation,
+                EndRot = endWorldRot,
+                Duration = Mathf.Max(0.01f, duration)
+            });
+        }
+
         public static void DOKill(this Transform tr) => TweenRunner.KillAll(tr);
     }
 
@@ -134,7 +174,6 @@ namespace ThePencilRoom
         {
             if (h.Target == null) return h;
             EnsureInstance();
-            // Cancel any conflicting active tween on the same transform & property
             for (int i = Active.Count - 1; i >= 0; i--)
             {
                 var a = Active[i];
@@ -166,9 +205,10 @@ namespace ThePencilRoom
                 {
                     h.Delay -= dt;
                     if (h.Delay > 0f) continue;
-                    // Re-capture start values when delayed tween begins
                     if (h.PropKind == 1) h.StartRot = h.Target.localRotation;
-                    else if (h.PropKind == 3) h.StartVec = h.Target.localScale;
+                    else if (h.PropKind == 7) h.StartRot = h.Target.rotation;
+                    else if (h.PropKind == 3 || h.PropKind == 5) h.StartVec = h.Target.localScale;
+                    else if (h.PropKind == 6) h.StartVec = h.Target.position;
                     else h.StartVec = h.Target.localPosition;
                 }
 
@@ -196,6 +236,23 @@ namespace ThePencilRoom
                         UnityEngine.Random.Range(-1f, 1f),
                         0f) * (h.ShakeStrength * decay);
                     h.Target.localPosition = u >= 1f ? h.StartVec : (h.StartVec + jitter);
+                }
+                else if (h.PropKind == 5)
+                {
+                    float damp = 1f - u;
+                    float wave = Mathf.Sin(u * Mathf.PI * 3f) * damp;
+                    h.Target.localScale = u >= 1f ? h.StartVec : (h.StartVec + h.EndVec * wave);
+                }
+                else if (h.PropKind == 6)
+                {
+                    Vector3 p = Vector3.Lerp(h.StartVec, h.EndVec, u);
+                    float arc = Mathf.Abs(Mathf.Sin(u * Mathf.PI * h.NumJumps)) * h.JumpPower * (1f - u * 0.25f);
+                    p.y += arc;
+                    h.Target.position = p;
+                }
+                else if (h.PropKind == 7)
+                {
+                    h.Target.rotation = Quaternion.SlerpUnclamped(h.StartRot, h.EndRot, e);
                 }
 
                 if (u >= 1f)

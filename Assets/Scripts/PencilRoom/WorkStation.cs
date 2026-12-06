@@ -71,6 +71,9 @@ namespace ThePencilRoom
         public Light KilnGlowLight;
         public Transform KilnTempKnob;
         public Transform KilnTimeKnob;
+        public Transform ExtruderBodyTransform;
+        public Transform ExtruderNozzlePoint;
+        public Transform[] ExtruderTraySlots;
 
         public PencilItem SlottedItem { get; private set; }
         public bool IsViseClamped => _viseClamped;
@@ -238,7 +241,11 @@ namespace ThePencilRoom
         private float _kilnTimeAngleZ;
         private int _kilnDoorTweenState = -1; // -1 = uninit, 0 = open, 1 = closed (drives Ease.OutCubic DOLocalRotate)
         private int _supplyScoopCount;
-        private PencilItem _catchTrayItem; // Holds 1..4 extruded unfired lead rods under the Grinder nozzle while Mortar stays free!
+        private PencilItem _catchTrayItem; // Holds extruded unfired lead rods on the ceramic tray
+        private Transform _currentExtrudingCore;
+        private float _extrudeProgress;
+        private int _extrudedRodsInBatch;
+        private float _extruderShakeCooldown;
         private bool _kilnDoneBellPlayed;
 
         private float _glueLevel;
@@ -880,12 +887,18 @@ namespace ThePencilRoom
                 {
                     SlottedItem.transform.localScale = Vector3.one * 1.48f;
                     // SlottedItem is parented under SlotAnchor (in the Mortar Bowl on left of Workbench_ZoneB).
-                    // Phase 1: inside mortar bowl (0, 0, 0). Transfer: arcs into Ironclad Grinder top funnel on right!
-                    // Phase 2: extrudes from Grinder's left brass nozzle onto the benchtop as a lead rod.
+                    // Phase 1: inside mortar bowl. Transfer: arcs into top funnel hopper -> shrinks as 3 rods extrude!
                     Vector3 bowlPos = new Vector3(0f, 0.005f, 0f);
                     Vector3 hopperPos = new Vector3(0.96f, 0.36f, 0.18f);
-                    Vector3 nozzlePos = new Vector3(0.96f, 0.01f, -0.14f - _rollProgress * 0.18f);
-                    Vector3 boardPos = _doughTransferT < 1f ? hopperPos : nozzlePos;
+                    Vector3 boardPos = hopperPos;
+
+                    if (isRolling && _doughTransferT >= 1f)
+                    {
+                        float remain01 = Mathf.Clamp01(1f - (_extrudedRodsInBatch + _extrudeProgress) / 3f);
+                        float hScale = Mathf.Lerp(0.18f, 1.25f, remain01);
+                        SlottedItem.transform.localScale = new Vector3(hScale, hScale * 0.85f, hScale);
+                        SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, hopperPos - Vector3.up * ((1f - remain01) * 0.10f), Time.deltaTime * 12f);
+                    }
 
                     if (isRolling && _doughTransferT < 1f)
                     {
@@ -2496,101 +2509,194 @@ namespace ThePencilRoom
                 return;
             }
 
-            // Phase 2: Crank the Ironclad Grinder — hold LMB (or RMB) + swirl mouse in circles to extrude unfired lead rod!
-            if (spaceDown && _rollProgress >= 0.70f)
+            // Phase 2: Crank-Synchronized Extrusion — deltaAngle grows PhoiRuotBut along local +Z from nozzlePoint -> DOJump to tray slot!
+            int trayCount = _catchTrayItem != null ? _catchTrayItem.RemainingLeads : 0;
+            bool hasDough = SlottedItem != null && _extrudedRodsInBatch < 3;
+            if (!hasDough || trayCount >= 3)
             {
-                CompleteKneadIntoUnfiredRod(gm, player);
+                if (trayCount >= 3)
+                    CompleteExtruderBatch(gm, player);
                 return;
             }
+
+            if (_doughTransferT < 1f) return;
 
             if (lmbHeld || rmbHeld)
             {
                 float swirl = Mathf.Clamp(md.magnitude, 0f, 36f);
                 if (swirl < 0.40f)
                 {
-                    SetWarning("Giữ [Chuột trái] + Xoay chuột vòng tròn để quay tay quay máy đùn chì!", 0.4f);
+                    SetWarning("Giữ [Chuột trái] + Xoay chuột vòng tròn để quay tay quay đùn phôi chì!", 0.4f);
                 }
                 else
                 {
-                    _rollPinPhase += Mathf.Min(swirl * 0.16f, 8.5f * dt);
-                    _crankAngleDeg += Mathf.Min(swirl * 12f, 420f * dt);
-                    float extrudeStep = Mathf.Min(swirl * 0.00024f, 0.28f * dt);
-                    _rollProgress = Mathf.Clamp01(_rollProgress + extrudeStep);
-                    SlottedItem.LiveRollStretch = _rollProgress;
-                    SlottedItem.LiveKneadSquish = 0.25f + Mathf.Abs(Mathf.Sin(_rollPinPhase)) * 0.35f;
-                    SlottedItem.RefreshVisuals();
+                    float deltaAngle = Mathf.Min(swirl * 12f, 420f * dt);
+                    _crankAngleDeg += deltaAngle;
+                    _rollPinPhase += deltaAngle * Mathf.Deg2Rad;
 
-                    if (Random.value < 0.32f)
+                    // Spawn currentCore (PhoiRuotBut) with pivot at root, growing along local +Z out of nozzlePoint
+                    if (_currentExtrudingCore == null)
+                        _currentExtrudingCore = SpawnExtrudingCoreVisual();
+
+                    _extrudeProgress = Mathf.Clamp01(_extrudeProgress + (deltaAngle / 360f) * 0.58f);
+                    if (_currentExtrudingCore != null)
+                        _currentExtrudingCore.localScale = new Vector3(1f, 1f, Mathf.Max(0.02f, _extrudeProgress));
+
+                    _rollProgress = Mathf.Clamp01((_extrudedRodsInBatch + _extrudeProgress) / 3f);
+
+                    // Subtle machine body vibration (DOShakePosition 0.003) & mechanical grinding sound synced to crank speed
+                    _extruderShakeCooldown -= dt;
+                    if (_extruderShakeCooldown <= 0f)
                     {
-                        PencilRoomAudio.Instance?.PlayMixSquish(0.45f);
-                        EmitColoredParticles(new Color(0.22f, 0.22f, 0.25f), 2);
+                        _extruderShakeCooldown = 0.11f;
+                        if (ExtruderBodyTransform != null)
+                            ExtruderBodyTransform.DOShakePosition(0.09f, 0.003f);
+                        float pitch = Mathf.Lerp(0.45f, 0.95f, Mathf.InverseLerp(2f, 28f, swirl));
+                        PencilRoomAudio.Instance?.PlayMixSquish(pitch);
+                        if (ExtruderNozzlePoint != null && DustParticles != null)
+                        {
+                            DustParticles.transform.position = ExtruderNozzlePoint.position;
+                            EmitColoredParticles(new Color(0.18f, 0.18f, 0.21f), 2);
+                        }
                     }
-                    if (gm.Player != null && Random.value < 0.16f) gm.Player.AddCameraImpulse(0.0014f);
 
-                    if (_rollProgress >= 1.0f)
-                        CompleteKneadIntoUnfiredRod(gm, player);
+                    // Rod reached 100% length -> cut, DOPunchScale, DOJump + DORotateQuaternion into next tray slot!
+                    if (_extrudeProgress >= 1f)
+                    {
+                        CutAndDropCoreToTray(gm, player);
+                    }
                 }
-            }
-            else
-            {
-                SlottedItem.LiveKneadSquish = Mathf.MoveTowards(SlottedItem.LiveKneadSquish, 0.05f, dt * 4f);
-                SlottedItem.RefreshVisuals();
             }
         }
 
-        private void CompleteKneadIntoUnfiredRod(PencilRoomGameManager gm, PlayerController player)
+        private Transform SpawnExtrudingCoreVisual()
         {
-            int gScoops = SlottedItem.GraphiteScoops;
-            int cScoops = SlottedItem.ClayScoops;
-            bool isBox7 = SlottedItem.IsFromBox7;
+            Transform parent = ExtruderNozzlePoint != null ? ExtruderNozzlePoint : transform;
+            var root = new GameObject("PhoiRuotBut").transform;
+            root.SetParent(parent, false);
+            root.localPosition = Vector3.zero;
+            root.localRotation = Quaternion.identity;
+            root.localScale = new Vector3(1f, 1f, 0.02f);
+
+            // Cylinder mesh offset +0.132 along local +Z so root pivot is at nozzle mouth and scales cleanly outward along +Z!
+            var rod = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            rod.name = "CoreMesh";
+            Destroy(rod.GetComponent<Collider>());
+            rod.transform.SetParent(root, false);
+            rod.transform.localPosition = new Vector3(0f, 0f, 0.132f);
+            rod.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            rod.transform.localScale = new Vector3(0.016f, 0.132f, 0.016f);
+            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.16f, 0.16f, 0.18f));
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.16f);
+            rod.GetComponent<Renderer>().sharedMaterial = mat;
+            return root;
+        }
+
+        private void CutAndDropCoreToTray(PencilRoomGameManager gm, PlayerController player)
+        {
+            int gScoops = SlottedItem != null ? SlottedItem.GraphiteScoops : 1;
+            int cScoops = SlottedItem != null ? SlottedItem.ClayScoops : 1;
+            bool isBox7 = SlottedItem != null && SlottedItem.IsFromBox7;
             GraphiteGrade grade = (gScoops == 1 && cScoops == 2) ? GraphiteGrade.HB
                 : ((gScoops == 2 && cScoops == 1) ? GraphiteGrade.B2
                 : ((gScoops == 3 && cScoops == 1) ? GraphiteGrade.B4
                 : (gScoops <= 1 ? GraphiteGrade.HB : (gScoops == 2 ? GraphiteGrade.B2 : GraphiteGrade.B4))));
 
-            if (_catchTrayItem == null)
+            int currentTrayCount = _catchTrayItem != null ? _catchTrayItem.RemainingLeads : 0;
+            int slotIdx = Mathf.Clamp(currentTrayCount, 0, 2);
+            Transform targetSlot = (ExtruderTraySlots != null && slotIdx < ExtruderTraySlots.Length) ? ExtruderTraySlots[slotIdx] : null;
+            Vector3 jumpTarget = targetSlot != null ? targetSlot.position : (SlotAnchor.TransformPoint(new Vector3(0.96f, -0.12f, -0.36f)));
+            Quaternion rotTarget = targetSlot != null ? targetSlot.rotation : Quaternion.identity;
+
+            // Cut sound + DOPunchScale + DOJump + DORotateQuaternion into ceramic tray slot!
+            PencilRoomAudio.Instance?.PlayPressClank();
+            gm.Player?.AddCameraImpulse(0.006f);
+            var flyingCore = _currentExtrudingCore;
+            _currentExtrudingCore = null;
+            _extrudeProgress = 0f;
+            _extrudedRodsInBatch++;
+
+            bool batchDone = _extrudedRodsInBatch >= 3 || (currentTrayCount + 1) >= 3;
+
+            if (flyingCore != null)
             {
-                // First extruded lead rod -> turn SlottedItem into the 1/4 ceramic tray under the nozzle & free the Mortar!
-                SlottedItem.IsKneadingInBowl = false;
-                SlottedItem.IsRollingOnBoard = false;
-                SlottedItem.LiveRollStretch = 0f;
-                SlottedItem.PartKind = RawPartKind.UnfiredLeadRod;
-                SlottedItem.GraphiteScoops = gScoops;
-                SlottedItem.ClayScoops = cScoops;
-                SlottedItem.RemainingLeads = 1;
-                SlottedItem.BakeOutcome = LeadBakeOutcome.Raw;
-                SlottedItem.Grade = grade;
-                SlottedItem.MixMoisture = 0.56f;
-                SlottedItem.MixHomogeneity = 1f;
-                SlottedItem.LeadBurnedOrCracked = false;
-                SlottedItem.IsLeadBrittle = false;
-                SlottedItem.CutLengthRatio = 0.80f;
-                SlottedItem.RefreshVisuals();
-                _catchTrayItem = SlottedItem;
-                SlottedItem = null;
+                flyingCore.SetParent(null, true);
+                flyingCore.DOPunchScale(new Vector3(0.22f, 0.22f, -0.08f), 0.14f);
+                flyingCore.DORotateQuaternion(rotTarget, 0.35f).SetEase(TweenEase.OutCubic);
+                flyingCore.DOJump(jumpTarget, 0.04f, 1, 0.35f).OnComplete(() =>
+                {
+                    if (flyingCore != null) Destroy(flyingCore.gameObject);
+                    AddOneRodToCatchTray(gm, gScoops, cScoops, grade, isBox7);
+                });
             }
             else
             {
-                // Add +1 lead rod onto the existing ceramic tray (up to 4/4) and destroy the temporary mortar dough!
-                _catchTrayItem.RemainingLeads = Mathf.Min(4, _catchTrayItem.RemainingLeads + 1);
+                AddOneRodToCatchTray(gm, gScoops, cScoops, grade, isBox7);
+            }
+
+            if (batchDone)
+                CompleteExtruderBatch(gm, player);
+            else
+                gm.NotifyToast($"Đã cắt phôi {_extrudedRodsInBatch}/3 thả vào khay gốm! Tiếp tục quay tay cầm để đùn thanh tiếp theo.", new Color(0.32f, 0.90f, 0.95f));
+        }
+
+        private void AddOneRodToCatchTray(PencilRoomGameManager gm, int gScoops, int cScoops, GraphiteGrade grade, bool isBox7)
+        {
+            if (_catchTrayItem == null)
+            {
+                var tray = gm.SpawnItem(RawPartKind.UnfiredLeadRod, SlotAnchor.TransformPoint(new Vector3(0.96f, -0.170f, -0.36f)));
+                tray.IsClamped = true;
+                tray.Rb.isKinematic = true;
+                tray.Rb.useGravity = false;
+                tray.transform.SetParent(SlotAnchor, false);
+                tray.transform.localPosition = new Vector3(0.96f, -0.170f, -0.36f);
+                tray.transform.localRotation = Quaternion.identity;
+                tray.GraphiteScoops = gScoops;
+                tray.ClayScoops = cScoops;
+                tray.RemainingLeads = 1;
+                tray.BakeOutcome = LeadBakeOutcome.Raw;
+                tray.Grade = grade;
+                tray.IsFromBox7 = isBox7;
+                tray.MixMoisture = 0.56f;
+                tray.MixHomogeneity = 1f;
+                tray.LeadBurnedOrCracked = false;
+                tray.IsLeadBrittle = false;
+                tray.CutLengthRatio = 0.80f;
+                tray.RefreshVisuals();
+                _catchTrayItem = tray;
+            }
+            else
+            {
+                _catchTrayItem.RemainingLeads = Mathf.Min(3, _catchTrayItem.RemainingLeads + 1);
                 _catchTrayItem.GraphiteScoops = gScoops;
                 _catchTrayItem.ClayScoops = cScoops;
                 _catchTrayItem.Grade = grade;
                 _catchTrayItem.IsFromBox7 = _catchTrayItem.IsFromBox7 || isBox7;
                 _catchTrayItem.RefreshVisuals();
+            }
+        }
+
+        private void CompleteExtruderBatch(PencilRoomGameManager gm, PlayerController player)
+        {
+            if (SlottedItem != null)
+            {
                 Destroy(SlottedItem.gameObject);
                 SlottedItem = null;
             }
-
+            if (_currentExtrudingCore != null)
+            {
+                Destroy(_currentExtrudingCore.gameObject);
+                _currentExtrudingCore = null;
+            }
+            _extrudeProgress = 0f;
+            _extrudedRodsInBatch = 0;
             ResetMiniState();
-            int countNow = _catchTrayItem != null ? _catchTrayItem.RemainingLeads : 1;
             PencilRoomAudio.Instance?.PlayConfirmSpace();
             gm.Player?.AddCameraImpulse(0.010f);
             player?.ExitFocusMode();
-            gm.TriggerImpactStamp($"ĐÙN XONG THANH CHÌ ({countNow}/4 TRÊN KHAY)!", new Color(0.32f, 0.88f, 0.94f), true);
-            gm.NotifyToast(countNow >= 4
-                ? "Khay Gốm ĐÃ ĐẦY 4/4 thanh chì sống! Tay không bấm [E] nhấc khay 2 tay đem vào [Lò Nung]!"
-                : $"Khay Gốm đang có {countNow}/4 thanh chì sống! Có thể đổ thêm bột vào cối đùn tiếp (tối đa 4), hoặc bấm [E] nhấc khay đi [Lò Nung] ngay!", new Color(0.32f, 0.92f, 0.62f));
+            gm.TriggerImpactStamp("ĐẦY KHAY 3/3 THANH CHÌ! BÊ SANG LÒ NUNG!", new Color(0.32f, 0.94f, 0.62f), true);
+            gm.NotifyToast("Đã đùn xong 3 thanh phôi ruột chì nằm gọn trên khay gốm! Bấm [E] bê khay 2 tay sang [Lò Nung]!", new Color(0.32f, 0.94f, 0.62f));
         }
 
         private void StepLeadKiln(

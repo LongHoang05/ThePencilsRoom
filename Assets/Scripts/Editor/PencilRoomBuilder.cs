@@ -466,6 +466,27 @@ namespace ThePencilRoom.Editor
             var catchTray = SpawnGlb("Assets/Art/Models/SM_Material_LeadBakingTray.glb", cutSt.transform, new Vector3(0.40f, 0f, -0.28f), 0.38f, Quaternion.identity);
             catchTray.name = "CatchTrayVisual";
             cutSt.DiegeticBoardRoot = catchTray;
+            cutSt.ExtruderBodyTransform = grinderHolder.transform;
+
+            // NozzlePoint at brass extruder tip (local +Z points toward -Z / player / ceramic tray!)
+            var nozzlePt = new GameObject("ExtruderNozzlePoint").transform;
+            nozzlePt.SetParent(cutSt.transform, false);
+            nozzlePt.localPosition = new Vector3(0.40f, 0.165f, -0.05f);
+            nozzlePt.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            cutSt.ExtruderNozzlePoint = nozzlePt;
+
+            // 3 Ceramic Tray Slots (Slot_1, Slot_2, Slot_3) aligned over the grooves of the 0.38m catch tray
+            float[] traySlotXs = { 0.40f - 0.092f, 0.40f - 0.031f, 0.40f + 0.031f };
+            var slotArr = new Transform[3];
+            for (int si = 0; si < 3; si++)
+            {
+                var stSlot = new GameObject($"Slot_{si + 1}").transform;
+                stSlot.SetParent(cutSt.transform, false);
+                stSlot.localPosition = new Vector3(traySlotXs[si], 0.044f, -0.28f);
+                stSlot.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                slotArr[si] = stSlot;
+            }
+            cutSt.ExtruderTraySlots = slotArr;
 
             // Wall Formula Chart right behind Station 2 on North Wall (Z=4.96) — Graphite/Clay ratio + Kiln Heat & Time!
             var formulaBoard = MakeBoxNoCol("Wall_FormulaChart", room.transform, new Vector3(-0.20f, 1.92f, 4.96f), new Vector3(1.62f, 0.94f, 0.03f), matPaper);

@@ -160,6 +160,7 @@ namespace ThePencilRoom
             SlottedItem != null && (
                 (Kind == StationKind.ViseAndGroove && (SlottedItem.Stage == PencilStage.RawBlock || _leadFitAnimActive))
                 || (Kind == StationKind.GraphiteCutter && SlottedItem.PartKind == RawPartKind.PowderPouch)
+                || (Kind == StationKind.LeadKiln && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)
                 || (Kind == StationKind.GlueAndPress && (SlottedItem.Stage == PencilStage.LeadFitted || (SlottedItem.Stage == PencilStage.Assembled && _pressClampPending)))
                 || (Kind == StationKind.TrimAndSand && (SlottedItem.Stage == PencilStage.Assembled || SlottedItem.Stage == PencilStage.Trimmed))
                 || (Kind == StationKind.PaintAndFerrule && SlottedItem.Stage == PencilStage.Sanded)
@@ -781,6 +782,32 @@ namespace ThePencilRoom
                     float heat01 = Mathf.InverseLerp(220f, 1100f, _kilnTempC);
                     KilnGlowLight.intensity = Mathf.Lerp(0.35f, 4.8f, heat01) + Mathf.Sin(Time.time * 14f) * (0.25f * heat01);
                     KilnGlowLight.color = Color.Lerp(new Color(0.85f, 0.35f, 0.12f), new Color(1.0f, 0.65f, 0.22f), heat01);
+                }
+                if (StatusLampRenderer != null)
+                {
+                    var smat = StatusLampRenderer.material;
+                    if (_kilnAutoBaking)
+                    {
+                        Color greenCol = new Color(0.18f, 0.96f, 0.42f);
+                        if (smat.HasProperty("_BaseColor")) smat.SetColor("_BaseColor", greenCol);
+                        if (smat.HasProperty("_Color")) smat.SetColor("_Color", greenCol);
+                        if (smat.HasProperty("_EmissionColor"))
+                        {
+                            smat.EnableKeyword("_EMISSION");
+                            smat.SetColor("_EmissionColor", greenCol * 3.2f);
+                        }
+                    }
+                    else
+                    {
+                        Color offCol = new Color(0.28f, 0.14f, 0.12f);
+                        if (smat.HasProperty("_BaseColor")) smat.SetColor("_BaseColor", offCol);
+                        if (smat.HasProperty("_Color")) smat.SetColor("_Color", offCol);
+                        if (smat.HasProperty("_EmissionColor"))
+                        {
+                            smat.EnableKeyword("_EMISSION");
+                            smat.SetColor("_EmissionColor", new Color(0.18f, 0.04f, 0.03f));
+                        }
+                    }
                 }
                 if (_kilnAutoBaking && SlottedItem != null && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)
                 {

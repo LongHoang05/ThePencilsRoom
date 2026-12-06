@@ -495,6 +495,17 @@ namespace ThePencilRoom.Editor
                     knobPivot.rotation = Quaternion.identity;
                     timeKnobMesh.SetParent(knobPivot, true);
                     kilnSt.KilnTimeKnob = knobPivot;
+
+                    // Glowing status indicator lamp directly on the small round light above Knob_Time (turns bright GREEN while baking!)
+                    var lampGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    lampGo.name = "FurnaceStatusLamp";
+                    Object.DestroyImmediate(lampGo.GetComponent<Collider>());
+                    lampGo.transform.SetParent(kilnSt.transform, false);
+                    lampGo.transform.position = kb.center + new Vector3(0f, 0.205f, -0.022f);
+                    lampGo.transform.localScale = new Vector3(0.044f, 0.044f, 0.026f);
+                    var lampRend = lampGo.GetComponent<Renderer>();
+                    lampRend.sharedMaterial = MakeMat(new Color(0.28f, 0.14f, 0.12f), 0.75f, 0.1f, new Color(0.18f, 0.04f, 0.03f));
+                    kilnSt.StatusLampRenderer = lampRend;
                 }
             }
             // Round steel exhaust chimney pipe seated into the furnace's top chimney stub rising to ceiling

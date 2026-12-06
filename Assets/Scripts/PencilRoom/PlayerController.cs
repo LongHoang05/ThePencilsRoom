@@ -20,6 +20,8 @@ namespace ThePencilRoom
         public Transform LeftGloveHandTransform;
         public Transform ArmsHolderTransform;
         public HandPoseController RightArmPose;
+        public HandPoseController LeftArmPose;
+        public FPSHandSway ArmsSway;
         public float MoveSpeed = 4.4f;
         public float SprintSpeed = 6.6f;
         public float CrouchSpeed = 2.4f;
@@ -55,6 +57,10 @@ namespace ThePencilRoom
         private float _shakeIntensity;
         private Vector3 _leanOffset;
         private Camera _cam;
+        private Camera _armsCam;
+        private int _fpsArmsLayer = -1;
+        private float _releaseOpenHandTimer;
+        private float _pressPointTimer;
 
         private void Awake()
         {
@@ -65,6 +71,60 @@ namespace ThePencilRoom
             {
                 _cam = CameraTransform.GetComponent<Camera>();
                 if (_cam != null && _cam.fieldOfView > 40f) _baseFov = _cam.fieldOfView;
+                var armsCamTr = CameraTransform.Find("ArmsCamera");
+                if (armsCamTr != null) _armsCam = armsCamTr.GetComponent<Camera>();
+                if (ArmsHolderTransform == null)
+                    ArmsHolderTransform = CameraTransform.Find("ArmsHolder");
+            }
+            if (ArmsSway == null && ArmsHolderTransform != null)
+                ArmsSway = ArmsHolderTransform.GetComponent<FPSHandSway>();
+            if (ArmsHolderTransform != null)
+            {
+                if (RightArmPose == null)
+                {
+                    var rt = ArmsHolderTransform.Find("Right_Arm");
+                    if (rt != null) RightArmPose = rt.GetComponent<HandPoseController>();
+                }
+                if (LeftArmPose == null)
+                {
+                    var lt = ArmsHolderTransform.Find("Left_Arm");
+                    if (lt != null) LeftArmPose = lt.GetComponent<HandPoseController>();
+                }
+            }
+            if (RightArmPose == null && ArmsHolderTransform != null)
+                RightArmPose = ArmsHolderTransform.GetComponentInChildren<HandPoseController>(true);
+            _fpsArmsLayer = LayerMask.NameToLayer("FPS_Arms");
+            if (ArmsSway != null)
+                ArmsSway.OnAfterArmsUpdated += OnAfterArmsUpdatedSync;
+        }
+
+        private void OnDestroy()
+        {
+            if (ArmsSway != null)
+                ArmsSway.OnAfterArmsUpdated -= OnAfterArmsUpdatedSync;
+        }
+
+        private void OnAfterArmsUpdatedSync() => SyncHeldItemToHandSocket(false);
+
+        private static void SetLayerRecursive(GameObject go, int layer)
+        {
+            if (go == null || layer < 0) return;
+            go.layer = layer;
+            foreach (Transform child in go.transform)
+                SetLayerRecursive(child.gameObject, layer);
+        }
+
+        public void TriggerHandAction(HandActionAnimType anim, HandPoseType? tempPose = null)
+        {
+            ArmsSway?.PlayActionAnim(anim);
+            if (anim == HandActionAnimType.PressInteract)
+                _pressPointTimer = 0.28f;
+            else if (anim == HandActionAnimType.PlaceItem || anim == HandActionAnimType.TossDrop)
+                _releaseOpenHandTimer = 0.24f;
+            if (tempPose.HasValue && RightArmPose != null)
+            {
+                _lastAutoHandPose = tempPose.Value;
+                RightArmPose.SetPose(tempPose.Value, 0.10f);
             }
         }
 
@@ -266,6 +326,7 @@ namespace ThePencilRoom
                 float baseFocusFov = isPressing ? 56f : (isPainting ? 56f : (isStation2 ? 52f : (isGluing ? 50f : 44f)));
                 float targetFov = IsFocusMode ? (baseFocusFov - pressPunch) : ((IsInspecting || IsStationZooming) ? (_baseFov - 13f) : _baseFov);
                 _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, targetFov, Time.deltaTime * 10f);
+                if (_armsCam != null) _armsCam.fieldOfView = _cam.fieldOfView;
             }
             if (mouse == null || (!_cursorLocked && !UsesFreeCursor)) return;
 
@@ -403,7 +464,9 @@ namespace ThePencilRoom
                     // Check if placing held item cleanly into a hovered WorkStation slot!
                     if (HoveredStation != null && HoveredStation.TryAcceptHeldItem(HeldItem, gm))
                     {
+                        bool isScrap = HoveredStation.Kind == StationKind.ScrapBin;
                         ReleaseHeldReference();
+                        TriggerHandAction(isScrap ? HandActionAnimType.TossDrop : HandActionAnimType.PlaceItem, HandPoseType.OpenReach);
                         return;
                     }
 
@@ -421,11 +484,16 @@ namespace ThePencilRoom
                     {
                         if (HoveredStation.Kind == StationKind.LoreClueProp)
                         {
+                            TriggerHandAction(HandActionAnimType.PressInteract, HandPoseType.Point);
                             gm.InteractLoreClue(HoveredStation.LoreIndex);
                             return;
                         }
+                        bool isScoopSupply = HoveredStation.Kind == StationKind.SupplyGraphite
+                            || HoveredStation.Kind == StationKind.SupplyClay
+                            || HoveredStation.Kind == StationKind.SupplyWater;
                         var spawned = HoveredStation.TryTakeItem(gm);
-                        if (spawned != null) GrabItem(spawned);
+                        if (spawned != null)
+                            GrabItem(spawned, isScoopSupply ? HandActionAnimType.ScoopAction : HandActionAnimType.ReachGrab);
                     }
                 }
             }
@@ -471,6 +539,7 @@ namespace ThePencilRoom
                     gm.NotifyToast($"Đã lắp lõi Graphite {HoveredItem.Grade}! Giờ đem bôi keo & ghép nắp.", new Color(0.30f, 0.86f, 0.95f));
                 Destroy(HeldItem.gameObject);
                 HeldItem = null;
+                TriggerHandAction(HandActionAnimType.PlaceItem, HandPoseType.OpenReach);
                 return true;
             }
 
@@ -482,6 +551,7 @@ namespace ThePencilRoom
                 gm.NotifyToast("Đã úp khối gỗ có rãnh lên thân bút! Bấm [E] đặt Trạm 3 ép chặt hoặc qua Trạm 4.", new Color(0.30f, 0.90f, 0.55f));
                 Destroy(HeldItem.gameObject);
                 HeldItem = null;
+                TriggerHandAction(HandActionAnimType.PlaceItem, HandPoseType.OpenReach);
                 return true;
             }
             if (HeldItem.PartKind == RawPartKind.PencilWorkpiece && HeldItem.Stage == PencilStage.RawBlock && HoveredItem.Stage == PencilStage.Glued)
@@ -499,6 +569,7 @@ namespace ThePencilRoom
                 gm.NotifyToast("HOÀN THÀNH BÚT CHÌ! Đem đặt lên Khay Kiểm Tra để chấm điểm.", new Color(0.98f, 0.78f, 0.24f));
                 Destroy(HeldItem.gameObject);
                 HeldItem = null;
+                TriggerHandAction(HandActionAnimType.PlaceItem, HandPoseType.OpenReach);
                 return true;
             }
 
@@ -510,6 +581,8 @@ namespace ThePencilRoom
             bool gluingInFocus = IsFocusMode && FocusedStation != null && FocusedStation.IsGluingPhase;
             if (kb != null && kb.fKey.wasPressedThisFrame && HoveredStation != null && !gluingInFocus)
             {
+                if (!IsFocusMode)
+                    TriggerHandAction(HandActionAnimType.PressInteract, HandPoseType.Point);
                 HoveredStation.OnInteractKeyF(this, gm);
                 return;
             }
@@ -568,7 +641,7 @@ namespace ThePencilRoom
             }
         }
 
-        public void GrabItem(PencilItem item)
+        public void GrabItem(PencilItem item, HandActionAnimType anim = HandActionAnimType.ReachGrab)
         {
             if (item == null) return;
             if (HoveredStation != null) HoveredStation.NotifyItemPickedUp(item);
@@ -582,11 +655,27 @@ namespace ThePencilRoom
             var col = item.GetComponent<Collider>();
             if (col != null) col.enabled = false;
             _inspectRotOffset = Quaternion.identity;
+
+            // Render held item in the same FPS_Arms overlay depth buffer as the rigged hands so fingers wrap around it cleanly!
+            if (RightArmPose != null && _fpsArmsLayer >= 0)
+                SetLayerRecursive(item.gameObject, _fpsArmsLayer);
+
+            bool twoHandTray = item.PartKind == RawPartKind.UnfiredLeadRod || item.PartKind == RawPartKind.GraphiteRod;
+            if (LeftArmPose != null)
+            {
+                LeftArmPose.gameObject.SetActive(twoHandTray && !IsFocusMode);
+                if (twoHandTray) LeftArmPose.SetPose(HandPoseType.CarryTray, 0.12f);
+            }
+
+            TriggerHandAction(anim, GetHoldHandPose(item));
+            SyncHeldItemToHandSocket(snapImmediate: true);
             PencilRoomAudio.Instance?.PlayWoodBump(0.25f);
         }
 
         public void ReleaseHeldReference()
         {
+            if (HeldItem != null)
+                SetLayerRecursive(HeldItem.gameObject, 0);
             HeldItem = null;
         }
 
@@ -595,10 +684,12 @@ namespace ThePencilRoom
             if (HeldItem == null) return;
             var item = HeldItem;
             HeldItem = null;
+            SetLayerRecursive(item.gameObject, 0);
             item.IsClamped = false;
             item.transform.SetParent(null, true);
             var col = item.GetComponent<Collider>();
             if (col != null) col.enabled = true;
+            TriggerHandAction(HandActionAnimType.TossDrop, HandPoseType.OpenReach);
 
             bool isCeramicTray = item.PartKind == RawPartKind.UnfiredLeadRod || item.PartKind == RawPartKind.GraphiteRod;
             if (isCeramicTray && CameraTransform != null)
@@ -628,25 +719,107 @@ namespace ThePencilRoom
             item.Rb.AddForce(CameraTransform.forward * 1.4f, ForceMode.Impulse);
         }
 
+        private static HandPoseType GetHoldHandPose(PencilItem item)
+        {
+            if (item == null) return HandPoseType.Relaxed;
+            return item.PartKind switch
+            {
+                RawPartKind.UnfiredLeadRod or RawPartKind.GraphiteRod => HandPoseType.CarryTray,
+                RawPartKind.PowderPouch => HandPoseType.GrabTool,
+                RawPartKind.FerruleKit => HandPoseType.PinchPencil,
+                RawPartKind.PencilWorkpiece when item.Stage >= PencilStage.Sanded => HandPoseType.PinchPencil,
+                _ => HandPoseType.GrabBlock
+            };
+        }
+
+        private static HandHoldPosture GetHoldPosture(PencilItem item)
+        {
+            if (item == null) return HandHoldPosture.Empty;
+            return item.PartKind switch
+            {
+                RawPartKind.UnfiredLeadRod or RawPartKind.GraphiteRod => HandHoldPosture.CarryingTray,
+                RawPartKind.FerruleKit => HandHoldPosture.HoldingSmall,
+                RawPartKind.PencilWorkpiece when item.Stage >= PencilStage.Sanded => HandHoldPosture.HoldingSmall,
+                _ => HandHoldPosture.HoldingBlock
+            };
+        }
+
+        private bool IsButtonOrSwitchStation(WorkStation st)
+        {
+            if (st == null) return false;
+            return st.Kind == StationKind.WallBreaker
+                || st.Kind == StationKind.LeadKiln
+                || st.Kind == StationKind.DeliveryHatch
+                || st.Kind == StationKind.LockedCorridorDoor
+                || st.Kind == StationKind.BasementHatch
+                || st.Kind == StationKind.RedTapeDrawer
+                || st.Kind == StationKind.GrooveMachine
+                || st.Kind == StationKind.GraphiteMachine;
+        }
+
+        private bool IsSupplyOrPickupStation(WorkStation st)
+        {
+            if (st == null) return false;
+            return st.Kind == StationKind.SupplyWood
+                || st.Kind == StationKind.SupplyGraphite
+                || st.Kind == StationKind.SupplyClay
+                || st.Kind == StationKind.SupplyWater
+                || st.Kind == StationKind.SupplyFerrule
+                || st.SlottedItem != null;
+        }
+
         private void UpdateHeldTransform()
         {
             bool twoHandTray = HeldItem != null && (HeldItem.PartKind == RawPartKind.UnfiredLeadRod || HeldItem.PartKind == RawPartKind.GraphiteRod);
             bool hasRiggedRightArm = RightArmPose != null;
+            if (_releaseOpenHandTimer > 0f) _releaseOpenHandTimer -= Time.deltaTime;
+            if (_pressPointTimer > 0f) _pressPointTimer -= Time.deltaTime;
+
             if (ArmsHolderTransform != null)
                 ArmsHolderTransform.gameObject.SetActive(!IsFocusMode);
+
+            bool nearButton = HeldItem == null && !IsFocusMode && IsButtonOrSwitchStation(HoveredStation);
+            bool nearGrabbable = HeldItem == null && !IsFocusMode && ((HoveredItem != null && !HoveredItem.IsClamped) || IsSupplyOrPickupStation(HoveredStation));
+
+            if (ArmsSway != null)
+            {
+                ArmsSway.SetHoldPosture(GetHoldPosture(HeldItem));
+                ArmsSway.SetInspecting(IsInspecting);
+                ArmsSway.SetHoverAnticipation(nearGrabbable, nearButton);
+            }
+
             if (hasRiggedRightArm)
             {
-                HandPoseType desiredPose = HeldItem != null
-                    ? HandPoseType.GrabTool
-                    : (HoveredStation != null && (HoveredStation.Kind == StationKind.WallBreaker || HoveredStation.Kind == StationKind.LeadKiln)
-                        ? HandPoseType.Point
-                        : HandPoseType.Relaxed);
+                HandPoseType desiredPose;
+                if (_pressPointTimer > 0f)
+                    desiredPose = HandPoseType.Point;
+                else if (_releaseOpenHandTimer > 0f && HeldItem == null)
+                    desiredPose = HandPoseType.OpenReach;
+                else if (HeldItem != null)
+                    desiredPose = GetHoldHandPose(HeldItem);
+                else if (nearButton)
+                    desiredPose = HandPoseType.Point;
+                else if (nearGrabbable)
+                    desiredPose = HandPoseType.OpenReach;
+                else
+                    desiredPose = HandPoseType.Relaxed;
+
                 if (desiredPose != _lastAutoHandPose)
                 {
                     _lastAutoHandPose = desiredPose;
                     RightArmPose.SetPose(desiredPose);
                 }
             }
+
+            if (LeftArmPose != null)
+            {
+                bool showLeftRigged = !IsFocusMode && twoHandTray;
+                if (LeftArmPose.gameObject.activeSelf != showLeftRigged)
+                    LeftArmPose.gameObject.SetActive(showLeftRigged);
+                if (showLeftRigged && LeftArmPose.CurrentPose != HandPoseType.CarryTray)
+                    LeftArmPose.SetPose(HandPoseType.CarryTray);
+            }
+
             if (GloveHandTransform != null)
             {
                 GloveHandTransform.gameObject.SetActive(!IsFocusMode && !hasRiggedRightArm);
@@ -662,14 +835,107 @@ namespace ThePencilRoom
             }
             if (LeftGloveHandTransform != null)
             {
-                LeftGloveHandTransform.gameObject.SetActive(!IsFocusMode && twoHandTray);
-                if (twoHandTray)
+                bool useLegacyLeftGlove = !IsFocusMode && twoHandTray && LeftArmPose == null && !hasRiggedRightArm;
+                LeftGloveHandTransform.gameObject.SetActive(useLegacyLeftGlove);
+                if (useLegacyLeftGlove)
                 {
                     Vector3 leftTarget = new Vector3(-0.145f, -0.185f, 0.44f);
                     LeftGloveHandTransform.localPosition = Vector3.Lerp(LeftGloveHandTransform.localPosition, leftTarget, Time.deltaTime * 14f);
                 }
             }
+
+            // Fallback positioning if no rigged arm is present (when rigged arm exists, SyncHeldItemToHandSocket locks directly to Hand Sockets in LateUpdate!)
+            if (ArmsSway == null)
+                SyncHeldItemToHandSocket(false);
+        }
+
+        private void SyncHeldItemToHandSocket(bool snapImmediate = false)
+        {
             if (HeldItem == null || CameraTransform == null) return;
+            bool twoHandTray = HeldItem.PartKind == RawPartKind.UnfiredLeadRod || HeldItem.PartKind == RawPartKind.GraphiteRod;
+            Transform rightSocket = RightArmPose != null ? RightArmPose.RightHandSocket : null;
+            Transform leftSocket = LeftArmPose != null ? LeftArmPose.RightHandSocket : null;
+
+            // 1. Two-handed Ceramic Lead Tray locked squarely between BOTH rigged Left & Right Hands!
+            if (twoHandTray && !IsFocusMode && rightSocket != null && leftSocket != null)
+            {
+                Vector3 handsRight = (rightSocket.position - leftSocket.position).normalized;
+                if (handsRight.sqrMagnitude < 0.01f) handsRight = CameraTransform.right;
+                Vector3 trayUp = CameraTransform.up;
+                Vector3 trayFwd = Vector3.Cross(handsRight, trayUp).normalized;
+                if (trayFwd.sqrMagnitude < 0.01f) trayFwd = CameraTransform.forward;
+                trayUp = Vector3.Cross(trayFwd, handsRight).normalized;
+
+                Vector3 midpoint = (leftSocket.position + rightSocket.position) * 0.5f;
+                Vector3 targetTrayPos = midpoint - trayUp * 0.018f + trayFwd * 0.018f;
+                Quaternion targetTrayRot = IsInspecting
+                    ? (CameraTransform.rotation * _inspectRotOffset)
+                    : (Quaternion.LookRotation(trayFwd, trayUp) * Quaternion.Euler(14f, 0f, 0f));
+
+                if (snapImmediate)
+                {
+                    HeldItem.transform.position = targetTrayPos;
+                    HeldItem.transform.rotation = targetTrayRot;
+                }
+                else
+                {
+                    float follow = IsInspecting ? 18f : 32f;
+                    HeldItem.transform.position = Vector3.Lerp(HeldItem.transform.position, targetTrayPos, Time.deltaTime * follow);
+                    HeldItem.transform.rotation = Quaternion.Slerp(HeldItem.transform.rotation, targetTrayRot, Time.deltaTime * follow);
+                }
+                return;
+            }
+
+            // 2. All 1-handed items locked directly to RightHandSocket!
+            if (rightSocket != null && !IsFocusMode && !twoHandTray)
+            {
+                // Canonical RightHandSocket basis:
+                // +Z = along fingers, +Y = toward thumb (up-left), +X = out back of hand, -X = into palm pocket.
+                Vector3 localPosOffset;
+                Quaternion localRotOffset;
+                switch (HeldItem.PartKind)
+                {
+                    case RawPartKind.FerruleKit:
+                        localPosOffset = new Vector3(-0.022f, 0.022f, 0.010f);
+                        localRotOffset = Quaternion.Euler(32f, 0f, 84f);
+                        break;
+                    case RawPartKind.PowderPouch:
+                        // Scoop & copper water ladle: wooden handle held inside the fist, scoop/copper pot upright & facing forward!
+                        localPosOffset = new Vector3(-0.026f, -0.006f, 0.066f);
+                        localRotOffset = Quaternion.Euler(-8f, 180f, 0f);
+                        break;
+                    case RawPartKind.PencilWorkpiece when HeldItem.Stage >= PencilStage.Sanded:
+                        // Sleek forward-angled pencil grip: cradled snugly inside curled fingers & thumb with zero clipping!
+                        localPosOffset = new Vector3(-0.025f, 0.022f, 0.004f);
+                        localRotOffset = Quaternion.Euler(42f, -8f, 84f);
+                        break;
+                    default:
+                        // Cedar wood block / top wood half gripped firmly in handshake fist: flush against palm & fingers!
+                        localPosOffset = new Vector3(-0.032f, 0.024f, -0.004f);
+                        localRotOffset = Quaternion.Euler(26f, 0f, 86f);
+                        break;
+                }
+
+                Vector3 targetWorldPos = rightSocket.TransformPoint(localPosOffset);
+                Quaternion targetWorldRot = IsInspecting
+                    ? (CameraTransform.rotation * _inspectRotOffset)
+                    : (rightSocket.rotation * localRotOffset);
+
+                if (snapImmediate)
+                {
+                    HeldItem.transform.position = targetWorldPos;
+                    HeldItem.transform.rotation = targetWorldRot;
+                }
+                else
+                {
+                    float follow = IsInspecting ? 18f : 32f;
+                    HeldItem.transform.position = Vector3.Lerp(HeldItem.transform.position, targetWorldPos, Time.deltaTime * follow);
+                    HeldItem.transform.rotation = Quaternion.Slerp(HeldItem.transform.rotation, targetWorldRot, Time.deltaTime * follow);
+                }
+                return;
+            }
+
+            // Fallback without rigged sockets
             float targetDist = twoHandTray ? 0.44f : (IsInspecting ? 0.36f : _holdDistance);
             Vector3 targetPos = twoHandTray
                 ? (CameraTransform.position + CameraTransform.forward * targetDist - CameraTransform.up * 0.165f)

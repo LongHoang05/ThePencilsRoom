@@ -38,16 +38,33 @@ namespace ThePencilRoom.Editor
                 EditorUtility.SetDirty(ctrl);
             }
 
-            if (GUILayout.Button("Reset Ngón Tay (0,0,0)", GUILayout.Height(28)))
+            if (GUILayout.Button("Reset Về Tư Thế Gốc FBX", GUILayout.Height(28)))
             {
                 if (ctrl.FingerBones != null && ctrl.FingerBones.Count > 0)
                 {
                     Undo.RecordObjects(ctrl.FingerBones.ToArray(), "Reset Finger Bones");
-                    foreach (var b in ctrl.FingerBones)
-                    {
-                        if (b != null) b.localRotation = Quaternion.identity;
-                    }
+                    ctrl.ResetToRestPose();
                     SceneView.RepaintAll();
+                }
+            }
+            EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Căn Lại Hướng & Tỷ Lệ FPS", GUILayout.Height(26)))
+            {
+                Undo.RecordObject(ctrl.transform, "Auto Align FPS Arm");
+                ctrl.AutoAlignArmForFps();
+                EditorUtility.SetDirty(ctrl);
+                SceneView.RepaintAll();
+            }
+
+            if (GUILayout.Button("Chọn RightHand_Socket", GUILayout.Height(26)))
+            {
+                ctrl.EnsureRightHandSocket();
+                if (ctrl.RightHandSocket != null)
+                {
+                    Selection.activeTransform = ctrl.RightHandSocket;
+                    EditorGUIUtility.PingObject(ctrl.RightHandSocket);
                 }
             }
             EditorGUILayout.EndHorizontal();
@@ -59,6 +76,7 @@ namespace ThePencilRoom.Editor
             {
                 var preset = ctrl.GetPreset(pose);
                 int count = preset != null && preset.Bones != null ? preset.Bones.Count : 0;
+                string tag = preset != null && preset.IsUserAuthored ? " ★" : "";
 
                 EditorGUILayout.BeginHorizontal(EditorStyles.helpBox);
 
@@ -68,10 +86,14 @@ namespace ThePencilRoom.Editor
                     HandPoseType.GrabTool => "GrabTool (Cầm cán)",
                     HandPoseType.GripCrank => "GripCrank (Nắm tay quay)",
                     HandPoseType.Point => "Point (Chỉ / Bấm nút)",
+                    HandPoseType.PinchPencil => "PinchPencil (Kẹp bút chì)",
+                    HandPoseType.GrabBlock => "GrabBlock (Nắm thanh gỗ)",
+                    HandPoseType.CarryTray => "CarryTray (Bưng khay gốm)",
+                    HandPoseType.OpenReach => "OpenReach (Xòe tay vươn ra)",
                     _ => pose.ToString()
                 };
 
-                EditorGUILayout.LabelField($"{label} [{count} xương]", GUILayout.MinWidth(175));
+                EditorGUILayout.LabelField($"{label} [{count} xương]{tag}", GUILayout.MinWidth(185));
 
                 if (GUILayout.Button("Preview", GUILayout.Width(68), GUILayout.Height(24)))
                 {

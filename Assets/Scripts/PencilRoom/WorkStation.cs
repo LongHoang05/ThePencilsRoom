@@ -160,7 +160,7 @@ namespace ThePencilRoom
             SlottedItem != null && (
                 (Kind == StationKind.ViseAndGroove && (SlottedItem.Stage == PencilStage.RawBlock || _leadFitAnimActive))
                 || (Kind == StationKind.GraphiteCutter && SlottedItem.PartKind == RawPartKind.PowderPouch)
-                || (Kind == StationKind.LeadKiln && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)
+                || (Kind == StationKind.LeadKiln && (SlottedItem.PartKind == RawPartKind.UnfiredLeadRod || _kilnExtractActive))
                 || (Kind == StationKind.GlueAndPress && (SlottedItem.Stage == PencilStage.LeadFitted || (SlottedItem.Stage == PencilStage.Assembled && _pressClampPending)))
                 || (Kind == StationKind.TrimAndSand && (SlottedItem.Stage == PencilStage.Assembled || SlottedItem.Stage == PencilStage.Trimmed))
                 || (Kind == StationKind.PaintAndFerrule && SlottedItem.Stage == PencilStage.Sanded)
@@ -765,10 +765,7 @@ namespace ThePencilRoom
                         }
                         else
                         {
-                            // Brief 0.25s delay when opening right after baking so Focus camera pulls back first & player watches the door swing open!
-                            float openDelay = (wasClosed && _kilnExtractActive) ? 0.25f : 0f;
                             AnimatedLeverOrHead.DOLocalRotate(new Vector3(baseEul.x, baseEul.y + 90f, baseEul.z), 0.55f)
-                                .SetDelay(openDelay)
                                 .SetEase(TweenEase.OutCubic);
                         }
                     }
@@ -2664,10 +2661,6 @@ namespace ThePencilRoom
             _kilnExtractActive = true;
             _kilnTraySlideT = 0f;
             _kilnExtractIdeal = formulaValid;
-
-            // Exit knob zoom immediately so camera pulls back and player clearly sees the iron door swing open 90°!
-            if (gm?.Player != null && gm.Player.IsFocusMode && gm.Player.FocusedStation == this)
-                gm.Player.ExitFocusMode();
 
             PencilRoomAudio.Instance?.PlayPressClank();
             gm.Player?.AddCameraImpulse(0.010f);

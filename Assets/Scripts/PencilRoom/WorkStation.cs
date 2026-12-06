@@ -69,6 +69,8 @@ namespace ThePencilRoom
         public GameObject FocusGloveHand;
         public Transform LiveBladeCurl;
         public Light KilnGlowLight;
+        public Transform KilnTempKnob;
+        public Transform KilnTimeKnob;
 
         public PencilItem SlottedItem { get; private set; }
         public bool IsViseClamped => _viseClamped;
@@ -727,11 +729,30 @@ namespace ThePencilRoom
             {
                 if (AnimatedLeverOrHead != null && _capturedToolOrigin)
                 {
-                    float doorTargetY = _kilnDoorClosed ? 0f : -72f;
+                    // Left-hinged furnace door swings OUTWARD (+98° Y) toward the player when open, closes to 0° when baking
+                    float doorTargetY = _kilnDoorClosed ? 0f : 98f;
                     AnimatedLeverOrHead.localRotation = Quaternion.Slerp(
                         AnimatedLeverOrHead.localRotation,
                         _baseToolLocalRot * Quaternion.Euler(0f, doorTargetY, 0f),
-                        Time.deltaTime * 10f);
+                        Time.deltaTime * 9f);
+                }
+                if (KilnTempKnob != null)
+                {
+                    float tempAngleZ = _kilnHeatLevel == 1 ? -55f : (_kilnHeatLevel == 2 ? 0f : 55f);
+                    KilnTempKnob.localRotation = Quaternion.Slerp(
+                        KilnTempKnob.localRotation,
+                        Quaternion.Euler(0f, 0f, tempAngleZ),
+                        Time.deltaTime * 14f);
+                }
+                if (KilnTimeKnob != null)
+                {
+                    float setAngleZ = _kilnTimeLevel == 1 ? -55f : (_kilnTimeLevel == 2 ? 0f : 55f);
+                    // While baking, mechanical timer knob winds smoothly back toward -95° (0s) as progress climbs 0 -> 1!
+                    float timeAngleZ = _kilnAutoBaking ? Mathf.Lerp(setAngleZ, -95f, _kilnBakeProgress) : setAngleZ;
+                    KilnTimeKnob.localRotation = Quaternion.Slerp(
+                        KilnTimeKnob.localRotation,
+                        Quaternion.Euler(0f, 0f, timeAngleZ),
+                        Time.deltaTime * 14f);
                 }
                 if (SecondaryAnimatedPart != null)
                 {

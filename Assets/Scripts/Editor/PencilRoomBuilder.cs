@@ -438,7 +438,65 @@ namespace ThePencilRoom.Editor
             // Sturdy steel-and-oak stand so the tabletop Rustbound Furnace sits at comfortable chest/eye height (0.78m..1.53m)
             MakeBox("Furnace_Stand", kilnSt.transform, new Vector3(0f, 0.39f, 0f), new Vector3(1.24f, 0.78f, 0.82f), matConcreteDark);
             MakeBoxNoCol("Furnace_StandTop", kilnSt.transform, new Vector3(0f, 0.78f, 0f), new Vector3(1.28f, 0.04f, 0.86f), matSteel);
-            SpawnGlb("Assets/Art/Models/SM_Station2_LeadFurnace.glb", kilnSt.transform, new Vector3(0f, 0.80f, 0f), 1.24f, Quaternion.Euler(0f, 180f, 0f));
+            var furnaceHolder = SpawnGlb("Assets/Art/Models/SM_Station2_LeadFurnace.glb", kilnSt.transform, new Vector3(0f, 0.80f, 0f), 1.24f, Quaternion.Euler(0f, 180f, 0f));
+            // Unpack furnace prefab so we can reparent separated door (Mesh_0.005) & rotary knobs (Knob_Temp, Knob_Time) under true pivots!
+            Transform doorMesh = null, tempKnobMesh = null, timeKnobMesh = null;
+            foreach (Transform t in furnaceHolder.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "Mesh_0.005" || t.name == "Furnace_Door") doorMesh = t;
+                else if (t.name == "Knob_Temp") tempKnobMesh = t;
+                else if (t.name == "Knob_Time") timeKnobMesh = t;
+            }
+            if (doorMesh != null || tempKnobMesh != null || timeKnobMesh != null)
+            {
+                var sampleTr = doorMesh != null ? doorMesh : (tempKnobMesh != null ? tempKnobMesh : timeKnobMesh);
+                var pRoot = PrefabUtility.GetNearestPrefabInstanceRoot(sampleTr.gameObject);
+                if (pRoot != null)
+                    PrefabUtility.UnpackPrefabInstance(pRoot, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            }
+            if (doorMesh != null)
+            {
+                var dr = doorMesh.GetComponent<Renderer>();
+                if (dr != null)
+                {
+                    Bounds db = dr.bounds;
+                    // Left hinge at db.min.x, front face Z near db.min.z + 0.03m so door swings cleanly outward toward -Z!
+                    var doorPivot = new GameObject("FurnaceDoorPivot").transform;
+                    doorPivot.SetParent(kilnSt.transform, false);
+                    doorPivot.position = new Vector3(db.min.x + 0.02f, db.center.y, db.min.z + 0.03f);
+                    doorPivot.rotation = Quaternion.identity;
+                    doorMesh.SetParent(doorPivot, true);
+                    kilnSt.AnimatedLeverOrHead = doorPivot;
+                }
+            }
+            if (tempKnobMesh != null)
+            {
+                var kr = tempKnobMesh.GetComponent<Renderer>();
+                if (kr != null)
+                {
+                    Bounds kb = kr.bounds;
+                    var knobPivot = new GameObject("FurnaceKnobTempPivot").transform;
+                    knobPivot.SetParent(kilnSt.transform, false);
+                    knobPivot.position = kb.center;
+                    knobPivot.rotation = Quaternion.identity;
+                    tempKnobMesh.SetParent(knobPivot, true);
+                    kilnSt.KilnTempKnob = knobPivot;
+                }
+            }
+            if (timeKnobMesh != null)
+            {
+                var kr = timeKnobMesh.GetComponent<Renderer>();
+                if (kr != null)
+                {
+                    Bounds kb = kr.bounds;
+                    var knobPivot = new GameObject("FurnaceKnobTimePivot").transform;
+                    knobPivot.SetParent(kilnSt.transform, false);
+                    knobPivot.position = kb.center;
+                    knobPivot.rotation = Quaternion.identity;
+                    timeKnobMesh.SetParent(knobPivot, true);
+                    kilnSt.KilnTimeKnob = knobPivot;
+                }
+            }
             // Round steel exhaust chimney pipe seated into the furnace's top chimney stub rising to ceiling
             var pipeGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             pipeGo.name = "Furnace_ExhaustPipe";

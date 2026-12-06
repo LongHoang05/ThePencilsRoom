@@ -538,9 +538,13 @@ namespace ThePencilRoom.Editor
 
             var glueNozzlePivot = new GameObject("GlueNozzlePivot").transform;
             glueNozzlePivot.SetParent(glueSt.transform, false);
-            glueNozzlePivot.localPosition = new Vector3(glueSlotLocal.x, glueSlotLocal.y + 0.036f, glueSlotLocal.z);
-            SpawnRawGlb("Assets/Art/Models/SM_Tool_GlueNozzle.glb", glueNozzlePivot, Vector3.zero, 1.0f, Quaternion.identity);
-            glueNozzlePivot.gameObject.SetActive(false);
+            // Rest upright on the workbench to the front-left of the glue press (total bottle height = 0.140 local = 0.24m world)
+            glueNozzlePivot.localPosition = new Vector3(glueSlotLocal.x - 0.27f, 0.140f, glueSlotLocal.z - 0.09f);
+            glueNozzlePivot.localRotation = Quaternion.Euler(180f, 0f, 0f);
+            // Inside GlueNozzlePivot, flip SM_Tool_GlueBottle.glb nozzle-down with exact NozzleTip (raw Y=+1.2241) at pivot (0,0,0)!
+            var glueBottleObj = SpawnRawGlb("Assets/Art/Models/SM_Tool_GlueBottle.glb", glueNozzlePivot, new Vector3(0f, 0.0728f, 0f), 0.0595f, Quaternion.Euler(180f, 0f, 0f));
+            ApplyAgedGlueGlassMaterial(glueBottleObj);
+            glueNozzlePivot.gameObject.SetActive(true);
             glueSt.SecondaryAnimatedPart = glueNozzlePivot;
 
             var sandSt = CreateBenchStation("Station_TrimSand", room.transform, new Vector3(-0.10f, 0.92f, -1.80f), StationKind.TrimAndSand, "4. TIỆN TRÒN BÚT");
@@ -1294,6 +1298,43 @@ namespace ThePencilRoom.Editor
 
             foreach (var r in holder.GetComponentsInChildren<Renderer>(true))
                 r.sharedMaterial = mat;
+        }
+
+        private static void ApplyAgedGlueGlassMaterial(GameObject holder)
+        {
+            if (holder == null) return;
+            const string matPath = "Assets/Art/Materials/M_GlueBottle_GlassAged.mat";
+            Color cloudyTint = new Color(0.84f, 0.79f, 0.68f, 0.72f);
+            foreach (var r in holder.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                var mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var src = mats[i];
+                    if (src == null) continue;
+                    if (src.name.Contains("GlueBottle_Glass") || src.name.Contains("Glass"))
+                    {
+                        var aged = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+                        if (aged == null)
+                        {
+                            aged = new Material(src);
+                            aged.name = "M_GlueBottle_GlassAged";
+                            AssetDatabase.CreateAsset(aged, matPath);
+                        }
+                        if (aged.HasProperty("baseColorFactor")) aged.SetColor("baseColorFactor", cloudyTint);
+                        if (aged.HasProperty("roughnessFactor")) aged.SetFloat("roughnessFactor", 0.78f);
+                        if (aged.HasProperty("_BaseColor")) aged.SetColor("_BaseColor", cloudyTint);
+                        if (aged.HasProperty("_Color")) aged.SetColor("_Color", cloudyTint);
+                        if (aged.HasProperty("_Smoothness")) aged.SetFloat("_Smoothness", 0.24f);
+                        EditorUtility.SetDirty(aged);
+                        mats[i] = aged;
+                        changed = true;
+                    }
+                }
+                if (changed) r.sharedMaterials = mats;
+            }
         }
 
         private static void EnsureUrpRealisticSettings()

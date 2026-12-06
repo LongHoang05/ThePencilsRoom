@@ -1996,6 +1996,7 @@ namespace ThePencilRoom.Editor
         {
             var chaseRoot = new GameObject("Day7_ChaseObstacles").transform;
             chaseRoot.SetParent(room, false);
+            chaseRoot.gameObject.SetActive(false); // Hidden from workshop floor (removes yellow cylinder & black sphere placeholders)
 
             // Obstacle 1: Industrial Glue Drum in center-west aisle (-2.55, 0, 0.65) -> spills sticky amber puddle!
             var glueSt = SpawnStation("Chase_GlueBarrel", chaseRoot, new Vector3(-2.55f, 0f, 0.65f), StationKind.ChaseGlueObstacle,

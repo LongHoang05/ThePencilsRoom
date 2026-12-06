@@ -995,6 +995,9 @@ namespace ThePencilRoom.Editor
             leftGloveGo.SetActive(false);
             pc.LeftGloveHandTransform = leftGloveGo.transform;
 
+            // Rigged FPS Right Arm (Right_Arm.fbx) + URP Overlay ArmsCamera Stack + FPSHandSway + HandPoseController
+            FpsArmsSetupTool.SetupFpsArmsOnCamera(cam);
+
             // Two URP Global Post-Processing Volumes: Gameplay (Priority 0) & FocusMode (Priority 1, adds Depth of Field!)
             var volGo = new GameObject("PostProcessVolume_Gameplay");
             var vol = volGo.AddComponent<Volume>();

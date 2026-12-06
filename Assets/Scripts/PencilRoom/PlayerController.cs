@@ -18,6 +18,8 @@ namespace ThePencilRoom
         public Transform CameraTransform;
         public Transform GloveHandTransform;
         public Transform LeftGloveHandTransform;
+        public Transform ArmsHolderTransform;
+        public HandPoseController RightArmPose;
         public float MoveSpeed = 4.4f;
         public float SprintSpeed = 6.6f;
         public float CrouchSpeed = 2.4f;
@@ -42,6 +44,7 @@ namespace ThePencilRoom
         private float _pitch;
         private float _verticalVel;
         private bool _isCrouching;
+        private HandPoseType _lastAutoHandPose = HandPoseType.Relaxed;
         private float _holdDistance = 0.48f; // Art Bible Section 8: 0.35-0.55m
         private Quaternion _inspectRotOffset = Quaternion.identity;
         private bool _cursorLocked = true;
@@ -628,15 +631,34 @@ namespace ThePencilRoom
         private void UpdateHeldTransform()
         {
             bool twoHandTray = HeldItem != null && (HeldItem.PartKind == RawPartKind.UnfiredLeadRod || HeldItem.PartKind == RawPartKind.GraphiteRod);
+            bool hasRiggedRightArm = RightArmPose != null;
+            if (ArmsHolderTransform != null)
+                ArmsHolderTransform.gameObject.SetActive(!IsFocusMode);
+            if (hasRiggedRightArm)
+            {
+                HandPoseType desiredPose = HeldItem != null
+                    ? HandPoseType.GrabTool
+                    : (HoveredStation != null && (HoveredStation.Kind == StationKind.WallBreaker || HoveredStation.Kind == StationKind.LeadKiln)
+                        ? HandPoseType.Point
+                        : HandPoseType.Relaxed);
+                if (desiredPose != _lastAutoHandPose)
+                {
+                    _lastAutoHandPose = desiredPose;
+                    RightArmPose.SetPose(desiredPose);
+                }
+            }
             if (GloveHandTransform != null)
             {
-                GloveHandTransform.gameObject.SetActive(!IsFocusMode);
-                Vector3 handTarget = twoHandTray
-                    ? new Vector3(0.145f, -0.185f, 0.44f)
-                    : (IsInspecting
-                        ? new Vector3(0.05f, -0.18f, 0.36f)
-                        : (HeldItem != null ? new Vector3(0.20f, -0.17f, 0.42f) : new Vector3(0.24f, -0.24f, 0.38f)));
-                GloveHandTransform.localPosition = Vector3.Lerp(GloveHandTransform.localPosition, handTarget, Time.deltaTime * 14f);
+                GloveHandTransform.gameObject.SetActive(!IsFocusMode && !hasRiggedRightArm);
+                if (!hasRiggedRightArm)
+                {
+                    Vector3 handTarget = twoHandTray
+                        ? new Vector3(0.145f, -0.185f, 0.44f)
+                        : (IsInspecting
+                            ? new Vector3(0.05f, -0.18f, 0.36f)
+                            : (HeldItem != null ? new Vector3(0.20f, -0.17f, 0.42f) : new Vector3(0.24f, -0.24f, 0.38f)));
+                    GloveHandTransform.localPosition = Vector3.Lerp(GloveHandTransform.localPosition, handTarget, Time.deltaTime * 14f);
+                }
             }
             if (LeftGloveHandTransform != null)
             {

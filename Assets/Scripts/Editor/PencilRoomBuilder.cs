@@ -239,24 +239,75 @@ namespace ThePencilRoom.Editor
             slt.type = LightType.Point; slt.lightmapBakeType = LightmapBakeType.Baked; slt.color = new Color(0.78f, 0.88f, 0.80f); slt.range = 8.5f; slt.intensity = 2.4f;
 
             CreateSupplyCrate("Supply_Wood", room.transform, new Vector3(-3.60f, 0f, 3.20f), StationKind.SupplyWood, "GỖ CEDAR [E]", "Assets/Art/Models/SM_Supply_WoodCrate.glb", Quaternion.Euler(0f, 180f, 0f));
-            var graphSt = SpawnStation("Supply_Graphite", room.transform, new Vector3(-2.08f, 0f, 3.20f), StationKind.SupplyGraphite, "THÙNG BỘT THAN CHÌ [E]", new Vector3(0.95f, 1.05f, 0.95f));
-            SpawnGlb("Assets/Art/Models/SM_Supply_GraphiteBarrel.glb", graphSt.transform, Vector3.zero, 0.94f, Quaternion.identity);
-            // Resting metal scoop perched visibly on top rim of the graphite barrel!
-            SpawnGlb("Assets/Art/Models/SM_Tool_PowderScoop.glb", graphSt.transform, new Vector3(0.06f, 0.86f, -0.06f), 0.36f, Quaternion.Euler(14f, 35f, -8f));
-            // Interactive white kaolin clay barrel right beside the graphite barrel in Zone B!
-            var claySt = SpawnStation("Supply_Clay", room.transform, new Vector3(-2.90f, 0f, 3.35f), StationKind.SupplyClay, "", new Vector3(0.76f, 0.72f, 0.76f));
-            SpawnGlb("Assets/Art/Models/SM_Supply_ClayBarrel.glb", claySt.transform, Vector3.zero, 0.72f, Quaternion.Euler(0f, 25f, 0f));
-            // Interactive wooden water bucket + copper ladle right beside the graphite & clay barrels!
-            var waterSt = SpawnStation("Supply_Water", room.transform, new Vector3(-2.15f, 0f, 2.25f), StationKind.SupplyWater, "", new Vector3(0.84f, 0.65f, 0.84f));
+            // 1. Supply_Graphite: Wooden Pallet + Rustworn Barrel + Matte Graphite Level + Resting Metal Scoop + Dust Particles
+            var graphSt = SpawnStation("Supply_Graphite", room.transform, new Vector3(-2.08f, 0f, 3.20f), StationKind.SupplyGraphite, "THÙNG BỘT THAN CHÌ [E]", new Vector3(1.00f, 1.15f, 1.00f));
+            SpawnGlb("Assets/Art/Models/SM_Wood_Pallet.glb", graphSt.transform, Vector3.zero, 0.98f, Quaternion.identity);
+            SpawnGlb("Assets/Art/Models/SM_Supply_GraphiteBarrel.glb", graphSt.transform, new Vector3(0f, 0.12f, 0f), 0.94f, Quaternion.identity);
+            var graphLevel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            graphLevel.name = "Graphite_Level";
+            Object.DestroyImmediate(graphLevel.GetComponent<Collider>());
+            graphLevel.transform.SetParent(graphSt.transform, false);
+            graphLevel.transform.localPosition = new Vector3(0f, 0.78f, 0f);
+            graphLevel.transform.localScale = new Vector3(0.56f, 0.10f, 0.56f);
+            graphLevel.GetComponent<Renderer>().sharedMaterial = MakeMat(new Color(0.11f, 0.11f, 0.13f), 0.08f, 0.0f);
+            graphSt.SecondaryAnimatedPart = graphLevel.transform;
+            var graphScoopPivot = new GameObject("SupplyToolPivot").transform;
+            graphScoopPivot.SetParent(graphSt.transform, false);
+            graphScoopPivot.localPosition = new Vector3(0.06f, 0.97f, -0.06f);
+            graphScoopPivot.localRotation = Quaternion.Euler(14f, 35f, -8f);
+            SpawnGlb("Assets/Art/Models/SM_Tool_PowderScoop.glb", graphScoopPivot, Vector3.zero, 0.36f, Quaternion.identity);
+            graphSt.AnimatedLeverOrHead = graphScoopPivot;
+            graphSt.DustParticles = CreateDustEmitter(graphSt.transform);
+            graphSt.DustParticles.transform.localPosition = new Vector3(0f, 0.98f, 0f);
+
+            // 2. Supply_Clay: Wooden Pallet + White Clay Barrel + Matte Clay Level + Dedicated Metal Scoop + Dust Particles
+            var claySt = SpawnStation("Supply_Clay", room.transform, new Vector3(-2.92f, 0f, 3.25f), StationKind.SupplyClay, "", new Vector3(0.76f, 0.75f, 0.76f));
+            SpawnGlb("Assets/Art/Models/SM_Wood_Pallet.glb", claySt.transform, Vector3.zero, 0.74f, Quaternion.Euler(0f, 6f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Supply_ClayBarrel.glb", claySt.transform, new Vector3(0f, 0.095f, 0f), 0.70f, Quaternion.Euler(0f, 25f, 0f));
+            var clayLevel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            clayLevel.name = "Clay_Level";
+            Object.DestroyImmediate(clayLevel.GetComponent<Collider>());
+            clayLevel.transform.SetParent(claySt.transform, false);
+            clayLevel.transform.localPosition = new Vector3(0f, 0.43f, 0f);
+            clayLevel.transform.localScale = new Vector3(0.39f, 0.02f, 0.39f);
+            clayLevel.GetComponent<Renderer>().sharedMaterial = MakeMat(new Color(0.88f, 0.85f, 0.79f), 0.08f, 0.0f);
+            claySt.SecondaryAnimatedPart = clayLevel.transform;
+            var clayScoopPivot = new GameObject("SupplyToolPivot").transform;
+            clayScoopPivot.SetParent(claySt.transform, false);
+            clayScoopPivot.localPosition = new Vector3(0.05f, 0.54f, -0.05f);
+            clayScoopPivot.localRotation = Quaternion.Euler(14f, -28f, 6f);
+            SpawnGlb("Assets/Art/Models/SM_Tool_PowderScoop.glb", clayScoopPivot, Vector3.zero, 0.34f, Quaternion.identity);
+            claySt.AnimatedLeverOrHead = clayScoopPivot;
+            claySt.DustParticles = CreateDustEmitter(claySt.transform);
+            claySt.DustParticles.transform.localPosition = new Vector3(0f, 0.58f, 0f);
+
+            // 3. Supply_Water: Wooden Bucket + Transparent Rippled Water Surface + Copper Ladle Pivot + Splash Particles
+            var waterSt = SpawnStation("Supply_Water", room.transform, new Vector3(-2.15f, 0f, 2.22f), StationKind.SupplyWater, "", new Vector3(0.84f, 0.65f, 0.84f));
             SpawnGlb("Assets/Art/Models/SM_Supply_WaterBucket.glb", waterSt.transform, Vector3.zero, 0.78f, Quaternion.Euler(0f, -20f, 0f));
             var waterSurf = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            waterSurf.name = "BucketWaterSurface";
+            waterSurf.name = "Water_Surface";
             Object.DestroyImmediate(waterSurf.GetComponent<Collider>());
             waterSurf.transform.SetParent(waterSt.transform, false);
-            waterSurf.transform.localPosition = new Vector3(0f, 0.34f, 0f);
-            waterSurf.transform.localScale = new Vector3(0.64f, 0.01f, 0.64f);
-            waterSurf.GetComponent<Renderer>().sharedMaterial = MakeMat(new Color(0.20f, 0.48f, 0.58f), 0.92f, 0.08f);
-            SpawnGlb("Assets/Art/Models/SM_Tool_WaterLadle.glb", waterSt.transform, new Vector3(0.10f, 0.35f, -0.06f), 0.38f, Quaternion.Euler(10f, 40f, -12f));
+            waterSurf.transform.localPosition = new Vector3(0f, 0.25f, 0f);
+            waterSurf.transform.localScale = new Vector3(0.38f, 0.012f, 0.38f);
+            var waterMat = MakeMat(new Color(0.10f, 0.38f, 0.46f, 0.65f), 0.92f, 0.04f, null, null, new Vector2(2.4f, 2.4f), texFloorNrm, 0.18f, null);
+            if (waterMat.HasProperty("_Surface")) waterMat.SetFloat("_Surface", 1f); // Transparent
+            if (waterMat.HasProperty("_Blend")) waterMat.SetFloat("_Blend", 0f);
+            if (waterMat.HasProperty("_SrcBlend")) waterMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (waterMat.HasProperty("_DstBlend")) waterMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (waterMat.HasProperty("_ZWrite")) waterMat.SetFloat("_ZWrite", 0f);
+            waterMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            waterMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            waterSurf.GetComponent<Renderer>().sharedMaterial = waterMat;
+            waterSt.SecondaryAnimatedPart = waterSurf.transform;
+            var ladlePivot = new GameObject("SupplyToolPivot").transform;
+            ladlePivot.SetParent(waterSt.transform, false);
+            ladlePivot.localPosition = new Vector3(0.10f, 0.36f, -0.06f);
+            ladlePivot.localRotation = Quaternion.Euler(10f, 40f, -12f);
+            SpawnGlb("Assets/Art/Models/SM_Tool_WaterLadle.glb", ladlePivot, Vector3.zero, 0.38f, Quaternion.identity);
+            waterSt.AnimatedLeverOrHead = ladlePivot;
+            waterSt.DustParticles = CreateDustEmitter(waterSt.transform);
+            waterSt.DustParticles.transform.localPosition = new Vector3(0f, 0.38f, 0f);
             CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(4.70f, 0f, -4.15f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Art/Models/SM_Supply_FerruleBox.glb", Quaternion.Euler(0f, -90f, 0f));
             CreateSupplyCrate("Supply_Box7_Sealed", room.transform, new Vector3(7.00f, 0f, 0.60f), StationKind.SealedBox7, "HỘP #07 [NIÊM PHONG]", "Assets/Art/Models/SM_Box07_Sealed.glb", Quaternion.Euler(0f, -90f, 0f));
 

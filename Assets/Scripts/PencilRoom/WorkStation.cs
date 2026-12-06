@@ -236,6 +236,8 @@ namespace ThePencilRoom
         private int _kilnTimeLevel = 1; // 1 = Ngắn 3s (7:30, 0°), 2 = Vừa 4s (12:00, -135° CW), 3 = Dài 6s (4:30, -270° CW)
         private float _kilnTempAngleZ;
         private float _kilnTimeAngleZ;
+        private int _kilnDoorTweenState = -1; // -1 = uninit, 0 = open, 1 = closed (drives Ease.OutCubic DOLocalRotate)
+        private int _supplyScoopCount;
         private bool _kilnDoneBellPlayed;
 
         private float _glueLevel;
@@ -749,12 +751,17 @@ namespace ThePencilRoom
             {
                 if (AnimatedLeverOrHead != null && _capturedToolOrigin)
                 {
-                    // Left-hinged furnace door swings OUTWARD (+98° Y) toward the player when open, closes to 0° when baking
-                    float doorTargetY = _kilnDoorClosed ? 0f : 98f;
-                    AnimatedLeverOrHead.localRotation = Quaternion.Slerp(
-                        AnimatedLeverOrHead.localRotation,
-                        _baseToolLocalRot * Quaternion.Euler(0f, doorTargetY, 0f),
-                        Time.deltaTime * 9f);
+                    // DOTween-style smooth OutCubic furnace door rotation (90° open in 0.5s, 0° closed in 0.42s)
+                    int desiredState = _kilnDoorClosed ? 1 : 0;
+                    if (_kilnDoorTweenState != desiredState)
+                    {
+                        _kilnDoorTweenState = desiredState;
+                        Vector3 baseEul = _baseToolLocalRot.eulerAngles;
+                        if (_kilnDoorClosed)
+                            AnimatedLeverOrHead.DOLocalRotate(new Vector3(baseEul.x, baseEul.y, baseEul.z), 0.42f).SetEase(TweenEase.InOutQuad);
+                        else
+                            AnimatedLeverOrHead.DOLocalRotate(new Vector3(baseEul.x, baseEul.y + 90f, baseEul.z), 0.5f).SetEase(TweenEase.OutCubic);
+                    }
                 }
                 if (KilnTempKnob != null)
                 {
@@ -1292,6 +1299,7 @@ namespace ThePencilRoom
             if (Kind == StationKind.SupplyWood) return gm.SpawnItem(RawPartKind.PencilWorkpiece, SlotAnchor.position + Vector3.up * 0.2f);
             if (Kind == StationKind.SupplyGraphite)
             {
+                PlaySupplyScoopFeedback(gm, new Color(0.16f, 0.16f, 0.19f), 0.35f);
                 var pouch = gm.SpawnItem(RawPartKind.PowderPouch, SlotAnchor.position + Vector3.up * 0.2f);
                 pouch.Grade = GraphiteGrade.HB;
                 pouch.GraphiteScoops = 1;
@@ -1304,6 +1312,7 @@ namespace ThePencilRoom
             }
             if (Kind == StationKind.SupplyClay)
             {
+                PlaySupplyScoopFeedback(gm, new Color(0.92f, 0.90f, 0.84f), 0.38f);
                 var pouch = gm.SpawnItem(RawPartKind.PowderPouch, SlotAnchor.position + Vector3.up * 0.2f);
                 pouch.Grade = GraphiteGrade.HB;
                 pouch.GraphiteScoops = 0;
@@ -1317,6 +1326,7 @@ namespace ThePencilRoom
             }
             if (Kind == StationKind.SupplyWater)
             {
+                PlaySupplyScoopFeedback(gm, new Color(0.72f, 0.92f, 0.98f), 0.92f);
                 var pouch = gm.SpawnItem(RawPartKind.PowderPouch, SlotAnchor.position + Vector3.up * 0.2f);
                 pouch.Grade = GraphiteGrade.HB;
                 pouch.GraphiteScoops = 0;
@@ -3523,6 +3533,40 @@ namespace ThePencilRoom
         }
 
         private static Material _urpParticleMat;
+
+        private void PlaySupplyScoopFeedback(PencilRoomGameManager gm, Color dustCol, float squishPitch)
+        {
+            CaptureToolOrigin();
+            PencilRoomAudio.Instance?.PlayMixSquish(squishPitch);
+            EmitColoredParticles(dustCol, 14);
+            gm?.Player?.AddCameraImpulse(0.005f);
+
+            // 1. Plunge & lift the resting scoop/ladle on the barrel rim using smooth OutCubic / OutBack tweens!
+            if (AnimatedLeverOrHead != null && _capturedToolOrigin)
+            {
+                Vector3 dipPos = _baseToolLocalPos + new Vector3(-0.04f, -0.14f, 0.04f);
+                Vector3 baseEul = _baseToolLocalRot.eulerAngles;
+                Vector3 dipEul = new Vector3(baseEul.x + 38f, baseEul.y, baseEul.z - 14f);
+                AnimatedLeverOrHead.DOLocalMove(dipPos, 0.22f).SetEase(TweenEase.OutCubic).OnComplete(() =>
+                {
+                    if (AnimatedLeverOrHead != null)
+                        AnimatedLeverOrHead.DOLocalMove(_baseToolLocalPos, 0.28f).SetEase(TweenEase.OutBack);
+                });
+                AnimatedLeverOrHead.DOLocalRotate(dipEul, 0.22f).SetEase(TweenEase.OutCubic).OnComplete(() =>
+                {
+                    if (AnimatedLeverOrHead != null)
+                        AnimatedLeverOrHead.DOLocalRotate(baseEul, 0.28f).SetEase(TweenEase.OutBack);
+                });
+            }
+
+            // 2. Smoothly lower the Water_Surface / Graphite_Level / Clay_Level on each scoop (refills cleanly after 6 scoops)
+            if (SecondaryAnimatedPart != null && _capturedSecondaryOrigin)
+            {
+                _supplyScoopCount = (_supplyScoopCount + 1) % 7;
+                float dropY = _supplyScoopCount * 0.026f;
+                SecondaryAnimatedPart.DOLocalMoveY(_baseSecondaryPos.y - dropY, 0.35f).SetEase(TweenEase.OutCubic);
+            }
+        }
 
         private void EmitColoredParticles(Color col, int count)
         {

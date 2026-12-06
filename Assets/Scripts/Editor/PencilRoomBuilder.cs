@@ -696,8 +696,8 @@ namespace ThePencilRoom.Editor
             }
             // Connected Industrial Steel Exhaust Duct: flange collar locked directly onto furnace copper stub (-0.145, 1.54, -0.02) -> vertical riser -> 90° elbow -> horizontal duct into North wall!
             var pipeMat = MakeMat(new Color(0.28f, 0.30f, 0.32f), 0.42f, 0.72f);
-            float flueX = -0.225f;
-            float flueZ = -0.04f;
+            float flueX = -0.09f;
+            float flueZ = 0.02f;
             var collar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             collar.name = "Furnace_ChimneyCollar";
             Object.DestroyImmediate(collar.GetComponent<Collider>());
@@ -740,8 +740,8 @@ namespace ThePencilRoom.Editor
             kl.type = LightType.Point; kl.color = new Color(1.0f, 0.36f, 0.10f); kl.range = 2.8f; kl.intensity = 1.6f;
             kilnSt.KilnGlowLight = kl;
 
-            // Angle the entire right-wing Furnace inward -16° Y toward the player & workbench to complete the U-shaped layout!
-            kilnSt.transform.localRotation = Quaternion.Euler(0f, -16f, 0f);
+            // Angle the entire right-wing Furnace inward +16° Y so its front face (-Z) aims toward the player & workbench (U-shaped layout!)
+            kilnSt.transform.localRotation = Quaternion.Euler(0f, 16f, 0f);
 
             var glueSt = CreateBenchStation("Station_GluePress", room.transform, new Vector3(-2.00f, 0.92f, -1.80f), StationKind.GlueAndPress, "3. KEO & ÉP NẮP");
             glueSt.transform.localScale = Vector3.one * 1.72f;

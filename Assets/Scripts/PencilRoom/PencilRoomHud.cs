@@ -60,6 +60,14 @@ namespace ThePencilRoom
         private RectTransform _pressHandleKnobRt;
         private Image _pressHandleKnobImg;
         private TextMeshProUGUI _pressHandleLabelText;
+        private RectTransform _kilnTempRingRoot;
+        private Image _kilnTempRingImg;
+        private RectTransform _kilnTempDotRt;
+        private TextMeshProUGUI _kilnTempLabelText;
+        private RectTransform _kilnTimeRingRoot;
+        private Image _kilnTimeRingImg;
+        private RectTransform _kilnTimeDotRt;
+        private TextMeshProUGUI _kilnTimeLabelText;
         private float _pressRingDisplayAngleDeg;
         private bool _pressRingInit;
         private static Sprite _circleRingSprite;
@@ -272,9 +280,123 @@ namespace ThePencilRoom
             var st = gm.Player != null && gm.Player.IsFocusMode ? gm.Player.FocusedStation : null;
             bool showGluePickup = st != null && st.IsGluingPhase && !st.IsHoldingGlueBottle && Camera.main != null;
             bool showPressHandle = st != null && st.IsPressingPhase && st.UsesFreeCursorDrag && Camera.main != null;
-            bool show = showGluePickup || showPressHandle;
+            bool showStation2Knead = st != null && st.IsStation2Kneading && Camera.main != null;
+            bool showStation2Extrude = st != null && st.IsStation2Extruding && Camera.main != null;
+            bool showKiln = st != null && (st.IsKilnReadyToSet || st.IsKilnAutoBaking) && Camera.main != null;
+
+            if (_kilnTempRingRoot != null) _kilnTempRingRoot.gameObject.SetActive(showKiln);
+            if (_kilnTimeRingRoot != null) _kilnTimeRingRoot.gameObject.SetActive(showKiln);
+
+            bool show = showGluePickup || showPressHandle || showStation2Knead || showStation2Extrude || showKiln;
             _pressHandleRingRoot.gameObject.SetActive(show);
             if (!show) return;
+
+            if (showStation2Knead)
+            {
+                Vector3 msp = Camera.main.WorldToScreenPoint(st.GetStation2MortarWorldPos());
+                if (msp.z <= 0.05f) { _pressHandleRingRoot.gameObject.SetActive(false); return; }
+                _pressHandleRingRoot.position = new Vector3(msp.x, msp.y, 0f);
+                bool missingWater = st.IsStation2MissingWater;
+                float pulse = missingWater ? (0.90f + Mathf.Sin(Time.unscaledTime * 7f) * 0.10f) : 1.0f;
+                _pressHandleRingRoot.localScale = Vector3.one * (1.05f * pulse);
+                Color col = missingWater
+                    ? new Color(0.98f, 0.34f, 0.24f, 0.94f)
+                    : Color.Lerp(new Color(0.95f, 0.85f, 0.45f, 0.88f), new Color(0.32f, 0.94f, 0.62f, 0.94f), st.Station2KneadProgress01);
+                _pressHandleRingImg.color = col;
+                _pressHandleKnobRt.gameObject.SetActive(!missingWater);
+                _pressHandleKnobImg.color = Color.white;
+                float orbRad = (-Time.unscaledTime * 190f) * Mathf.Deg2Rad;
+                _pressHandleKnobRt.anchoredPosition = new Vector2(Mathf.Cos(orbRad) * 64f, Mathf.Sin(orbRad) * 64f);
+                int pct = Mathf.RoundToInt(st.Station2KneadProgress01 * 100f);
+                _pressHandleLabelText.text = missingWater
+                    ? "⚠ THIẾU NƯỚC — [Esc] MÚC 1 GÁO NƯỚC ĐỔ VÀO CỐI!"
+                    : $"↻ GIỮ [CHUỘT TRÁI] + XOAY VÒNG TRÒN NHÀO BỘT ({pct}%)";
+                _pressHandleLabelText.color = col;
+                return;
+            }
+
+            if (showStation2Extrude)
+            {
+                Vector3 csp = Camera.main.WorldToScreenPoint(st.GetStation2CrankWorldPos());
+                if (csp.z <= 0.05f) { _pressHandleRingRoot.gameObject.SetActive(false); return; }
+                _pressHandleRingRoot.position = new Vector3(csp.x, csp.y, 0f);
+                _pressHandleRingRoot.localScale = Vector3.one * 0.96f;
+                Color col = Color.Lerp(new Color(0.96f, 0.78f, 0.34f, 0.90f), new Color(0.32f, 0.94f, 0.64f, 0.95f), st.Station2ExtrudeProgress01);
+                _pressHandleRingImg.color = col;
+                _pressHandleKnobRt.gameObject.SetActive(true);
+                _pressHandleKnobImg.color = Color.white;
+                float rad2 = (-Time.unscaledTime * 175f - st.Station2CrankAngleDeg) * Mathf.Deg2Rad;
+                _pressHandleKnobRt.anchoredPosition = new Vector2(Mathf.Cos(rad2) * 64f, Mathf.Sin(rad2) * 64f);
+                int pct = Mathf.RoundToInt(st.Station2ExtrudeProgress01 * 100f);
+                _pressHandleLabelText.text = $"↻ GIỮ [CHUỘT TRÁI] + XOAY VÒNG TRÒN QUAY MÁY ĐÙN ({pct}%)";
+                _pressHandleLabelText.color = col;
+                return;
+            }
+
+            if (showKiln)
+            {
+                // 1. Circle on Knob_Temp (left knob)
+                if (_kilnTempRingRoot != null)
+                {
+                    Vector3 tsp = Camera.main.WorldToScreenPoint(st.GetKilnTempKnobWorldPos());
+                    if (tsp.z > 0.05f)
+                    {
+                        _kilnTempRingRoot.position = new Vector3(tsp.x, tsp.y, 0f);
+                        int hLvl = st.KilnHeatLevel;
+                        Color hCol = hLvl == 1 ? new Color(0.42f, 0.86f, 0.98f, 0.95f) : (hLvl == 2 ? new Color(0.98f, 0.80f, 0.34f, 0.95f) : new Color(0.98f, 0.38f, 0.22f, 0.95f));
+                        _kilnTempRingImg.color = hCol;
+                        float deg = hLvl == 1 ? 145f : (hLvl == 2 ? 90f : 35f);
+                        _kilnTempDotRt.anchoredPosition = new Vector2(Mathf.Cos(deg * Mathf.Deg2Rad) * 44f, Mathf.Sin(deg * Mathf.Deg2Rad) * 44f);
+                        string hName = hLvl == 1 ? "MỨC 1 (THẤP)" : (hLvl == 2 ? "MỨC 2 (VỪA)" : "MỨC 3 (CAO)");
+                        _kilnTempLabelText.text = st.IsKilnAutoBaking ? $"NHIỆT: {hName}" : $"CLICK VẶN NHIỆT:\n{hName}";
+                        _kilnTempLabelText.color = hCol;
+                    }
+                    else _kilnTempRingRoot.gameObject.SetActive(false);
+                }
+
+                // 2. Circle on Knob_Time (right knob)
+                if (_kilnTimeRingRoot != null)
+                {
+                    Vector3 msp = Camera.main.WorldToScreenPoint(st.GetKilnTimeKnobWorldPos());
+                    if (msp.z > 0.05f)
+                    {
+                        _kilnTimeRingRoot.position = new Vector3(msp.x, msp.y, 0f);
+                        int tLvl = st.KilnTimeLevel;
+                        Color tCol = new Color(0.46f, 0.92f, 0.96f, 0.95f);
+                        _kilnTimeRingImg.color = tCol;
+                        float baseDeg = tLvl == 1 ? 145f : (tLvl == 2 ? 90f : 35f);
+                        float deg = st.IsKilnAutoBaking ? Mathf.Lerp(baseDeg, 185f, st.KilnBakeProgress01) : baseDeg;
+                        _kilnTimeDotRt.anchoredPosition = new Vector2(Mathf.Cos(deg * Mathf.Deg2Rad) * 44f, Mathf.Sin(deg * Mathf.Deg2Rad) * 44f);
+                        string tName = tLvl == 1 ? "NGẮN (3s)" : (tLvl == 2 ? "VỪA (4s)" : "DÀI (6s)");
+                        _kilnTimeLabelText.text = st.IsKilnAutoBaking ? $"CÒN: {Mathf.RoundToInt((1f - st.KilnBakeProgress01) * 100)}%" : $"CLICK VẶN GIỜ:\n{tName}";
+                        _kilnTimeLabelText.color = tCol;
+                    }
+                    else _kilnTimeRingRoot.gameObject.SetActive(false);
+                }
+
+                // 3. Main ring on Furnace Door (Click Door or press [Space] to close & start baking!)
+                Vector3 dsp = Camera.main.WorldToScreenPoint(st.GetKilnDoorHandleWorldPos());
+                if (dsp.z <= 0.05f) { _pressHandleRingRoot.gameObject.SetActive(false); return; }
+                _pressHandleRingRoot.position = new Vector3(dsp.x, dsp.y, 0f);
+                float pulse = 0.90f + Mathf.Sin(Time.unscaledTime * 5.0f) * 0.10f;
+                _pressHandleRingRoot.localScale = Vector3.one * (0.88f * pulse);
+                _pressHandleKnobRt.gameObject.SetActive(false);
+                if (st.IsKilnAutoBaking)
+                {
+                    Color cBake = new Color(0.38f, 0.88f, 0.98f, 0.94f);
+                    _pressHandleRingImg.color = cBake;
+                    _pressHandleLabelText.text = $"⏳ ĐANG NUNG ({Mathf.RoundToInt(st.KilnBakeProgress01 * 100)}%) — [Esc] đi làm việc khác";
+                    _pressHandleLabelText.color = cBake;
+                }
+                else
+                {
+                    Color cStart = new Color(0.30f, 0.95f, 0.58f, 0.95f);
+                    _pressHandleRingImg.color = cStart;
+                    _pressHandleLabelText.text = "▶ CLICK CỬA LÒ / [SPACE] ĐÓNG & BẮT ĐẦU NUNG";
+                    _pressHandleLabelText.color = cStart;
+                }
+                return;
+            }
 
             if (showGluePickup)
             {
@@ -782,6 +904,10 @@ namespace ThePencilRoom
             _pressHandleLabelText.raycastTarget = false;
             ringGo.SetActive(false);
 
+            // Interactive Rotary Knob Rings for Furnace (Knob_Temp & Knob_Time)
+            BuildRotaryKnobRing("KilnTempKnobRing", new Vector2(0f, -68f), out _kilnTempRingRoot, out _kilnTempRingImg, out _kilnTempDotRt, out _kilnTempLabelText);
+            BuildRotaryKnobRing("KilnTimeKnobRing", new Vector2(0f, 68f), out _kilnTimeRingRoot, out _kilnTimeRingImg, out _kilnTimeDotRt, out _kilnTimeLabelText);
+
             // Right-Side Craftsman Telemetry Card for Physical Chisel (keeps center wood slab 100% clear)
             _chiselTelPanel = CreatePaperPanel("ChiselTelemetry", _hudRoot.transform, new Vector2(1f, 0.5f), new Vector2(-16f, 20f), new Vector2(288f, 282f), darkSlate);
             _chiselTelPanel.GetComponent<RectTransform>().pivot = new Vector2(1f, 0.5f);
@@ -1095,6 +1221,32 @@ namespace ThePencilRoom
                 tex.Apply(false, true);
                 _circleDotSprite = Sprite.Create(tex, new Rect(0, 0, sz, sz), new Vector2(0.5f, 0.5f), 100f);
             }
+        }
+
+        private void BuildRotaryKnobRing(
+            string name, Vector2 labelOffset,
+            out RectTransform rootRt, out Image ringImg, out RectTransform dotRt, out TextMeshProUGUI lbl)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(_hudRoot.transform, false);
+            rootRt = go.AddComponent<RectTransform>();
+            rootRt.sizeDelta = new Vector2(96f, 96f);
+            ringImg = go.AddComponent<Image>();
+            ringImg.sprite = _circleRingSprite;
+            ringImg.raycastTarget = false;
+
+            var dGo = new GameObject("KnobIndicatorDot");
+            dGo.transform.SetParent(go.transform, false);
+            dotRt = dGo.AddComponent<RectTransform>();
+            dotRt.sizeDelta = new Vector2(16f, 16f);
+            var dImg = dGo.AddComponent<Image>();
+            dImg.sprite = _circleDotSprite;
+            dImg.color = Color.white;
+            dImg.raycastTarget = false;
+
+            lbl = CreateText(name + "_Lbl", go.transform, "", 11.5f, FontStyles.Bold, new Color(0.98f, 0.86f, 0.42f), TextAlignmentOptions.Center, labelOffset, new Vector2(210f, 36f), new Vector2(0.5f, 0.5f));
+            lbl.raycastTarget = false;
+            go.SetActive(false);
         }
     }
 }

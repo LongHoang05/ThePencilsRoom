@@ -83,7 +83,24 @@ namespace ThePencilRoom
         public bool IsPressCuring => IsPressingPhase && _pressState == PressCycleState.CuringGlue;
         public bool IsPressUnclamping => IsPressingPhase && _pressState == PressCycleState.Unclamping;
         public float PressCureProgress01 => _pressCureProgress;
-        public bool UsesFreeCursorDrag => IsGluingPhase || (IsPressingPhase && _lidDropT >= 1f);
+        public bool UsesFreeCursorDrag => IsGluingPhase || (IsPressingPhase && _lidDropT >= 1f) || IsKilnReadyToSet || IsKilnAutoBaking;
+        public bool IsKilnReadyToSet => Kind == StationKind.LeadKiln && SlottedItem != null && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod && !_kilnAutoBaking;
+        public bool IsKilnAutoBaking => Kind == StationKind.LeadKiln && _kilnAutoBaking;
+        public int KilnHeatLevel => _kilnHeatLevel;
+        public int KilnTimeLevel => _kilnTimeLevel;
+        public float KilnBakeProgress01 => _kilnBakeProgress;
+        public bool IsStation2Kneading => Kind == StationKind.GraphiteCutter && SlottedItem != null && SlottedItem.PartKind == RawPartKind.PowderPouch && _bakeryStage == 0;
+        public bool IsStation2Extruding => Kind == StationKind.GraphiteCutter && SlottedItem != null && SlottedItem.PartKind == RawPartKind.PowderPouch && _bakeryStage == 1 && _doughTransferT >= 1f;
+        public float Station2KneadProgress01 => _kneadHomogeneity;
+        public float Station2ExtrudeProgress01 => _rollProgress;
+        public float Station2CrankAngleDeg => _crankAngleDeg;
+        public bool IsStation2MissingWater => IsStation2Kneading && SlottedItem != null && SlottedItem.WaterScoops <= 0;
+
+        public Vector3 GetStation2MortarWorldPos() => SlotAnchor != null ? SlotAnchor.position + Vector3.up * 0.06f : transform.position;
+        public Vector3 GetStation2CrankWorldPos() => SecondaryAnimatedPart != null ? SecondaryAnimatedPart.position : transform.position + new Vector3(0.40f, 0.25f, 0.26f);
+        public Vector3 GetKilnTempKnobWorldPos() => KilnTempKnob != null ? KilnTempKnob.position : transform.position + new Vector3(0.24f, 1.05f, -0.35f);
+        public Vector3 GetKilnTimeKnobWorldPos() => KilnTimeKnob != null ? KilnTimeKnob.position : transform.position + new Vector3(0.42f, 1.05f, -0.35f);
+        public Vector3 GetKilnDoorHandleWorldPos() => transform.position + new Vector3(-0.14f, 1.12f, -0.44f);
         public bool IsHoldingGlueBottle => _isHoldingGlueBottle;
         public bool IsGrabbingPressHandle => _isGrabbingPressHandle;
         public float PressHandleGrabAngleDeg => _lastHandleMouseAngleDeg;
@@ -1617,17 +1634,15 @@ namespace ThePencilRoom
             }
             else if (Kind == StationKind.LeadKiln && item.PartKind == RawPartKind.UnfiredLeadRod)
             {
-                _kilnDoorClosed = true;
-                _kilnAutoBaking = true;
-                _kilnTempC = _kilnHeatLevel == 1 ? 650f : (_kilnHeatLevel == 2 ? 850f : 1050f);
-                _kilnPower = _kilnHeatLevel == 1 ? 0.35f : (_kilnHeatLevel == 2 ? 0.68f : 0.96f);
+                // Do NOT auto-bake! Keep door open and enter Focus Mode so player physically turns the 2 knobs (Temp & Time) then starts!
+                _kilnDoorClosed = false;
+                _kilnAutoBaking = false;
                 _kilnBakeProgress = 0f;
                 _kilnOverheat = 0f;
                 _kilnDoneBellPlayed = false;
-                PencilRoomAudio.Instance?.PlayPressClank();
-                string lvlName = _kilnHeatLevel == 1 ? "Mức 1 (Thấp)" : (_kilnHeatLevel == 2 ? "Mức 2 (Vừa)" : "Mức 3 (Cao)");
-                string timeName = _kilnTimeLevel == 1 ? "Ngắn (3s)" : (_kilnTimeLevel == 2 ? "Vừa (4s)" : "Dài (6s)");
-                gm.NotifyToast($"Lò Nung đóng cửa & nung ở {lvlName} — Thời gian {timeName}...", new Color(0.98f, 0.68f, 0.28f));
+                PencilRoomAudio.Instance?.PlayWoodBump(0.55f);
+                gm.Player?.EnterFocusMode(this);
+                gm.NotifyToast("Đã đặt khay chì vào lò! Click 2 NÚM VẶN để chỉnh Nhiệt Độ & Thời Gian, rồi bấm [Space] / click Cửa Lò để bắt đầu nung!", new Color(0.98f, 0.80f, 0.34f));
             }
             else if (Kind == StationKind.GlueAndPress && item.Stage == PencilStage.Grooved)
             {
@@ -2497,102 +2512,75 @@ namespace ThePencilRoom
             PencilRoomGameManager gm, PlayerController player, float scrollSteps,
             bool lmbHeld, bool lmbDown, bool spaceDown, float dt)
         {
-            if (SlottedItem.PartKind != RawPartKind.UnfiredLeadRod) return;
+            if (SlottedItem == null || SlottedItem.PartKind != RawPartKind.UnfiredLeadRod) return;
 
-            // Scroll / W-S / LMB controls burner heat power
-            float pwrDelta = 0f;
-            if (Mathf.Abs(scrollSteps) > 0.1f) pwrDelta += scrollSteps * 0.09f;
-            if (player != null) pwrDelta += player.MoveForwardAxis * 0.55f * dt;
-            if (lmbHeld) pwrDelta += 0.48f * dt;
-            if (Mathf.Abs(pwrDelta) > 0.001f)
+            if (_kilnAutoBaking)
             {
-                _kilnPower = Mathf.Clamp(_kilnPower + pwrDelta, 0.05f, 1.0f);
-                if (Mathf.Abs(scrollSteps) > 0.1f)
-                    PencilRoomAudio.Instance?.PlayScrollTick(0.70f + _kilnPower * 0.65f);
-            }
-            else if (_kilnDoorClosed)
-            {
-                // Natural cooling bias when valve released so player pulses LMB or trims Scroll
-                _kilnPower = Mathf.MoveTowards(_kilnPower, 0.25f, dt * 0.14f);
-            }
-
-            if (!_kilnDoorClosed)
-            {
-                // Door open cools down fast
-                _kilnTempC = Mathf.MoveTowards(_kilnTempC, 220f, dt * 210f);
-                if (lmbDown)
-                    gm.NotifyToast("Cửa lò đang mở! Bấm [F] ĐÓNG CỬA LÒ trước khi đốt nhiệt!", new Color(0.96f, 0.68f, 0.28f));
+                // Currently baking — player can watch the mechanical timer knob wind down or press [Esc] to do other work
                 return;
             }
 
-            // Closed chamber thermal simulation (220°C -> 1200°C)
-            float targetTemp = Mathf.Lerp(240f, 1200f, _kilnPower);
-            float rate = targetTemp > _kilnTempC ? 245f : 165f;
-            _kilnTempC = Mathf.MoveTowards(_kilnTempC, targetTemp, dt * rate);
+            var cam = Camera.main;
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            Vector2 mousePos = mouse != null ? mouse.position.ReadValue() : new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
 
-            float heat01 = Mathf.InverseLerp(220f, 1150f, _kilnTempC);
-            if (_kilnTempC > 480f)
-                PencilRoomAudio.Instance?.PlayKilnCrackle(heat01);
+            bool clickedTemp = false;
+            bool clickedTime = false;
+            bool clickedDoor = false;
+            int scrollDir = scrollSteps > 0.1f ? 1 : (scrollSteps < -0.1f ? -1 : 0);
 
-            bool calib = gm.Profile.HasGraphiteRuler || gm.Profile.AssistMode;
-            float kSweetLo = calib ? 790f : 820f;
-            float kSweetHi = calib ? 1010f : 980f;
-            float kOverHeatC = calib ? 1065f : 1040f;
+            if (cam != null)
+            {
+                Vector3 spTemp = cam.WorldToScreenPoint(GetKilnTempKnobWorldPos());
+                Vector3 spTime = cam.WorldToScreenPoint(GetKilnTimeKnobWorldPos());
+                Vector3 spDoor = cam.WorldToScreenPoint(GetKilnDoorHandleWorldPos());
 
-            if (_kilnTempC >= 760f && _kilnTempC <= kOverHeatC)
-            {
-                float sweetMult = (_kilnTempC >= kSweetLo && _kilnTempC <= kSweetHi) ? 1.0f : 0.65f;
-                _kilnBakeProgress = Mathf.Clamp01(_kilnBakeProgress + dt * 0.24f * sweetMult);
-                _kilnOverheat = Mathf.MoveTowards(_kilnOverheat, 0f, dt * 0.35f);
-                if (_kilnBakeProgress >= 1f && !_kilnDoneBellPlayed)
-                {
-                    _kilnDoneBellPlayed = true;
-                    PencilRoomAudio.Instance?.PlayInspectBell(true);
-                    gm.TriggerImpactStamp("NUNG CHÍN! BẤM [SPACE]!", new Color(0.32f, 0.94f, 0.56f), true);
-                    gm.NotifyToast("LÕI CHÌ ĐÃ CHÍN ĐỀU 100%! Bấm [Space] tắt lò & mở cửa lấy ngay kẻo cháy!", new Color(0.32f, 0.94f, 0.58f));
-                }
-            }
-            else if (_kilnTempC > kOverHeatC)
-            {
-                _kilnOverheat += dt * (calib ? 0.36f : 0.52f);
-                SetWarning($"QUÁ NHIỆT (>{Mathf.RoundToInt(kOverHeatC)}°C)! THẢ CHUỘT / CUỘN XUỐNG HẠ LỬA KẺO CHÁY CONG!", 0.4f);
-                if (_kilnOverheat >= 1.0f && !SlottedItem.LeadBurnedOrCracked)
-                {
-                    SlottedItem.LeadBurnedOrCracked = true;
-                    SlottedItem.CutLengthRatio = 0.62f;
-                    SlottedItem.RefreshVisuals();
-                    PencilRoomAudio.Instance?.PlayCrackError();
-                    gm.Player?.AddCameraImpulse(0.014f);
-                    EmitColoredParticles(new Color(0.15f, 0.14f, 0.14f), 10);
-                    gm.TriggerImpactStamp("CHÁY NỨT RUỘT CHÌ!", new Color(0.96f, 0.24f, 0.20f), false, true);
-                }
-            }
-            else
-            {
-                SetWarning("Nhiệt còn thấp (<780°C) — Giữ [LMB] hoặc cuộn [Scroll↑] tăng lửa tới 820–980°C!", 0.4f);
+                float dTemp = spTemp.z > 0.05f ? Vector2.Distance(mousePos, new Vector2(spTemp.x, spTemp.y)) : 9999f;
+                float dTime = spTime.z > 0.05f ? Vector2.Distance(mousePos, new Vector2(spTime.x, spTime.y)) : 9999f;
+                float dDoor = spDoor.z > 0.05f ? Vector2.Distance(mousePos, new Vector2(spDoor.x, spDoor.y)) : 9999f;
+
+                if (dTemp <= 78f && (lmbDown || scrollDir != 0)) clickedTemp = true;
+                else if (dTime <= 78f && (lmbDown || scrollDir != 0)) clickedTime = true;
+                else if (dDoor <= 115f && lmbDown) clickedDoor = true;
             }
 
-            // Over-baking inside hot kiln after 100% also risks scorching
-            if (_kilnBakeProgress >= 1f && _kilnTempC > 850f)
+            if (clickedTemp)
             {
-                _kilnOverheat += dt * 0.22f;
-                if (_kilnOverheat >= 1.2f && !SlottedItem.LeadBurnedOrCracked)
-                {
-                    SlottedItem.LeadBurnedOrCracked = true;
-                    SlottedItem.CutLengthRatio = 0.64f;
-                    PencilRoomAudio.Instance?.PlayCrackError();
-                    gm.NotifyToast("Để quên trong lò nóng quá lâu — ruột chì bị cong nứt!", new Color(0.95f, 0.35f, 0.22f));
-                }
+                int step = scrollDir < 0 ? 2 : 1;
+                _kilnHeatLevel = ((_kilnHeatLevel - 1 + step) % 3) + 1;
+                _kilnTempC = _kilnHeatLevel == 1 ? 650f : (_kilnHeatLevel == 2 ? 850f : 1050f);
+                PencilRoomAudio.Instance?.PlayPressClank();
+                gm.Player?.AddCameraImpulse(0.004f);
+                string hLabel = _kilnHeatLevel == 1 ? "MỨC 1 (THẤP — 650°C)" : (_kilnHeatLevel == 2 ? "MỨC 2 (VỪA — 850°C)" : "MỨC 3 (CAO — 1050°C)");
+                gm.NotifyToast($"Đã vặn Núm Nhiệt Độ sang {hLabel}!", new Color(0.98f, 0.74f, 0.30f));
+                return;
             }
 
-            if (spaceDown)
+            if (clickedTime)
             {
-                if (_kilnBakeProgress < 0.85f)
-                {
-                    gm.NotifyToast($"Chì mới chín {Mathf.RoundToInt(_kilnBakeProgress * 100)}% — giữ nhiệt 820–980°C tới 100% rồi mới lấy!", new Color(0.95f, 0.72f, 0.28f));
-                    return;
-                }
-                CompleteKilnBaking(gm, player);
+                int step = scrollDir < 0 ? 2 : 1;
+                _kilnTimeLevel = ((_kilnTimeLevel - 1 + step) % 3) + 1;
+                PencilRoomAudio.Instance?.PlayPressClank();
+                gm.Player?.AddCameraImpulse(0.004f);
+                string tLabel = _kilnTimeLevel == 1 ? "NGẮN (3s)" : (_kilnTimeLevel == 2 ? "VỪA (4s)" : "DÀI (6s)");
+                gm.NotifyToast($"Đã vặn Núm Thời Gian sang {tLabel}!", new Color(0.42f, 0.90f, 0.98f));
+                return;
+            }
+
+            if (spaceDown || clickedDoor)
+            {
+                _kilnDoorClosed = true;
+                _kilnAutoBaking = true;
+                _kilnTempC = _kilnHeatLevel == 1 ? 650f : (_kilnHeatLevel == 2 ? 850f : 1050f);
+                _kilnPower = _kilnHeatLevel == 1 ? 0.35f : (_kilnHeatLevel == 2 ? 0.68f : 0.96f);
+                _kilnBakeProgress = 0f;
+                _kilnOverheat = 0f;
+                _kilnDoneBellPlayed = false;
+                PencilRoomAudio.Instance?.PlayPressClank();
+                gm.Player?.AddCameraImpulse(0.008f);
+                string lvlName = _kilnHeatLevel == 1 ? "Mức 1 (Thấp)" : (_kilnHeatLevel == 2 ? "Mức 2 (Vừa)" : "Mức 3 (Cao)");
+                string timeName = _kilnTimeLevel == 1 ? "3s" : (_kilnTimeLevel == 2 ? "4s" : "6s");
+                gm.NotifyToast($"Đã đóng cửa & bật lò ở {lvlName} — {timeName}! ([Esc] có thể đi làm việc khác trong lúc chờ)", new Color(0.98f, 0.68f, 0.28f));
             }
         }
 
@@ -3836,6 +3824,11 @@ namespace ThePencilRoom
                         gm.NotifyToast("Lò đang nung! Chờ nung xong rồi mới đổi mức nhiệt.", new Color(0.95f, 0.65f, 0.25f));
                         break;
                     }
+                    if (IsKilnReadyToSet && player != null && !player.IsFocusMode)
+                    {
+                        player.EnterFocusMode(this);
+                        break;
+                    }
                     _kilnHeatLevel = (_kilnHeatLevel % 3) + 1;
                     _kilnTempC = _kilnHeatLevel == 1 ? 650f : (_kilnHeatLevel == 2 ? 850f : 1050f);
                     PencilRoomAudio.Instance?.PlayPressClank();
@@ -4005,7 +3998,9 @@ namespace ThePencilRoom
                 StationKind.LeadKiln => SlottedItem == null
                     ? $"Lò Nung [Nhiệt: Mức {_kilnHeatLevel} ({(_kilnHeatLevel == 1 ? "Thấp" : (_kilnHeatLevel == 2 ? "Vừa" : "Cao"))}) | Thời gian: {(_kilnTimeLevel == 1 ? "Ngắn 3s" : (_kilnTimeLevel == 2 ? "Vừa 4s" : "Dài 6s"))}]  |  [F] Đổi Nhiệt  |  [R] Đổi Giờ  |  [E] Đặt chì"
                     : (SlottedItem.PartKind == RawPartKind.UnfiredLeadRod
-                        ? $"Lò đang nung (Mức {_kilnHeatLevel}, {(_kilnTimeLevel == 1 ? "3s" : (_kilnTimeLevel == 2 ? "4s" : "6s"))})... {Mathf.RoundToInt(_kilnBakeProgress * 100)}%"
+                        ? (_kilnAutoBaking
+                            ? $"Lò đang nung (Mức {_kilnHeatLevel}, {(_kilnTimeLevel == 1 ? "3s" : (_kilnTimeLevel == 2 ? "4s" : "6s"))})... {Mathf.RoundToInt(_kilnBakeProgress * 100)}%"
+                            : "Khay chì đã trong lò — [F / LMB] Chỉnh 2 núm Nhiệt & Thời gian để bắt đầu nung | [E] Lấy khay ra")
                         : (SlottedItem.IsLeadBrittle
                             ? "[E] Lấy Ruột Chì Đã Nung (có vẻ hơi giòn/bở...)"
                             : $"[E] Lấy Ruột Chì {SlottedItem.Grade} Chuẩn mang sang Trạm 3")),

@@ -374,12 +374,12 @@ namespace ThePencilRoom
                     else _kilnTimeRingRoot.gameObject.SetActive(false);
                 }
 
-                // 3. Main ring on Furnace Door (Click Door or press [Space] to close & start baking!)
+                // 3. Start Button ring right over the small round switch above Knob_Time!
                 Vector3 dsp = Camera.main.WorldToScreenPoint(st.GetKilnDoorHandleWorldPos());
                 if (dsp.z <= 0.05f) { _pressHandleRingRoot.gameObject.SetActive(false); return; }
                 _pressHandleRingRoot.position = new Vector3(dsp.x, dsp.y, 0f);
-                float pulse = 0.90f + Mathf.Sin(Time.unscaledTime * 5.0f) * 0.10f;
-                _pressHandleRingRoot.localScale = Vector3.one * (0.88f * pulse);
+                float pulse = 0.90f + Mathf.Sin(Time.unscaledTime * 5.2f) * 0.10f;
+                _pressHandleRingRoot.localScale = Vector3.one * (0.58f * pulse);
                 _pressHandleKnobRt.gameObject.SetActive(false);
                 if (st.IsKilnAutoBaking)
                 {
@@ -392,7 +392,7 @@ namespace ThePencilRoom
                 {
                     Color cStart = new Color(0.30f, 0.95f, 0.58f, 0.95f);
                     _pressHandleRingImg.color = cStart;
-                    _pressHandleLabelText.text = "▶ CLICK CỬA LÒ / [SPACE] ĐÓNG & BẮT ĐẦU NUNG";
+                    _pressHandleLabelText.text = "▶ BẬT LÒ [CLICK / SPACE]";
                     _pressHandleLabelText.color = cStart;
                 }
                 return;

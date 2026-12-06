@@ -100,7 +100,7 @@ namespace ThePencilRoom
         public Vector3 GetStation2CrankWorldPos() => SecondaryAnimatedPart != null ? SecondaryAnimatedPart.position : transform.position + new Vector3(0.40f, 0.25f, 0.26f);
         public Vector3 GetKilnTempKnobWorldPos() => KilnTempKnob != null ? KilnTempKnob.position : transform.position + new Vector3(0.24f, 1.05f, -0.35f);
         public Vector3 GetKilnTimeKnobWorldPos() => KilnTimeKnob != null ? KilnTimeKnob.position : transform.position + new Vector3(0.42f, 1.05f, -0.35f);
-        public Vector3 GetKilnDoorHandleWorldPos() => transform.position + new Vector3(-0.14f, 1.12f, -0.44f);
+        public Vector3 GetKilnDoorHandleWorldPos() => KilnTimeKnob != null ? KilnTimeKnob.position + Vector3.up * 0.21f : transform.position + new Vector3(0.42f, 1.24f, -0.35f);
         public bool IsHoldingGlueBottle => _isHoldingGlueBottle;
         public bool IsGrabbingPressHandle => _isGrabbingPressHandle;
         public float PressHandleGrabAngleDeg => _lastHandleMouseAngleDeg;
@@ -1634,15 +1634,15 @@ namespace ThePencilRoom
             }
             else if (Kind == StationKind.LeadKiln && item.PartKind == RawPartKind.UnfiredLeadRod)
             {
-                // Do NOT auto-bake! Keep door open and enter Focus Mode so player physically turns the 2 knobs (Temp & Time) then starts!
-                _kilnDoorClosed = false;
+                // 1) Tray slides in -> 2) Door closes immediately -> 3) Zoom straight onto the 2 knobs to set Temp & Time!
+                _kilnDoorClosed = true;
                 _kilnAutoBaking = false;
                 _kilnBakeProgress = 0f;
                 _kilnOverheat = 0f;
                 _kilnDoneBellPlayed = false;
-                PencilRoomAudio.Instance?.PlayWoodBump(0.55f);
+                PencilRoomAudio.Instance?.PlayPressClank();
                 gm.Player?.EnterFocusMode(this);
-                gm.NotifyToast("Đã đặt khay chì vào lò! Click 2 NÚM VẶN để chỉnh Nhiệt Độ & Thời Gian, rồi bấm [Space] / click Cửa Lò để bắt đầu nung!", new Color(0.98f, 0.80f, 0.34f));
+                gm.NotifyToast("Đã bỏ khay & đóng cửa lò! Vặn 2 NÚM chỉnh Nhiệt Độ & Thời Gian rồi bấm nút BẬT LÒ [Click / Space]!", new Color(0.98f, 0.80f, 0.34f));
             }
             else if (Kind == StationKind.GlueAndPress && item.Stage == PencilStage.Grooved)
             {
@@ -2541,7 +2541,7 @@ namespace ThePencilRoom
 
                 if (dTemp <= 78f && (lmbDown || scrollDir != 0)) clickedTemp = true;
                 else if (dTime <= 78f && (lmbDown || scrollDir != 0)) clickedTime = true;
-                else if (dDoor <= 115f && lmbDown) clickedDoor = true;
+                else if (dDoor <= 72f && lmbDown) clickedDoor = true;
             }
 
             if (clickedTemp)

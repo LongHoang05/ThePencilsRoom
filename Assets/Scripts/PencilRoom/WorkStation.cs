@@ -756,7 +756,8 @@ namespace ThePencilRoom
                 }
                 if (KilnTempKnob != null)
                 {
-                    float tempAngleZ = _kilnHeatLevel == 1 ? -55f : (_kilnHeatLevel == 2 ? 0f : 55f);
+                    // Clockwise from player's view (-Z looking +Z): Level 1 (+55° left) -> Level 2 (0° top) -> Level 3 (-55° right)
+                    float tempAngleZ = _kilnHeatLevel == 1 ? 55f : (_kilnHeatLevel == 2 ? 0f : -55f);
                     KilnTempKnob.localRotation = Quaternion.Slerp(
                         KilnTempKnob.localRotation,
                         Quaternion.Euler(0f, 0f, tempAngleZ),
@@ -764,9 +765,9 @@ namespace ThePencilRoom
                 }
                 if (KilnTimeKnob != null)
                 {
-                    float setAngleZ = _kilnTimeLevel == 1 ? -55f : (_kilnTimeLevel == 2 ? 0f : 55f);
-                    // While baking, mechanical timer knob winds smoothly back toward -95° (0s) as progress climbs 0 -> 1!
-                    float timeAngleZ = _kilnAutoBaking ? Mathf.Lerp(setAngleZ, -95f, _kilnBakeProgress) : setAngleZ;
+                    float setAngleZ = _kilnTimeLevel == 1 ? 55f : (_kilnTimeLevel == 2 ? 0f : -55f);
+                    // While baking, mechanical timer knob winds counter-clockwise back toward +95° (0s)!
+                    float timeAngleZ = _kilnAutoBaking ? Mathf.Lerp(setAngleZ, 95f, _kilnBakeProgress) : setAngleZ;
                     KilnTimeKnob.localRotation = Quaternion.Slerp(
                         KilnTimeKnob.localRotation,
                         Quaternion.Euler(0f, 0f, timeAngleZ),

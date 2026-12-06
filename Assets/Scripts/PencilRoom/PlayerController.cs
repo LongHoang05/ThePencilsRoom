@@ -182,7 +182,7 @@ namespace ThePencilRoom
                 StationKind.LeadKiln => ((st.GetKilnTempKnobWorldPos() + st.GetKilnTimeKnobWorldPos()) * 0.5f + Vector3.up * 0.06f - st.transform.forward * 0.52f) - st.SlotAnchor.position,
                 StationKind.GlueAndPress => new Vector3(-0.14f, 0.38f, -0.62f),
                 StationKind.TrimAndSand => new Vector3(0f, 0.26f, -0.36f),
-                StationKind.PaintAndFerrule => new Vector3(0f, 0.22f, -0.34f),
+                StationKind.PaintAndFerrule => new Vector3(-0.10f, 0.49f, -0.70f),
                 StationKind.InspectionTray => st.transform.TransformDirection(new Vector3(-0.08f, 0.20f, -0.36f)),
                 _ => new Vector3(-0.005f, 0.008f, -0.340f)
             };
@@ -260,9 +260,10 @@ namespace ThePencilRoom
             {
                 bool isPressing = IsFocusMode && FocusedStation != null && FocusedStation.IsPressingPhase;
                 bool isGluing = IsFocusMode && FocusedStation != null && FocusedStation.IsGluingPhase;
+                bool isPainting = IsFocusMode && FocusedStation != null && FocusedStation.IsPaintingPhase;
                 float pressPunch = isPressing ? FocusedStation.PressResistance01 * 4.5f : 0f;
                 bool isStation2 = IsFocusMode && FocusedStation != null && FocusedStation.Kind == StationKind.GraphiteCutter;
-                float baseFocusFov = isPressing ? 56f : (isStation2 ? 52f : (isGluing ? 50f : 44f));
+                float baseFocusFov = isPressing ? 56f : (isPainting ? 56f : (isStation2 ? 52f : (isGluing ? 50f : 44f)));
                 float targetFov = IsFocusMode ? (baseFocusFov - pressPunch) : ((IsInspecting || IsStationZooming) ? (_baseFov - 13f) : _baseFov);
                 _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, targetFov, Time.deltaTime * 10f);
             }
@@ -282,7 +283,7 @@ namespace ThePencilRoom
                     StationKind.LeadKiln => ((FocusedStation.GetKilnTempKnobWorldPos() + FocusedStation.GetKilnTimeKnobWorldPos()) * 0.5f + Vector3.up * 0.06f) - FocusedStation.SlotAnchor.position,
                     StationKind.GlueAndPress => new Vector3(-0.12f, 0.04f, -0.02f),
                     StationKind.TrimAndSand => new Vector3(0f, 0.01f, 0.03f),
-                    StationKind.PaintAndFerrule => new Vector3(0f, -0.01f, 0.06f),
+                    StationKind.PaintAndFerrule => new Vector3(-0.08f, -0.01f, 0.01f),
                     StationKind.InspectionTray => FocusedStation.transform.TransformDirection(new Vector3(-0.10f, 0.03f, 0.04f)),
                     _ => new Vector3(0.005f, -0.010f, 0f)
                 };
@@ -558,9 +559,10 @@ namespace ThePencilRoom
             IsStationZooming = !IsFocusMode && rmbHeld && HoveredStation != null && HoveredStation.SlottedItem != null;
             IsWorkingStation = lmbHeld && HoveredStation != null && HoveredStation.SlottedItem != null;
 
-            if (HoveredStation != null)
+            var activeStation = IsFocusMode && FocusedStation != null ? FocusedStation : HoveredStation;
+            if (activeStation != null)
             {
-                HoveredStation.ProcessStationInput(
+                activeStation.ProcessStationInput(
                     this, gm, HoveredHitPoint, md, scrollSteps, rotAxis,
                     lmbHeld, lmbDown, lmbUp, rmbHeld, rmbDown, rDown, spaceDown, Time.deltaTime);
             }

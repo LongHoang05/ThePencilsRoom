@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ThePencilRoom
@@ -90,6 +91,12 @@ namespace ThePencilRoom
         private GameObject _tutorialBanner;
         private TextMeshProUGUI _tutorialText;
         private WorkStation[] _cachedStations;
+
+        // Station 5 On-Screen Pencil Rotation Controls (click or hold to spin pencil smoothly while painting!)
+        private GameObject _paintControlsBar;
+        private GameObject _paintDoneBtn;
+        private int _paintUiSpinDir;
+        private float _paintUiHoldDuration;
 
         private TextMeshProUGUI _clipOrderText;
         private TextMeshProUGUI _clipCreditsText;
@@ -271,7 +278,34 @@ namespace ThePencilRoom
 
             UpdateMiniMechanicHud(gm);
             UpdatePressHandleRingHud(gm);
+            UpdatePaintControlsHud(gm);
             UpdateDay1TutorialHud(gm);
+        }
+
+        private void UpdatePaintControlsHud(PencilRoomGameManager gm)
+        {
+            if (_paintControlsBar == null) return;
+            var st = gm.Player != null && gm.Player.IsFocusMode ? gm.Player.FocusedStation : null;
+            bool show = st != null && st.IsPaintingPhase;
+            if (_paintControlsBar.activeSelf != show)
+            {
+                _paintControlsBar.SetActive(show);
+                if (!show) _paintUiSpinDir = 0;
+            }
+            if (!show) return;
+
+            if (_paintUiSpinDir != 0)
+            {
+                _paintUiHoldDuration += Time.deltaTime;
+                st.RotatePaintedPencil(_paintUiSpinDir * 195f * Time.deltaTime);
+            }
+
+            if (_paintDoneBtn != null)
+            {
+                bool canFinish = st.PaintCoverage01 >= 0.80f;
+                if (_paintDoneBtn.activeSelf != canFinish)
+                    _paintDoneBtn.SetActive(canFinish);
+            }
         }
 
         private void UpdatePressHandleRingHud(PencilRoomGameManager gm)
@@ -279,6 +313,8 @@ namespace ThePencilRoom
             if (_pressHandleRingRoot == null) return;
             var st = gm.Player != null && gm.Player.IsFocusMode ? gm.Player.FocusedStation : null;
             bool showGluePickup = st != null && st.IsGluingPhase && !st.IsHoldingGlueBottle && Camera.main != null;
+            bool showBrushPickup = st != null && st.IsPaintingPhase && !st.IsHoldingPaintBrush && Camera.main != null;
+            bool showPaintDipHint = st != null && st.IsPaintingPhase && st.IsHoldingPaintBrush && st.BrushInk01 <= 0.04f && Camera.main != null;
             bool showPressHandle = st != null && st.IsPressingPhase && st.UsesFreeCursorDrag && Camera.main != null;
             bool showStation2Knead = st != null && st.IsStation2Kneading && Camera.main != null;
             bool showStation2Extrude = st != null && st.IsStation2Extruding && Camera.main != null;
@@ -287,7 +323,7 @@ namespace ThePencilRoom
             if (_kilnTempRingRoot != null) _kilnTempRingRoot.gameObject.SetActive(showKiln);
             if (_kilnTimeRingRoot != null) _kilnTimeRingRoot.gameObject.SetActive(showKiln);
 
-            bool show = showGluePickup || showPressHandle || showStation2Knead || showStation2Extrude || showKiln;
+            bool show = showGluePickup || showBrushPickup || showPaintDipHint || showPressHandle || showStation2Knead || showStation2Extrude || showKiln;
             _pressHandleRingRoot.gameObject.SetActive(show);
             if (!show) return;
 
@@ -396,6 +432,37 @@ namespace ThePencilRoom
                     _pressHandleLabelText.text = "▶ BẬT LÒ [CLICK / SPACE]";
                     _pressHandleLabelText.color = cStart;
                 }
+                return;
+            }
+
+            if (showBrushPickup)
+            {
+                Vector3 bsp = Camera.main.WorldToScreenPoint(st.GetPaintBrushWorldPos());
+                if (bsp.z <= 0.05f) { _pressHandleRingRoot.gameObject.SetActive(false); return; }
+                _pressHandleRingRoot.position = new Vector3(bsp.x, bsp.y, 0f);
+                float pulse = 0.88f + Mathf.Sin(Time.unscaledTime * 5.2f) * 0.12f;
+                _pressHandleRingRoot.localScale = Vector3.one * (0.74f * pulse);
+                Color brushCol = new Color(0.98f, 0.86f, 0.36f, 0.94f);
+                _pressHandleRingImg.color = brushCol;
+                _pressHandleKnobRt.gameObject.SetActive(false);
+                _pressHandleLabelText.text = "CLICK [CHUỘT TRÁI] CẦM CỌ SƠN";
+                _pressHandleLabelText.color = brushCol;
+                return;
+            }
+
+            if (showPaintDipHint)
+            {
+                Vector3 psp = Camera.main.WorldToScreenPoint(st.GetPaintPotWorldPos(st.SelectedPaintColor));
+                if (psp.z <= 0.05f) { _pressHandleRingRoot.gameObject.SetActive(false); return; }
+                _pressHandleRingRoot.position = new Vector3(psp.x, psp.y, 0f);
+                float pulse = 0.88f + Mathf.Sin(Time.unscaledTime * 5.6f) * 0.12f;
+                _pressHandleRingRoot.localScale = Vector3.one * (0.64f * pulse);
+                Color dipCol = Color.Lerp(PencilItem.GetUnityColor(st.SelectedPaintColor), Color.white, 0.28f);
+                dipCol.a = 0.95f;
+                _pressHandleRingImg.color = dipCol;
+                _pressHandleKnobRt.gameObject.SetActive(false);
+                _pressHandleLabelText.text = "NHÚNG CỌ VÀO HŨ MÀU [CHUỘT TRÁI]";
+                _pressHandleLabelText.color = dipCol;
                 return;
             }
 
@@ -512,9 +579,12 @@ namespace ThePencilRoom
                 return;
             }
 
-            if (fb.Mode == MiniMechanicMode.PhysicalChisel || fb.Mode == MiniMechanicMode.ScrewPressClamp)
+            if (fb.Mode == MiniMechanicMode.PhysicalChisel
+                || fb.Mode == MiniMechanicMode.ScrewPressClamp
+                || fb.Mode == MiniMechanicMode.GlueJustRight
+                || fb.Mode == MiniMechanicMode.PaintRotateTiming)
             {
-                // Diegetic 3D feedback (Station 1 brass gauge / Station 3 tactile heavy screw feel) — no center progress bar!
+                // Diegetic 3D feedback (Station 1 brass gauge / Station 3 glue & screw / Station 5 brush & pots) — no center progress bar!
                 _miniPanel.SetActive(false);
                 if (_chiselTelPanel != null) _chiselTelPanel.SetActive(false);
                 return;
@@ -952,6 +1022,52 @@ namespace ThePencilRoom
             // Day 1 Step-by-step Action Tutorial Strip
             _tutorialBanner = CreatePaperPanel("Day1Tut", _hudRoot.transform, new Vector2(0f, 1f), new Vector2(16f, -106f), new Vector2(420f, 36f), darkSlate);
             _tutorialText = CreateText("Day1TutTxt", _tutorialBanner.transform, "", 10.8f, FontStyles.Bold, new Color(0.949f, 0.851f, 0.553f), TextAlignmentOptions.Left, new Vector2(12f, -5f), new Vector2(398f, 26f), new Vector2(0f, 1f));
+
+            // Station 5 On-Screen Pencil Rotation Controls (top-center, clean & out of the way of pencil & paint pots!)
+            _paintControlsBar = new GameObject("PaintRotateBar");
+            _paintControlsBar.transform.SetParent(_hudRoot.transform, false);
+            var prRt = _paintControlsBar.AddComponent<RectTransform>();
+            prRt.anchorMin = new Vector2(0.5f, 1f);
+            prRt.anchorMax = new Vector2(0.5f, 1f);
+            prRt.pivot = new Vector2(0.5f, 1f);
+            prRt.anchoredPosition = new Vector2(0f, -18f);
+            prRt.sizeDelta = new Vector2(540f, 44f);
+
+            var rotLeftBtn = CreateButton("PaintRotLeftBtn", _paintControlsBar.transform, "▲ XOAY BÚT LÊN [W]", new Vector2(0.5f, 0.5f), new Vector2(-110f, 0f), new Vector2(196f, 38f), darkSlate, new Color(0.96f, 0.88f, 0.62f), 13f, () =>
+            {
+                if (_paintUiHoldDuration >= 0.16f) return;
+                var gm = PencilRoomGameManager.Instance;
+                var st = gm != null && gm.Player != null ? gm.Player.FocusedStation : null;
+                if (st != null && st.IsPaintingPhase)
+                {
+                    st.RotatePaintedPencil(35f);
+                    PencilRoomAudio.Instance?.PlayScrollTick(1.05f);
+                }
+            });
+            AttachHoldPointerEvents(rotLeftBtn, () => { _paintUiHoldDuration = 0f; _paintUiSpinDir = 1; }, () => { if (_paintUiSpinDir == 1) _paintUiSpinDir = 0; });
+
+            var rotRightBtn = CreateButton("PaintRotRightBtn", _paintControlsBar.transform, "▼ XOAY BÚT XUỐNG [S]", new Vector2(0.5f, 0.5f), new Vector2(110f, 0f), new Vector2(196f, 38f), darkSlate, new Color(0.96f, 0.88f, 0.62f), 13f, () =>
+            {
+                if (_paintUiHoldDuration >= 0.16f) return;
+                var gm = PencilRoomGameManager.Instance;
+                var st = gm != null && gm.Player != null ? gm.Player.FocusedStation : null;
+                if (st != null && st.IsPaintingPhase)
+                {
+                    st.RotatePaintedPencil(-35f);
+                    PencilRoomAudio.Instance?.PlayScrollTick(1.15f);
+                }
+            });
+            AttachHoldPointerEvents(rotRightBtn, () => { _paintUiHoldDuration = 0f; _paintUiSpinDir = -1; }, () => { if (_paintUiSpinDir == -1) _paintUiSpinDir = 0; });
+
+            _paintDoneBtn = CreateButton("PaintDoneBtn", _paintControlsBar.transform, "✓ XONG SƠN [SPACE]", new Vector2(0.5f, 0.5f), new Vector2(0f, -46f), new Vector2(190f, 36f), new Color(0.18f, 0.48f, 0.30f, 0.96f), Color.white, 13f, () =>
+            {
+                var gm = PencilRoomGameManager.Instance;
+                var st = gm != null && gm.Player != null ? gm.Player.FocusedStation : null;
+                if (st != null && st.IsPaintingPhase)
+                    st.RequestFinishPainting(gm, gm.Player);
+            });
+            _paintDoneBtn.SetActive(false);
+            _paintControlsBar.SetActive(false);
             _tutorialBanner.SetActive(false);
         }
 
@@ -1171,6 +1287,24 @@ namespace ThePencilRoom
             btn.onClick.AddListener(onClick);
             CreateText("Lbl", go.transform, label, fontSize, FontStyles.Bold, fg, TextAlignmentOptions.Center, Vector2.zero, size - new Vector2(14f, 4f), new Vector2(0.5f, 0.5f));
             return go;
+        }
+
+        private static void AttachHoldPointerEvents(GameObject go, System.Action onDown, System.Action onUp)
+        {
+            if (go == null) return;
+            var trig = go.GetComponent<EventTrigger>() ?? go.AddComponent<EventTrigger>();
+
+            var downEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+            downEntry.callback.AddListener(_ => onDown?.Invoke());
+            trig.triggers.Add(downEntry);
+
+            var upEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
+            upEntry.callback.AddListener(_ => onUp?.Invoke());
+            trig.triggers.Add(upEntry);
+
+            var exitEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+            exitEntry.callback.AddListener(_ => onUp?.Invoke());
+            trig.triggers.Add(exitEntry);
         }
 
         private static void EnsureCircleSprites()

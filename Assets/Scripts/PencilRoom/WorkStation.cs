@@ -751,16 +751,26 @@ namespace ThePencilRoom
             {
                 if (AnimatedLeverOrHead != null && _capturedToolOrigin)
                 {
-                    // DOTween-style smooth OutCubic furnace door rotation (90° open in 0.5s, 0° closed in 0.42s)
+                    // DOTween-style smooth OutCubic furnace door rotation (90° open in 0.55s, 0° closed in 0.42s)
                     int desiredState = _kilnDoorClosed ? 1 : 0;
                     if (_kilnDoorTweenState != desiredState)
                     {
+                        bool wasClosed = _kilnDoorTweenState == 1;
                         _kilnDoorTweenState = desiredState;
                         Vector3 baseEul = _baseToolLocalRot.eulerAngles;
                         if (_kilnDoorClosed)
-                            AnimatedLeverOrHead.DOLocalRotate(new Vector3(baseEul.x, baseEul.y, baseEul.z), 0.42f).SetEase(TweenEase.InOutQuad);
+                        {
+                            AnimatedLeverOrHead.DOLocalRotate(new Vector3(baseEul.x, baseEul.y, baseEul.z), 0.42f)
+                                .SetEase(TweenEase.InOutQuad);
+                        }
                         else
-                            AnimatedLeverOrHead.DOLocalRotate(new Vector3(baseEul.x, baseEul.y + 90f, baseEul.z), 0.5f).SetEase(TweenEase.OutCubic);
+                        {
+                            // Brief 0.25s delay when opening right after baking so Focus camera pulls back first & player watches the door swing open!
+                            float openDelay = (wasClosed && _kilnExtractActive) ? 0.25f : 0f;
+                            AnimatedLeverOrHead.DOLocalRotate(new Vector3(baseEul.x, baseEul.y + 90f, baseEul.z), 0.55f)
+                                .SetDelay(openDelay)
+                                .SetEase(TweenEase.OutCubic);
+                        }
                     }
                 }
                 if (KilnTempKnob != null)
@@ -2431,7 +2441,8 @@ namespace ThePencilRoom
                     }
                     else
                     {
-                        _pestleAngle += Mathf.Min(swirl * 0.14f, 7.5f * dt);
+                        // Decrement angle so pestle orbits CLOCKWISE (+X -> -Z -> -X -> +Z) when viewed from above!
+                        _pestleAngle -= Mathf.Min(swirl * 0.14f, 7.5f * dt);
                         _pestlePlunge = 0.55f + Mathf.Abs(Mathf.Sin(_pestleAngle * 1.3f)) * 0.45f;
                         float kneadStep = Mathf.Min(swirl * 0.00022f, 0.30f * dt);
                         _kneadHomogeneity = Mathf.Clamp01(_kneadHomogeneity + kneadStep);
@@ -2653,6 +2664,10 @@ namespace ThePencilRoom
             _kilnExtractActive = true;
             _kilnTraySlideT = 0f;
             _kilnExtractIdeal = formulaValid;
+
+            // Exit knob zoom immediately so camera pulls back and player clearly sees the iron door swing open 90°!
+            if (gm?.Player != null && gm.Player.IsFocusMode && gm.Player.FocusedStation == this)
+                gm.Player.ExitFocusMode();
 
             PencilRoomAudio.Instance?.PlayPressClank();
             gm.Player?.AddCameraImpulse(0.010f);

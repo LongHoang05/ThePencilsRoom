@@ -88,9 +88,36 @@ namespace ThePencilRoom
         public float PressCureProgress01 => _pressCureProgress;
         public bool IsPaintingPhase => Kind == StationKind.PaintAndFerrule && SlottedItem != null && SlottedItem.Stage == PencilStage.Sanded;
         public bool IsHoldingPaintBrush => _isHoldingPaintBrush;
+        public bool IsBrushDipping => _brushDippingNow;
         public float BrushInk01 => _brushInkAmount;
+        public bool IsBrushOverloaded => _brushInkAmount > 1.03f;
+        public int BrushSizeMode => _brushSizeMode;
+        public string BrushSizeLabel => _brushSizeMode == 2 ? "Siêu mảnh" : (_brushSizeMode == 1 ? "Mảnh" : "To");
+        public bool HasMixedTrayPaint => _hasMixedPaint;
+        public Color ActiveBrushColor => _activeBrushColor;
         public float PaintCoverage01 => _paintLoad;
         public PencilColor SelectedPaintColor => _selectedPaint;
+        public string HoveredPaintTrayZoneLabel => _hoveredPaintZoneLabel;
+        public Vector3 HoveredPaintTrayZoneWorldPos => _hoveredPaintZoneWorldPos;
+
+        public void ToggleFineTipBrush()
+        {
+            _brushSizeMode = (_brushSizeMode + 1) % 3;
+            float pitch = _brushSizeMode == 2 ? 1.48f : (_brushSizeMode == 1 ? 1.22f : 0.92f);
+            PencilRoomAudio.Instance?.PlayScrollTick(pitch);
+        }
+
+        public void ClearMixingBay()
+        {
+            _hasMixedPaint = false;
+            _mixedColorCount = 0;
+            _isMixMuddy = false;
+            _mixSessionActive = false;
+            if (_mixPuddleTr != null) _mixPuddleTr.gameObject.SetActive(false);
+            PencilRoomAudio.Instance?.PlayPaintDip();
+        }
+
+        public Vector3 GetWipePadWorldPos() => _paintZonesReady ? transform.TransformPoint(_wipePadLocalPos) : GetPaintPotWorldPos(_selectedPaint);
 
         public void RotatePaintedPencil(float deltaDeg)
         {
@@ -352,18 +379,60 @@ namespace ThePencilRoom
         private float _dipAnimTimer;
         private bool _isHoldingPaintBrush;
         private float _brushInkAmount;
+        private Color _activeBrushColor = new Color(0.97f, 0.78f, 0.14f);
+        private int _brushSizeMode; // 0 = Wide, 1 = Fine, 2 = Ultra-Fine
+        private bool _brushUsingMixedColor;
+        private bool _usedCustomMixedPaint;
+        private float _paintedSpiralTravel;
+        private int _paintDripCount;
+        private float _paintDripCooldown;
         private Vector3 _brushCursorLocalPos;
         private float _brushVelX;
         private float _brushPress01;
         private bool _brushDippingNow;
         private int _brushDipPotIdx = -1;
+        private Vector3 _brushActionLocalPos;
+        private int _brushActionMode; // 0 = none, 1 = can dip, 2 = mix bay, 3 = rinse well, 4 = wipe pad
         private float _brushDryWarnCooldown;
         private bool _paintBrushInitialized;
         private bool _paintPotsInitialized;
+        private bool _paintZonesReady;
+        private Vector3 _mixBayLocalPos;
+        private Vector3 _rinseWellLocalPos;
+        private Vector3 _wipePadLocalPos;
+        private string _hoveredPaintZoneLabel = "";
+        private Vector3 _hoveredPaintZoneWorldPos;
+
+        // #1 Mixing Bay visual state
+        private bool _hasMixedPaint;
+        private int _mixedColorCount;
+        private bool _isMixMuddy;
+        private bool _mixSessionActive;
+        private float _mixHoldRatio;
+        private Color _mixBaseColor = Color.white;
+        private Color _mixIncomingColor = Color.white;
+        private Color _mixedPaintColor = new Color(0.55f, 0.32f, 0.48f);
+        private Color _mixedPrevColor = new Color(0.84f, 0.22f, 0.20f);
+        private float _mixSwirlPhase;
+        private Transform _mixPuddleTr;
+        private Material _mixPuddleMat;
+        private Texture2D _mixPuddleTex;
+        private Color32[] _mixPuddlePixels;
+
+        // #2 Rinse Water Well & Wipe Sponge Pad visual state
+        private Color _rinseWaterColor = new Color(0.70f, 0.88f, 0.94f, 0.56f);
+        private float _rinseWaterMurkiness;
+        private Material _rinseWaterMat;
+        private Texture2D _wipePadTex;
+        private Color32[] _wipePadPixels;
+        private Transform _overloadDropTr;
+        private Material _overloadDropMat;
+
+        private Color _lastBristleTexRgb = Color.clear;
         private readonly Vector3[] _paintPotLocalPos = new Vector3[6];
         private static readonly PencilColor[] PaintPotOrder =
         {
-            PencilColor.Yellow, PencilColor.Red, PencilColor.Orange,
+            PencilColor.Yellow, PencilColor.Red, PencilColor.White,
             PencilColor.Green,  PencilColor.Teal, PencilColor.Black
         };
         private Vector3 _paintBrushRestLocalPos = new Vector3(0.30f, 0.032f, 0.02f);
@@ -383,7 +452,6 @@ namespace ThePencilRoom
         private Texture2D _brushBristleTex;
         private Color32[] _brushBristlePixels;
         private float _lastBristleTexInk = -1f;
-        private PencilColor _lastBristleTexColor = (PencilColor)(-1);
         private Transform _paintRippleRing;
         private Material _paintRippleMat;
         private float _paintRippleT = 1f;
@@ -464,11 +532,14 @@ namespace ThePencilRoom
             Shader litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
 
             // 0 & 1. New metallic PaintTrayGroup + 6 individual PaintCan cans!
+            // Reference layout (Image 2): angled left (-108 deg), 6 paint cans across top, Mixing Bay bottom-left, Rinse & Wipe bottom-right!
             var trayGroup = transform.Find("PaintTrayGroup");
             if (trayGroup != null)
             {
+                trayGroup.localPosition = new Vector3(-0.20f, 0.008f, 0.02f);
+                trayGroup.localRotation = Quaternion.Euler(0f, -108f, 0f);
                 if (SlotAnchor != null)
-                    SlotAnchor.localPosition = new Vector3(0.11f, 0.062f, 0.04f);
+                    SlotAnchor.localPosition = new Vector3(0.14f, 0.068f, 0.06f);
                 SetupUsedMetallicPaintCans(trayGroup, litShader);
             }
             else
@@ -547,7 +618,7 @@ namespace ThePencilRoom
             // 2. Normalize SM_Tool_PaintBrush inside AnimatedLeverOrHead so bristle tip sits at exact local (0,0,0)!
             if (AnimatedLeverOrHead == null) return;
 
-            _paintBrushRestLocalPos = new Vector3(0.30f, 0.032f, 0.02f);
+            _paintBrushRestLocalPos = new Vector3(0.33f, 0.032f, 0.03f);
             _paintBrushRestLocalRot = Quaternion.Euler(0f, -12f, -82f);
             _baseToolLocalPos = _paintBrushRestLocalPos;
             _baseToolLocalRot = _paintBrushRestLocalRot;
@@ -670,7 +741,7 @@ namespace ThePencilRoom
 
             string[] canNames =
             {
-                "PaintCan_Yellow", "PaintCan_Red", "PaintCan_Orange",
+                "PaintCan_Yellow", "PaintCan_Red", "PaintCan_White",
                 "PaintCan_Green",  "PaintCan_Teal", "PaintCan_Black"
             };
             int[] seeds = { 13, 37, 59, 71, 109, 149 };
@@ -678,6 +749,7 @@ namespace ThePencilRoom
             for (int i = 0; i < canNames.Length; i++)
             {
                 var canTr = trayGroup.Find(canNames[i]);
+                if (canTr == null && i == 2) canTr = trayGroup.Find("PaintCan_Orange"); // Works immediately before scene rebuild!
                 if (canTr == null) continue;
 
                 Color paintCol = PencilItem.GetUnityColor(PaintPotOrder[i]);
@@ -751,6 +823,169 @@ namespace ThePencilRoom
                 _paintPotLocalPos[i] = transform.InverseTransformPoint(worldDip);
             }
             _paintPotsInitialized = true;
+
+            // 5. Build the 3 interactive LEFT-TRAY crafting compartments (#1 Color Mixing Bay, #2 Rinse Water Well & Wipe Sponge Pad)!
+            SetupLeftTrayCraftingZones(trayGroup, litShader);
+        }
+
+        private void SetupLeftTrayCraftingZones(Transform trayGroup, Shader litShader)
+        {
+            // Coordinates measured directly from SM_Station_PaintTray.glb left bays:
+            // - Upper-left big bay (Color Mixing): center (-0.075, 0.017, +0.030)
+            // - Lower-left square well 1 (Rinse Water): center (-0.110, 0.025, -0.070)
+            // - Lower-left square well 2 (Wipe Sponge Pad): center (-0.036, 0.021, -0.070)
+            Vector3 mixLocalInTray = new Vector3(-0.075f, 0.018f, 0.030f);
+            Vector3 rinseLocalInTray = new Vector3(-0.110f, 0.024f, -0.070f);
+            Vector3 wipeLocalInTray = new Vector3(-0.036f, 0.022f, -0.070f);
+
+            _mixBayLocalPos = transform.InverseTransformPoint(trayGroup.TransformPoint(mixLocalInTray));
+            _rinseWellLocalPos = transform.InverseTransformPoint(trayGroup.TransformPoint(rinseLocalInTray));
+            _wipePadLocalPos = transform.InverseTransformPoint(trayGroup.TransformPoint(wipeLocalInTray));
+            _paintZonesReady = true;
+
+            // A. #1 Color Mixing Puddle (hidden until first color is deposited, grows & swirls live as colors mix!)
+            var mixGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            mixGo.name = "ColorMixPuddle";
+            Destroy(mixGo.GetComponent<Collider>());
+            mixGo.transform.SetParent(trayGroup, false);
+            mixGo.transform.localPosition = mixLocalInTray;
+            mixGo.transform.localScale = new Vector3(0.098f, 0.0022f, 0.088f);
+            _mixPuddleTex = new Texture2D(64, 64, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            _mixPuddlePixels = new Color32[64 * 64];
+            _mixPuddleMat = CreateTransparentUrpLit(litShader, 0.84f);
+            if (_mixPuddleMat.HasProperty("_BaseMap")) _mixPuddleMat.SetTexture("_BaseMap", _mixPuddleTex);
+            if (_mixPuddleMat.HasProperty("_MainTex")) _mixPuddleMat.SetTexture("_MainTex", _mixPuddleTex);
+            if (_mixPuddleMat.HasProperty("_BaseColor")) _mixPuddleMat.SetColor("_BaseColor", Color.white);
+            mixGo.GetComponent<Renderer>().sharedMaterial = _mixPuddleMat;
+            mixGo.SetActive(false);
+            _mixPuddleTr = mixGo.transform;
+
+            // B. #2 Rinse Water Well (translucent glossy water that clouds murkily as you wash colors off the brush!)
+            var waterGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            waterGo.name = "RinseWaterWell";
+            Destroy(waterGo.GetComponent<Collider>());
+            waterGo.transform.SetParent(trayGroup, false);
+            waterGo.transform.localPosition = rinseLocalInTray;
+            waterGo.transform.localScale = new Vector3(0.056f, 0.008f, 0.046f);
+            _rinseWaterMat = CreateTransparentUrpLit(litShader, 0.92f);
+            _rinseWaterColor = new Color(0.68f, 0.88f, 0.94f, 0.56f);
+            if (_rinseWaterMat.HasProperty("_BaseColor")) _rinseWaterMat.SetColor("_BaseColor", _rinseWaterColor);
+            if (_rinseWaterMat.HasProperty("_Color")) _rinseWaterMat.SetColor("_Color", _rinseWaterColor);
+            waterGo.GetComponent<Renderer>().sharedMaterial = _rinseWaterMat;
+
+            // C. #2 Wipe Sponge / Rag Pad (aged cloth pad that records real smears of excess paint wiped off the brush!)
+            var padGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            padGo.name = "WipeSpongePad";
+            Destroy(padGo.GetComponent<Collider>());
+            padGo.transform.SetParent(trayGroup, false);
+            padGo.transform.localPosition = wipeLocalInTray;
+            padGo.transform.localScale = new Vector3(0.052f, 0.010f, 0.044f);
+            _wipePadTex = new Texture2D(64, 64, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            _wipePadPixels = new Color32[64 * 64];
+            ResetWipePadTexture();
+            var padMat = new Material(litShader);
+            if (padMat.HasProperty("_BaseMap")) padMat.SetTexture("_BaseMap", _wipePadTex);
+            if (padMat.HasProperty("_MainTex")) padMat.SetTexture("_MainTex", _wipePadTex);
+            if (padMat.HasProperty("_BaseColor")) padMat.SetColor("_BaseColor", Color.white);
+            if (padMat.HasProperty("_Smoothness")) padMat.SetFloat("_Smoothness", 0.14f);
+            if (padMat.HasProperty("_Metallic")) padMat.SetFloat("_Metallic", 0f);
+            padGo.GetComponent<Renderer>().sharedMaterial = padMat;
+        }
+
+        private void ResetWipePadTexture()
+        {
+            if (_wipePadTex == null || _wipePadPixels == null) return;
+            for (int y = 0; y < 64; y++)
+            {
+                for (int x = 0; x < 64; x++)
+                {
+                    // Aged linen/sponge weave texture
+                    float weave = ((x + y) % 2 == 0 ? 0.025f : -0.025f) + Mathf.Sin(x * 0.7f) * Mathf.Cos(y * 0.7f) * 0.03f;
+                    float edge = Mathf.Min(Mathf.Min(x, 63 - x), Mathf.Min(y, 63 - y)) / 10f;
+                    float ao = Mathf.Lerp(0.84f, 1.0f, Mathf.Clamp01(edge));
+                    float r = Mathf.Clamp01((0.76f + weave) * ao);
+                    float g = Mathf.Clamp01((0.71f + weave) * ao);
+                    float b = Mathf.Clamp01((0.61f + weave) * ao);
+                    _wipePadPixels[y * 64 + x] = new Color32(
+                        (byte)Mathf.RoundToInt(r * 255f),
+                        (byte)Mathf.RoundToInt(g * 255f),
+                        (byte)Mathf.RoundToInt(b * 255f),
+                        255);
+                }
+            }
+            _wipePadTex.SetPixels32(_wipePadPixels);
+            _wipePadTex.Apply(false, false);
+        }
+
+        private void SmearColorOnWipePad(Color col)
+        {
+            if (_wipePadTex == null || _wipePadPixels == null) return;
+            int cx = Random.Range(14, 50);
+            int cy = Random.Range(14, 50);
+            int radX = Random.Range(7, 13);
+            int radY = Random.Range(5, 10);
+            for (int dy = -radY; dy <= radY; dy++)
+            {
+                int py = Mathf.Clamp(cy + dy, 0, 63);
+                float ny = dy / (float)radY;
+                for (int dx = -radX; dx <= radX; dx++)
+                {
+                    int px = Mathf.Clamp(cx + dx, 0, 63);
+                    float nx = dx / (float)radX;
+                    float d2 = nx * nx + ny * ny;
+                    if (d2 > 1.05f) continue;
+                    float a = Mathf.Clamp01((1.05f - d2) * 0.72f);
+                    int idx = py * 64 + px;
+                    Color32 cur = _wipePadPixels[idx];
+                    _wipePadPixels[idx] = new Color32(
+                        (byte)Mathf.RoundToInt(Mathf.Lerp(cur.r, col.r * 235f, a)),
+                        (byte)Mathf.RoundToInt(Mathf.Lerp(cur.g, col.g * 235f, a)),
+                        (byte)Mathf.RoundToInt(Mathf.Lerp(cur.b, col.b * 235f, a)),
+                        255);
+                }
+            }
+            _wipePadTex.SetPixels32(_wipePadPixels);
+            _wipePadTex.Apply(false, false);
+        }
+
+        private void RefreshMixPuddleVisual()
+        {
+            if (_mixPuddleTr == null || _mixPuddleTex == null || _mixPuddlePixels == null) return;
+            _mixPuddleTr.gameObject.SetActive(_hasMixedPaint);
+            if (!_hasMixedPaint) return;
+
+            const int sz = 64;
+            float half = (sz - 1) * 0.5f;
+            for (int y = 0; y < sz; y++)
+            {
+                for (int x = 0; x < sz; x++)
+                {
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float ang = Mathf.Atan2(dy, dx);
+                    float edgeR = 0.86f + 0.09f * Mathf.Sin(ang * 3f + 0.8f) + 0.05f * Mathf.Cos(ang * 5f - 1.1f);
+                    float alpha = Mathf.Clamp01((edgeR - r) * 9.5f);
+                    // Swirling ribbon between previous deposited color & newly blended color!
+                    float swirl = 0.5f + 0.5f * Mathf.Sin(r * 10f - ang * 2f + _mixSwirlPhase);
+                    Color c = Color.Lerp(_mixedPaintColor, _mixedPrevColor, swirl * 0.28f) * Mathf.Lerp(1.05f, 0.88f, r);
+                    _mixPuddlePixels[y * sz + x] = new Color32(
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(c.r * 255f), 0, 255),
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(c.g * 255f), 0, 255),
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(c.b * 255f), 0, 255),
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(alpha * 242f), 0, 255));
+                }
+            }
+            _mixPuddleTex.SetPixels32(_mixPuddlePixels);
+            _mixPuddleTex.Apply(false, false);
         }
 
         private static void SetGlbMetallicAndRoughness(Material mat, float metallic, float roughness)
@@ -1166,6 +1401,20 @@ namespace ThePencilRoom
 
             _brushBristlesTransform = go.transform;
             _brushBristlesBaseScale = Vector3.one;
+
+            // Tiny sleek overload paint droplet right at the soft tip (ONLY visible when brush is overloaded > 103% — signals player to blot on Wipe Pad!)
+            var dropGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            dropGo.name = "OverloadTipDroplet";
+            Destroy(dropGo.GetComponent<Collider>());
+            dropGo.transform.SetParent(AnimatedLeverOrHead, false);
+            dropGo.transform.localPosition = new Vector3(0f, -0.0018f, 0f);
+            dropGo.transform.localScale = Vector3.zero;
+            _overloadDropMat = new Material(litShader);
+            if (_overloadDropMat.HasProperty("_Smoothness")) _overloadDropMat.SetFloat("_Smoothness", 0.78f);
+            if (_overloadDropMat.HasProperty("_Metallic")) _overloadDropMat.SetFloat("_Metallic", 0f);
+            dropGo.GetComponent<Renderer>().sharedMaterial = _overloadDropMat;
+            dropGo.SetActive(false);
+            _overloadDropTr = dropGo.transform;
         }
 
         private static void SetGlbRoughness(Material mat, float roughness)
@@ -1178,8 +1427,14 @@ namespace ThePencilRoom
 
         private void TriggerPaintPotRipple(int potIdx, Color col)
         {
-            if (_paintRippleRing == null || potIdx < 0 || potIdx >= _paintPotLocalPos.Length) return;
-            _paintRippleRing.localPosition = _paintPotLocalPos[potIdx] + new Vector3(0f, 0.002f, 0f);
+            if (potIdx < 0 || potIdx >= _paintPotLocalPos.Length) return;
+            TriggerPaintRippleAt(_paintPotLocalPos[potIdx] + new Vector3(0f, 0.002f, 0f), col);
+        }
+
+        private void TriggerPaintRippleAt(Vector3 localPos, Color col)
+        {
+            if (_paintRippleRing == null) return;
+            _paintRippleRing.localPosition = localPos;
             _paintRippleRing.gameObject.SetActive(true);
             _paintRippleT = 0f;
             _paintRippleColor = Color.Lerp(col, Color.white, 0.35f);
@@ -1187,14 +1442,15 @@ namespace ThePencilRoom
 
         private void UpdatePaintBrushTipVisuals()
         {
-            Color pCol = PencilItem.GetUnityColor(_selectedPaint);
+            Color pCol = _activeBrushColor;
             float ink = Mathf.Clamp01(_brushInkAmount);
+            bool colChanged = Mathf.Abs(pCol.r - _lastBristleTexRgb.r) + Mathf.Abs(pCol.g - _lastBristleTexRgb.g) + Mathf.Abs(pCol.b - _lastBristleTexRgb.b) > 0.03f;
 
             if (_brushBristleTex != null && _brushBristlePixels != null
-                && (Mathf.Abs(ink - _lastBristleTexInk) > 0.025f || _selectedPaint != _lastBristleTexColor))
+                && (Mathf.Abs(ink - _lastBristleTexInk) > 0.025f || colChanged))
             {
                 _lastBristleTexInk = ink;
-                _lastBristleTexColor = _selectedPaint;
+                _lastBristleTexRgb = pCol;
 
                 // Crisp 128x128 organic horsehair bristle fibers with natural capillary paint wicking from tip (v=0) up toward ferrule (v=1)!
                 const int w = 128;
@@ -1253,6 +1509,27 @@ namespace ThePencilRoom
                 SetGlbRoughness(_brushBristleMat, Mathf.Lerp(0.88f, 0.56f, ink));
             }
 
+            // Show subtle hanging droplet right at the tip ONLY when brush is overloaded (>103% paint)
+            if (_overloadDropTr != null)
+            {
+                bool showOverload = _isHoldingPaintBrush && _brushInkAmount > 1.03f && !_brushDippingNow && _brushPress01 < 0.15f;
+                if (_overloadDropTr.gameObject.activeSelf != showOverload)
+                    _overloadDropTr.gameObject.SetActive(showOverload);
+                if (showOverload)
+                {
+                    float over01 = Mathf.Clamp01((_brushInkAmount - 1.03f) / 0.19f);
+                    float bob = Mathf.Sin(Time.time * 6.5f) * 0.0012f;
+                    float s = Mathf.Lerp(0.0034f, 0.0052f, over01);
+                    _overloadDropTr.localPosition = new Vector3(_bristleBendX, -0.0016f + bob, _bristleBendZ);
+                    _overloadDropTr.localScale = new Vector3(s, s * 1.45f, s);
+                    if (_overloadDropMat != null)
+                    {
+                        if (_overloadDropMat.HasProperty("_BaseColor")) _overloadDropMat.SetColor("_BaseColor", pCol);
+                        if (_overloadDropMat.HasProperty("_Color")) _overloadDropMat.SetColor("_Color", pCol);
+                    }
+                }
+            }
+
             // Real-time physical bristle bending! The soft tip trails and curves naturally opposite to stroke motion when pressed!
             if (_softBristleMesh != null && _softBristleRestVerts != null && AnimatedLeverOrHead != null)
             {
@@ -1273,8 +1550,9 @@ namespace ThePencilRoom
                 }
                 else if (_brushDippingNow)
                 {
-                    targetBendX = Mathf.Sin(Time.time * 13f) * 0.0045f;
-                    targetBendZ = Mathf.Cos(Time.time * 13f) * 0.0045f;
+                    float freq = _brushActionMode == 3 ? 20f : 13f;
+                    targetBendX = Mathf.Sin(Time.time * freq) * 0.0052f;
+                    targetBendZ = Mathf.Cos(Time.time * freq) * 0.0052f;
                 }
 
                 // Spring-damped bristle memory: bends smoothly on stroke, rebounds softly when lifted
@@ -1283,7 +1561,8 @@ namespace ThePencilRoom
                 _bristleBendZ = Mathf.Lerp(_bristleBendZ, targetBendZ, Time.deltaTime * bendLerp);
 
                 float bendMagSq = _bristleBendX * _bristleBendX + _bristleBendZ * _bristleBendZ;
-                float fanSpread = 1f + _brushPress01 * 0.16f - ink * 0.06f;
+                float fineMult = _brushSizeMode == 2 ? 0.36f : (_brushSizeMode == 1 ? 0.62f : 1.0f);
+                float fanSpread = (1f + _brushPress01 * 0.16f - ink * 0.06f) * fineMult;
 
                 for (int i = 0; i < _softBristleRestVerts.Length; i++)
                 {
@@ -2102,12 +2381,12 @@ namespace ThePencilRoom
                     }
                     else
                     {
-                        float r = Mathf.Lerp(0.012f, 0.068f, Mathf.SmoothStep(0f, 1f, _paintRippleT));
-                        _paintRippleRing.localScale = new Vector3(r, 0.0012f, r);
+                        float r = Mathf.Lerp(0.012f, 0.056f, Mathf.SmoothStep(0f, 1f, _paintRippleT));
+                        _paintRippleRing.localScale = new Vector3(r, 0.0010f, r);
                         if (_paintRippleMat != null)
                         {
                             Color rc = _paintRippleColor;
-                            rc.a = (1f - _paintRippleT) * 0.65f;
+                            rc.a = (1f - _paintRippleT) * 0.24f;
                             if (_paintRippleMat.HasProperty("_BaseColor")) _paintRippleMat.SetColor("_BaseColor", rc);
                             if (_paintRippleMat.HasProperty("_Color")) _paintRippleMat.SetColor("_Color", rc);
                         }
@@ -2124,13 +2403,19 @@ namespace ThePencilRoom
                 {
                     Vector3 targetPos;
                     Quaternion targetRot;
-                    if (_brushDippingNow && _brushDipPotIdx >= 0 && _brushDipPotIdx < _paintPotLocalPos.Length)
+                    if (_brushDippingNow && _brushActionMode > 0)
                     {
-                        Vector3 potTop = _paintPotLocalPos[_brushDipPotIdx];
-                        float swirlX = Mathf.Cos(Time.time * 13f) * 0.006f;
-                        float swirlZ = Mathf.Sin(Time.time * 13f) * 0.006f;
-                        targetPos = new Vector3(potTop.x + swirlX, potTop.y - 0.014f, potTop.z + swirlZ);
-                        targetRot = Quaternion.Euler(8f + Mathf.Sin(Time.time * 13f) * 4f, 0f, -10f + Mathf.Cos(Time.time * 13f) * 4f);
+                        Vector3 actPos = _brushActionMode == 1 && _brushDipPotIdx >= 0 && _brushDipPotIdx < _paintPotLocalPos.Length
+                            ? _paintPotLocalPos[_brushDipPotIdx]
+                            : _brushActionLocalPos;
+                        float freq = _brushActionMode == 3 ? 21f : (_brushActionMode == 2 ? 11f : 13f);
+                        float rad = _brushActionMode == 2 ? 0.014f : (_brushActionMode == 4 ? 0.011f : 0.006f);
+                        float depthY = _brushActionMode == 4 ? 0.002f : (_brushActionMode == 2 ? 0.001f : -0.012f);
+                        float swirlX = Mathf.Cos(Time.time * freq) * rad;
+                        float swirlZ = Mathf.Sin(Time.time * freq) * rad;
+                        targetPos = new Vector3(actPos.x + swirlX, actPos.y + depthY, actPos.z + swirlZ);
+                        float tilt = _brushActionMode == 4 ? 26f : 9f;
+                        targetRot = Quaternion.Euler(tilt + Mathf.Sin(Time.time * freq) * 4f, 0f, -12f + Mathf.Cos(Time.time * freq) * 5f);
                     }
                     else
                     {
@@ -2868,6 +3153,14 @@ namespace ThePencilRoom
             _brushVelX = 0f;
             _brushDippingNow = false;
             _brushDipPotIdx = -1;
+            _brushActionMode = 0;
+            _mixSessionActive = false;
+            _brushUsingMixedColor = false;
+            _usedCustomMixedPaint = false;
+            _paintedSpiralTravel = 0f;
+            _paintDripCount = 0;
+            _paintDripCooldown = 0f;
+            _hoveredPaintZoneLabel = "";
             _crimpPending = false;
             _crimpPos = 0f;
             _crankAngleDeg = 0f;
@@ -4562,7 +4855,11 @@ namespace ThePencilRoom
                 return;
             }
 
-            // Rotate the pencil barrel cleanly with [W / S] (plus on-screen buttons, [Scroll], or [RMB]) — no A/D needed!
+            // Toggle Fine-Tip brush mode cleanly with [C] key (for #5 stripes & spiral patterns!)
+            if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.cKey.wasPressedThisFrame)
+                ToggleFineTipBrush();
+
+            // Rotate the pencil barrel cleanly with [W / S] (plus on-screen buttons, [Scroll], or [RMB]) — hold [W/S] while dragging to paint spirals!
             float manualRoll = 0f;
             if (player != null && Mathf.Abs(player.MoveForwardAxis) > 0.05f) manualRoll += player.MoveForwardAxis * 185f * dt;
             if (Mathf.Abs(scrollSteps) > 0.1f) manualRoll += scrollSteps * 32f;
@@ -4583,13 +4880,15 @@ namespace ThePencilRoom
             if (pointerOverUi)
             {
                 _brushDippingNow = false;
+                _brushActionMode = 0;
+                _hoveredPaintZoneLabel = "";
                 _brushPress01 = Mathf.MoveTowards(_brushPress01, 0f, dt * 14f);
                 _brushVelX = Mathf.Lerp(_brushVelX, 0f, dt * 12f);
                 return;
             }
 
-            // Step B: Project mouse cursor 1:1 onto the workbench painting plane (covers left-side 6 paint cans & centered pencil!)
-            Vector3 slotLoc = SlotAnchor != null ? SlotAnchor.localPosition : new Vector3(0.11f, 0.062f, 0.04f);
+            // Step B: Project mouse cursor 1:1 onto the workbench painting plane (covers left-tray zones, 6 paint cans & centered pencil!)
+            Vector3 slotLoc = SlotAnchor != null ? SlotAnchor.localPosition : new Vector3(0.14f, 0.068f, 0.06f);
             float prevBrushX = _brushSweepX;
             float localX = _brushCursorLocalPos.x;
             float localZ = _brushCursorLocalPos.z;
@@ -4600,12 +4899,236 @@ namespace ThePencilRoom
                 if (workPlane.Raycast(mRay, out float enterDist))
                 {
                     Vector3 hitLocal = transform.InverseTransformPoint(mRay.GetPoint(enterDist));
-                    localX = Mathf.Clamp(hitLocal.x, -0.44f, 0.38f);
-                    localZ = Mathf.Clamp(hitLocal.z, -0.18f, 0.26f);
+                    localX = Mathf.Clamp(hitLocal.x, -0.42f, 0.42f);
+                    localZ = Mathf.Clamp(hitLocal.z, -0.22f, 0.26f);
                 }
             }
 
-            // Check if mouse/brush is hovering over any of the 6 Paint Cans (pinpoint radius so all 6 left-bay cans pick cleanly!)
+            _hoveredPaintZoneLabel = "";
+
+            // Step B2: Check the 3 interactive LEFT-TRAY crafting zones using an exact raycast onto the tray-floor height plane (zero parallax offset!)
+            if (_paintZonesReady)
+            {
+                float trayX = localX;
+                float trayZ = localZ;
+                if (paintCam != null)
+                {
+                    Ray tRay = paintCam.ScreenPointToRay(mousePos);
+                    Plane trayPlane = new Plane(Vector3.up, transform.TransformPoint(_mixBayLocalPos));
+                    if (trayPlane.Raycast(tRay, out float tEnter))
+                    {
+                        Vector3 tHit = transform.InverseTransformPoint(tRay.GetPoint(tEnter));
+                        trayX = tHit.x;
+                        trayZ = tHit.z;
+                    }
+                }
+                float dMix = Vector2.Distance(new Vector2(trayX, trayZ), new Vector2(_mixBayLocalPos.x, _mixBayLocalPos.z));
+                float dRinse = Vector2.Distance(new Vector2(trayX, trayZ), new Vector2(_rinseWellLocalPos.x, _rinseWellLocalPos.z));
+                float dWipe = Vector2.Distance(new Vector2(trayX, trayZ), new Vector2(_wipePadLocalPos.x, _wipePadLocalPos.z));
+
+                // 1) #2 RINSE WATER WELL (lower-left square well 1): washes brush clean; water clouds with washed color!
+                if (dRinse <= 0.036f && dRinse <= dWipe && dRinse <= dMix)
+                {
+                    _hoveredPaintZoneLabel = "Ô NƯỚC RỬA CỌ [Giữ Chuột trái]";
+                    _hoveredPaintZoneWorldPos = transform.TransformPoint(_rinseWellLocalPos + Vector3.up * 0.022f);
+                    _brushCursorLocalPos = new Vector3(_rinseWellLocalPos.x, _rinseWellLocalPos.y + 0.034f, _rinseWellLocalPos.z);
+                    _brushPress01 = Mathf.MoveTowards(_brushPress01, 0f, dt * 16f);
+                    _brushVelX = Mathf.Lerp(_brushVelX, 0f, dt * 12f);
+
+                    if (lmbHeld)
+                    {
+                        _brushDippingNow = true;
+                        _brushActionMode = 3;
+                        _brushActionLocalPos = _rinseWellLocalPos;
+                        if (lmbDown)
+                        {
+                            PencilRoomAudio.Instance?.PlayPaintDip();
+                            TriggerPaintRippleAt(_rinseWellLocalPos + Vector3.up * 0.004f, _rinseWaterColor);
+                        }
+                        if (_brushInkAmount > 0.01f)
+                        {
+                            // Tint rinse water murkier with the pigment being washed off!
+                            _rinseWaterMurkiness = Mathf.Clamp01(_rinseWaterMurkiness + dt * 0.22f);
+                            _rinseWaterColor = Color.Lerp(_rinseWaterColor, new Color(_activeBrushColor.r, _activeBrushColor.g, _activeBrushColor.b, 0.78f), dt * 0.55f);
+                            if (_rinseWaterMat != null)
+                            {
+                                if (_rinseWaterMat.HasProperty("_BaseColor")) _rinseWaterMat.SetColor("_BaseColor", _rinseWaterColor);
+                                if (_rinseWaterMat.HasProperty("_Color")) _rinseWaterMat.SetColor("_Color", _rinseWaterColor);
+                            }
+                            _brushInkAmount = Mathf.MoveTowards(_brushInkAmount, 0f, dt * 3.8f);
+                            if (Random.value < 0.08f)
+                                EmitColoredParticles(_rinseWaterColor, 2);
+                            if (_brushInkAmount <= 0.01f)
+                            {
+                                _brushUsingMixedColor = false;
+                                gm.NotifyToast("Đã rửa sạch cọ! Giờ nhúng sang màu mới sẽ tinh khiết không bị dây màu.", new Color(0.55f, 0.90f, 0.98f));
+                            }
+                        }
+                    }
+                    else
+                    {
+                        _brushDippingNow = false;
+                        _brushActionMode = 0;
+                    }
+                    return;
+                }
+
+                // 2) #2 WIPE SPONGE PAD (lower-left square well 2): blots excess paint off overloaded brush (>100%) to prevent drips!
+                if (dWipe <= 0.036f && dWipe <= dMix)
+                {
+                    _hoveredPaintZoneLabel = _brushInkAmount > 1.03f
+                        ? "Ô GIẺ GẠT SƠN THỪA [Click gạt bớt!]"
+                        : "Ô GIẺ GẠT SƠN THỪA [Chuột trái]";
+                    _hoveredPaintZoneWorldPos = transform.TransformPoint(_wipePadLocalPos + Vector3.up * 0.022f);
+                    _brushCursorLocalPos = new Vector3(_wipePadLocalPos.x, _wipePadLocalPos.y + 0.034f, _wipePadLocalPos.z);
+                    _brushPress01 = Mathf.MoveTowards(_brushPress01, 0f, dt * 16f);
+                    _brushVelX = Mathf.Lerp(_brushVelX, 0f, dt * 12f);
+
+                    if (lmbHeld)
+                    {
+                        _brushDippingNow = true;
+                        _brushActionMode = 4;
+                        _brushActionLocalPos = _wipePadLocalPos;
+                        if (lmbDown)
+                        {
+                            PencilRoomAudio.Instance?.PlayWoodBump(0.24f);
+                            if (_brushInkAmount > 0.05f)
+                            {
+                                SmearColorOnWipePad(_activeBrushColor);
+                                bool wasOverloaded = _brushInkAmount > 1.03f;
+                                _brushInkAmount = wasOverloaded ? 0.95f : Mathf.Max(0.25f, _brushInkAmount - 0.20f);
+                                if (wasOverloaded)
+                                    gm.NotifyToast("Đã gạt bớt sơn thừa! Lượng sơn trên cọ vừa chuẩn mịn — tô lên bút sẽ không chảy giọt!", new Color(0.32f, 0.94f, 0.62f));
+                            }
+                        }
+                    }
+                    else
+                    {
+                        _brushDippingNow = false;
+                        _brushActionMode = 0;
+                    }
+                    return;
+                }
+
+                // 3) #1 COLOR MIXING BAY (rotation-invariant distance check so Image-2 rotated tray hits 100% accurately!)
+                if (dMix <= 0.056f)
+                {
+                    _hoveredPaintZoneLabel = _hasMixedPaint
+                        ? (_isMixMuddy
+                            ? "MÀU BỊ XỈN BÙN! (Bấm [RỬA KHAY PHA] ở dưới)"
+                            : (_brushInkAmount > 0.08f && !_brushUsingMixedColor
+                                ? "Ô PHA MÀU [Giữ càng lâu càng đậm màu mới!]"
+                                : "Ô PHA MÀU [Click lấy màu đã pha]"))
+                        : "Ô PHA MÀU TRỐNG [Đưa cọ có sơn vào đổ màu 1]";
+                    _hoveredPaintZoneWorldPos = transform.TransformPoint(_mixBayLocalPos + Vector3.up * 0.022f);
+                    _brushCursorLocalPos = new Vector3(_mixBayLocalPos.x, _mixBayLocalPos.y + 0.036f, _mixBayLocalPos.z);
+                    _brushPress01 = Mathf.MoveTowards(_brushPress01, 0f, dt * 16f);
+                    _brushVelX = Mathf.Lerp(_brushVelX, 0f, dt * 12f);
+
+                    if (lmbHeld)
+                    {
+                        _brushDippingNow = true;
+                        _brushActionMode = 2;
+                        _brushActionLocalPos = _mixBayLocalPos;
+
+                        // Start a continuous hold-to-mix session on click when bringing a fresh color from a can!
+                        if (lmbDown && _brushInkAmount > 0.08f && !_brushUsingMixedColor)
+                        {
+                            if (!_hasMixedPaint)
+                            {
+                                _hasMixedPaint = true;
+                                _mixedColorCount = 1;
+                                _isMixMuddy = false;
+                                _mixedPaintColor = _activeBrushColor;
+                                _mixedPrevColor = _activeBrushColor;
+                                _mixSessionActive = false;
+                                RefreshMixPuddleVisual();
+                                PencilRoomAudio.Instance?.PlayPaintDip();
+                                TriggerPaintRippleAt(_mixBayLocalPos + Vector3.up * 0.004f, _mixedPaintColor);
+                                gm.NotifyToast("Đã đổ màu 1 vào Ô PHA MÀU! Rửa cọ -> lấy màu 2 rồi GIỮ chuột khuấy (càng lâu càng đậm màu mới)!", _mixedPaintColor);
+                            }
+                            else
+                            {
+                                float diff = Mathf.Abs(_mixedPaintColor.r - _activeBrushColor.r)
+                                           + Mathf.Abs(_mixedPaintColor.g - _activeBrushColor.g)
+                                           + Mathf.Abs(_mixedPaintColor.b - _activeBrushColor.b);
+                                if (diff > 0.12f)
+                                {
+                                    _mixSessionActive = true;
+                                    _mixBaseColor = _mixedPaintColor;
+                                    _mixIncomingColor = _activeBrushColor;
+                                    _mixedPrevColor = _mixedPaintColor;
+                                    _mixHoldRatio = 0.16f;
+                                    _mixedColorCount++;
+
+                                    PencilRoomAudio.Instance?.PlayPaintDip();
+                                    TriggerPaintRippleAt(_mixBayLocalPos + Vector3.up * 0.004f, _mixIncomingColor);
+                                    EmitColoredParticles(_mixIncomingColor, 5);
+
+                                    // Mixing 4+ colors into the same puddle degrades into muddy brown-gray just like real paint!
+                                    if (_mixedColorCount >= 4)
+                                    {
+                                        _isMixMuddy = true;
+                                        Color mudCol = new Color(0.31f, 0.27f, 0.22f);
+                                        _mixedPaintColor = Color.Lerp(_mixBaseColor, mudCol, 0.68f);
+                                        PencilRoomAudio.Instance?.PlayWoodBump(0.55f);
+                                        gm.NotifyToast("PHA QUÁ 4 MÀU — SƠN BỊ XỈN BÙN! Bấm [RỬA KHAY PHA] ở phía dưới để pha lại màu tươi!", mudCol);
+                                    }
+                                    else
+                                    {
+                                        _mixedPaintColor = Color.Lerp(_mixBaseColor, _mixIncomingColor, _mixHoldRatio);
+                                        gm.NotifyToast($"Đang khuấy pha màu ({Mathf.RoundToInt(_mixHoldRatio * 100)}% màu mới) — Giữ chuột khuấy thêm để đậm màu mới hơn!", _mixedPaintColor);
+                                    }
+                                    RefreshMixPuddleVisual();
+                                }
+                            }
+                        }
+                        else if (_mixSessionActive)
+                        {
+                            // Continuous stirring while holding [LMB]: smoothly deepens ratio of incoming color up to 88%!
+                            _mixSwirlPhase += dt * 8.5f;
+                            _mixHoldRatio = Mathf.MoveTowards(_mixHoldRatio, 0.88f, dt * 0.42f);
+                            if (_isMixMuddy)
+                            {
+                                Color mudCol = new Color(0.28f, 0.24f, 0.20f);
+                                _mixedPaintColor = Color.Lerp(_mixedPaintColor, mudCol, dt * 1.4f);
+                            }
+                            else
+                            {
+                                _mixedPaintColor = Color.Lerp(_mixBaseColor, _mixIncomingColor, _mixHoldRatio);
+                            }
+                            RefreshMixPuddleVisual();
+                        }
+                        else if (_hasMixedPaint)
+                        {
+                            // Reload already-mixed paint from the bay onto a clean/dry brush!
+                            _mixSwirlPhase += dt * 5f;
+                            if (lmbDown)
+                            {
+                                PencilRoomAudio.Instance?.PlayPaintDip();
+                                TriggerPaintRippleAt(_mixBayLocalPos + Vector3.up * 0.004f, _mixedPaintColor);
+                                RefreshMixPuddleVisual();
+                            }
+                        }
+
+                        if (_hasMixedPaint)
+                        {
+                            _activeBrushColor = _mixedPaintColor;
+                            _brushUsingMixedColor = _mixedColorCount >= 2 && !_isMixMuddy;
+                            _brushInkAmount = 0.96f;
+                        }
+                    }
+                    else
+                    {
+                        _brushDippingNow = false;
+                        _brushActionMode = 0;
+                        _mixSessionActive = false;
+                    }
+                    return;
+                }
+            }
+
+            // Check if mouse/brush is hovering over any of the 6 Paint Cans (pinpoint radius so all 6 cans pick cleanly!)
             int hoveredPot = -1;
             float bestPotScore = float.MaxValue;
             float potScreenRadius = Mathf.Max(34f, Screen.height * 0.046f);
@@ -4630,10 +5153,12 @@ namespace ThePencilRoom
                 }
             }
 
-            // Step C: Dipping into one of the 4 paint pots!
+            // Step C: Dipping into one of the 6 paint cans!
             if (hoveredPot >= 0)
             {
                 Vector3 potTop = _paintPotLocalPos[hoveredPot];
+                _hoveredPaintZoneLabel = $"LON MÀU {PencilItem.GetColorName(PaintPotOrder[hoveredPot]).ToUpper()} [Chuột trái]";
+                _hoveredPaintZoneWorldPos = transform.TransformPoint(potTop + Vector3.up * 0.025f);
                 _brushCursorLocalPos = new Vector3(potTop.x, potTop.y + 0.036f, potTop.z);
                 _brushPress01 = Mathf.MoveTowards(_brushPress01, 0f, dt * 16f);
                 _brushVelX = Mathf.Lerp(_brushVelX, 0f, dt * 12f);
@@ -4642,35 +5167,49 @@ namespace ThePencilRoom
                 {
                     if (gm.Profile.PaintStock <= 0) gm.Profile.PaintStock = 99;
                     PencilColor chosen = PaintPotOrder[hoveredPot];
+                    Color pureCanCol = PencilItem.GetUnityColor(chosen);
                     bool switchedColor = _selectedPaint != chosen;
                     _selectedPaint = chosen;
                     _brushDippingNow = true;
+                    _brushActionMode = 1;
                     _brushDipPotIdx = hoveredPot;
 
                     if (lmbDown || switchedColor)
                     {
-                        _brushInkAmount = Mathf.Max(_brushInkAmount, 0.84f);
+                        // #2 Dirty Brush Contamination: if switching to a DIFFERENT color while brush still carries old paint (>16%), muddy the color slightly!
+                        float colorDiff = Mathf.Abs(pureCanCol.r - _activeBrushColor.r)
+                                        + Mathf.Abs(pureCanCol.g - _activeBrushColor.g)
+                                        + Mathf.Abs(pureCanCol.b - _activeBrushColor.b);
+                        bool contaminated = _brushInkAmount > 0.16f && colorDiff > 0.30f;
+                        _activeBrushColor = contaminated ? Color.Lerp(pureCanCol, _activeBrushColor, 0.32f) : pureCanCol;
+                        _brushUsingMixedColor = false;
+
+                        // Dipping loads rich paint (>1.08 = slightly overloaded so player can wipe excess on Wipe Pad for spotless strokes!)
+                        _brushInkAmount = Mathf.Max(_brushInkAmount, 1.12f);
                         PencilRoomAudio.Instance?.PlayPaintDip();
-                        Color c = PencilItem.GetUnityColor(_selectedPaint);
-                        TriggerPaintPotRipple(hoveredPot, c);
-                        EmitColoredParticles(c, 6);
-                        gm.NotifyToast($"Đã nhúng màu {PencilItem.GetColorName(_selectedPaint)}! Kéo cọ lên thân bút + giữ [Chuột trái] để tô.", c);
+                        TriggerPaintPotRipple(hoveredPot, _activeBrushColor);
+                        EmitColoredParticles(_activeBrushColor, 6);
+
+                        if (contaminated)
+                            gm.NotifyToast($"Cọ còn dính màu cũ nên bị DÂY MÀU! Nhúng Ô NƯỚC RỬA (dưới-trái) trước khi đổi lon màu!", _activeBrushColor);
+                        else
+                            gm.NotifyToast($"Đã nhúng màu {PencilItem.GetColorName(chosen)} (đẫm sơn)! Gạt nhẹ vào Ô GIẺ (dưới-trái) cho khỏi chảy giọt, hoặc tô ngay!", _activeBrushColor);
                     }
                     else
                     {
-                        _brushInkAmount = Mathf.MoveTowards(_brushInkAmount, 1.0f, dt * 2.8f);
-                        if (Random.value < 0.09f)
-                            TriggerPaintPotRipple(hoveredPot, PencilItem.GetUnityColor(_selectedPaint));
+                        _brushInkAmount = Mathf.MoveTowards(_brushInkAmount, 1.22f, dt * 1.4f);
                     }
                 }
                 else
                 {
                     _brushDippingNow = false;
+                    _brushActionMode = 0;
                 }
                 return;
             }
 
             _brushDippingNow = false;
+            _brushActionMode = 0;
             bool nearLeftPots = localX < slotLoc.x - 0.17f;
             float idleHoverY = nearLeftPots ? (slotLoc.y + 0.068f) : (slotLoc.y + 0.048f);
             bool overPencil = Mathf.Abs(localX - slotLoc.x) <= 0.165f && Mathf.Abs(localZ - slotLoc.z) <= 0.072f;
@@ -4697,27 +5236,47 @@ namespace ThePencilRoom
                 {
                     _brushDryWarnCooldown = 0.85f;
                     PencilRoomAudio.Instance?.PlayWoodBump(0.18f);
-                    SetWarning("Cọ đang KHÔ SƠN! Đưa cọ sang 1 trong 6 LON MÀU bên trái rồi bấm [Chuột trái] nhúng sơn!", 1.4f);
+                    SetWarning("Cọ đang KHÔ SƠN! Đưa cọ sang 1 trong 6 LON MÀU (hoặc Ô PHA MÀU) bên trái rồi bấm [Chuột trái]!", 1.4f);
                 }
                 return;
             }
 
-            // Paint right onto the exact face under the brush (player rotates pencil via on-screen buttons or [A/D/W/S]!)
             float u01 = Mathf.InverseLerp(-0.138f, 0.138f, _brushSweepX);
-            SlottedItem.PaintBrushAt(u01, _rollAngleDeg, PencilItem.GetUnityColor(_selectedPaint), _brushInkAmount);
-            _brushInkAmount = Mathf.Max(0f, _brushInkAmount - (brushTravel * 1.40f + dt * 0.045f));
+
+            // #2 Overload Drip: if brush is overloaded (>103%) and player didn't blot it on the Wipe Pad first, drop a paint drip run!
+            if (_paintDripCooldown > 0f) _paintDripCooldown -= dt;
+            if (_brushInkAmount > 1.03f && _paintDripCooldown <= 0f)
+            {
+                _paintDripCooldown = 0.55f;
+                _paintDripCount++;
+                SlottedItem.PaintDripBlobAt(u01, _rollAngleDeg, _activeBrushColor);
+                _brushInkAmount = 0.94f; // Excess glob fell off onto the wood; remaining paint strokes smoothly!
+                PencilRoomAudio.Instance?.PlayPaintDrip();
+                EmitColoredParticles(_activeBrushColor, 5);
+                SetWarning("Cọ quá đẫm làm CHẢY GIỌT SƠN! Lần sau gạt nhẹ vào Ô GIẺ (dưới-trái) trước khi tô!", 1.6f);
+            }
+
+            // #5 Spiral Pattern detection: stroking horizontally WHILE spinning the pencil with [W/S] draws crisp helix stripes!
+            if (Mathf.Abs(manualRoll) > 0.05f && brushTravel > 0.0002f)
+                _paintedSpiralTravel += brushTravel;
+            if (_brushUsingMixedColor)
+                _usedCustomMixedPaint = true;
+
+            SlottedItem.PaintBrushAt(u01, _rollAngleDeg, _activeBrushColor, Mathf.Clamp01(_brushInkAmount), _brushSizeMode);
+            float drainMult = _brushSizeMode == 2 ? 0.50f : (_brushSizeMode == 1 ? 0.85f : 1.38f);
+            _brushInkAmount = Mathf.Max(0f, _brushInkAmount - (brushTravel * drainMult + dt * 0.042f));
 
             _paintLoad = SlottedItem.LivePaintCoverage01;
             _workProgress = _paintLoad;
 
             if (brushTravel > 0.0005f && _brushInkAmount > 0.18f)
-                EmitColoredParticles(PencilItem.GetUnityColor(_selectedPaint), 2);
+                EmitColoredParticles(_activeBrushColor, 2);
 
             SlottedItem.Color = SlottedItem.GetDominantPaintedColor(_selectedPaint);
             SlottedItem.LivePaintFill = _paintLoad;
             SlottedItem.RefreshVisuals();
 
-            if (_paintLoad >= 0.90f || (spaceDown && _paintLoad >= 0.80f))
+            if (_paintLoad >= 0.92f || (spaceDown && _paintLoad >= 0.80f))
                 FinalizePaintStep(gm, player);
         }
 
@@ -4727,7 +5286,9 @@ namespace ThePencilRoom
             gm.Profile.PaintStock--;
             _isHoldingPaintBrush = false;
             _brushDippingNow = false;
+            _brushActionMode = 0;
             _brushPress01 = 0f;
+            _hoveredPaintZoneLabel = "";
             SlottedItem.IsLivePainting = false;
             player?.ExitFocusMode();
 
@@ -4738,15 +5299,47 @@ namespace ThePencilRoom
             }
 
             PencilColor dominantCol = SlottedItem.GetDominantPaintedColor(_selectedPaint);
+            int distinctColors = SlottedItem.GetDistinctPaintedColorCount();
+            bool isSpiral = _paintedSpiralTravel >= 0.12f;
+            bool isCustomMix = _usedCustomMixedPaint;
+            bool drippedALot = _paintDripCount >= 3;
+
             _selectedPaint = dominantCol;
             SlottedItem.Color = dominantCol;
             SlottedItem.Stage = PencilStage.Painted;
             SlottedItem.LivePaintFill = 1f;
-            SlottedItem.Quality.PaintSmudged = false;
-            SlottedItem.Quality.PaintCoverage = 15;
+            SlottedItem.Quality.PaintSmudged = drippedALot;
+            SlottedItem.Quality.PaintCoverage = drippedALot ? 12 : 15;
             PencilRoomAudio.Instance?.PlayPaintShine();
-            gm.TriggerImpactStamp("SƠN BÓNG MỊN!", new Color(0.32f, 0.95f, 0.62f), true);
-            gm.NotifyToast($"Đã lưu màu sơn thân bút (chủ đạo: {PencilItem.GetColorName(dominantCol)})! Bấm [E] mang sang Bàn 6.", new Color(0.32f, 0.95f, 0.62f));
+
+            if (isSpiral)
+            {
+                gm.Profile.Credits += 30;
+                gm.TriggerImpactStamp("HỌA TIẾT XOẮN ỐC TUYỆT ĐẸP! +30 Cr", new Color(0.98f, 0.82f, 0.28f), true);
+                gm.NotifyToast($"Bút họa tiết xoắn ốc cực nghệ (+30 Cr)! Đã lưu nguyên nét vẽ — bấm [E] sang Bàn 6.", new Color(0.98f, 0.82f, 0.28f));
+            }
+            else if (isCustomMix)
+            {
+                gm.Profile.Credits += 25;
+                gm.TriggerImpactStamp("MÀU PHA ĐỘC BẢN! +25 Cr", _mixedPaintColor, true);
+                gm.NotifyToast($"Bút sơn màu pha độc bản (+25 Cr)! Đã lưu nguyên màu tự pha — bấm [E] sang Bàn 6.", new Color(0.38f, 0.94f, 0.72f));
+            }
+            else if (distinctColors >= 2)
+            {
+                gm.Profile.Credits += 20;
+                gm.TriggerImpactStamp("PHỐI MÀU NGHỆ THUẬT! +20 Cr", new Color(0.42f, 0.92f, 0.96f), true);
+                gm.NotifyToast($"Bút phối {distinctColors} màu cực đẹp (+20 Cr)! Bấm [E] mang sang Bàn 6.", new Color(0.42f, 0.92f, 0.96f));
+            }
+            else if (drippedALot)
+            {
+                gm.TriggerImpactStamp("SƠN HƠI LEM GIỌT!", new Color(0.95f, 0.58f, 0.24f), false, true);
+                gm.NotifyToast("Sơn xong (hơi lem giọt vì quên gạt sơn thừa ở Ô Giẻ)! Bấm [E] sang Bàn 6.", new Color(0.95f, 0.65f, 0.26f));
+            }
+            else
+            {
+                gm.TriggerImpactStamp("SƠN BÓNG MỊN!", new Color(0.32f, 0.95f, 0.62f), true);
+                gm.NotifyToast($"Đã lưu màu sơn thân bút (chủ đạo: {PencilItem.GetColorName(dominantCol)})! Bấm [E] mang sang Bàn 6.", new Color(0.32f, 0.95f, 0.62f));
+            }
 
             SlottedItem.RefreshVisuals();
             if (gm.Profile.Day == 4)
@@ -5401,9 +5994,11 @@ namespace ThePencilRoom
                             ? (!_isHoldingPaintBrush
                                 ? "Click [Chuột trái] vào CỌ SƠN bên phải bàn để cầm cọ lên!"
                                 : (_brushInkAmount <= 0.05f
-                                    ? $"[Cọ hết sơn! | Đã phủ {Mathf.RoundToInt(_paintLoad * 100)}%] Đưa cọ sang HŨ MÀU bên trái + [Chuột trái] nhúng sơn!"
-                                    : $"[Sơn {PencilItem.GetColorName(_selectedPaint)} {Mathf.RoundToInt(_paintLoad * 100)}% | Mực cọ {Mathf.RoundToInt(_brushInkAmount * 100)}%] Giữ [Chuột trái] tô | Bấm [W / S] hoặc nút trên để xoay bút"))
-                            : "[F / Chuột trái] Vào bàn để cầm cọ, nhúng màu & sơn thân bút")
+                                    ? $"[Cọ hết sơn | Đã phủ {Mathf.RoundToInt(_paintLoad * 100)}%] Nhúng 6 LON MÀU hoặc Ô PHA MÀU bên trái!"
+                                    : (_brushInkAmount > 1.03f
+                                        ? $"[CỌ ĐẪM SƠN! | Phủ {Mathf.RoundToInt(_paintLoad * 100)}%] Gạt nhẹ vào Ô GIẺ khỏi chảy giọt | [C] Nét {BrushSizeLabel}"
+                                        : $"[Phủ {Mathf.RoundToInt(_paintLoad * 100)}% | Mực {Mathf.RoundToInt(_brushInkAmount * 100)}% | Nét {BrushSizeLabel}] Giữ [LMB] tô + [W/S] vẽ xoắn ốc | [C] đổi nét")))
+                            : "[F / Chuột trái] Vào bàn để cầm cọ, pha màu & sơn thân bút")
                         : "[E] Lấy bút đã sơn mang sang Bàn 6 (Gắn Tẩy & Chuốt Nhọn)"),
                 StationKind.InspectionTray => SlottedItem == null
                     ? "Bàn 6: Gắn Tẩy, Chuốt Nhọn & Soi Chất Lượng ([E] đặt bút vào)"

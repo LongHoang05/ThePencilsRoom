@@ -42,6 +42,7 @@ namespace ThePencilRoom
         public bool IsLatheRounding;        // Live 16-segment square-to-round wood lathe mesh at Station 4
         public readonly float[] LatheSegRound = new float[16]; // 0 = square block, 1 = rounded pencil barrel
         public bool IsLivePainting;         // Live stroke-by-stroke texture painting on clean UV barrel at Station 5
+        public bool HasCustomPaintedTexture { get; private set; } // Preserves exact hand-painted colors/patterns after Station 5!
         public float LivePaintCoverage01 { get; private set; }
         public float TipSharpness;          // 0..1 physical sharpening at Station 6 (>=0.85 = ready to write/deliver)
         public bool LeadTipSnapped;         // True if excessive feed force snapped lead tip while sharpening
@@ -697,9 +698,12 @@ namespace ThePencilRoom
             bool showLead = Stage >= PencilStage.LeadFitted && !isShapedPencil && !showLathe;
             bool showGlue = (Stage >= PencilStage.Glued && Stage < PencilStage.Assembled) || (LiveGlueFill > 0.04f && Stage <= PencilStage.Assembled && !showLathe);
             bool showTop = Stage == PencilStage.Assembled && !showLathe;
-            bool showPaintCanvas = IsLivePainting && Stage == PencilStage.Sanded;
+            bool showPaintCanvas = (IsLivePainting && Stage == PencilStage.Sanded)
+                || (HasCustomPaintedTexture && Stage >= PencilStage.Painted);
             bool showCoat = (isShapedPencil || LivePaintFill > 0.05f) && !showLathe && !showPaintCanvas;
             bool showCompleted = Stage >= PencilStage.Completed;
+
+            float radScale = Quality.OverSanded ? 0.80f : 1.0f;
 
             if (_latheBody != null)
             {
@@ -707,9 +711,14 @@ namespace ThePencilRoom
                 if (showLathe) UpdateLatheDeformation();
             }
             if (_paintCanvasBarrel != null)
+            {
                 _paintCanvasBarrel.gameObject.SetActive(showPaintCanvas);
-
-            float radScale = Quality.OverSanded ? 0.80f : 1.0f;
+                if (showPaintCanvas)
+                {
+                    float paintRad = radScale * (Quality.PaintSmudged ? 1.06f : 1.0f);
+                    _paintCanvasBarrel.localScale = new Vector3(1f, paintRad, paintRad);
+                }
+            }
 
             if (_baseWood != null)
             {
@@ -910,7 +919,9 @@ namespace ThePencilRoom
             PencilColor.Yellow => "Vàng",
             PencilColor.Red => "Đỏ",
             PencilColor.Black => "Đen",
-            PencilColor.Teal => "Xanh",
+            PencilColor.Teal => "Xanh Ngọc",
+            PencilColor.Green => "Xanh Lá",
+            PencilColor.Orange => "Cam",
             _ => "Gỗ thô"
         };
 
@@ -920,6 +931,8 @@ namespace ThePencilRoom
             PencilColor.Red => new Color(0.84f, 0.22f, 0.20f),
             PencilColor.Black => new Color(0.14f, 0.15f, 0.17f),
             PencilColor.Teal => new Color(0.18f, 0.68f, 0.72f),
+            PencilColor.Green => new Color(0.20f, 0.62f, 0.30f),
+            PencilColor.Orange => new Color(0.92f, 0.44f, 0.12f),
             _ => new Color(0.76f, 0.56f, 0.36f)
         };
 
@@ -1771,7 +1784,7 @@ namespace ThePencilRoom
             };
             _paintCanvasPixels = new Color32[PaintTexW * PaintTexH];
             _paintCanvasMask = new bool[PaintTexW * PaintTexH];
-            _matPaintCanvas = CreateMat(UnityEngine.Color.white, 0.65f, 0.04f);
+            _matPaintCanvas = CreateMat(UnityEngine.Color.white, 0.48f, 0.02f);
             if (_matPaintCanvas.HasProperty("_BaseMap")) _matPaintCanvas.SetTexture("_BaseMap", _paintCanvasTex);
             if (_matPaintCanvas.HasProperty("_MainTex")) _matPaintCanvas.SetTexture("_MainTex", _paintCanvasTex);
             mr.sharedMaterial = _matPaintCanvas;
@@ -1786,6 +1799,7 @@ namespace ThePencilRoom
             if (_paintCanvasTex == null || _paintCanvasPixels == null || _paintCanvasMask == null) return;
             _paintCanvasPaintedCount = 0;
             LivePaintCoverage01 = 0f;
+            HasCustomPaintedTexture = false;
             for (int y = 0; y < PaintTexH; y++)
             {
                 float grain = Mathf.Sin(y * 1.15f) * 0.035f;
@@ -1804,45 +1818,112 @@ namespace ThePencilRoom
             _paintCanvasTex.Apply(false, false);
         }
 
-        public void PaintBrushAt(float u01, float rollAngleDeg, Color paintColor)
+        public void PaintBrushAt(float u01, float rollAngleDeg, Color paintColor, float inkLoad01 = 1f)
         {
             if (_paintCanvasTex == null || _paintCanvasPixels == null || _paintCanvasMask == null) return;
+            inkLoad01 = Mathf.Clamp01(inkLoad01);
+            if (inkLoad01 <= 0.01f) return;
+
             // Top-front face visible directly under the overhead brush & camera corresponds to v = (0.375 - rollAngleDeg/360) mod 1
             float topV = ((0.375f - (rollAngleDeg / 360f)) % 1f + 1f) % 1f;
             int cx = Mathf.Clamp(Mathf.RoundToInt(u01 * (PaintTexW - 1)), 0, PaintTexW - 1);
-            int radX = Mathf.RoundToInt(PaintTexW * 0.085f); // Crisp brush width along pencil length
-            int radY = Mathf.RoundToInt(PaintTexH * 0.24f);  // Generous brush contact arc over top of barrel
-
-            Color32 pCol = new Color32(
-                (byte)Mathf.Clamp(Mathf.RoundToInt(paintColor.r * 255f), 0, 255),
-                (byte)Mathf.Clamp(Mathf.RoundToInt(paintColor.g * 255f), 0, 255),
-                (byte)Mathf.Clamp(Mathf.RoundToInt(paintColor.b * 255f), 0, 255),
-                255);
+            // Wet loaded bristles spread slightly wider; nearly-dry bristles leave narrower, streakier strokes
+            float widthScale = Mathf.Lerp(0.58f, 1.05f, Mathf.SmoothStep(0f, 1f, inkLoad01));
+            int radX = Mathf.Max(2, Mathf.RoundToInt(PaintTexW * 0.082f * widthScale));
+            int radY = Mathf.Max(2, Mathf.RoundToInt(PaintTexH * 0.23f * Mathf.Lerp(0.65f, 1.04f, inkLoad01)));
 
             int xMin = Mathf.Max(0, cx - radX);
             int xMax = Mathf.Min(PaintTexW - 1, cx + radX);
             int cy = Mathf.RoundToInt(topV * PaintTexH) % PaintTexH;
+            float baseOpacity = Mathf.Lerp(0.28f, 0.98f, Mathf.SmoothStep(0f, 0.45f, inkLoad01));
 
             for (int dy = -radY; dy <= radY; dy++)
             {
                 int py = (cy + dy + PaintTexH) % PaintTexH;
                 float ny = (float)dy / radY;
+                // Subtle bristle fiber streaks — much more visible when ink runs low (authentic dry-brush look!)
+                float bristleFiber = 0.5f + 0.5f * Mathf.Sin(py * 2.35f + u01 * 5.0f);
+                if (inkLoad01 < 0.32f && bristleFiber < Mathf.Lerp(0.72f, 0.15f, inkLoad01 / 0.32f))
+                    continue;
+
                 for (int px = xMin; px <= xMax; px++)
                 {
                     float nx = (float)(px - cx) / Mathf.Max(1, radX);
-                    if (nx * nx + ny * ny > 1.15f) continue;
+                    float distSq = nx * nx + ny * ny;
+                    if (distSq > 1.12f) continue;
+
+                    // Slight soft brush edge + micro bristle sheen variation
+                    float edgeFade = Mathf.Clamp01(1.15f - distSq * 0.72f);
+                    float alpha = Mathf.Clamp01(baseOpacity * edgeFade);
+                    float sheen = 0.94f + bristleFiber * 0.10f;
+                    byte pr = (byte)Mathf.Clamp(Mathf.RoundToInt(paintColor.r * sheen * 255f), 0, 255);
+                    byte pg = (byte)Mathf.Clamp(Mathf.RoundToInt(paintColor.g * sheen * 255f), 0, 255);
+                    byte pb = (byte)Mathf.Clamp(Mathf.RoundToInt(paintColor.b * sheen * 255f), 0, 255);
+
                     int idx = py * PaintTexW + px;
-                    _paintCanvasPixels[idx] = pCol;
-                    if (!_paintCanvasMask[idx])
+                    if (alpha >= 0.92f)
+                    {
+                        _paintCanvasPixels[idx] = new Color32(pr, pg, pb, 255);
+                    }
+                    else
+                    {
+                        Color32 cur = _paintCanvasPixels[idx];
+                        _paintCanvasPixels[idx] = new Color32(
+                            (byte)Mathf.RoundToInt(Mathf.Lerp(cur.r, pr, alpha)),
+                            (byte)Mathf.RoundToInt(Mathf.Lerp(cur.g, pg, alpha)),
+                            (byte)Mathf.RoundToInt(Mathf.Lerp(cur.b, pb, alpha)),
+                            255);
+                    }
+
+                    if (!_paintCanvasMask[idx] && alpha >= 0.42f)
                     {
                         _paintCanvasMask[idx] = true;
                         _paintCanvasPaintedCount++;
                     }
                 }
             }
+            HasCustomPaintedTexture = true;
             LivePaintCoverage01 = (float)_paintCanvasPaintedCount / (PaintTexW * PaintTexH);
             _paintCanvasTex.SetPixels32(_paintCanvasPixels);
             _paintCanvasTex.Apply(false, false);
+        }
+
+        public PencilColor GetDominantPaintedColor(PencilColor fallback)
+        {
+            if (_paintCanvasPixels == null || _paintCanvasMask == null || _paintCanvasPaintedCount <= 0)
+                return fallback;
+
+            PencilColor[] palette = { PencilColor.Yellow, PencilColor.Red, PencilColor.Orange, PencilColor.Green, PencilColor.Teal, PencilColor.Black };
+            Color[] paletteRgb = new Color[palette.Length];
+            int[] counts = new int[palette.Length];
+            for (int i = 0; i < palette.Length; i++) paletteRgb[i] = GetUnityColor(palette[i]);
+
+            for (int idx = 0; idx < _paintCanvasPixels.Length; idx++)
+            {
+                if (!_paintCanvasMask[idx]) continue;
+                Color32 c = _paintCanvasPixels[idx];
+                float r = c.r / 255f, g = c.g / 255f, b = c.b / 255f;
+                int best = 0;
+                float bestDist = float.MaxValue;
+                for (int p = 0; p < palette.Length; p++)
+                {
+                    float dr = r - paletteRgb[p].r;
+                    float dg = g - paletteRgb[p].g;
+                    float db = b - paletteRgb[p].b;
+                    float d = dr * dr + dg * dg + db * db;
+                    if (d < bestDist)
+                    {
+                        bestDist = d;
+                        best = p;
+                    }
+                }
+                counts[best]++;
+            }
+
+            int topIdx = 0;
+            for (int p = 1; p < counts.Length; p++)
+                if (counts[p] > counts[topIdx]) topIdx = p;
+            return counts[topIdx] > 0 ? palette[topIdx] : fallback;
         }
 
         private static Transform CreatePrim(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Material mat)

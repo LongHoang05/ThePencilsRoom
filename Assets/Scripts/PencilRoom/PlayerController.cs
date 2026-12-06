@@ -174,7 +174,7 @@ namespace ThePencilRoom
                 StationKind.GlueAndPress when st.IsPressingPhase => new Vector3(0.00f, 0.86f, -0.94f),
                 StationKind.GraphiteCutter => new Vector3(0.24f, 0.48f, -0.64f),
                 StationKind.LeadKiln => st.transform.TransformDirection(new Vector3(-0.08f, 0.14f, -0.92f)),
-                StationKind.GlueAndPress => new Vector3(0f, 0.22f, -0.35f),
+                StationKind.GlueAndPress => new Vector3(-0.14f, 0.38f, -0.62f),
                 StationKind.TrimAndSand => new Vector3(0f, 0.26f, -0.36f),
                 StationKind.PaintAndFerrule => new Vector3(0f, 0.22f, -0.34f),
                 StationKind.InspectionTray => st.transform.TransformDirection(new Vector3(-0.08f, 0.20f, -0.36f)),
@@ -253,8 +253,9 @@ namespace ThePencilRoom
             if (_cam != null)
             {
                 bool isPressing = IsFocusMode && FocusedStation != null && FocusedStation.IsPressingPhase;
+                bool isGluing = IsFocusMode && FocusedStation != null && FocusedStation.IsGluingPhase;
                 float pressPunch = isPressing ? FocusedStation.PressResistance01 * 4.5f : 0f;
-                float baseFocusFov = isPressing ? 56f : 44f;
+                float baseFocusFov = isPressing ? 56f : (isGluing ? 50f : 44f);
                 float targetFov = IsFocusMode ? (baseFocusFov - pressPunch) : ((IsInspecting || IsStationZooming) ? (_baseFov - 13f) : _baseFov);
                 _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, targetFov, Time.deltaTime * 10f);
             }
@@ -269,7 +270,7 @@ namespace ThePencilRoom
                     StationKind.GlueAndPress when FocusedStation.IsPressingPhase => new Vector3(0f, 0.36f, 0f),
                     StationKind.GraphiteCutter => new Vector3(0.24f, -0.02f, 0.0f),
                     StationKind.LeadKiln => FocusedStation.transform.TransformDirection(new Vector3(-0.04f, 0.04f, 0f)),
-                    StationKind.GlueAndPress => new Vector3(0f, -0.01f, 0.02f),
+                    StationKind.GlueAndPress => new Vector3(-0.12f, 0.04f, -0.02f),
                     StationKind.TrimAndSand => new Vector3(0f, 0.01f, 0.03f),
                     StationKind.PaintAndFerrule => new Vector3(0f, -0.01f, 0.06f),
                     StationKind.InspectionTray => FocusedStation.transform.TransformDirection(new Vector3(-0.10f, 0.03f, 0.04f)),
@@ -495,7 +496,8 @@ namespace ThePencilRoom
 
         private void HandleStationWork(Keyboard kb, Mouse mouse, PencilRoomGameManager gm)
         {
-            if (kb != null && kb.fKey.wasPressedThisFrame && HoveredStation != null)
+            bool gluingInFocus = IsFocusMode && FocusedStation != null && FocusedStation.IsGluingPhase;
+            if (kb != null && kb.fKey.wasPressedThisFrame && HoveredStation != null && !gluingInFocus)
             {
                 HoveredStation.OnInteractKeyF(this, gm);
                 return;
@@ -522,8 +524,8 @@ namespace ThePencilRoom
             bool lmbHeld = mouse != null && mouse.leftButton.isPressed && mouseActive;
             bool lmbDown = mouse != null && mouse.leftButton.wasPressedThisFrame && mouseActive;
             bool lmbUp = mouse != null && mouse.leftButton.wasReleasedThisFrame && mouseActive;
-            bool rmbHeld = HeldItem == null && mouse != null && mouse.rightButton.isPressed && _cursorLocked;
-            bool rmbDown = HeldItem == null && mouse != null && mouse.rightButton.wasPressedThisFrame && _cursorLocked;
+            bool rmbHeld = HeldItem == null && mouse != null && mouse.rightButton.isPressed && mouseActive;
+            bool rmbDown = HeldItem == null && mouse != null && mouse.rightButton.wasPressedThisFrame && mouseActive;
             float scrollY = mouse != null && mouseActive ? mouse.scroll.ReadValue().y : 0f;
             float scrollSteps = Mathf.Abs(scrollY) > 0.01f ? Mathf.Sign(scrollY) : 0f;
             Vector2 md = mouse != null && mouseActive ? mouse.delta.ReadValue() : Vector2.zero;
@@ -543,7 +545,7 @@ namespace ThePencilRoom
             bool rDown = kb != null && kb.rKey.wasPressedThisFrame;
             bool spaceDown = kb != null && kb.spaceKey.wasPressedThisFrame;
 
-            IsStationZooming = rmbHeld && HoveredStation != null && HoveredStation.SlottedItem != null;
+            IsStationZooming = !IsFocusMode && rmbHeld && HoveredStation != null && HoveredStation.SlottedItem != null;
             IsWorkingStation = lmbHeld && HoveredStation != null && HoveredStation.SlottedItem != null;
 
             if (HoveredStation != null)

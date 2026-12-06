@@ -76,19 +76,36 @@ namespace ThePencilRoom
         public bool IsFittingLeadAnim => _leadFitAnimActive;
         public bool IsKilnExtracting => _kilnExtractActive;
         public bool IsDoughTransferring => _bakeryStage == 1 && _doughTransferT < 1f;
+        public bool IsGluingPhase => Kind == StationKind.GlueAndPress && SlottedItem != null && SlottedItem.Stage == PencilStage.LeadFitted && !_leadFitAnimActive;
         public bool IsPressingPhase => Kind == StationKind.GlueAndPress && SlottedItem != null && SlottedItem.Stage == PencilStage.Assembled && _pressClampPending;
-        public bool UsesFreeCursorDrag => IsPressingPhase && _lidDropT >= 1f;
+        public bool IsPressCuring => IsPressingPhase && _pressState == PressCycleState.CuringGlue;
+        public bool IsPressUnclamping => IsPressingPhase && _pressState == PressCycleState.Unclamping;
+        public float PressCureProgress01 => _pressCureProgress;
+        public bool UsesFreeCursorDrag => IsGluingPhase || (IsPressingPhase && _lidDropT >= 1f);
+        public bool IsHoldingGlueBottle => _isHoldingGlueBottle;
         public bool IsGrabbingPressHandle => _isGrabbingPressHandle;
         public float PressHandleGrabAngleDeg => _lastHandleMouseAngleDeg;
         public float PressWeight01 => (Kind == StationKind.GlueAndPress && _pressClampPending && _lidDropT >= 1f) ? _pressClampProgress : 0f;
+
+        public Vector3 GetGlueBottleWorldPos()
+        {
+            if (SecondaryAnimatedPart != null)
+            {
+                var r = SecondaryAnimatedPart.GetComponentInChildren<Renderer>();
+                if (r != null) return r.bounds.center;
+                return SecondaryAnimatedPart.position;
+            }
+            return SlotAnchor != null ? SlotAnchor.position - transform.right * 0.42f + Vector3.up * 0.12f : transform.position;
+        }
         public float PressResistance01
         {
             get
             {
                 if (!IsPressingPhase || _lidDropT < 1f) return 0f;
+                if (_pressState == PressCycleState.CuringGlue || _pressState == PressCycleState.Unclamping) return 0f;
                 if (_pressClampProgress < 0.48f) return 0f;
                 if (_pressClampProgress < 0.66f) return Mathf.Lerp(0.05f, 0.48f, Mathf.InverseLerp(0.48f, 0.66f, _pressClampProgress));
-                if (_pressClampProgress <= 0.86f) return Mathf.Lerp(0.68f, 0.90f, Mathf.InverseLerp(0.66f, 0.86f, _pressClampProgress));
+                if (_pressClampProgress <= 0.82f) return Mathf.Lerp(0.68f, 0.90f, Mathf.InverseLerp(0.66f, 0.82f, _pressClampProgress));
                 return 1f;
             }
         }
@@ -202,9 +219,43 @@ namespace ThePencilRoom
         private float _glueLevel;
         private float _glueCoverage;
         private float _glueNozzleX;
+        private float _glueNozzleZ;
         private int _glueSegMask;
+        private bool _isHoldingGlueBottle;
+        private bool _isSqueezingGlue;
+        private bool _isSqueezingInAir;
+        private float _glueStream01;
+        private float _glueGravityShift;
+        private float _glueBottleFillVisual = 0.78f;
+        private float _glueStreamLagX;
+        private float _glueStreamLagZ;
+        private bool _glueLagInitialized;
+        private Transform _glueStreamTr;
+        private Mesh _glueStreamMesh;
+        private Vector3[] _glueStreamVerts;
+        private Transform _glueTipBeadTr;
+        private Transform _glueImpactMoundTr;
+        private Transform _glueInteriorTr;
+        private Transform _glueInteriorCapTr;
+        private Material _matGlossyGlue;
+        private Vector3 _glueRestLocalPos;
+        private Quaternion _glueRestLocalRot = Quaternion.identity;
+        private Vector3 _glueWorkBaseLocalPos;
+        private bool _glueAnchorsInitialized;
+        private enum PressCycleState
+        {
+            None = 0,
+            Tightening = 1,
+            CuringGlue = 2,
+            Unclamping = 3
+        }
+
         private bool _pressClampPending;
+        private PressCycleState _pressState = PressCycleState.None;
         private float _pressClampProgress;
+        private float _pressLockedForce;
+        private float _pressCureProgress;
+        private const float PressCureDurationSec = 5.0f;
         private float _pressVisualProgress;
         private float _pressHoldImpactTimer;
         private float _autoClampTimer;
@@ -212,6 +263,7 @@ namespace ThePencilRoom
         private bool _isGrabbingPressHandle;
         private float _lastHandleMouseAngleDeg;
         private bool _pressHeavyCuePlayed;
+        private bool _pressCrackWarnPlayed;
         private float _lidDropT = 1f;
         private bool _lidDroppedFx;
         private bool _pressWasHeld;
@@ -274,10 +326,315 @@ namespace ThePencilRoom
                 _baseSecondaryPos = SecondaryAnimatedPart.localPosition;
                 _capturedSecondaryOrigin = true;
             }
+            if (Kind == StationKind.GlueAndPress && SecondaryAnimatedPart != null && !_glueAnchorsInitialized)
+            {
+                Vector3 slotPos = SlotAnchor != null ? SlotAnchor.localPosition : new Vector3(0f, 0.05f, 0.02f);
+                // Bottle sits upright on the workbench to the front-left of the glue press (total height = 0.140 local = 0.24m world)
+                _glueRestLocalPos = new Vector3(slotPos.x - 0.27f, 0.140f, slotPos.z - 0.09f);
+                _glueRestLocalRot = Quaternion.Euler(180f, 0f, 0f);
+                _glueWorkBaseLocalPos = new Vector3(slotPos.x, slotPos.y + 0.036f, slotPos.z);
+                _glueAnchorsInitialized = true;
+                SecondaryAnimatedPart.gameObject.SetActive(true);
+                SecondaryAnimatedPart.localPosition = _glueRestLocalPos;
+                SecondaryAnimatedPart.localRotation = _glueRestLocalRot;
+                SecondaryAnimatedPart.localScale = Vector3.one;
+                EnsureGlueStreamVisuals();
+            }
             if (PressScrewSpinPivot != null && !_capturedScrewOrigin)
             {
                 _baseScrewLocalRot = PressScrewSpinPivot.localRotation;
                 _capturedScrewOrigin = true;
+            }
+        }
+
+        private const int GlueStreamRings = 14;
+        private const int GlueStreamRad = 12;
+
+        private void EnsureGlueStreamVisuals()
+        {
+            if (_glueStreamTr != null) return;
+            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+
+            // Translucent golden-amber honey wood glue material (high gloss wet specular highlights!)
+            _matGlossyGlue = new Material(shader);
+            Color amberStreamCol = new Color(0.94f, 0.67f, 0.12f, 0.86f);
+            if (_matGlossyGlue.HasProperty("_BaseColor")) _matGlossyGlue.SetColor("_BaseColor", amberStreamCol);
+            if (_matGlossyGlue.HasProperty("_Color")) _matGlossyGlue.SetColor("_Color", amberStreamCol);
+            if (_matGlossyGlue.HasProperty("_Smoothness")) _matGlossyGlue.SetFloat("_Smoothness", 0.96f);
+            if (_matGlossyGlue.HasProperty("_Metallic")) _matGlossyGlue.SetFloat("_Metallic", 0.0f);
+            if (_matGlossyGlue.HasProperty("_EmissionColor"))
+            {
+                _matGlossyGlue.EnableKeyword("_EMISSION");
+                _matGlossyGlue.SetColor("_EmissionColor", new Color(0.28f, 0.16f, 0.01f));
+            }
+            if (_matGlossyGlue.HasProperty("_Surface")) _matGlossyGlue.SetFloat("_Surface", 1f);
+            if (_matGlossyGlue.HasProperty("_Blend")) _matGlossyGlue.SetFloat("_Blend", 0f);
+            if (_matGlossyGlue.HasProperty("_SrcBlend")) _matGlossyGlue.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (_matGlossyGlue.HasProperty("_DstBlend")) _matGlossyGlue.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (_matGlossyGlue.HasProperty("_ZWrite")) _matGlossyGlue.SetFloat("_ZWrite", 0f);
+            _matGlossyGlue.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            _matGlossyGlue.renderQueue = 3000;
+
+            // Procedural curved viscous hourglass stream mesh (clings to nozzle mouth -> slender waist -> flares onto puddle!)
+            var streamGo = new GameObject("GlueStreamVisual");
+            streamGo.transform.SetParent(transform, false);
+            var smf = streamGo.AddComponent<MeshFilter>();
+            var smr = streamGo.AddComponent<MeshRenderer>();
+            smr.sharedMaterial = _matGlossyGlue;
+            smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            _glueStreamMesh = new Mesh { name = "ViscousAmberGlueStream" };
+            _glueStreamMesh.MarkDynamic();
+            int vCount = GlueStreamRings * GlueStreamRad;
+            _glueStreamVerts = new Vector3[vCount];
+            var uvs = new Vector2[vCount];
+            for (int r = 0; r < GlueStreamRings; r++)
+            {
+                float v = r / (float)(GlueStreamRings - 1);
+                for (int c = 0; c < GlueStreamRad; c++)
+                    uvs[r * GlueStreamRad + c] = new Vector2(c / (float)GlueStreamRad, v);
+            }
+            var tris = new int[(GlueStreamRings - 1) * GlueStreamRad * 6];
+            int ti = 0;
+            for (int r = 0; r < GlueStreamRings - 1; r++)
+            {
+                for (int c = 0; c < GlueStreamRad; c++)
+                {
+                    int cn = (c + 1) % GlueStreamRad;
+                    int a = r * GlueStreamRad + c;
+                    int b = r * GlueStreamRad + cn;
+                    int d = (r + 1) * GlueStreamRad + c;
+                    int e = (r + 1) * GlueStreamRad + cn;
+                    tris[ti++] = a; tris[ti++] = b; tris[ti++] = d;
+                    tris[ti++] = b; tris[ti++] = e; tris[ti++] = d;
+                }
+            }
+            _glueStreamMesh.vertices = _glueStreamVerts;
+            _glueStreamMesh.uv = uvs;
+            _glueStreamMesh.triangles = tris;
+            smf.sharedMesh = _glueStreamMesh;
+            streamGo.SetActive(false);
+            _glueStreamTr = streamGo.transform;
+
+            var beadGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            beadGo.name = "GlueTipBeadVisual";
+            Destroy(beadGo.GetComponent<Collider>());
+            beadGo.transform.SetParent(transform, false);
+            beadGo.GetComponent<Renderer>().sharedMaterial = _matGlossyGlue;
+            beadGo.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            beadGo.SetActive(false);
+            _glueTipBeadTr = beadGo.transform;
+
+            // Glossy pooling mound right where the honey-amber stream hits the wood
+            var moundGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            moundGo.name = "GlueImpactMoundVisual";
+            Destroy(moundGo.GetComponent<Collider>());
+            moundGo.transform.SetParent(transform, false);
+            moundGo.GetComponent<Renderer>().sharedMaterial = _matGlossyGlue;
+            moundGo.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            moundGo.SetActive(false);
+            _glueImpactMoundTr = moundGo.transform;
+
+            // Rich deep golden-amber PVA wood glue inside the translucent glass bottle cavity (Opaque so URP sorts behind glass cleanly!)
+            if (SecondaryAnimatedPart != null && _glueInteriorTr == null)
+            {
+                var matInside = new Material(shader);
+                Color innerCol = new Color(0.84f, 0.55f, 0.08f, 1f);
+                if (matInside.HasProperty("_BaseColor")) matInside.SetColor("_BaseColor", innerCol);
+                if (matInside.HasProperty("_Color")) matInside.SetColor("_Color", innerCol);
+                if (matInside.HasProperty("_Smoothness")) matInside.SetFloat("_Smoothness", 0.92f);
+                if (matInside.HasProperty("_Metallic")) matInside.SetFloat("_Metallic", 0.0f);
+                if (matInside.HasProperty("_EmissionColor"))
+                {
+                    matInside.EnableKeyword("_EMISSION");
+                    matInside.SetColor("_EmissionColor", new Color(0.26f, 0.14f, 0.01f));
+                }
+
+                var innerGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                innerGo.name = "GlueLiquidInside";
+                Destroy(innerGo.GetComponent<Collider>());
+                innerGo.transform.SetParent(SecondaryAnimatedPart, false);
+                innerGo.GetComponent<Renderer>().sharedMaterial = matInside;
+                _glueInteriorTr = innerGo.transform;
+
+                var capGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                capGo.name = "GlueLiquidMeniscus";
+                Destroy(capGo.GetComponent<Collider>());
+                capGo.transform.SetParent(SecondaryAnimatedPart, false);
+                capGo.GetComponent<Renderer>().sharedMaterial = matInside;
+                _glueInteriorCapTr = capGo.transform;
+
+                UpdateGlueInteriorLiquid(false);
+                ApplyAgedCloudyGlassLook();
+            }
+        }
+
+        private void ApplyAgedCloudyGlassLook()
+        {
+            if (SecondaryAnimatedPart == null) return;
+            // Slightly yellowed, dusty, frosted cloudy glass/plastic (Art Bible Pillar #1: "Cũ kỹ")
+            Color cloudyTint = new Color(0.84f, 0.79f, 0.68f, 0.72f);
+            foreach (var r in SecondaryAnimatedPart.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                var mats = r.materials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var m = mats[i];
+                    if (m == null) continue;
+                    if (m.name.Contains("GlueBottle_Glass") || m.name.Contains("Glass"))
+                    {
+                        // glTFast PBR shader properties
+                        if (m.HasProperty("baseColorFactor")) m.SetColor("baseColorFactor", cloudyTint);
+                        if (m.HasProperty("roughnessFactor")) m.SetFloat("roughnessFactor", 0.78f);
+                        // URP/Lit fallback properties
+                        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", cloudyTint);
+                        if (m.HasProperty("_Color")) m.SetColor("_Color", cloudyTint);
+                        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.24f);
+                        changed = true;
+                    }
+                }
+                if (changed) r.materials = mats;
+            }
+        }
+
+        private void UpdateGlueInteriorLiquid(bool activelySqueezing)
+        {
+            if (_glueInteriorTr == null) return;
+
+            var gm = PencilRoomGameManager.Instance;
+            int stock = gm != null && gm.Profile != null ? gm.Profile.GlueStock : 10;
+            float baseStockFill = Mathf.Clamp(0.28f + (Mathf.Clamp(stock, 1, 14) / 14f) * 0.56f, 0.28f, 0.84f);
+            float targetFill = Mathf.Clamp(baseStockFill - _glueLevel * 0.24f, 0.16f, 0.86f);
+            _glueBottleFillVisual = Mathf.MoveTowards(_glueBottleFillVisual, targetFill, Time.deltaTime * 0.65f);
+
+            // Thick PVA glue slowly settles toward the base when upright (0) or toward the nozzle shoulder when inverted (1)
+            float targetGrav = _isHoldingGlueBottle ? 1f : 0f;
+            _glueGravityShift = Mathf.MoveTowards(_glueGravityShift, targetGrav, Time.deltaTime * 2.4f);
+            float gravT = Mathf.SmoothStep(0f, 1f, _glueGravityShift);
+
+            // Exact inner glass cavity of SM_Tool_GlueBottle.glb (scaled 0.0595, flipped nozzle-down):
+            // Shoulder = Y 0.0655, Flat base = Y 0.1375, safe inner diameter = 0.0410 (inside 0.0451 glass wall)
+            const float cavMinY = 0.0655f;
+            const float cavMaxY = 0.1375f;
+            const float cavH = cavMaxY - cavMinY;
+            const float innerDiam = 0.0405f;
+
+            float squeezeSlosh = activelySqueezing ? Mathf.Sin(Time.time * 20f) * 0.0014f : 0f;
+            float liqH = Mathf.Clamp(cavH * _glueBottleFillVisual + squeezeSlosh, 0.010f, cavH - 0.002f);
+
+            float centerUpright = cavMaxY - liqH * 0.5f;
+            float centerInverted = cavMinY + liqH * 0.5f;
+            float centerY = Mathf.Lerp(centerUpright, centerInverted, gravT);
+
+            _glueInteriorTr.localPosition = new Vector3(0f, centerY, 0f);
+            _glueInteriorTr.localRotation = Quaternion.identity;
+            _glueInteriorTr.localScale = new Vector3(innerDiam, liqH * 0.5f, innerDiam);
+
+            if (_glueInteriorCapTr != null)
+            {
+                // Rounded glossy meniscus on the free air-facing surface of the liquid
+                float surfUpright = cavMaxY - liqH;
+                float surfInverted = cavMinY + liqH;
+                float surfY = Mathf.Lerp(surfUpright, surfInverted, gravT);
+                _glueInteriorCapTr.localPosition = new Vector3(0f, surfY, 0f);
+                _glueInteriorCapTr.localRotation = Quaternion.identity;
+                _glueInteriorCapTr.localScale = new Vector3(innerDiam * 0.99f, 0.0075f + Mathf.Abs(squeezeSlosh), innerDiam * 0.99f);
+            }
+        }
+
+        private void UpdateGlueStreamVisuals(bool activelySqueezing, bool hittingGroove)
+        {
+            UpdateGlueInteriorLiquid(activelySqueezing);
+            if (_glueStreamTr == null || _glueStreamMesh == null || SecondaryAnimatedPart == null) return;
+
+            Vector3 tipLocal = SecondaryAnimatedPart.localPosition;
+            if (!_glueLagInitialized || !_isHoldingGlueBottle)
+            {
+                _glueStreamLagX = tipLocal.x;
+                _glueStreamLagZ = tipLocal.z;
+                _glueLagInitialized = _isHoldingGlueBottle;
+            }
+            else
+            {
+                // Viscous liquid trailing lag: landing point trails gently behind moving nozzle like thick honey!
+                _glueStreamLagX = Mathf.Lerp(_glueStreamLagX, tipLocal.x, Time.deltaTime * 11f);
+                _glueStreamLagZ = Mathf.Lerp(_glueStreamLagZ, tipLocal.z, Time.deltaTime * 11f);
+            }
+
+            bool showStream = _glueStream01 > 0.02f && _isHoldingGlueBottle;
+            _glueStreamTr.gameObject.SetActive(showStream);
+
+            float woodTopLocalY = (SlotAnchor != null ? SlotAnchor.localPosition.y : 0.05f) + 0.0148f;
+            float targetEndY = hittingGroove ? woodTopLocalY : (tipLocal.y - 0.046f);
+            float startY = tipLocal.y + 0.003f; // Clings slightly up into nozzle mouth
+            float curEndY = Mathf.Lerp(startY - 0.006f, targetEndY, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_glueStream01 * 1.25f)));
+
+            if (showStream)
+            {
+                Vector3 p0 = new Vector3(tipLocal.x, startY, tipLocal.z);
+                Vector3 p2 = new Vector3(_glueStreamLagX, curEndY, _glueStreamLagZ);
+                Vector3 p1 = new Vector3(
+                    Mathf.Lerp(p0.x, p2.x, 0.35f),
+                    Mathf.Lerp(p0.y, p2.y, 0.55f),
+                    Mathf.Lerp(p0.z, p2.z, 0.35f));
+
+                float pressureScale = Mathf.Lerp(0.80f, 1.25f, _pressure);
+                // When stopping, the middle waist pinches thin like real viscous honey before snapping cleanly!
+                float pinchFactor = Mathf.Pow(_glueStream01, 1.35f);
+
+                for (int r = 0; r < GlueStreamRings; r++)
+                {
+                    float t = r / (float)(GlueStreamRings - 1);
+                    float omt = 1f - t;
+                    // Quadratic Bezier center curve
+                    Vector3 center = omt * omt * p0 + 2f * omt * t * p1 + t * t * p2;
+
+                    // Hourglass viscous honey profile: wide at nozzle mouth (t=0) -> slender glossy waist (t~0.5) -> wide wet pool flare (t=1)
+                    float topFlare = Mathf.Exp(-t * 6.5f) * 0.0034f;
+                    float botFlare = (hittingGroove ? Mathf.Exp(-(1f - t) * 7.0f) * 0.0046f : 0f) * _glueStream01;
+                    float waist = 0.0024f * pressureScale * pinchFactor;
+                    float wave = 1f + Mathf.Sin(t * 9.5f - Time.time * 12f) * 0.11f;
+                    float rad = Mathf.Max(0.0005f, (waist + topFlare + botFlare) * wave);
+
+                    for (int c = 0; c < GlueStreamRad; c++)
+                    {
+                        float ang = (c / (float)GlueStreamRad) * Mathf.PI * 2f;
+                        float cx = Mathf.Cos(ang) * rad;
+                        float cz = Mathf.Sin(ang) * rad;
+                        _glueStreamVerts[r * GlueStreamRad + c] = new Vector3(center.x + cx, center.y, center.z + cz);
+                    }
+                }
+                _glueStreamMesh.vertices = _glueStreamVerts;
+                _glueStreamMesh.RecalculateNormals();
+                _glueStreamMesh.RecalculateBounds();
+            }
+
+            if (_glueTipBeadTr != null)
+            {
+                bool showBead = _isHoldingGlueBottle;
+                _glueTipBeadTr.gameObject.SetActive(showBead);
+                if (showBead)
+                {
+                    float bSz = Mathf.Lerp(0.0068f, 0.0108f, _glueStream01);
+                    _glueTipBeadTr.localPosition = new Vector3(tipLocal.x, tipLocal.y - bSz * 0.22f, tipLocal.z);
+                    _glueTipBeadTr.localScale = new Vector3(bSz, bSz * 1.18f, bSz);
+                }
+            }
+
+            if (_glueImpactMoundTr != null)
+            {
+                bool showMound = showStream && hittingGroove && _glueStream01 > 0.25f;
+                _glueImpactMoundTr.gameObject.SetActive(showMound);
+                if (showMound)
+                {
+                    float pulse = 1f + Mathf.Sin(Time.time * 16f) * 0.10f;
+                    float mw = 0.0175f * Mathf.Lerp(0.85f, 1.25f, _pressure) * _glueStream01 * pulse;
+                    float mh = 0.0068f * _glueStream01;
+                    _glueImpactMoundTr.localPosition = new Vector3(_glueStreamLagX, woodTopLocalY + mh * 0.28f, _glueStreamLagZ);
+                    _glueImpactMoundTr.localScale = new Vector3(mw * 1.25f, mh, mw);
+                }
             }
         }
 
@@ -530,7 +887,7 @@ namespace ThePencilRoom
                         if (gmEnd != null && !IsPlayerOnFrontWorkSide(gmEnd.Player))
                             gmEnd.NotifyToast("Đã lắp chì xong! Đi vòng ra MẶT TRƯỚC BÀN (phía ghế ngồi) rồi bấm [F / LMB] để tra keo!", new Color(0.95f, 0.78f, 0.30f));
                         else
-                            gmEnd?.NotifyToast("Pha 2: Giữ [LMB] + Di chuột Trái/Phải rải keo phủ đủ 10/10 đốt!", new Color(0.95f, 0.84f, 0.34f));
+                            gmEnd?.NotifyToast("Pha 2: Click [Chuột trái] cầm lọ keo trên bàn, rồi giữ [Chuột phải / F] bóp keo đủ 10/10 đốt!", new Color(0.95f, 0.84f, 0.34f));
                     }
                 }
                 if (_pressClampPending && SlottedItem != null && SlottedItem.Stage == PencilStage.Assembled)
@@ -551,28 +908,80 @@ namespace ThePencilRoom
                     }
                     else
                     {
-                        // Physically close the unpressed wood gap ONLY as the PressPlate cranks down onto the lid!
-                        float closeT = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.82f, _pressVisualProgress));
+                        // Physically close the unpressed wood gap as the PressPlate cranks down;
+                        // once locked to cure / dry, keep the glued top wood seated shut while the metal plate rises off!
+                        float effectiveClose = (_pressState == PressCycleState.CuringGlue || _pressState == PressCycleState.Unclamping)
+                            ? Mathf.Max(_pressVisualProgress, _pressLockedForce)
+                            : _pressVisualProgress;
+                        float closeT = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.82f, effectiveClose));
                         SlottedItem.SetTopWoodAnimOffset(Mathf.Lerp(0.018f, 0f, closeT), Mathf.Lerp(4.2f, 0f, closeT));
                     }
                 }
-                if (SecondaryAnimatedPart != null && _capturedSecondaryOrigin)
+                if (SecondaryAnimatedPart != null && _glueAnchorsInitialized)
                 {
                     var gmNoz = PencilRoomGameManager.Instance;
-                    bool focusedGlue = gmNoz != null && gmNoz.Player != null && gmNoz.Player.IsFocusMode && gmNoz.Player.FocusedStation == this;
-                    bool showNozzle = SlottedItem != null && SlottedItem.Stage == PencilStage.LeadFitted && !_leadFitAnimActive && focusedGlue;
-                    SecondaryAnimatedPart.gameObject.SetActive(showNozzle);
-                    if (showNozzle)
+                    bool focusedGlue = gmNoz != null && gmNoz.Player != null && gmNoz.Player.IsFocusMode && gmNoz.Player.FocusedStation == this
+                        && SlottedItem != null && SlottedItem.Stage == PencilStage.LeadFitted && !_leadFitAnimActive;
+                    if (!focusedGlue)
                     {
-                        float nozY = _baseSecondaryPos.y;
-                        SecondaryAnimatedPart.localPosition = Vector3.Lerp(
-                            SecondaryAnimatedPart.localPosition,
-                            new Vector3(_baseSecondaryPos.x + _glueNozzleX, nozY, _baseSecondaryPos.z),
-                            Time.deltaTime * 18f);
+                        _isHoldingGlueBottle = false;
+                        _isSqueezingGlue = false;
+                        _isSqueezingInAir = false;
                     }
+
+                    // Glue bottle ALWAYS stays physically visible on the workbench (never vanishes!)
+                    if (!SecondaryAnimatedPart.gameObject.activeSelf)
+                        SecondaryAnimatedPart.gameObject.SetActive(true);
+
+                    bool activelySqueezing = _isHoldingGlueBottle && focusedGlue && (_isSqueezingGlue || _isSqueezingInAir);
+                    _glueStream01 = Mathf.MoveTowards(_glueStream01, activelySqueezing ? 1f : 0f, Time.deltaTime * (activelySqueezing ? 12f : 9f));
+
+                    if (_isHoldingGlueBottle && focusedGlue)
+                    {
+                        // Hover slightly higher when aiming, dip close & visibly squish bottle inward when squeezing glue out!
+                        float liftY = activelySqueezing ? 0.008f : 0.032f;
+                        Vector3 targetPos = new Vector3(
+                            _glueWorkBaseLocalPos.x + _glueNozzleX,
+                            _glueWorkBaseLocalPos.y + liftY,
+                            _glueWorkBaseLocalPos.z + _glueNozzleZ);
+                        float pulse = activelySqueezing ? Mathf.Sin(Time.time * 22f) * 0.025f : 0f;
+                        Quaternion targetRot = activelySqueezing
+                            ? Quaternion.Euler(9f + pulse * 40f, 0f, 10f)
+                            : Quaternion.Euler(0f, 0f, 14f);
+                        Vector3 targetScale = activelySqueezing
+                            ? new Vector3(0.78f - pulse, 1.07f + pulse, 0.80f - pulse)
+                            : Vector3.one;
+
+                        SecondaryAnimatedPart.localPosition = Vector3.Lerp(SecondaryAnimatedPart.localPosition, targetPos, Time.deltaTime * 18f);
+                        SecondaryAnimatedPart.localRotation = Quaternion.Slerp(SecondaryAnimatedPart.localRotation, targetRot, Time.deltaTime * 16f);
+                        SecondaryAnimatedPart.localScale = Vector3.Lerp(SecondaryAnimatedPart.localScale, targetScale, Time.deltaTime * 18f);
+                    }
+                    else
+                    {
+                        // Smoothly return upright onto the workbench beside the glue press
+                        SecondaryAnimatedPart.localPosition = Vector3.Lerp(SecondaryAnimatedPart.localPosition, _glueRestLocalPos, Time.deltaTime * 11f);
+                        SecondaryAnimatedPart.localRotation = Quaternion.Slerp(SecondaryAnimatedPart.localRotation, _glueRestLocalRot, Time.deltaTime * 11f);
+                        SecondaryAnimatedPart.localScale = Vector3.Lerp(SecondaryAnimatedPart.localScale, Vector3.one, Time.deltaTime * 12f);
+                    }
+
+                    UpdateGlueStreamVisuals(activelySqueezing, _isSqueezingGlue && focusedGlue);
+                    _isSqueezingGlue = false;
+                    _isSqueezingInAir = false;
                 }
                 if (AnimatedLeverOrHead != null && _capturedToolOrigin)
                 {
+                    // Tick background glue curing timer even when player leaves Focus Mode to multitask!
+                    if (_pressClampPending && _pressState == PressCycleState.CuringGlue && SlottedItem != null)
+                    {
+                        _pressCureProgress = Mathf.MoveTowards(_pressCureProgress, 1f, Time.deltaTime / PressCureDurationSec);
+                        if (_pressCureProgress >= 1f)
+                        {
+                            _pressState = PressCycleState.Unclamping;
+                            PencilRoomAudio.Instance?.PlayInspectBell(true);
+                            PencilRoomGameManager.Instance?.NotifyToast("KEO ĐÃ KHÔ 100%! Vào Trạm 3 [F / Chuột trái] rồi xoay NGƯỢC chiều kim đồng hồ mở kẹp!", new Color(0.32f, 0.94f, 0.62f));
+                        }
+                    }
+
                     if (_pressClampPending && _lidDropT >= 1f)
                     {
                         _pressVisualProgress = Mathf.MoveTowards(_pressVisualProgress, _pressClampProgress, Time.deltaTime * 6.5f);
@@ -774,9 +1183,17 @@ namespace ThePencilRoom
             {
                 if (Kind == StationKind.GlueAndPress && _pressClampPending)
                 {
-                    string msg = !IsPlayerOnFrontWorkSide(gm.Player)
-                        ? "2 nửa gỗ CHƯA ÉP! Hãy chạy vòng ra MẶT TRƯỚC BÀN (phía ghế ngồi) quay tay cầm máy ép trước khi lấy!"
-                        : "Chưa quay ép nắp! Bấm [F / Chuột trái] nắm tay cầm quay trục vít ép chặt 2 nửa gỗ trước!";
+                    string msg;
+                    if (_pressState == PressCycleState.CuringGlue)
+                        msg = $"Keo đang kẹp chờ khô ({Mathf.RoundToInt(_pressCureProgress * 100)}%) — đợi khô xong rồi vào Trạm 3 [F / LMB] xoay ngược mở kẹp!";
+                    else if (_pressState == PressCycleState.Unclamping)
+                        msg = !IsPlayerOnFrontWorkSide(gm.Player)
+                            ? "Keo đã khô nhưng kẹp vẫn đang khóa! Ra MẶT TRƯỚC BÀN bấm [F / LMB] xoay NGƯỢC tay cầm mở kẹp!"
+                            : "Keo đã khô! Bấm [F / Chuột trái] nắm tay cầm xoay NGƯỢC chiều kim đồng hồ để mở kẹp ra trước khi lấy!";
+                    else
+                        msg = !IsPlayerOnFrontWorkSide(gm.Player)
+                            ? "2 nửa gỗ CHƯA ÉP! Hãy chạy vòng ra MẶT TRƯỚC BÀN (phía ghế ngồi) quay tay cầm máy ép trước khi lấy!"
+                            : "Chưa ép & khóa kẹp! Bấm [F / Chuột trái] xoay tay cầm xuống rồi bấm [Space] khóa kẹp cho keo khô!";
                     gm.NotifyToast(msg, new Color(0.96f, 0.72f, 0.25f));
                     return null;
                 }
@@ -1078,9 +1495,13 @@ namespace ThePencilRoom
                             SlottedItem.RefreshVisuals();
                             SlottedItem.SetTopWoodAnimOffset(0.072f, 14f);
                             _pressClampPending = true;
+                            _pressState = PressCycleState.Tightening;
                             _pressClampProgress = 0f;
+                            _pressLockedForce = 0f;
+                            _pressCureProgress = 0f;
                             _pressWasHeld = false;
                             _pressHeavyCuePlayed = false;
+                            _pressCrackWarnPlayed = false;
                             _lidDropT = 0f;
                             _lidDroppedFx = false;
                             PencilRoomAudio.Instance?.PlayWoodBump(0.55f);
@@ -1088,7 +1509,7 @@ namespace ThePencilRoom
                             {
                                 gm.TriggerImpactStamp("ÚP NẮP GỖ! QUAY TAY CẦM ÉP", new Color(0.32f, 0.92f, 0.58f), true);
                                 gm.Player?.EnterFocusMode(this);
-                                gm.NotifyToast("Pha 3: Dùng chuột nắm TAY CẦM xoay theo chiều kim đồng hồ — khi thấy NẶNG CHẮC TAY thì thả chuột để chốt!", new Color(0.95f, 0.84f, 0.34f));
+                                gm.NotifyToast("Pha 3: Nắm TAY CẦM xoay theo chiều kim đồng hồ -> thấy NẶNG CHẮC TAY thì bấm [Space] khóa kẹp chờ keo khô!", new Color(0.95f, 0.84f, 0.34f));
                             }
                             else
                             {
@@ -1311,15 +1732,24 @@ namespace ThePencilRoom
             _glueLevel = 0f;
             _glueCoverage = 0f;
             _glueNozzleX = -0.10f;
+            _glueNozzleZ = 0f;
             _glueSegMask = 0;
+            _isHoldingGlueBottle = false;
+            _isSqueezingGlue = false;
+            _isSqueezingInAir = false;
+            _glueStream01 = 0f;
             _pressClampPending = false;
+            _pressState = PressCycleState.None;
             _pressClampProgress = 0f;
+            _pressLockedForce = 0f;
+            _pressCureProgress = 0f;
             _pressVisualProgress = 0f;
             _pressHoldImpactTimer = 0f;
             _autoClampTimer = 0f;
             _pressRumbleAmp = 0f;
             _isGrabbingPressHandle = false;
             _pressHeavyCuePlayed = false;
+            _pressCrackWarnPlayed = false;
             _lidDropT = 1f;
             _lidDroppedFx = false;
             _pressWasHeld = false;
@@ -1357,10 +1787,10 @@ namespace ThePencilRoom
                 StationKind.ViseAndGroove => item.PartKind == RawPartKind.PencilWorkpiece,
                 StationKind.GraphiteCutter => item.PartKind == RawPartKind.PowderPouch,
                 StationKind.LeadKiln => item.PartKind == RawPartKind.UnfiredLeadRod,
-                StationKind.GlueAndPress => item.PartKind == RawPartKind.PencilWorkpiece && item.Stage >= PencilStage.Grooved,
-                StationKind.TrimAndSand => item.PartKind == RawPartKind.PencilWorkpiece && item.Stage >= PencilStage.Assembled,
-                StationKind.PaintAndFerrule => item.PartKind == RawPartKind.PencilWorkpiece && item.Stage >= PencilStage.Sanded,
-                StationKind.InspectionTray => item.PartKind == RawPartKind.PencilWorkpiece,
+                StationKind.GlueAndPress => item.PartKind == RawPartKind.PencilWorkpiece && !item.IsWoodRuined && item.Stage >= PencilStage.Grooved,
+                StationKind.TrimAndSand => item.PartKind == RawPartKind.PencilWorkpiece && !item.IsWoodRuined && item.Stage >= PencilStage.Assembled,
+                StationKind.PaintAndFerrule => item.PartKind == RawPartKind.PencilWorkpiece && !item.IsWoodRuined && item.Stage >= PencilStage.Sanded,
+                StationKind.InspectionTray => item.PartKind == RawPartKind.PencilWorkpiece && !item.IsWoodRuined,
                 StationKind.GrooveMachine => gm.Profile.HasGrooveMachine && item.PartKind == RawPartKind.PencilWorkpiece && item.Stage == PencilStage.RawBlock,
                 StationKind.GraphiteMachine => gm.Profile.HasGraphiteMachine && (item.PartKind == RawPartKind.PowderPouch || item.PartKind == RawPartKind.UnfiredLeadRod),
                 _ => false
@@ -1393,7 +1823,9 @@ namespace ThePencilRoom
         private void NotifyWrongStation(PencilItem item, PencilRoomGameManager gm)
         {
             string msg;
-            if (item.PartKind == RawPartKind.PowderPouch)
+            if (item.IsWoodRuined)
+                msg = "Phôi bút đã bị ép nát vỡ / hỏng! Hãy mang vứt vào Thùng Phế Liệu (màu xanh) bằng [E]!";
+            else if (item.PartKind == RawPartKind.PowderPouch)
                 msg = "Gói Bột Chì & Đất Sét: Đặt vào cối Trạm 2 (Nhào & Nặn Chì) bằng [E]!";
             else if (item.PartKind == RawPartKind.UnfiredLeadRod)
                 msg = "Thanh Chì Sống chưa nung! Đặt vào [Lò Nung Chì] bên trái bàn để nung chín!";
@@ -1546,7 +1978,7 @@ namespace ThePencilRoom
                     StepLeadKiln(gm, player, scrollSteps, lmbHeld, lmbDown, spaceDown, dt);
                     break;
                 case StationKind.GlueAndPress:
-                    StepGlueAndPress(gm, player, mouseDelta, scrollSteps, rotateAxis, lmbHeld, lmbDown, lmbUp, spaceDown, dt);
+                    StepGlueAndPress(gm, player, mouseDelta, scrollSteps, rotateAxis, lmbHeld, lmbDown, lmbUp, rmbHeld, rmbDown, spaceDown, dt);
                     break;
                 case StationKind.TrimAndSand:
                     StepTrimAndSand(gm, player, mouseDelta, scrollSteps, rotateAxis, lmbHeld, lmbDown, rmbHeld, dt);
@@ -2198,7 +2630,7 @@ namespace ThePencilRoom
 
         private void StepGlueAndPress(
             PencilRoomGameManager gm, PlayerController player, Vector2 md, float scrollSteps, float rotateAxis,
-            bool lmbHeld, bool lmbDown, bool lmbUp, bool spaceDown, float dt)
+            bool lmbHeld, bool lmbDown, bool lmbUp, bool rmbHeld, bool rmbDown, bool spaceDown, float dt)
         {
             // Phase 3: Lid Drop + Diegetic Heavy-Resistance Screw-Press Handle Crank (No Progress Bar!)
             if (SlottedItem.Stage == PencilStage.Assembled && _pressClampPending)
@@ -2221,17 +2653,21 @@ namespace ThePencilRoom
                     return;
                 }
 
-                // 4-stage physical torque feel:
-                // 0..48%: light free spin -> 48..66%: touching wood -> 66..86%: HEAVY sweet spot -> 86%+: over-strain & glue squeeze!
+                // Dry/brittle cedar breaks slightly sooner (0.90 vs 0.94) for authentic woodworking depth!
+                float breakLimit = (SlottedItem != null && SlottedItem.WoodMoisture < 0.28f) ? 0.90f : 0.94f;
+
+                // 5-stage physical torque feel:
+                // 0..48%: light free spin -> 48..66%: touching wood -> 66..82%: HEAVY sweet spot
+                // -> 82..breakLimit: CRACKING DANGER (glue ooze + crack sounds + scar!) -> >=breakLimit: CRUSHED & RUINED!
                 float speedMult;
                 if (_pressClampProgress < 0.48f)
                     speedMult = 1.45f;
                 else if (_pressClampProgress < 0.66f)
                     speedMult = Mathf.Lerp(1.00f, 0.45f, Mathf.InverseLerp(0.48f, 0.66f, _pressClampProgress));
-                else if (_pressClampProgress <= 0.86f)
+                else if (_pressClampProgress <= 0.82f)
                     speedMult = 0.18f;
                 else
-                    speedMult = 0.10f;
+                    speedMult = 0.11f;
 
                 float crankDelta = 0f;
 
@@ -2261,6 +2697,8 @@ namespace ThePencilRoom
                     }
                 }
 
+                bool isUnclampOrCure = _pressState == PressCycleState.CuringGlue || _pressState == PressCycleState.Unclamping;
+
                 if (lmbHeld && _isGrabbingPressHandle)
                 {
                     if (rel.magnitude >= 16f)
@@ -2272,39 +2710,57 @@ namespace ThePencilRoom
                         float cwDeg = Mathf.Clamp(-deltaAngle, -36f, 36f);
                         if (Mathf.Abs(cwDeg) > 0.05f)
                         {
-                            crankDelta += cwDeg > 0f
-                                ? (cwDeg / 900f) * speedMult
-                                : (cwDeg / 900f) * 0.95f;
+                            if (isUnclampOrCure)
+                            {
+                                // When locked/cured, block accidental clockwise crushing and make counter-clockwise unscrewing crisp & responsive!
+                                if (cwDeg < 0f)
+                                {
+                                    float breakStatic = _pressClampProgress > (_pressLockedForce - 0.08f) ? 0.85f : 1.65f;
+                                    crankDelta += (cwDeg / 900f) * breakStatic;
+                                }
+                                else
+                                {
+                                    SetWarning("Kẹp đã khóa! Hãy xoay NGƯỢC chiều kim đồng hồ (↺) để mở kẹp ra!", 0.65f);
+                                }
+                            }
+                            else
+                            {
+                                crankDelta += cwDeg > 0f
+                                    ? (cwDeg / 900f) * speedMult
+                                    : (cwDeg / 900f) * 0.95f;
+                            }
                         }
                     }
                     else if (Mathf.Abs(rotateAxis) < 0.1f && Mathf.Abs(scrollSteps) < 0.1f)
                     {
-                        SetWarning("Kéo chuột rộng ra vòng ngoài tay cầm rồi xoay theo chiều kim đồng hồ!", 0.45f);
+                        SetWarning(isUnclampOrCure
+                            ? "Kéo chuột rộng ra vòng ngoài tay cầm rồi xoay NGƯỢC chiều kim đồng hồ (↺) để mở kẹp!"
+                            : "Kéo chuột rộng ra vòng ngoài tay cầm rồi xoay theo chiều kim đồng hồ!", 0.45f);
                     }
                 }
 
                 if (lmbUp)
                     _isGrabbingPressHandle = false;
 
-                // Keyboard [D]/[A] or Mouse [Scroll] also work with the exact same heavy resistance feel
-                if (rotateAxis > 0.1f)
+                // Keyboard [D]/[A] or Mouse [Scroll] also work cleanly
+                if (rotateAxis > 0.1f && !isUnclampOrCure)
                 {
                     _pressWasHeld = true;
                     crankDelta += 0.34f * speedMult * dt;
                 }
                 else if (rotateAxis < -0.1f)
                 {
-                    crankDelta -= 0.34f * dt;
+                    crankDelta -= (isUnclampOrCure ? 0.52f : 0.34f) * dt;
                 }
 
-                if (scrollSteps > 0.1f)
+                if (scrollSteps > 0.1f && !isUnclampOrCure)
                 {
                     _pressWasHeld = true;
                     crankDelta += 0.042f * speedMult;
                 }
                 else if (scrollSteps < -0.1f)
                 {
-                    crankDelta -= 0.036f;
+                    crankDelta -= isUnclampOrCure ? 0.055f : 0.036f;
                 }
 
                 if (Mathf.Abs(crankDelta) > 0.0001f)
@@ -2326,26 +2782,56 @@ namespace ThePencilRoom
                             EmitColoredParticles(new Color(0.86f, 0.78f, 0.62f), 5);
                         }
 
+                        // Cracking danger warning (~82%): audible wood crack + visible crack scar + golden honey glue oozing!
+                        if (!_pressCrackWarnPlayed && _pressClampProgress >= 0.82f)
+                        {
+                            _pressCrackWarnPlayed = true;
+                            PencilRoomAudio.Instance?.PlayKnotTick();
+                            PencilRoomAudio.Instance?.PlayWoodBump(0.95f);
+                            gm.Player?.AddCameraImpulse(0.020f);
+                            if (SlottedItem != null)
+                            {
+                                SlottedItem.ShowLiveCrackScar = true;
+                                SlottedItem.RefreshVisuals();
+                            }
+                            EmitColoredParticles(new Color(0.92f, 0.65f, 0.14f), 6);
+                            SetWarning("RĂNG RẮC!! GỖ SẮP VỠ — XOAY NGƯỢC LẠI NGAY KẺO NÁT PHÔI!", 1.2f);
+                        }
+
                         // Lower, heavier mechanical pitch as torque increases
                         if (Mathf.FloorToInt(_pressClampProgress * 22f) != Mathf.FloorToInt(prevPct * 22f))
-                            PencilRoomAudio.Instance?.PlayScrollTick(Mathf.Lerp(1.18f, 0.58f, res));
+                            PencilRoomAudio.Instance?.PlayScrollTick(Mathf.Lerp(1.18f, 0.54f, res));
 
-                        if (_pressClampProgress >= 0.48f && Random.value < (0.18f + res * 0.25f))
-                            PencilRoomAudio.Instance?.PlayWoodBump(0.32f + res * 0.60f);
+                        if (_pressClampProgress >= 0.48f && Random.value < (0.18f + res * 0.28f))
+                            PencilRoomAudio.Instance?.PlayWoodBump(0.32f + res * 0.62f);
 
                         if (gm.Player != null && res > 0.10f)
-                            gm.Player.AddCameraImpulse(0.0042f * res);
+                            gm.Player.AddCameraImpulse(0.0046f * res);
 
-                        // Diegetic over-press cue (>86%): white glue droplets start squeezing out of the wood seam!
-                        if (_pressClampProgress > 0.86f && Random.value < 0.32f)
+                        // Rapid wood-creak ticks + golden amber glue squeezing out in the cracking zone (>82%)!
+                        if (_pressClampProgress >= 0.82f)
                         {
-                            EmitColoredParticles(new Color(0.96f, 0.95f, 0.90f), 3);
-                            PencilRoomAudio.Instance?.PlayPaintDrip();
+                            if (Random.value < 0.36f)
+                            {
+                                EmitColoredParticles(new Color(0.92f, 0.65f, 0.14f), 3);
+                                PencilRoomAudio.Instance?.PlayPaintDrip();
+                            }
+                            if (Random.value < 0.24f)
+                                PencilRoomAudio.Instance?.PlayKnotTick();
                         }
                     }
                     else
                     {
                         if (_pressClampProgress < 0.64f) _pressHeavyCuePlayed = false;
+                        if (_pressClampProgress < 0.80f)
+                        {
+                            _pressCrackWarnPlayed = false;
+                            if (SlottedItem != null && !SlottedItem.IsWoodRuined && SlottedItem.ShowLiveCrackScar)
+                            {
+                                SlottedItem.ShowLiveCrackScar = false;
+                                SlottedItem.RefreshVisuals();
+                            }
+                        }
                         if (Mathf.FloorToInt(_pressClampProgress * 22f) != Mathf.FloorToInt(prevPct * 22f))
                             PencilRoomAudio.Instance?.PlayScrollTick(1.05f);
                     }
@@ -2355,66 +2841,139 @@ namespace ThePencilRoom
                 {
                     // Compress the wood only after the descending PressPlate physically makes contact (~48% stroke)
                     float contactT = Mathf.InverseLerp(0.48f, 1.0f, _pressClampProgress);
-                    float squash = 1f - contactT * 0.14f;
-                    SlottedItem.transform.localScale = new Vector3(1f, squash, 1f + contactT * 0.04f);
+                    float squash = 1f - contactT * 0.22f;
+                    SlottedItem.transform.localScale = new Vector3(1f, squash, 1f + contactT * 0.08f);
                 }
 
-                // Release [LMB] once it feels firmly heavy (>=66%) OR press [Space] (>=50%) locks the clamp;
-                // releasing [LMB] while still light (<66%) keeps the screw thread in place so you can grab & spin more!
-                bool releaseLock = (_pressWasHeld && lmbUp && _pressClampProgress >= 0.66f) || (spaceDown && _pressClampProgress >= 0.50f);
-                if (_pressClampProgress >= 0.94f || releaseLock)
+                // === CASE A: Unclamping (after glue dries OR player forces open early during CuringGlue) ===
+                if (isUnclampOrCure)
                 {
-                    bool overPressed = _pressClampProgress >= 0.88f;
-                    bool sweetSpot = _pressClampProgress >= 0.66f && _pressClampProgress < 0.88f;
+                    // Plate has been unscrewed cleanly off the pencil (<= 14% stroke) -> finish Phase 3 & evaluate!
+                    if (_pressClampProgress <= 0.14f)
+                    {
+                        bool openedEarly = _pressCureProgress < 1f;
+                        bool overPressed = _pressLockedForce >= 0.82f;
+                        bool sweetSpot = _pressLockedForce >= 0.66f && _pressLockedForce < 0.82f;
+
+                        _pressVisualProgress = _pressClampProgress;
+                        _pressHoldImpactTimer = 0f;
+                        _pressRumbleAmp = 0f;
+                        _isGrabbingPressHandle = false;
+                        _pressHeavyCuePlayed = false;
+                        _pressCrackWarnPlayed = false;
+                        _pressClampPending = false;
+                        _pressState = PressCycleState.None;
+                        _pressWasHeld = false;
+                        _pressClampProgress = 0f;
+
+                        if (SlottedItem != null)
+                        {
+                            SlottedItem.transform.localScale = Vector3.one;
+                            SlottedItem.transform.localRotation = Quaternion.identity;
+                            SlottedItem.LiveGlueFill = 0f;
+                            SlottedItem.ResetGlueSegs();
+                            SlottedItem.SetTopWoodAnimOffset(0f, 0f);
+                        }
+                        PencilRoomAudio.Instance?.PlayPressClank();
+                        gm.Player?.AddCameraImpulse(0.018f);
+                        EmitColoredParticles(overPressed ? new Color(0.92f, 0.65f, 0.14f) : new Color(0.92f, 0.88f, 0.78f), 10);
+                        player?.ExitFocusMode();
+
+                        if (openedEarly)
+                        {
+                            SlottedItem.Quality.Intactness = Mathf.Max(3, SlottedItem.Quality.Intactness - 4);
+                            gm.TriggerImpactStamp("MỞ KẸP SỚM — KEO CHƯA KHÔ!", new Color(0.95f, 0.58f, 0.22f), false, true);
+                            gm.NotifyToast("Mở kẹp khi keo chưa kịp khô khiến mép dính yếu! Bấm [E] lấy phôi qua Trạm 4.", new Color(0.95f, 0.65f, 0.25f));
+                        }
+                        else if (sweetSpot)
+                        {
+                            gm.Profile.Credits += 15;
+                            SlottedItem.Quality.Intactness = Mathf.Min(10, SlottedItem.Quality.Intactness + 1);
+                            gm.TriggerImpactStamp("ÉP KHÍT & KHÔ KEO HOÀN HẢO! +15 Cr", new Color(0.32f, 0.94f, 0.60f), true);
+                            gm.NotifyToast("Ép chuẩn lực & chờ keo khô hoàn hảo! Bấm [E] lấy phôi qua Trạm 4 (Tiện tròn thân bút).", new Color(0.32f, 0.92f, 0.58f));
+                        }
+                        else if (overPressed)
+                        {
+                            SlottedItem.Quality.GlueOverflow = true;
+                            SlottedItem.Quality.SurfaceSmoothness = Mathf.Max(3, SlottedItem.Quality.SurfaceSmoothness - 3);
+                            SlottedItem.Quality.Intactness = Mathf.Max(3, SlottedItem.Quality.Intactness - 3);
+                            gm.TriggerImpactStamp("VẶN QUÁ TAY — NỨT MÉP & XÌ KEO!", new Color(0.95f, 0.45f, 0.25f), false, true);
+                            gm.NotifyToast("Lúc khóa kẹp vặn hơi quá tay làm xì keo & rạn mép gỗ! Bấm [E] lấy qua Trạm 4 mài lại.", new Color(0.95f, 0.55f, 0.25f));
+                        }
+                        else
+                        {
+                            SlottedItem.Quality.Intactness = Mathf.Max(4, SlottedItem.Quality.Intactness - 3);
+                            gm.TriggerImpactStamp("ÉP HƠI NON!", new Color(0.95f, 0.76f, 0.28f), false);
+                            gm.NotifyToast("Lúc khóa kẹp lực hơi lỏng — nắp chưa ép sát hẳn. Bấm [E] mang qua Trạm 4.", new Color(0.95f, 0.76f, 0.28f));
+                        }
+                        SlottedItem.RefreshVisuals();
+                    }
+                    return;
+                }
+
+                // === CASE B: Tightening — releasing [LMB] NEVER auto-locks! Only [Space] locks & starts 5s glue cure,
+                // while forcing past breakLimit CRUSHES & RUINS the pencil immediately! ===
+                if (_pressClampProgress >= breakLimit)
+                {
                     _pressVisualProgress = _pressClampProgress;
-                    _pressHoldImpactTimer = 0.14f;
+                    _pressHoldImpactTimer = 0.22f;
                     _pressRumbleAmp = 0f;
                     _isGrabbingPressHandle = false;
                     _pressHeavyCuePlayed = false;
+                    _pressCrackWarnPlayed = false;
                     _pressClampPending = false;
+                    _pressState = PressCycleState.None;
                     _pressWasHeld = false;
                     _pressClampProgress = 0f;
+
                     if (SlottedItem != null)
                     {
-                        SlottedItem.transform.localScale = Vector3.one;
+                        SlottedItem.IsWoodRuined = true;
+                        SlottedItem.ShowLiveCrackScar = true;
+                        SlottedItem.Quality.WoodCracked = true;
+                        SlottedItem.Quality.LeadMisaligned = true;
+                        SlottedItem.Quality.GlueOverflow = true;
+                        SlottedItem.Quality.Intactness = 1;
+                        SlottedItem.Quality.Straightness = 2;
                         SlottedItem.LiveGlueFill = 0f;
                         SlottedItem.ResetGlueSegs();
                         SlottedItem.SetTopWoodAnimOffset(0f, 0f);
+                        // Visibly crushed, flattened, and twisted wreck under the press!
+                        SlottedItem.transform.localScale = new Vector3(1.04f, 0.56f, 1.24f);
+                        SlottedItem.transform.localRotation = Quaternion.Euler(0f, 8f, -5f);
+                        SlottedItem.RefreshVisuals();
                     }
-                    PencilRoomAudio.Instance?.PlayPressClank();
-                    gm.Player?.AddCameraImpulse(0.028f);
-                    EmitColoredParticles(overPressed ? new Color(0.96f, 0.95f, 0.90f) : new Color(0.92f, 0.90f, 0.82f), overPressed ? 16 : 10);
+                    PencilRoomAudio.Instance?.PlayCrackError();
+                    PencilRoomAudio.Instance?.PlayGraphiteSnap();
+                    gm.Player?.AddCameraImpulse(0.045f);
+                    EmitColoredParticles(new Color(0.56f, 0.36f, 0.20f), 14); // Brown cedar splinters
+                    EmitColoredParticles(new Color(0.14f, 0.14f, 0.16f), 10); // Snapped black graphite core
+                    EmitColoredParticles(new Color(0.92f, 0.65f, 0.14f), 10); // Burst golden honey glue
                     player?.ExitFocusMode();
+                    gm.TriggerImpactStamp("RẮC!! ÉP QUÁ CHẶT — NÁT VỠ PHÔI BÚT!", new Color(0.96f, 0.20f, 0.16f), false, true);
+                    gm.NotifyToast("Ép quá chặt làm gãy nát lõi chì & vỡ toác gỗ! Bấm [E] lấy phôi hỏng vứt vào Thùng Phế Liệu (màu xanh)!", new Color(0.98f, 0.32f, 0.24f));
+                    return;
+                }
 
-                    if (sweetSpot)
-                    {
-                        gm.Profile.Credits += 15;
-                        gm.TriggerImpactStamp("VẶN ÉP KHÍT HOÀN HẢO! +15 Cr", new Color(0.32f, 0.94f, 0.60f), true);
-                        gm.NotifyToast("Cảm lực chuẩn xác! ÉP NẮP HOÀN HẢO! Bấm [E] lấy phôi qua Trạm 4 (Tiện tròn thân bút).", new Color(0.32f, 0.92f, 0.58f));
-                    }
-                    else if (overPressed)
-                    {
-                        SlottedItem.Quality.GlueOverflow = true;
-                        SlottedItem.Quality.SurfaceSmoothness = Mathf.Max(4, SlottedItem.Quality.SurfaceSmoothness - 2);
-                        gm.TriggerImpactStamp("VẶN QUÁ MẠNH — XÌ KEO!", new Color(0.95f, 0.45f, 0.25f), false, true);
-                        gm.NotifyToast("Vặn cố khi tay cầm đã cứng làm xì keo mép! Bấm [E] lấy phôi qua Trạm 4 (Mài sạch lại).", new Color(0.95f, 0.55f, 0.25f));
-                    }
-                    else
-                    {
-                        SlottedItem.Quality.Intactness = Mathf.Max(5, SlottedItem.Quality.Intactness - 2);
-                        gm.TriggerImpactStamp("ÉP HƠI NON!", new Color(0.95f, 0.76f, 0.28f), false);
-                        gm.NotifyToast("Chốt kẹp khi tay cầm còn lỏng — nắp chưa ép sát hẳn. Bấm [E] mang qua Trạm 4.", new Color(0.95f, 0.76f, 0.28f));
-                    }
-                    SlottedItem.RefreshVisuals();
-                }
-                else if (lmbUp && _pressWasHeld && _pressClampProgress < 0.66f)
+                if (spaceDown)
                 {
-                    _pressWasHeld = false;
-                    SetWarning("Tay cầm vẫn còn nhẹ — nắm xoay thêm cho đến khi cảm thấy NẶNG CHẮC TAY!", 1.0f);
-                }
-                else if (spaceDown && _pressClampProgress < 0.50f)
-                {
-                    SetWarning("Tấm ép chưa chạm chặt nắp gỗ! Hãy nắm tay cầm xoay theo chiều kim đồng hồ.", 0.9f);
+                    if (_pressClampProgress < 0.48f)
+                    {
+                        SetWarning("Tấm ép chưa chạm chặt nắp gỗ! Hãy nắm tay cầm xoay theo chiều kim đồng hồ cho đến khi NẶNG CHẮC TAY rồi bấm [Space]!", 1.2f);
+                        return;
+                    }
+                    // Lock the screw clamp at current torque & start 5s background glue curing (player free to multitask!)
+                    _pressLockedForce = _pressClampProgress;
+                    _pressCureProgress = 0f;
+                    _pressState = PressCycleState.CuringGlue;
+                    _isGrabbingPressHandle = false;
+                    _pressRumbleAmp = 0f;
+                    PencilRoomAudio.Instance?.PlayPressClank();
+                    gm.Player?.AddCameraImpulse(0.016f);
+                    EmitColoredParticles(new Color(0.92f, 0.65f, 0.14f), 5);
+                    player?.ExitFocusMode();
+                    gm.TriggerImpactStamp("ĐÃ KHÓA KẸP — CHỜ KEO KHÔ (5s)!", new Color(0.32f, 0.88f, 0.96f), true);
+                    gm.NotifyToast("Đã khóa kẹp chờ keo khô (~5 giây)! Bạn có thể đi làm việc khác rồi quay lại xoay NGƯỢC tay cầm mở kẹp!", new Color(0.45f, 0.90f, 0.98f));
                 }
                 return;
             }
@@ -2451,18 +3010,83 @@ namespace ThePencilRoom
                 PencilRoomAudio.Instance?.PlayScrollTick(0.8f + _pressure * 0.4f);
             }
 
-            // Mouse X or [A/D] slides the glue bottle nozzle smoothly along the 10 groove segments
-            float nozDelta = md.x * 0.0012f + rotateAxis * 0.26f * dt;
-            _glueNozzleX = Mathf.Clamp(_glueNozzleX + nozDelta, -0.132f, 0.132f);
-
             if (spaceDown && _glueCoverage >= 0.70f)
             {
                 FinalizeGlueStep(gm, player);
                 return;
             }
 
-            if (!lmbHeld) return;
+            var glueCam = Camera.main;
+            Vector2 glueMousePos = UnityEngine.InputSystem.Mouse.current != null
+                ? UnityEngine.InputSystem.Mouse.current.position.ReadValue()
+                : new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
 
+            // Step A: Glue bottle rests upright on the workbench until the player clicks it with the mouse to pick it up!
+            if (!_isHoldingGlueBottle)
+            {
+                if (lmbDown)
+                {
+                    Vector3 bottleWorld = GetGlueBottleWorldPos();
+                    Vector3 bottleScreen = glueCam != null
+                        ? glueCam.WorldToScreenPoint(bottleWorld)
+                        : new Vector3(Screen.width * 0.35f, Screen.height * 0.5f, 1f);
+                    float distPx = Vector2.Distance(glueMousePos, new Vector2(bottleScreen.x, bottleScreen.y));
+                    float grabRadiusPx = Mathf.Max(150f, Screen.height * 0.24f);
+                    if (bottleScreen.z > 0f && distPx <= grabRadiusPx)
+                    {
+                        _isHoldingGlueBottle = true;
+                        PencilRoomAudio.Instance?.PlayWoodBump(0.42f);
+                        PencilRoomAudio.Instance?.PlayScrollTick(1.18f);
+                        gm.NotifyToast("Đã cầm lọ keo! Di chuột dọc các CHẤM VÀNG + Giữ [Chuột phải] (hoặc [F]) để bóp keo ra!", new Color(0.32f, 0.92f, 0.62f));
+                    }
+                    else
+                    {
+                        SetWarning("Hãy đưa chuột CLICK [Chuột trái] vào LỌ KEO đặt trên bàn bên trái để cầm lên!", 1.1f);
+                    }
+                }
+                return;
+            }
+
+            // [Chuột trái] is ONLY for picking up / putting down the glue bottle
+            if (lmbDown)
+            {
+                _isHoldingGlueBottle = false;
+                _isSqueezingGlue = false;
+                _isSqueezingInAir = false;
+                PencilRoomAudio.Instance?.PlayWoodBump(0.35f);
+                return;
+            }
+
+            // Step B: Move the held 3D glue bottle 1:1 with the mouse cursor projected onto the wood groove plane!
+            if (glueCam != null && SlotAnchor != null)
+            {
+                Ray mRay = glueCam.ScreenPointToRay(glueMousePos);
+                Plane workPlane = new Plane(Vector3.up, SlotAnchor.position + Vector3.up * 0.024f);
+                if (workPlane.Raycast(mRay, out float enterDist))
+                {
+                    Vector3 hitWorld = mRay.GetPoint(enterDist);
+                    Vector3 hitLocal = transform.InverseTransformPoint(hitWorld);
+                    _glueNozzleX = Mathf.Clamp(hitLocal.x - _glueWorkBaseLocalPos.x, -0.25f, 0.19f);
+                    _glueNozzleZ = Mathf.Clamp(hitLocal.z - _glueWorkBaseLocalPos.z, -0.11f, 0.11f);
+                }
+            }
+            if (Mathf.Abs(rotateAxis) > 0.1f)
+                _glueNozzleX = Mathf.Clamp(_glueNozzleX + rotateAxis * 0.24f * dt, -0.14f, 0.14f);
+
+            // Dedicated squeeze button: hold [Chuột phải] (RMB) or [F] to squeeze glue out!
+            bool squeezeHeld = rmbHeld || (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.fKey.isPressed);
+            if (!squeezeHeld) return;
+
+            bool overGroove = _glueNozzleX >= -0.148f && _glueNozzleX <= 0.148f && Mathf.Abs(_glueNozzleZ) <= 0.056f;
+            if (!overGroove)
+            {
+                _isSqueezingInAir = true;
+                PencilRoomAudio.Instance?.PlayGlueSquirt(0.35f);
+                SetWarning("Đưa đầu vòi lọ keo vào sát các CHẤM VÀNG dọc rãnh gỗ rồi giữ [Chuột phải / F] bóp keo!", 0.45f);
+                return;
+            }
+
+            _isSqueezingGlue = true;
             if (gm.Profile.GlueStock <= 0) gm.Profile.GlueStock = 99;
 
             int gSeg = Mathf.Clamp(Mathf.FloorToInt(Mathf.InverseLerp(-0.132f, 0.132f, _glueNozzleX) * 10f), 0, 9);
@@ -2494,6 +3118,8 @@ namespace ThePencilRoom
             _glueLevel = Mathf.Clamp01(sum / 10f);
             SlottedItem.LiveGlueFill = _glueLevel;
             PencilRoomAudio.Instance?.PlayGlueSquirt(_glueLevel);
+            if (Random.value < 0.18f)
+                EmitColoredParticles(new Color(0.92f, 0.65f, 0.14f), 1);
 
             if (anyOver)
             {
@@ -2516,6 +3142,8 @@ namespace ThePencilRoom
             if (gm.Profile.GlueStock <= 0) return;
             gm.Profile.GlueStock--;
 
+            _isHoldingGlueBottle = false;
+            _isSqueezingGlue = false;
             // Keep Stage = Glued & white glue beads visible so player brings the 2nd grooved wood half to cap it!
             SlottedItem.Stage = PencilStage.Glued;
             SlottedItem.LiveGlueFill = Mathf.Max(0.75f, _glueLevel);
@@ -3052,7 +3680,9 @@ namespace ThePencilRoom
                     : $"PHA 2 — RẢI HẠT KEO DỌC RÃNH ({covCount}/10 ĐỐT)";
                 fb.VerbHint = _leadFitAnimActive
                     ? "Đang hạ ruột chì vào rãnh..."
-                    : "Bôi phủ kín hết các CHẤM VÀNG trên gỗ: Di chuột Trái/Phải + Giữ [Chuột trái] bóp keo!";
+                    : (!_isHoldingGlueBottle
+                        ? "Click [Chuột trái] vào LỌ KEO đặt trên bàn bên trái để cầm lên!"
+                        : "Di chuột dọc các CHẤM VÀNG + Giữ [Chuột phải / F] để BÓP KEO! ([Chuột trái] đặt lọ xuống)");
                 fb.PrimaryProgress = _glueCoverage;
                 fb.GaugeValue = _glueCoverage;
                 fb.SweetMin = 0.70f;
@@ -3366,16 +3996,32 @@ namespace ThePencilRoom
                         PencilStage.LeadFitted => !IsPlayerOnFrontWorkSide(player)
                             ? "Đang đứng ngược phía bàn — Chạy vòng ra MẶT TRƯỚC BÀN (phía ghế ngồi) để tra keo!"
                             : (player != null && player.IsFocusMode && player.FocusedStation == this
-                                ? $"[Pha 2: Bôi keo {CountBits(_glueSegMask)}/10 đốt] Di chuột Trái/Phải + Giữ [Chuột trái] bóp keo"
-                                : "[F / Chuột trái] Vào bàn để tra keo dọc rãnh"),
+                                ? (!_isHoldingGlueBottle
+                                    ? "[Pha 2] Click [Chuột trái] cầm LỌ KEO đặt trên bàn bên trái!"
+                                    : $"[Pha 2: Bôi keo {CountBits(_glueSegMask)}/10 đốt] Giữ [Chuột phải / F] bóp keo | [Chuột trái] đặt lọ xuống")
+                                : "[F / Chuột trái] Vào bàn để cầm lọ keo & tra keo dọc rãnh"),
                         PencilStage.Glued => "Đã bôi keo — Lấy thêm 1 [Gỗ đã đục rãnh] mang lại bấm [E] úp làm nắp trên!",
-                        PencilStage.Assembled => _pressClampPending
-                            ? (!IsPlayerOnFrontWorkSide(player)
-                                ? "Đang đứng ngược phía bàn — Chạy vòng ra MẶT TRƯỚC BÀN (phía ghế ngồi) để quay tay cầm ép!"
-                                : (player != null && player.IsFocusMode && player.FocusedStation == this
-                                    ? "Nắm TAY CẦM xoay theo chiều kim đồng hồ — thấy NẶNG CHẮC TAY thì thả chuột! ([Esc] thoát)"
-                                    : "[F / Chuột trái] Vào bàn ép để quay tay cầm ép nắp gỗ"))
-                            : "ĐÃ ÉP KHÍT NẮP!  |  Tay không bấm [E] lấy qua Trạm 4 (Tiện tròn)",
+                        PencilStage.Assembled => SlottedItem.IsWoodRuined
+                            ? "[E] PHÔI ĐÃ ÉP NÁT VỠ — Lấy ra vứt vào Thùng Phế Liệu (màu xanh)!"
+                            : (_pressClampPending
+                                ? (!IsPlayerOnFrontWorkSide(player)
+                                    ? (_pressState == PressCycleState.CuringGlue
+                                        ? $"Đang kẹp chờ keo khô ({Mathf.RoundToInt(_pressCureProgress * 100)}%) — Ra MẶT TRƯỚC BÀN để mở kẹp khi khô!"
+                                        : (_pressState == PressCycleState.Unclamping
+                                            ? "KEO ĐÃ KHÔ! Ra MẶT TRƯỚC BÀN (phía ghế ngồi) bấm [F / LMB] xoay NGƯỢC mở kẹp!"
+                                            : "Đang đứng ngược phía bàn — Chạy vòng ra MẶT TRƯỚC BÀN (phía ghế ngồi) để quay tay cầm ép!"))
+                                    : (player != null && player.IsFocusMode && player.FocusedStation == this
+                                        ? (_pressState == PressCycleState.CuringGlue
+                                            ? $"⏳ Đang chờ keo khô ({Mathf.RoundToInt(_pressCureProgress * 100)}%) — [Esc] đi làm việc khác, hoặc ↺ xoay ngược mở sớm"
+                                            : (_pressState == PressCycleState.Unclamping
+                                                ? "KEO ĐÃ KHÔ! Nắm TAY CẦM xoay NGƯỢC chiều kim đồng hồ (↺) để mở kẹp ra!"
+                                                : "Nắm TAY CẦM xoay thuận chiều (↻) -> thấy NẶNG CHẮC TAY bấm [Space] khóa kẹp!"))
+                                        : (_pressState == PressCycleState.CuringGlue
+                                            ? $"⏳ Đang kẹp chờ keo khô ({Mathf.RoundToInt(_pressCureProgress * 100)}%)... | [F / Chuột trái] Xem / Mở kẹp"
+                                            : (_pressState == PressCycleState.Unclamping
+                                                ? "✓ KEO ĐÃ KHÔ! [F / Chuột trái] Vào bàn xoay NGƯỢC tay cầm mở kẹp!"
+                                                : "[F / Chuột trái] Vào bàn ép để quay tay cầm ép nắp gỗ"))))
+                                : "ĐÃ ÉP & MỞ KẸP XONG!  |  Tay không bấm [E] lấy qua Trạm 4 (Tiện tròn)"),
                         _ => "[E] Nhấc phôi ra"
                     },
                 StationKind.TrimAndSand => SlottedItem == null

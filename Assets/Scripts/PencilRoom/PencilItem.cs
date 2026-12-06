@@ -123,6 +123,9 @@ namespace ThePencilRoom
         private Transform _leadCore;
         private Transform _topWood;
         private Transform _glueBead;
+        private Transform _glueRibbonTr;
+        private Mesh _glueRibbonMesh;
+        private Vector3[] _glueRibbonVerts;
         private readonly Transform[] _glueBeadSegs = new Transform[10];
         private readonly Transform[] _glueGuideSegs = new Transform[10];
         private Material _matGlueGuide;
@@ -266,7 +269,7 @@ namespace ThePencilRoom
             _matWeakSpot = CreateMat(new Color(0.88f, 0.74f, 0.52f), 0.18f);
             _matMoisture = CreateMat(new Color(0.28f, 0.32f, 0.30f), 0.72f);
             _matGrainThread = CreateMat(new Color(0.55f, 0.38f, 0.22f), 0.18f);
-            _matGlue = CreateMat(new Color(0.94f, 0.94f, 0.88f), 0.72f);
+            _matGlue = CreateAmberGlueMat(true, 0.85f);
             _matBrass = CreateMat(new Color(0.64f, 0.68f, 0.72f), 0.75f, 0.85f);
             _matEraser = CreateMat(new Color(0.79f, 0.48f, 0.42f), 0.22f);
             _matGraphite = CreateMat(new Color(0.16f, 0.17f, 0.18f), 0.52f, 0.30f);
@@ -401,13 +404,14 @@ namespace ThePencilRoom
                 for (int gi = 0; gi < 10; gi++)
                 {
                     float gx = Mathf.Lerp(-0.128f, 0.128f, gi / 9f);
-                    var seg = CreatePrim(PrimitiveType.Sphere, $"GlueBeadSeg_{gi}", root, new Vector3(gx, 0.0175f, 0.010f), new Vector3(0.034f, 0.008f, 0.014f), _matGlue);
+                    var seg = CreatePrim(PrimitiveType.Sphere, $"GlueBeadSeg_{gi}", root, new Vector3(gx, 0.0175f, 0.0f), new Vector3(0.034f, 0.008f, 0.014f), _matGlue);
                     seg.gameObject.SetActive(false);
                     _glueBeadSegs[gi] = seg;
-                    var guide = CreatePrim(PrimitiveType.Cylinder, $"GlueGuideSeg_{gi}", root, new Vector3(gx, 0.0162f, 0.010f), new Vector3(0.014f, 0.0012f, 0.014f), _matGlueGuide);
+                    var guide = CreatePrim(PrimitiveType.Cylinder, $"GlueGuideSeg_{gi}", root, new Vector3(gx, 0.0156f, 0.0f), new Vector3(0.013f, 0.0012f, 0.013f), _matGlueGuide);
                     guide.gameObject.SetActive(false);
                     _glueGuideSegs[gi] = guide;
                 }
+                BuildGluePuddleRibbon(root);
                 _topWood = SpawnArtPart("Art/SM_Pencil_TopWood", "TopWood", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.30f, 0.022f, 0.046f), _matWood);
                 BuildLatheBodyMesh(root);
                 BuildPaintCanvasBarrel(root);
@@ -699,29 +703,22 @@ namespace ThePencilRoom
                     if (_glueGuideSegs[gi] == null && _visualRoot != null)
                         _glueGuideSegs[gi] = _visualRoot.Find($"GlueGuideSeg_{gi}");
                     float f = GlueSegFill[gi];
-                    bool vis = showGlue && f > 0.05f;
-                    if (vis) anySeg = true;
+                    if (showGlue && f > 0.04f) anySeg = true;
+                    // Continuous organic golden puddle ribbon replaces separate round beads
                     if (_glueBeadSegs[gi] != null)
-                    {
-                        _glueBeadSegs[gi].gameObject.SetActive(vis);
-                        if (vis)
-                        {
-                            float s = Mathf.Clamp(f, 0.45f, 1.55f);
-                            _glueBeadSegs[gi].localScale = new Vector3(0.034f * Mathf.Min(1.25f, s), 0.008f * s, 0.014f * s);
-                        }
-                    }
+                        _glueBeadSegs[gi].gameObject.SetActive(false);
                     if (_glueGuideSegs[gi] != null)
-                    {
                         _glueGuideSegs[gi].gameObject.SetActive(showGuides && f < 0.18f);
-                    }
                 }
-                _glueBead.gameObject.SetActive(showGlue && !anySeg);
-                if (showGlue && !anySeg)
+
+                if (_glueRibbonTr != null)
                 {
-                    float fill = Stage >= PencilStage.Glued ? (Quality.GlueOverflow ? 1.25f : 0.85f) : Mathf.Clamp01(LiveGlueFill);
-                    float w = Quality.GlueOverflow ? 1.75f : Mathf.Lerp(0.6f, 1.1f, fill);
-                    _glueBead.localScale = new Vector3(Mathf.Clamp(fill + 0.18f, 0.2f, 1f), Quality.GlueOverflow ? 1.6f : 1.0f, w);
+                    bool showRibbon = showGlue && (anySeg || Stage >= PencilStage.Glued || LiveGlueFill > 0.04f);
+                    _glueRibbonTr.gameObject.SetActive(showRibbon);
+                    if (showRibbon) UpdateGluePuddleRibbon(anySeg);
                 }
+
+                _glueBead.gameObject.SetActive(false);
             }
             if (_topWood != null)
             {
@@ -1838,6 +1835,134 @@ namespace ThePencilRoom
                 smooth = Mathf.Clamp(smooth * 1.45f, 0.45f, 0.78f);
             }
             SetMatStyle(m, col, smooth, metal);
+            return m;
+        }
+
+        private const int GlueRibbonSlices = 36;
+        private const int GlueRibbonProfile = 9;
+
+        private void BuildGluePuddleRibbon(Transform root)
+        {
+            var go = new GameObject("GluePuddleRibbon");
+            go.transform.SetParent(root, false);
+            var mf = go.AddComponent<MeshFilter>();
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = _matGlue;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            _glueRibbonMesh = new Mesh { name = "GluePuddleRibbonMesh" };
+            _glueRibbonMesh.MarkDynamic();
+            int vertCount = GlueRibbonSlices * GlueRibbonProfile;
+            _glueRibbonVerts = new Vector3[vertCount];
+            var uvs = new Vector2[vertCount];
+            for (int ix = 0; ix < GlueRibbonSlices; ix++)
+            {
+                float u = ix / (float)(GlueRibbonSlices - 1);
+                for (int iz = 0; iz < GlueRibbonProfile; iz++)
+                {
+                    float v = iz / (float)(GlueRibbonProfile - 1);
+                    uvs[ix * GlueRibbonProfile + iz] = new Vector2(u, v);
+                }
+            }
+
+            var tris = new int[(GlueRibbonSlices - 1) * (GlueRibbonProfile - 1) * 6];
+            int ti = 0;
+            for (int ix = 0; ix < GlueRibbonSlices - 1; ix++)
+            {
+                for (int iz = 0; iz < GlueRibbonProfile - 1; iz++)
+                {
+                    int a = ix * GlueRibbonProfile + iz;
+                    int b = (ix + 1) * GlueRibbonProfile + iz;
+                    int c = (ix + 1) * GlueRibbonProfile + iz + 1;
+                    int d = ix * GlueRibbonProfile + iz + 1;
+                    tris[ti++] = a; tris[ti++] = d; tris[ti++] = b;
+                    tris[ti++] = b; tris[ti++] = d; tris[ti++] = c;
+                }
+            }
+            _glueRibbonMesh.vertices = _glueRibbonVerts;
+            _glueRibbonMesh.uv = uvs;
+            _glueRibbonMesh.triangles = tris;
+            mf.sharedMesh = _glueRibbonMesh;
+            _glueRibbonTr = go.transform;
+            go.SetActive(false);
+        }
+
+        private void UpdateGluePuddleRibbon(bool useSegs)
+        {
+            if (_glueRibbonMesh == null || _glueRibbonVerts == null) return;
+            float baseTopY = 0.0142f;
+            float fallbackFill = Stage >= PencilStage.Glued ? (Quality.GlueOverflow ? 1.25f : 0.88f) : Mathf.Clamp01(LiveGlueFill);
+
+            for (int ix = 0; ix < GlueRibbonSlices; ix++)
+            {
+                float u = ix / (float)(GlueRibbonSlices - 1);
+                float x = Mathf.Lerp(-0.138f, 0.138f, u);
+                float f;
+                if (useSegs)
+                {
+                    float segF = u * 9f;
+                    int s0 = Mathf.Clamp(Mathf.FloorToInt(segF), 0, 9);
+                    int s1 = Mathf.Clamp(s0 + 1, 0, 9);
+                    float frac = segF - s0;
+                    // Smooth cubic blend between neighboring segments for continuous wet honey pooling
+                    float st = frac * frac * (3f - 2f * frac);
+                    f = Mathf.Lerp(GlueSegFill[s0], GlueSegFill[s1], st);
+                }
+                else
+                {
+                    float endTaper = Mathf.Sin(u * Mathf.PI);
+                    f = fallbackFill * Mathf.Clamp01(endTaper * 3.2f);
+                }
+
+                // Natural organic puddle width & gentle meander like hand-poured wood glue
+                float organicW = 1f + 0.16f * Mathf.Sin(u * 23f + 0.7f) + 0.09f * Mathf.Cos(u * 41f);
+                float zCenter = Mathf.Sin(u * 17f + 0.3f) * 0.0020f * Mathf.Clamp01(f * 1.4f);
+                float active = Mathf.Clamp01((f - 0.02f) / 0.14f);
+                float halfW = Mathf.Clamp(0.0055f + f * 0.0115f, 0.004f, 0.022f) * organicW * active;
+                float peakH = Mathf.Clamp(0.0024f + f * 0.0054f, 0.0012f, 0.0105f) * active;
+
+                for (int iz = 0; iz < GlueRibbonProfile; iz++)
+                {
+                    float s = (iz / (float)(GlueRibbonProfile - 1)) * 2f - 1f; // -1 .. +1
+                    float z = zCenter + s * halfW;
+                    // Wet surface-tension meniscus dome: steep curved edges + glossy rounded top!
+                    float dome = Mathf.Pow(Mathf.Max(0f, 1f - s * s), 0.55f);
+                    float y = baseTopY + (active > 0.01f ? dome * peakH : -0.0025f);
+                    _glueRibbonVerts[ix * GlueRibbonProfile + iz] = new Vector3(x, y, z);
+                }
+            }
+
+            _glueRibbonMesh.vertices = _glueRibbonVerts;
+            _glueRibbonMesh.RecalculateNormals();
+            _glueRibbonMesh.RecalculateBounds();
+        }
+
+        private static Material CreateAmberGlueMat(bool translucent, float alpha)
+        {
+            Shader s = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var m = new Material(s);
+            Color col = translucent
+                ? new Color(0.90f, 0.62f, 0.10f, alpha)
+                : new Color(0.84f, 0.55f, 0.08f, 1f);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", col);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.96f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.0f);
+            if (m.HasProperty("_EmissionColor"))
+            {
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor", new Color(0.24f, 0.14f, 0.01f));
+            }
+            if (translucent)
+            {
+                if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 1f);
+                if (m.HasProperty("_Blend")) m.SetFloat("_Blend", 0f);
+                if (m.HasProperty("_SrcBlend")) m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (m.HasProperty("_DstBlend")) m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                if (m.HasProperty("_ZWrite")) m.SetFloat("_ZWrite", 0f);
+                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                m.renderQueue = 3000;
+            }
             return m;
         }
     }

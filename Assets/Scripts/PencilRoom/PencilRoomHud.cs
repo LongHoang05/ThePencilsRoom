@@ -270,10 +270,33 @@ namespace ThePencilRoom
         {
             if (_pressHandleRingRoot == null) return;
             var st = gm.Player != null && gm.Player.IsFocusMode ? gm.Player.FocusedStation : null;
-            bool show = st != null && st.UsesFreeCursorDrag && Camera.main != null;
+            bool showGluePickup = st != null && st.IsGluingPhase && !st.IsHoldingGlueBottle && Camera.main != null;
+            bool showPressHandle = st != null && st.IsPressingPhase && st.UsesFreeCursorDrag && Camera.main != null;
+            bool show = showGluePickup || showPressHandle;
             _pressHandleRingRoot.gameObject.SetActive(show);
             if (!show) return;
 
+            if (showGluePickup)
+            {
+                Vector3 gsp = Camera.main.WorldToScreenPoint(st.GetGlueBottleWorldPos());
+                if (gsp.z <= 0.05f)
+                {
+                    _pressHandleRingRoot.gameObject.SetActive(false);
+                    return;
+                }
+                _pressHandleRingRoot.position = new Vector3(gsp.x, gsp.y, 0f);
+                float pulse = 0.88f + Mathf.Sin(Time.unscaledTime * 5.2f) * 0.12f;
+                _pressHandleRingRoot.localScale = Vector3.one * (0.76f * pulse);
+                Color glueCol = new Color(0.98f, 0.86f, 0.36f, 0.92f);
+                _pressHandleRingImg.color = glueCol;
+                _pressHandleKnobRt.gameObject.SetActive(false);
+                _pressHandleLabelText.text = "CLICK [CHUỘT TRÁI] CẦM LỌ KEO";
+                _pressHandleLabelText.color = glueCol;
+                return;
+            }
+
+            _pressHandleRingRoot.localScale = Vector3.one;
+            _pressHandleKnobRt.gameObject.SetActive(true);
             Vector3 sp = Camera.main.WorldToScreenPoint(st.GetPressHandleWorldPos());
             if (sp.z <= 0.05f)
             {
@@ -281,22 +304,36 @@ namespace ThePencilRoom
                 return;
             }
             float res = st.PressResistance01;
-            bool heavyZone = res >= 0.65f && res < 0.95f;
-            bool overStrain = res >= 0.95f;
-            float jitterPx = (st.IsGrabbingPressHandle && res > 0.35f) ? Mathf.Sin(Time.unscaledTime * 62f) * (2.5f * res) : 0f;
+            bool isCuring = st.IsPressCuring;
+            bool isUnclamping = st.IsPressUnclamping;
+            bool heavyZone = !isCuring && !isUnclamping && res >= 0.65f && res < 0.95f;
+            bool overStrain = !isCuring && !isUnclamping && res >= 0.95f;
+            float jitterPx = (!isCuring && !isUnclamping && st.IsGrabbingPressHandle && res > 0.35f) ? Mathf.Sin(Time.unscaledTime * 62f) * (2.5f * res) : 0f;
             _pressHandleRingRoot.position = new Vector3(sp.x + jitterPx, sp.y + jitterPx * 0.6f, 0f);
 
-            // Subtle tactile color shift without any numeric bar: ivory-gold (light) -> warm amber (heavy/tight) -> warning rust-red (over-strain)
-            Color ringCol = overStrain
-                ? new Color(0.96f, 0.28f, 0.22f, 0.95f)
-                : (heavyZone ? new Color(0.96f, 0.62f, 0.24f, 0.95f) : new Color(0.94f, 0.85f, 0.56f, st.IsGrabbingPressHandle ? 0.90f : 0.68f));
+            // Diegetic color shift without any numeric bar:
+            // Tightening: ivory-gold -> warm amber (ready to lock) -> rust-red (over-strain)
+            // Curing: cool cyan | Unclamping: vibrant mint-emerald
+            Color ringCol;
+            if (isUnclamping)
+                ringCol = new Color(0.28f, 0.94f, 0.68f, 0.95f);
+            else if (isCuring)
+                ringCol = new Color(0.38f, 0.86f, 0.98f, 0.92f);
+            else if (overStrain)
+                ringCol = new Color(0.96f, 0.28f, 0.22f, 0.95f);
+            else if (heavyZone)
+                ringCol = new Color(0.96f, 0.62f, 0.24f, 0.95f);
+            else
+                ringCol = new Color(0.94f, 0.85f, 0.56f, st.IsGrabbingPressHandle ? 0.90f : 0.68f);
+
             _pressHandleRingImg.color = ringCol;
             _pressHandleKnobImg.color = st.IsGrabbingPressHandle ? Color.white : ringCol;
 
-            // Elastic lag on the knob visually amplifies the heavy resistance as the press tightens!
-            float targetAngle = st.IsGrabbingPressHandle
-                ? st.PressHandleGrabAngleDeg
+            // Idle demo dot orbits CLOCKWISE (-angle) while tightening, and COUNTER-CLOCKWISE (+angle) when unclamping!
+            float idleOrbitDeg = (isUnclamping || isCuring)
+                ? ((Time.unscaledTime * (isUnclamping ? 165f : 70f)) % 360f)
                 : ((-Time.unscaledTime * 145f) % 360f);
+            float targetAngle = st.IsGrabbingPressHandle ? st.PressHandleGrabAngleDeg : idleOrbitDeg;
             if (!_pressRingInit || !st.IsGrabbingPressHandle)
             {
                 _pressRingDisplayAngleDeg = targetAngle;
@@ -304,7 +341,7 @@ namespace ThePencilRoom
             }
             else
             {
-                float followSpeed = Mathf.Lerp(26f, 4.5f, res);
+                float followSpeed = (isUnclamping || isCuring) ? 26f : Mathf.Lerp(26f, 4.5f, res);
                 _pressRingDisplayAngleDeg = Mathf.LerpAngle(_pressRingDisplayAngleDeg, targetAngle, Time.unscaledDeltaTime * followSpeed);
             }
 
@@ -312,10 +349,18 @@ namespace ThePencilRoom
             const float radius = 64f;
             _pressHandleKnobRt.anchoredPosition = new Vector2(Mathf.Cos(rad) * radius, Mathf.Sin(rad) * radius);
 
-            if (overStrain)
-                _pressHandleLabelText.text = "⚠ QUÁ CĂNG — SẮP XÌ KEO! XOAY NGƯỢC LẠI!";
+            if (isUnclamping)
+                _pressHandleLabelText.text = st.IsGrabbingPressHandle
+                    ? "↺ ĐANG XOAY NGƯỢC MỞ KẸP..."
+                    : "✓ KEO ĐÃ KHÔ — ↺ NẮM & XOAY NGƯỢC CHIỀU KIM ĐỒNG HỒ ĐỂ MỞ KẸP!";
+            else if (isCuring)
+                _pressHandleLabelText.text = st.IsGrabbingPressHandle
+                    ? "⚠ KEO CHƯA KHÔ — MỞ SỚM SẼ YẾU MÉP DÍNH!"
+                    : $"⏳ ĐANG CHỜ KEO KHÔ ({Mathf.RoundToInt(st.PressCureProgress01 * 100)}%) — [Esc] đi làm việc khác | ↺ mở sớm";
+            else if (overStrain)
+                _pressHandleLabelText.text = "⚠ RĂNG RẮC!! SẮP VỠ PHÔI — XOAY NGƯỢC LẠI NGAY!";
             else if (heavyZone)
-                _pressHandleLabelText.text = "NẶNG CHẮC TAY — THẢ CHUỘT ĐỂ CHỐT!";
+                _pressHandleLabelText.text = "NẶNG CHẮC TAY — BẤM [SPACE] KHÓA KẸP CHỜ KHÔ!";
             else if (st.IsGrabbingPressHandle && res >= 0.10f)
                 _pressHandleLabelText.text = "↻ BẮT ĐẦU KHÍT NẮP...";
             else if (st.IsGrabbingPressHandle)
@@ -513,11 +558,13 @@ namespace ThePencilRoom
                     PencilStage.Grooved => held != null && held.PartKind == RawPartKind.GraphiteRod
                         ? "HƯỚNG DẪN NGÀY 1: Bấm [E] gắn Lõi Chì đã nung vào rãnh gỗ trên Trạm 3!"
                         : "HƯỚNG DẪN NGÀY 1: Làm & nung [Lõi Chì] (Trạm 2 -> Lò Nung) rồi mang lại Trạm 3 [E] gắn vào gỗ!",
-                    PencilStage.LeadFitted => "HƯỚNG DẪN NGÀY 1: Di chuột Trái/Phải đưa vòi keo + Giữ [Chuột trái] bóp keo dọc 10 đốt!",
+                    PencilStage.LeadFitted => "HƯỚNG DẪN NGÀY 1: Vào Trạm 3 -> Click [Chuột trái] cầm LỌ KEO trên bàn, di chuột dọc rãnh + giữ [Chuột phải / F] để bóp keo!",
                     PencilStage.Glued => held != null && held.IsTopWoodHalf
                         ? "HƯỚNG DẪN NGÀY 1: Cầm gỗ đã đục rãnh bấm [E] vào Trạm 3 để úp làm nắp trên!"
                         : "HƯỚNG DẪN NGÀY 1: Lấy thêm 1 [GỖ CEDAR] -> đục rãnh ở Trạm 1 rồi đem về Trạm 3 [E] úp nắp!",
-                    PencilStage.Assembled when glue.GetHudFeedback(gm).Mode == MiniMechanicMode.ScrewPressClamp => "HƯỚNG DẪN NGÀY 1: Bấm [F / LMB] vào Trạm 3 rồi nắm tay cầm xoay theo chiều kim đồng hồ — khi thấy NẶNG CHẮC TAY thì thả chuột!",
+                    PencilStage.Assembled when glue.IsPressCuring => $"HƯỚNG DẪN NGÀY 1: Đang kẹp chờ keo khô ({Mathf.RoundToInt(glue.PressCureProgress01 * 100)}%) — chờ khô xong rồi vào Trạm 3 xoay NGƯỢC tay cầm mở kẹp!",
+                    PencilStage.Assembled when glue.IsPressUnclamping => "HƯỚNG DẪN NGÀY 1: Keo đã khô! Bấm [F / LMB] vào Trạm 3 rồi nắm tay cầm xoay NGƯỢC chiều kim đồng hồ (↺) để mở kẹp!",
+                    PencilStage.Assembled when glue.GetHudFeedback(gm).Mode == MiniMechanicMode.ScrewPressClamp => "HƯỚNG DẪN NGÀY 1: Bấm [F / LMB] vào Trạm 3 -> nắm tay cầm xoay thuận chiều (↻) -> thấy NẶNG CHẮC TAY bấm [Space] khóa kẹp chờ keo khô!",
                     _ => "HƯỚNG DẪN NGÀY 1: Bấm [E] lấy phôi sang Trạm 4 (Máy Tiện Tròn)."
                 };
             }

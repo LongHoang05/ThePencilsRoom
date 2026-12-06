@@ -345,7 +345,8 @@ namespace ThePencilRoom
                         int hLvl = st.KilnHeatLevel;
                         Color hCol = hLvl == 1 ? new Color(0.42f, 0.86f, 0.98f, 0.95f) : (hLvl == 2 ? new Color(0.98f, 0.80f, 0.34f, 0.95f) : new Color(0.98f, 0.38f, 0.22f, 0.95f));
                         _kilnTempRingImg.color = hCol;
-                        float deg = hLvl == 1 ? 145f : (hLvl == 2 ? 90f : 35f);
+                        // Match exact sculpted knob pointer: 7:30 (225°) = Lv1 -> 12:00 (90°) = Lv2 -> 4:30 (-45°) = Lv3 (clockwise!)
+                        float deg = hLvl == 1 ? 225f : (hLvl == 2 ? 90f : -45f);
                         _kilnTempDotRt.anchoredPosition = new Vector2(Mathf.Cos(deg * Mathf.Deg2Rad) * 44f, Mathf.Sin(deg * Mathf.Deg2Rad) * 44f);
                         string hName = hLvl == 1 ? "MỨC 1 (THẤP)" : (hLvl == 2 ? "MỨC 2 (VỪA)" : "MỨC 3 (CAO)");
                         _kilnTempLabelText.text = st.IsKilnAutoBaking ? $"NHIỆT: {hName}" : $"CLICK VẶN NHIỆT:\n{hName}";
@@ -364,8 +365,8 @@ namespace ThePencilRoom
                         int tLvl = st.KilnTimeLevel;
                         Color tCol = new Color(0.46f, 0.92f, 0.96f, 0.95f);
                         _kilnTimeRingImg.color = tCol;
-                        float baseDeg = tLvl == 1 ? 145f : (tLvl == 2 ? 90f : 35f);
-                        float deg = st.IsKilnAutoBaking ? Mathf.Lerp(baseDeg, 185f, st.KilnBakeProgress01) : baseDeg;
+                        float baseDeg = tLvl == 1 ? 225f : (tLvl == 2 ? 90f : -45f);
+                        float deg = st.IsKilnAutoBaking ? Mathf.Lerp(baseDeg, 225f, st.KilnBakeProgress01) : baseDeg;
                         _kilnTimeDotRt.anchoredPosition = new Vector2(Mathf.Cos(deg * Mathf.Deg2Rad) * 44f, Mathf.Sin(deg * Mathf.Deg2Rad) * 44f);
                         string tName = tLvl == 1 ? "NGẮN (3s)" : (tLvl == 2 ? "VỪA (4s)" : "DÀI (6s)");
                         _kilnTimeLabelText.text = st.IsKilnAutoBaking ? $"CÒN: {Mathf.RoundToInt((1f - st.KilnBakeProgress01) * 100)}%" : $"CLICK VẶN GIỜ:\n{tName}";
@@ -904,8 +905,8 @@ namespace ThePencilRoom
             _pressHandleLabelText.raycastTarget = false;
             ringGo.SetActive(false);
 
-            // Interactive Rotary Knob Rings for Furnace (Knob_Temp & Knob_Time)
-            BuildRotaryKnobRing("KilnTempKnobRing", new Vector2(0f, -68f), out _kilnTempRingRoot, out _kilnTempRingImg, out _kilnTempDotRt, out _kilnTempLabelText);
+            // Interactive Rotary Knob Rings for Furnace (Knob_Temp & Knob_Time) — both labels cleanly above knobs!
+            BuildRotaryKnobRing("KilnTempKnobRing", new Vector2(0f, 68f), out _kilnTempRingRoot, out _kilnTempRingImg, out _kilnTempDotRt, out _kilnTempLabelText);
             BuildRotaryKnobRing("KilnTimeKnobRing", new Vector2(0f, 68f), out _kilnTimeRingRoot, out _kilnTimeRingImg, out _kilnTimeDotRt, out _kilnTimeLabelText);
 
             // Right-Side Craftsman Telemetry Card for Physical Chisel (keeps center wood slab 100% clear)

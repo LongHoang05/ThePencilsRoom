@@ -232,8 +232,10 @@ namespace ThePencilRoom
         private float _kilnPower = 0.35f;
         private float _kilnBakeProgress;
         private float _kilnOverheat;
-        private int _kilnHeatLevel = 2; // 1 = Thấp (4B), 2 = Vừa (2B), 3 = Cao (HB)
-        private int _kilnTimeLevel = 2; // 1 = Ngắn 3s (4B), 2 = Vừa 4s (2B), 3 = Dài 6s (HB)
+        private int _kilnHeatLevel = 1; // 1 = Thấp (7:30, 0°), 2 = Vừa (12:00, -135° CW), 3 = Cao (4:30, -270° CW)
+        private int _kilnTimeLevel = 1; // 1 = Ngắn 3s (7:30, 0°), 2 = Vừa 4s (12:00, -135° CW), 3 = Dài 6s (4:30, -270° CW)
+        private float _kilnTempAngleZ;
+        private float _kilnTimeAngleZ;
         private bool _kilnDoneBellPlayed;
 
         private float _glueLevel;
@@ -756,22 +758,18 @@ namespace ThePencilRoom
                 }
                 if (KilnTempKnob != null)
                 {
-                    // Clockwise from player's view (-Z looking +Z): Level 1 (+55° left) -> Level 2 (0° top) -> Level 3 (-55° right)
-                    float tempAngleZ = _kilnHeatLevel == 1 ? 55f : (_kilnHeatLevel == 2 ? 0f : -55f);
-                    KilnTempKnob.localRotation = Quaternion.Slerp(
-                        KilnTempKnob.localRotation,
-                        Quaternion.Euler(0f, 0f, tempAngleZ),
-                        Time.deltaTime * 14f);
+                    // Sculpted pointer rests at 7:30 (0°) = Level 1 (Lowest), rotates CLOCKWISE (-Z) to 12:00 (-135°) = Level 2, 4:30 (-270°) = Level 3!
+                    float targetTempZ = _kilnHeatLevel == 1 ? 0f : (_kilnHeatLevel == 2 ? -135f : -270f);
+                    _kilnTempAngleZ = Mathf.Lerp(_kilnTempAngleZ, targetTempZ, Time.deltaTime * 14f);
+                    KilnTempKnob.localRotation = Quaternion.Euler(0f, 0f, _kilnTempAngleZ);
                 }
                 if (KilnTimeKnob != null)
                 {
-                    float setAngleZ = _kilnTimeLevel == 1 ? 55f : (_kilnTimeLevel == 2 ? 0f : -55f);
-                    // While baking, mechanical timer knob winds counter-clockwise back toward +95° (0s)!
-                    float timeAngleZ = _kilnAutoBaking ? Mathf.Lerp(setAngleZ, 95f, _kilnBakeProgress) : setAngleZ;
-                    KilnTimeKnob.localRotation = Quaternion.Slerp(
-                        KilnTimeKnob.localRotation,
-                        Quaternion.Euler(0f, 0f, timeAngleZ),
-                        Time.deltaTime * 14f);
+                    float setTimeZ = _kilnTimeLevel == 1 ? 0f : (_kilnTimeLevel == 2 ? -135f : -270f);
+                    // While baking, timer knob winds counter-clockwise smoothly back to 0° (7:30 = OFF)!
+                    float targetTimeZ = _kilnAutoBaking ? Mathf.Lerp(setTimeZ, 0f, _kilnBakeProgress) : setTimeZ;
+                    _kilnTimeAngleZ = Mathf.Lerp(_kilnTimeAngleZ, targetTimeZ, Time.deltaTime * 14f);
+                    KilnTimeKnob.localRotation = Quaternion.Euler(0f, 0f, _kilnTimeAngleZ);
                 }
                 if (SecondaryAnimatedPart != null)
                 {
@@ -3681,29 +3679,9 @@ namespace ThePencilRoom
             }
             else if (Kind == StationKind.LeadKiln && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)
             {
-                bool calib = gm.Profile.HasGraphiteRuler || gm.Profile.AssistMode;
-                float kLo = calib ? 790f : 820f;
-                float kHi = calib ? 1010f : 980f;
-                float kDanger = calib ? 1065f : 1040f;
-                int tempInt = Mathf.RoundToInt(_kilnTempC);
-                int bakePct = Mathf.RoundToInt(_kilnBakeProgress * 100f);
-                fb.Active = true;
-                fb.Mode = MiniMechanicMode.KilnFiring;
-                fb.Title = _kilnDoorClosed
-                    ? $"LÒ NUNG CHÌ: {tempInt}°C (Chuẩn {Mathf.RoundToInt(kLo)}–{Mathf.RoundToInt(kHi)}°C) — Chín: {bakePct}%"
-                    : "LÒ NUNG CHÌ (CỬA MỞ) — BẤM [F] ĐÓNG CỬA & ĐỐT LÒ!";
-                fb.VerbHint = _kilnDoorClosed
-                    ? "Giữ [LMB] / [Scroll↑] Tăng lửa | Thả để nguội | Đạt 100% bấm [Space] mở lò lấy"
-                    : "[F] Đóng cửa & đốt lò | [E] Lấy thanh chì sống ra | [Esc] Thoát Focus";
-                fb.GaugeValue = Mathf.InverseLerp(200f, 1200f, _kilnTempC);
-                fb.PrimaryProgress = _kilnBakeProgress;
-                fb.SweetMin = Mathf.InverseLerp(200f, 1200f, kLo);
-                fb.SweetMax = Mathf.InverseLerp(200f, 1200f, kHi);
-                fb.DangerMin = Mathf.InverseLerp(200f, 1200f, kDanger);
-                fb.IsInSweetSpot = _kilnTempC >= kLo && _kilnTempC <= kHi;
-                fb.StatusWarning = !string.IsNullOrEmpty(_liveWarning)
-                    ? _liveWarning
-                    : (_kilnBakeProgress >= 1f ? "ĐÃ CHÍN 100%! Bấm [Space] mở lò lấy ruột chì ngay!" : $"Nhiệt lò: {tempInt}°C | Độ chín kết tinh: {bakePct}%");
+                // Diegetic 3D rotary knob rings & green start lamp handle Furnace UI cleanly without cluttering the bottom of the screen!
+                fb.Active = false;
+                return fb;
             }
             else if (Kind == StationKind.GlueAndPress && SlottedItem.Stage == PencilStage.LeadFitted)
             {

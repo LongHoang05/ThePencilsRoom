@@ -238,9 +238,17 @@ namespace ThePencilRoom.Editor
             var slt = supplyLightGo.AddComponent<Light>();
             slt.type = LightType.Point; slt.lightmapBakeType = LightmapBakeType.Baked; slt.color = new Color(0.78f, 0.88f, 0.80f); slt.range = 8.5f; slt.intensity = 2.4f;
 
-            CreateSupplyCrate("Supply_Wood", room.transform, new Vector3(-3.60f, 0f, 3.20f), StationKind.SupplyWood, "GỖ CEDAR [E]", "Assets/Art/Models/SM_Supply_WoodCrate.glb", Quaternion.Euler(0f, 180f, 0f));
-            // 1. Supply_Graphite: Wooden Pallet + Rustworn Barrel + Matte Graphite Level + Resting Metal Scoop + Dust Particles
-            var graphSt = SpawnStation("Supply_Graphite", room.transform, new Vector3(-2.08f, 0f, 3.20f), StationKind.SupplyGraphite, "THÙNG BỘT THAN CHÌ [E]", new Vector3(1.00f, 1.15f, 1.00f));
+            CreateSupplyCrate("Supply_Wood", room.transform, new Vector3(-3.95f, 0f, 3.25f), StationKind.SupplyWood, "GỖ CEDAR [E]", "Assets/Art/Models/SM_Supply_WoodCrate.glb", Quaternion.Euler(0f, 180f, 0f));
+
+            // === ZONE B LEFT WING (U-SHAPED CLUSTER angled +18° inward embracing the player!) ===
+            var supplyWing = new GameObject("ZoneB_SupplyCluster").transform;
+            supplyWing.SetParent(room.transform, false);
+            supplyWing.position = new Vector3(-2.35f, 0f, 2.75f);
+            supplyWing.rotation = Quaternion.Euler(0f, 18f, 0f);
+
+            // 1. Supply_Graphite: Wooden Pallet + Rustworn Barrel + Matte Graphite Level + Metal Scoop + Dust Particles
+            var graphSt = SpawnStation("Supply_Graphite", supplyWing, supplyWing.TransformPoint(new Vector3(0.22f, 0f, 0.30f)), StationKind.SupplyGraphite, "THÙNG BỘT THAN CHÌ [E]", new Vector3(1.00f, 1.15f, 1.00f));
+            graphSt.transform.localRotation = Quaternion.identity;
             SpawnGlb("Assets/Art/Models/SM_Wood_Pallet.glb", graphSt.transform, Vector3.zero, 0.98f, Quaternion.identity);
             SpawnGlb("Assets/Art/Models/SM_Supply_GraphiteBarrel.glb", graphSt.transform, new Vector3(0f, 0.12f, 0f), 0.94f, Quaternion.identity);
             var graphLevel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -260,36 +268,45 @@ namespace ThePencilRoom.Editor
             graphSt.DustParticles = CreateDustEmitter(graphSt.transform);
             graphSt.DustParticles.transform.localPosition = new Vector3(0f, 0.98f, 0f);
 
-            // 2. Supply_Clay: Wooden Pallet + White Clay Barrel + Matte Clay Level + Dedicated Metal Scoop + Dust Particles
-            var claySt = SpawnStation("Supply_Clay", room.transform, new Vector3(-2.92f, 0f, 3.25f), StationKind.SupplyClay, "", new Vector3(0.76f, 0.75f, 0.76f));
-            SpawnGlb("Assets/Art/Models/SM_Wood_Pallet.glb", claySt.transform, Vector3.zero, 0.74f, Quaternion.Euler(0f, 6f, 0f));
-            SpawnGlb("Assets/Art/Models/SM_Supply_ClayBarrel.glb", claySt.transform, new Vector3(0f, 0.095f, 0f), 0.70f, Quaternion.Euler(0f, 25f, 0f));
+            // 2. Supply_Clay: Elevated on a warm weathered wooden crate stand (0.34m) so player reaches it at waist height!
+            var matCrateWood = MakeMat(new Color(0.46f, 0.32f, 0.19f), 0.16f, 0f);
+            var matCrateTrim = MakeMat(new Color(0.30f, 0.20f, 0.12f), 0.14f, 0f);
+            var claySt = SpawnStation("Supply_Clay", supplyWing, supplyWing.TransformPoint(new Vector3(-0.62f, 0f, 0.18f)), StationKind.SupplyClay, "", new Vector3(0.78f, 1.05f, 0.78f));
+            claySt.transform.localRotation = Quaternion.identity;
+            MakeBox("Clay_WoodenCrateStand", claySt.transform, new Vector3(0f, 0.17f, 0f), new Vector3(0.70f, 0.34f, 0.70f), matCrateWood);
+            MakeBoxNoCol("Clay_CrateTopLip", claySt.transform, new Vector3(0f, 0.33f, 0f), new Vector3(0.74f, 0.04f, 0.74f), matCrateTrim);
+            MakeBoxNoCol("Clay_CrateBotLip", claySt.transform, new Vector3(0f, 0.02f, 0f), new Vector3(0.74f, 0.04f, 0.74f), matCrateTrim);
+            SpawnGlb("Assets/Art/Models/SM_Supply_ClayBarrel.glb", claySt.transform, new Vector3(0f, 0.34f, 0f), 0.68f, Quaternion.Euler(0f, 25f, 0f));
             var clayLevel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             clayLevel.name = "Clay_Level";
             Object.DestroyImmediate(clayLevel.GetComponent<Collider>());
             clayLevel.transform.SetParent(claySt.transform, false);
-            clayLevel.transform.localPosition = new Vector3(0f, 0.43f, 0f);
-            clayLevel.transform.localScale = new Vector3(0.39f, 0.02f, 0.39f);
-            clayLevel.GetComponent<Renderer>().sharedMaterial = MakeMat(new Color(0.88f, 0.85f, 0.79f), 0.08f, 0.0f);
+            clayLevel.transform.localPosition = new Vector3(0f, 0.67f, 0f);
+            clayLevel.transform.localScale = new Vector3(0.38f, 0.02f, 0.38f);
+            clayLevel.GetComponent<Renderer>().sharedMaterial = MakeMat(new Color(0.776f, 0.753f, 0.698f), 0.06f, 0.0f);
             claySt.SecondaryAnimatedPart = clayLevel.transform;
             var clayScoopPivot = new GameObject("SupplyToolPivot").transform;
             clayScoopPivot.SetParent(claySt.transform, false);
-            clayScoopPivot.localPosition = new Vector3(0.05f, 0.54f, -0.05f);
+            clayScoopPivot.localPosition = new Vector3(0.05f, 0.78f, -0.05f);
             clayScoopPivot.localRotation = Quaternion.Euler(14f, -28f, 6f);
             SpawnGlb("Assets/Art/Models/SM_Tool_PowderScoop.glb", clayScoopPivot, Vector3.zero, 0.34f, Quaternion.identity);
             claySt.AnimatedLeverOrHead = clayScoopPivot;
             claySt.DustParticles = CreateDustEmitter(claySt.transform);
-            claySt.DustParticles.transform.localPosition = new Vector3(0f, 0.58f, 0f);
+            claySt.DustParticles.transform.localPosition = new Vector3(0f, 0.80f, 0f);
 
-            // 3. Supply_Water: Wooden Bucket + Transparent Rippled Water Surface + Copper Ladle Pivot + Splash Particles
-            var waterSt = SpawnStation("Supply_Water", room.transform, new Vector3(-2.15f, 0f, 2.22f), StationKind.SupplyWater, "", new Vector3(0.84f, 0.65f, 0.84f));
-            SpawnGlb("Assets/Art/Models/SM_Supply_WaterBucket.glb", waterSt.transform, Vector3.zero, 0.78f, Quaternion.Euler(0f, -20f, 0f));
+            // 3. Supply_Water: Elevated on a warm weathered wooden crate stand (0.34m) + Transparent Rippled Water + Copper Ladle
+            var waterSt = SpawnStation("Supply_Water", supplyWing, supplyWing.TransformPoint(new Vector3(-0.08f, 0f, -0.58f)), StationKind.SupplyWater, "", new Vector3(0.80f, 0.95f, 0.80f));
+            waterSt.transform.localRotation = Quaternion.identity;
+            MakeBox("Water_WoodenCrateStand", waterSt.transform, new Vector3(0f, 0.17f, 0f), new Vector3(0.68f, 0.34f, 0.68f), matCrateWood);
+            MakeBoxNoCol("Water_CrateTopLip", waterSt.transform, new Vector3(0f, 0.33f, 0f), new Vector3(0.72f, 0.04f, 0.72f), matCrateTrim);
+            MakeBoxNoCol("Water_CrateBotLip", waterSt.transform, new Vector3(0f, 0.02f, 0f), new Vector3(0.72f, 0.04f, 0.72f), matCrateTrim);
+            SpawnGlb("Assets/Art/Models/SM_Supply_WaterBucket.glb", waterSt.transform, new Vector3(0f, 0.34f, 0f), 0.76f, Quaternion.Euler(0f, -20f, 0f));
             var waterSurf = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             waterSurf.name = "Water_Surface";
             Object.DestroyImmediate(waterSurf.GetComponent<Collider>());
             waterSurf.transform.SetParent(waterSt.transform, false);
-            waterSurf.transform.localPosition = new Vector3(0f, 0.25f, 0f);
-            waterSurf.transform.localScale = new Vector3(0.38f, 0.012f, 0.38f);
+            waterSurf.transform.localPosition = new Vector3(0f, 0.59f, 0f);
+            waterSurf.transform.localScale = new Vector3(0.37f, 0.012f, 0.37f);
             var waterMat = MakeMat(new Color(0.10f, 0.38f, 0.46f, 0.65f), 0.92f, 0.04f, null, null, new Vector2(2.4f, 2.4f), texFloorNrm, 0.18f, null);
             if (waterMat.HasProperty("_Surface")) waterMat.SetFloat("_Surface", 1f); // Transparent
             if (waterMat.HasProperty("_Blend")) waterMat.SetFloat("_Blend", 0f);
@@ -302,12 +319,61 @@ namespace ThePencilRoom.Editor
             waterSt.SecondaryAnimatedPart = waterSurf.transform;
             var ladlePivot = new GameObject("SupplyToolPivot").transform;
             ladlePivot.SetParent(waterSt.transform, false);
-            ladlePivot.localPosition = new Vector3(0.10f, 0.36f, -0.06f);
+            ladlePivot.localPosition = new Vector3(0.10f, 0.69f, -0.06f);
             ladlePivot.localRotation = Quaternion.Euler(10f, 40f, -12f);
             SpawnGlb("Assets/Art/Models/SM_Tool_WaterLadle.glb", ladlePivot, Vector3.zero, 0.38f, Quaternion.identity);
             waterSt.AnimatedLeverOrHead = ladlePivot;
             waterSt.DustParticles = CreateDustEmitter(waterSt.transform);
-            waterSt.DustParticles.transform.localPosition = new Vector3(0f, 0.38f, 0f);
+            waterSt.DustParticles.transform.localPosition = new Vector3(0f, 0.72f, 0f);
+
+            // Grounding & Storytelling Set Dressing: Contact Charcoal Dust, Wet Concrete Splash Puddles & Leaning Broom!
+            var matSootDust = MakeMat(new Color(0.06f, 0.06f, 0.07f, 0.62f), 0.04f, 0f);
+            if (matSootDust.HasProperty("_Surface")) matSootDust.SetFloat("_Surface", 1f);
+            if (matSootDust.HasProperty("_SrcBlend")) matSootDust.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (matSootDust.HasProperty("_DstBlend")) matSootDust.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (matSootDust.HasProperty("_ZWrite")) matSootDust.SetFloat("_ZWrite", 0f);
+            matSootDust.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            matSootDust.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            var sootFloor = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            sootFloor.name = "ContactDirt_GraphiteFloor";
+            Object.DestroyImmediate(sootFloor.GetComponent<Collider>());
+            sootFloor.transform.SetParent(graphSt.transform, false);
+            sootFloor.transform.localPosition = new Vector3(0.08f, 0.004f, -0.18f);
+            sootFloor.transform.localScale = new Vector3(1.18f, 0.002f, 1.05f);
+            sootFloor.GetComponent<Renderer>().sharedMaterial = matSootDust;
+
+            var matWetPuddle = MakeMat(new Color(0.06f, 0.13f, 0.16f, 0.42f), 0.95f, 0.08f);
+            if (matWetPuddle.HasProperty("_Surface")) matWetPuddle.SetFloat("_Surface", 1f);
+            if (matWetPuddle.HasProperty("_SrcBlend")) matWetPuddle.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (matWetPuddle.HasProperty("_DstBlend")) matWetPuddle.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (matWetPuddle.HasProperty("_ZWrite")) matWetPuddle.SetFloat("_ZWrite", 0f);
+            matWetPuddle.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            matWetPuddle.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            foreach (var pOff in new[] { new Vector3(0.28f, 0.004f, -0.22f), new Vector3(-0.24f, 0.004f, -0.34f) })
+            {
+                var puddle = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                puddle.name = "WetConcretePuddle";
+                Object.DestroyImmediate(puddle.GetComponent<Collider>());
+                puddle.transform.SetParent(waterSt.transform, false);
+                puddle.transform.localPosition = pOff;
+                puddle.transform.localScale = new Vector3(0.56f, 0.002f, 0.44f);
+                puddle.GetComponent<Renderer>().sharedMaterial = matWetPuddle;
+            }
+
+            // Leaning Workshop Broom against the Graphite Pallet (light timber handle + dusty straw bristles)
+            var matBroomStraw = MakeMat(new Color(0.56f, 0.45f, 0.27f), 0.08f, 0f);
+            var broomGo = new GameObject("Prop_WorkshopBroom");
+            broomGo.transform.SetParent(graphSt.transform, false);
+            broomGo.transform.localPosition = new Vector3(0.56f, 0.0f, -0.36f);
+            broomGo.transform.localRotation = Quaternion.Euler(14f, -32f, 11f);
+            var bHandle = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Object.DestroyImmediate(bHandle.GetComponent<Collider>());
+            bHandle.transform.SetParent(broomGo.transform, false);
+            bHandle.transform.localPosition = new Vector3(0f, 0.68f, 0f);
+            bHandle.transform.localScale = new Vector3(0.028f, 0.58f, 0.028f);
+            bHandle.GetComponent<Renderer>().sharedMaterial = matCrateWood;
+            MakeBoxNoCol("BroomHead", broomGo.transform, new Vector3(0f, 0.14f, 0f), new Vector3(0.26f, 0.06f, 0.06f), matCrateTrim);
+            MakeBoxNoCol("BroomBristles", broomGo.transform, new Vector3(0f, 0.05f, 0f), new Vector3(0.28f, 0.12f, 0.055f), matBroomStraw);
             CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(4.70f, 0f, -4.15f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Art/Models/SM_Supply_FerruleBox.glb", Quaternion.Euler(0f, -90f, 0f));
             CreateSupplyCrate("Supply_Box7_Sealed", room.transform, new Vector3(7.00f, 0f, 0.60f), StationKind.SealedBox7, "HỘP #07 [NIÊM PHONG]", "Assets/Art/Models/SM_Box07_Sealed.glb", Quaternion.Euler(0f, -90f, 0f));
 
@@ -332,10 +398,10 @@ namespace ThePencilRoom.Editor
             var benchAVis = SpawnGlb("Assets/Art/Models/SM_Env_WorkshopBench.glb", room.transform, new Vector3(-5.60f, 0f, 3.20f), 1.90f, Quaternion.identity);
             benchAVis.transform.localScale = new Vector3(1.0f, 0.92f / 0.814f, 1.0f);
 
-            // Zone B Workbench (Station 2: Mortar + Lead Extruder + Large Ceramic Catch Tray) — widened to 2.30m x 1.45m!
-            var benchBCol = MakeBox("Workbench_ZoneB", room.transform, new Vector3(-0.20f, 0.46f, 3.20f), new Vector3(2.30f, 0.92f, 1.45f), matOak);
+            // Zone B Workbench shifted 22cm left (X=-0.42) to give generous clearance for Furnace door swing!
+            var benchBCol = MakeBox("Workbench_ZoneB", room.transform, new Vector3(-0.42f, 0.46f, 3.20f), new Vector3(2.30f, 0.92f, 1.45f), matOak);
             benchBCol.GetComponent<Renderer>().enabled = false;
-            var benchBVis = SpawnGlb("Assets/Art/Models/SM_Env_WorkshopBench.glb", room.transform, new Vector3(-0.20f, 0f, 3.20f), 2.30f, Quaternion.identity);
+            var benchBVis = SpawnGlb("Assets/Art/Models/SM_Env_WorkshopBench.glb", room.transform, new Vector3(-0.42f, 0f, 3.20f), 2.30f, Quaternion.identity);
             float benchBH = 0.814f * (2.30f / 1.899f);
             float benchBD = 1.050f * (2.30f / 1.899f);
             benchBVis.transform.localScale = new Vector3(1.0f, 0.92f / benchBH, 1.45f / benchBD);
@@ -425,9 +491,33 @@ namespace ThePencilRoom.Editor
             viseSt.DiegeticPressNeedle = pressNeedle.transform;
             viseSt.DiegeticDepthSlider = depthSlider.transform;
 
-            var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-0.20f, 0.92f, 3.20f), StationKind.GraphiteCutter, "2. NHÀO & NẶN CHÌ");
+            var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-0.42f, 0.92f, 3.20f), StationKind.GraphiteCutter, "2. NHÀO & NẶN CHÌ");
+            // Anti-slip rubber mat + contact graphite dust ring under Mortar Bowl
+            MakeBoxNoCol("Prop_MortarAntiSlipMat", cutSt.transform, new Vector3(-0.56f, 0.005f, 0.08f), new Vector3(0.72f, 0.010f, 0.72f), MakeMat(new Color(0.10f, 0.10f, 0.11f), 0.18f, 0f));
+            var benchSoot = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            benchSoot.name = "ContactDirt_MortarBench";
+            Object.DestroyImmediate(benchSoot.GetComponent<Collider>());
+            benchSoot.transform.SetParent(cutSt.transform, false);
+            benchSoot.transform.localPosition = new Vector3(-0.56f, 0.011f, 0.08f);
+            benchSoot.transform.localScale = new Vector3(0.84f, 0.002f, 0.80f);
+            benchSoot.GetComponent<Renderer>().sharedMaterial = matSootDust;
+
+            // Warm Task Lighting (#FFE4B5) pooling onto Station 2 Mortar & Extruder (clamped cleanly on back-left tabletop edge!)
+            SpawnGlb("Assets/Art/Models/SM_Workbench_Lamp.glb", cutSt.transform, new Vector3(-0.96f, 0.0f, 0.36f), 0.68f, Quaternion.Euler(0f, 138f, 0f));
+            var st2SpotGo = new GameObject("Station2_TaskLight");
+            st2SpotGo.transform.SetParent(cutSt.transform, false);
+            st2SpotGo.transform.localPosition = new Vector3(-0.10f, 1.38f, 0.12f);
+            st2SpotGo.transform.LookAt(cutSt.transform.position + new Vector3(-0.08f, 0.08f, 0.04f));
+            var st2Sp = st2SpotGo.AddComponent<Light>();
+            st2Sp.type = LightType.Spot; st2Sp.lightmapBakeType = LightmapBakeType.Mixed;
+            st2Sp.color = new Color(1.0f, 0.894f, 0.710f); // #FFE4B5 warm pale gold
+            st2Sp.range = 4.6f; st2Sp.spotAngle = 74f; st2Sp.innerSpotAngle = 36f; st2Sp.intensity = 8.4f;
+            st2Sp.shadows = LightShadows.Soft;
+            CreateLightCone("Station2_LightCone", cutSt.transform, new Vector3(-0.10f, 0.88f, 0.10f), Quaternion.Euler(6f, 0f, 0f), 0.10f, 0.68f, 0.95f, new Color(1.0f, 0.89f, 0.71f, 0.055f));
+            CreateAmbientDustMotes("Station2_DustMotes", cutSt.transform, new Vector3(-0.08f, 0.48f, 0.08f), new Vector3(1.85f, 0.65f, 1.05f), new Color(1.0f, 0.90f, 0.72f, 0.28f), 22);
+
             // Left half of expanded bench: Standalone Mortar Bowl (SM_Station2_Mortar, 0.66m) + Mallet
-            SpawnGlb("Assets/Art/Models/SM_Station2_Mortar.glb", cutSt.transform, new Vector3(-0.56f, 0f, 0.08f), 0.66f, Quaternion.Euler(0f, 180f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Station2_Mortar.glb", cutSt.transform, new Vector3(-0.56f, 0.01f, 0.08f), 0.66f, Quaternion.Euler(0f, 180f, 0f));
             cutSt.SlotAnchor.localPosition = new Vector3(-0.56f, 0.170f, 0.08f);
             var pestlePivot = new GameObject("KneadPestlePivot").transform;
             pestlePivot.SetParent(cutSt.transform, false);
@@ -488,10 +578,17 @@ namespace ThePencilRoom.Editor
             }
             cutSt.ExtruderTraySlots = slotArr;
 
-            // Wall Formula Chart right behind Station 2 on North Wall (Z=4.96) — Graphite/Clay ratio + Kiln Heat & Time!
-            var formulaBoard = MakeBoxNoCol("Wall_FormulaChart", room.transform, new Vector3(-0.20f, 1.92f, 4.96f), new Vector3(1.62f, 0.94f, 0.03f), matPaper);
-            var formulaFrame = MakeBoxNoCol("Wall_FormulaFrame", room.transform, new Vector3(-0.20f, 1.92f, 4.975f), new Vector3(1.68f, 1.00f, 0.02f), matConcreteDark);
-            var fTm = CreateSign(formulaBoard.transform, new Vector3(0f, 0.02f, -0.58f),
+            // Wall Formula Chart toned down to aged warm-grey paper (#B5B2A8, never overexposed!) with dark metal frame & pinned notes
+            var matAgedBoard = MakeMat(new Color(0.46f, 0.445f, 0.415f), 0.08f, 0f); // Toned #B5B2A8 under ACES exposure
+            var matDarkFrame = MakeMat(new Color(0.14f, 0.15f, 0.17f), 0.45f, 0.65f);
+            var formulaBoard = MakeBoxNoCol("Wall_FormulaChart", room.transform, new Vector3(-0.42f, 1.92f, 4.96f), new Vector3(1.62f, 0.94f, 0.03f), matAgedBoard);
+            MakeBoxNoCol("Wall_FormulaFrame", room.transform, new Vector3(-0.42f, 1.92f, 4.975f), new Vector3(1.70f, 1.02f, 0.02f), matDarkFrame);
+            // Pinned craft notes on board corners for authentic workshop storytelling
+            var noteA = MakeBoxNoCol("FormulaPinnedNote_L", formulaBoard.transform, new Vector3(-0.42f, 0.36f, -0.56f), new Vector3(0.13f, 0.17f, 0.12f), MakeMat(new Color(0.68f, 0.63f, 0.48f), 0.10f));
+            noteA.transform.localRotation = Quaternion.Euler(0f, 0f, 4.5f);
+            var noteB = MakeBoxNoCol("FormulaPinnedNote_R", formulaBoard.transform, new Vector3(0.43f, -0.35f, -0.56f), new Vector3(0.12f, 0.15f, 0.12f), MakeMat(new Color(0.66f, 0.58f, 0.44f), 0.10f));
+            noteB.transform.localRotation = Quaternion.Euler(0f, 0f, -5.0f);
+            var fTm = CreateSign(formulaBoard.transform, new Vector3(0f, 0.02f, -0.60f),
                 "CÔNG THỨC RUỘT CHÌ (+ 1 GÁO NƯỚC)\n" +
                 "──────────────────────────────\n" +
                 "HB : 1 THAN + 2 SÉT + 1 NƯỚC | LÒ: CAO (3) + DÀI (6s)\n" +
@@ -501,15 +598,32 @@ namespace ThePencilRoom.Editor
                 "* Nhào Cối (cần Nước) -> Quay Máy Đùn -> Nung Lò\n" +
                 "* Sai tỷ lệ / nhiệt / giờ -> Chì GIÒN / BỞ -> GÃY!",
                 0.0090f);
-            fTm.color = new Color(0.14f, 0.13f, 0.12f);
-            fTm.gameObject.name = "FormulaChartText"; // Keep always visible without distance-fading!
+            fTm.color = new Color(0.10f, 0.095f, 0.09f);
+            fTm.gameObject.name = "FormulaChartText";
 
-            // Industrial Lead Sintering Furnace right beside Station 2 in Zone B (door, gauge & knobs facing -Z)
-            var kilnSt = SpawnStation("Station_LeadKiln", room.transform, new Vector3(1.85f, 0f, 3.25f), StationKind.LeadKiln, "LÒ NUNG CHÌ [E]", new Vector3(1.30f, 1.55f, 0.90f));
-            kilnSt.transform.localRotation = Quaternion.identity;
-            // Sturdy steel-and-oak stand so the tabletop Rustbound Furnace sits at comfortable chest/eye height (0.78m..1.53m)
-            MakeBox("Furnace_Stand", kilnSt.transform, new Vector3(0f, 0.39f, 0f), new Vector3(1.24f, 0.78f, 0.82f), matConcreteDark);
-            MakeBoxNoCol("Furnace_StandTop", kilnSt.transform, new Vector3(0f, 0.78f, 0f), new Vector3(1.28f, 0.04f, 0.86f), matSteel);
+            // === ZONE B RIGHT WING: Industrial Lead Furnace angled -16° inward (U-shape!) on Ironwood Stand + Elbow Chimney ===
+            var kilnSt = SpawnStation("Station_LeadKiln", room.transform, new Vector3(1.88f, 0f, 2.95f), StationKind.LeadKiln, "LÒ NUNG CHÌ [E]", new Vector3(1.36f, 1.58f, 0.94f));
+            kilnSt.transform.localRotation = Quaternion.identity; // Build axis-aligned first for exact door/knob bounds, then rotate -16° Y!
+
+            // Replace black blockout plinth with scaled SM_Env_WorkshopBench.glb + 2 spare ceramic trays on lower shelf!
+            var furnaceBench = SpawnGlb("Assets/Art/Models/SM_Env_WorkshopBench.glb", kilnSt.transform, Vector3.zero, 1.34f, Quaternion.identity);
+            float fBenchH = 0.814f * (1.34f / 1.899f);
+            float fBenchD = 1.050f * (1.34f / 1.899f);
+            furnaceBench.transform.localScale = new Vector3(1.0f, 0.80f / fBenchH, 0.88f / fBenchD);
+            SpawnGlb("Assets/Art/Models/SM_Material_LeadBakingTray.glb", kilnSt.transform, new Vector3(-0.22f, 0.22f, -0.04f), 0.34f, Quaternion.Euler(0f, 6f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Material_LeadBakingTray.glb", kilnSt.transform, new Vector3(0.22f, 0.22f, 0.02f), 0.34f, Quaternion.Euler(0f, -8f, 0f));
+
+            // Storytelling Prop: Side Hook Rack + Hanging Iron Hot-Tray Tongs mounted on right side of furnace bench
+            MakeBoxNoCol("Prop_TongsRail", kilnSt.transform, new Vector3(0.68f, 0.68f, 0.0f), new Vector3(0.03f, 0.03f, 0.42f), matSteel);
+            for (int ti = 0; ti < 2; ti++)
+            {
+                float tz = ti == 0 ? -0.10f : 0.10f;
+                var tongArmA = MakeBoxNoCol($"Prop_HotTongsA_{ti}", kilnSt.transform, new Vector3(0.70f, 0.48f, tz - 0.015f), new Vector3(0.014f, 0.36f, 0.014f), matSteel);
+                tongArmA.transform.localRotation = Quaternion.Euler(4f, 0f, 0f);
+                var tongArmB = MakeBoxNoCol($"Prop_HotTongsB_{ti}", kilnSt.transform, new Vector3(0.70f, 0.48f, tz + 0.015f), new Vector3(0.014f, 0.36f, 0.014f), matSteel);
+                tongArmB.transform.localRotation = Quaternion.Euler(-4f, 0f, 0f);
+            }
+
             var furnaceHolder = SpawnGlb("Assets/Art/Models/SM_Station2_LeadFurnace.glb", kilnSt.transform, new Vector3(0f, 0.80f, 0f), 1.24f, Quaternion.Euler(0f, 180f, 0f));
             // Unpack furnace prefab so we can reparent separated door (Mesh_0.005) & rotary knobs (Knob_Temp, Knob_Time) under true pivots!
             Transform doorMesh = null, tempKnobMesh = null, timeKnobMesh = null;
@@ -580,21 +694,54 @@ namespace ThePencilRoom.Editor
                     kilnSt.StatusLampRenderer = lampRend;
                 }
             }
-            // Round steel exhaust chimney pipe seated into the furnace's top chimney stub rising to ceiling
-            var pipeGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            pipeGo.name = "Furnace_ExhaustPipe";
-            Object.DestroyImmediate(pipeGo.GetComponent<Collider>());
-            pipeGo.transform.SetParent(kilnSt.transform, false);
-            pipeGo.transform.localPosition = new Vector3(0f, 2.44f, -0.14f);
-            pipeGo.transform.localScale = new Vector3(0.105f, 0.96f, 0.105f);
-            pipeGo.GetComponent<Renderer>().sharedMaterial = matSteel;
+            // Connected Industrial Steel Exhaust Duct: flange collar locked directly onto furnace copper stub (-0.145, 1.54, -0.02) -> vertical riser -> 90° elbow -> horizontal duct into North wall!
+            var pipeMat = MakeMat(new Color(0.28f, 0.30f, 0.32f), 0.42f, 0.72f);
+            float flueX = -0.225f;
+            float flueZ = -0.04f;
+            var collar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            collar.name = "Furnace_ChimneyCollar";
+            Object.DestroyImmediate(collar.GetComponent<Collider>());
+            collar.transform.SetParent(kilnSt.transform, false);
+            collar.transform.localPosition = new Vector3(flueX, 1.54f, flueZ);
+            collar.transform.localScale = new Vector3(0.165f, 0.045f, 0.165f);
+            collar.GetComponent<Renderer>().sharedMaterial = pipeMat;
+
+            var riserPipe = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            riserPipe.name = "Furnace_ExhaustRiser";
+            Object.DestroyImmediate(riserPipe.GetComponent<Collider>());
+            riserPipe.transform.SetParent(kilnSt.transform, false);
+            riserPipe.transform.localPosition = new Vector3(flueX, 2.23f, flueZ);
+            riserPipe.transform.localScale = new Vector3(0.115f, 0.69f, 0.115f);
+            riserPipe.GetComponent<Renderer>().sharedMaterial = pipeMat;
+
+            var elbowBall = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            elbowBall.name = "Furnace_ExhaustElbow";
+            Object.DestroyImmediate(elbowBall.GetComponent<Collider>());
+            elbowBall.transform.SetParent(kilnSt.transform, false);
+            elbowBall.transform.localPosition = new Vector3(flueX, 2.90f, flueZ);
+            elbowBall.transform.localScale = Vector3.one * 0.155f;
+            elbowBall.GetComponent<Renderer>().sharedMaterial = pipeMat;
+
+            var wallDuct = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            wallDuct.name = "Furnace_ExhaustWallDuct";
+            Object.DestroyImmediate(wallDuct.GetComponent<Collider>());
+            wallDuct.transform.SetParent(kilnSt.transform, false);
+            wallDuct.transform.localPosition = new Vector3(flueX, 2.90f, flueZ + 1.15f);
+            wallDuct.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            wallDuct.transform.localScale = new Vector3(0.115f, 1.16f, 0.115f);
+            wallDuct.GetComponent<Renderer>().sharedMaterial = pipeMat;
+
             kilnSt.SlotAnchor.localPosition = new Vector3(-0.18f, 1.12f, -0.18f);
+            // Warm red-orange interior chamber glow light INSIDE the hollow furnace cavity!
             var kilnGlowGo = new GameObject("KilnGlowLight");
             kilnGlowGo.transform.SetParent(kilnSt.transform, false);
-            kilnGlowGo.transform.localPosition = new Vector3(-0.18f, 1.14f, -0.52f);
+            kilnGlowGo.transform.localPosition = new Vector3(-0.18f, 1.12f, -0.02f);
             var kl = kilnGlowGo.AddComponent<Light>();
-            kl.type = LightType.Point; kl.color = new Color(1.0f, 0.45f, 0.14f); kl.range = 3.0f; kl.intensity = 1.4f;
+            kl.type = LightType.Point; kl.color = new Color(1.0f, 0.36f, 0.10f); kl.range = 2.8f; kl.intensity = 1.6f;
             kilnSt.KilnGlowLight = kl;
+
+            // Angle the entire right-wing Furnace inward -16° Y toward the player & workbench to complete the U-shaped layout!
+            kilnSt.transform.localRotation = Quaternion.Euler(0f, -16f, 0f);
 
             var glueSt = CreateBenchStation("Station_GluePress", room.transform, new Vector3(-2.00f, 0.92f, -1.80f), StationKind.GlueAndPress, "3. KEO & ÉP NẮP");
             glueSt.transform.localScale = Vector3.one * 1.72f;

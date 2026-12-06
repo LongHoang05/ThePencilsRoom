@@ -847,12 +847,45 @@ namespace ThePencilRoom.Editor
 
             var paintSt = CreateBenchStation("Station_PaintFerrule", room.transform, new Vector3(1.80f, 0.92f, -1.80f), StationKind.PaintAndFerrule, "5. SƠN BÚT CHÌ");
             paintSt.transform.localScale = Vector3.one * 1.70f;
-            SpawnGlb("Assets/Art/Models/SM_Station_PaintTray.glb", paintSt.transform, new Vector3(0f, 0.02f, 0.18f), 0.56f, Quaternion.identity);
-            paintSt.SlotAnchor.localPosition = new Vector3(0f, 0.075f, 0.08f);
+            // Metallic PaintTray (0.56m world) with all 6 equal-sized PaintCans fitted neatly inside the LEFT compartments (4 in upper-left bay + 2 in lower-left square wells)!
+            var trayRoot = new GameObject("PaintTrayGroup").transform;
+            trayRoot.SetParent(paintSt.transform, false);
+            trayRoot.localPosition = new Vector3(-0.22f, 0.008f, 0.04f);
+            trayRoot.localRotation = Quaternion.Euler(0f, -8f, 0f);
+            SpawnGlb("Assets/Art/Models/SM_Station_PaintTray.glb", trayRoot, Vector3.zero, 0.56f, Quaternion.identity);
+
+            string[] canNames =
+            {
+                "PaintCan_Yellow", "PaintCan_Red",
+                "PaintCan_Orange", "PaintCan_Green",
+                "PaintCan_Teal",   "PaintCan_Black"
+            };
+            // Exact centers inside the wide rectangular bay (X: +0.019..+0.147, Z: -0.098..+0.095) — 3 rows x 2 cols, larger cans with clean margin!
+            Vector3[] canOffsets =
+            {
+                new Vector3(0.052f, 0.017f,  0.062f), // Yellow (top-left)
+                new Vector3(0.114f, 0.017f,  0.062f), // Red    (top-right)
+                new Vector3(0.052f, 0.017f, -0.001f), // Orange (mid-left)
+                new Vector3(0.114f, 0.017f, -0.001f), // Green  (mid-right)
+                new Vector3(0.052f, 0.017f, -0.064f), // Teal   (bottom-left)
+                new Vector3(0.114f, 0.017f, -0.064f), // Black  (bottom-right)
+            };
+            float[] canYaws = { 18f, 105f, 245f, 62f, 302f, 195f };
+            for (int ci = 0; ci < canNames.Length; ci++)
+            {
+                // Spawn unrotated first so SpawnGlb measures identical unrotated cylinder bounds for all 6 cans, THEN apply yaw!
+                var canGo = SpawnGlb("Assets/Art/Models/SM_Tool_PaintCan.glb", trayRoot, canOffsets[ci], 0.092f, Quaternion.identity);
+                canGo.name = canNames[ci];
+                canGo.transform.localRotation = Quaternion.Euler(0f, canYaws[ci], 0f);
+            }
+
+            paintSt.SlotAnchor.localPosition = new Vector3(0.11f, 0.062f, 0.04f);
             var brushPivot = new GameObject("PaintBrushTool").transform;
             brushPivot.SetParent(paintSt.transform, false);
-            brushPivot.localPosition = new Vector3(-0.21f, 0.165f, 0.22f);
-            SpawnGlb("Assets/Art/Models/SM_Tool_PaintBrush.glb", brushPivot, new Vector3(0f, -0.045f, 0f), 0.18f, Quaternion.identity);
+            // Rest naturally on the right side of the centered pencil with bristle tip at local (0,0,0)
+            brushPivot.localPosition = new Vector3(0.30f, 0.032f, 0.02f);
+            brushPivot.localRotation = Quaternion.Euler(0f, -12f, -82f);
+            SpawnGlb("Assets/Art/Models/SM_Tool_PaintBrush.glb", brushPivot, Vector3.zero, 0.165f, Quaternion.identity);
             paintSt.AnimatedLeverOrHead = brushPivot;
 
             // Zone D Inspection Desk (Ironwood Workbench oriented along Z, front facing -X toward player, exact 0.92m height!)

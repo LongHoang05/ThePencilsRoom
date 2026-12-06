@@ -10,7 +10,9 @@ namespace ThePencilRoom
         Yellow = 1,
         Red = 2,
         Black = 3,
-        Teal = 4
+        Teal = 4,
+        Green = 5,
+        Orange = 6
     }
 
     public enum GraphiteGrade

@@ -922,6 +922,7 @@ namespace ThePencilRoom
             PencilColor.Teal => "Xanh Ngọc",
             PencilColor.Green => "Xanh Lá",
             PencilColor.Orange => "Cam",
+            PencilColor.White => "Trắng",
             _ => "Gỗ thô"
         };
 
@@ -933,6 +934,7 @@ namespace ThePencilRoom
             PencilColor.Teal => new Color(0.18f, 0.68f, 0.72f),
             PencilColor.Green => new Color(0.20f, 0.62f, 0.30f),
             PencilColor.Orange => new Color(0.92f, 0.44f, 0.12f),
+            PencilColor.White => new Color(0.94f, 0.93f, 0.89f),
             _ => new Color(0.76f, 0.56f, 0.36f)
         };
 
@@ -1709,8 +1711,8 @@ namespace ThePencilRoom
             _latheMesh.RecalculateBounds();
         }
 
-        private const int PaintTexW = 128;
-        private const int PaintTexH = 48;
+        private const int PaintTexW = 256;
+        private const int PaintTexH = 96;
 
         private void BuildPaintCanvasBarrel(Transform parent)
         {
@@ -1818,7 +1820,7 @@ namespace ThePencilRoom
             _paintCanvasTex.Apply(false, false);
         }
 
-        public void PaintBrushAt(float u01, float rollAngleDeg, Color paintColor, float inkLoad01 = 1f)
+        public void PaintBrushAt(float u01, float rollAngleDeg, Color paintColor, float inkLoad01 = 1f, int brushSizeMode = 0)
         {
             if (_paintCanvasTex == null || _paintCanvasPixels == null || _paintCanvasMask == null) return;
             inkLoad01 = Mathf.Clamp01(inkLoad01);
@@ -1827,10 +1829,13 @@ namespace ThePencilRoom
             // Top-front face visible directly under the overhead brush & camera corresponds to v = (0.375 - rollAngleDeg/360) mod 1
             float topV = ((0.375f - (rollAngleDeg / 360f)) % 1f + 1f) % 1f;
             int cx = Mathf.Clamp(Mathf.RoundToInt(u01 * (PaintTexW - 1)), 0, PaintTexW - 1);
-            // Wet loaded bristles spread slightly wider; nearly-dry bristles leave narrower, streakier strokes
+            // 3 brush sizes: 0 = Wide (base coat), 1 = Fine (stripes/bands), 2 = Ultra-Fine (razor-thin detailing & delicate spirals!)
             float widthScale = Mathf.Lerp(0.58f, 1.05f, Mathf.SmoothStep(0f, 1f, inkLoad01));
-            int radX = Mathf.Max(2, Mathf.RoundToInt(PaintTexW * 0.082f * widthScale));
-            int radY = Mathf.Max(2, Mathf.RoundToInt(PaintTexH * 0.23f * Mathf.Lerp(0.65f, 1.04f, inkLoad01)));
+            float baseRx = brushSizeMode == 2 ? 0.012f : (brushSizeMode == 1 ? 0.034f : 0.082f);
+            float baseRy = brushSizeMode == 2 ? 0.036f : (brushSizeMode == 1 ? 0.100f : 0.230f);
+            int radX = Mathf.Max(1, Mathf.RoundToInt(PaintTexW * baseRx * widthScale));
+            int radY = Mathf.Max(1, Mathf.RoundToInt(PaintTexH * baseRy * Mathf.Lerp(0.65f, 1.04f, inkLoad01)));
+            bool crispEdge = brushSizeMode >= 1;
 
             int xMin = Mathf.Max(0, cx - radX);
             int xMax = Mathf.Min(PaintTexW - 1, cx + radX);
@@ -1853,7 +1858,7 @@ namespace ThePencilRoom
                     if (distSq > 1.12f) continue;
 
                     // Slight soft brush edge + micro bristle sheen variation
-                    float edgeFade = Mathf.Clamp01(1.15f - distSq * 0.72f);
+                    float edgeFade = crispEdge ? Mathf.Clamp01(1.30f - distSq * 0.92f) : Mathf.Clamp01(1.15f - distSq * 0.72f);
                     float alpha = Mathf.Clamp01(baseOpacity * edgeFade);
                     float sheen = 0.94f + bristleFiber * 0.10f;
                     byte pr = (byte)Mathf.Clamp(Mathf.RoundToInt(paintColor.r * sheen * 255f), 0, 255);
@@ -1888,12 +1893,74 @@ namespace ThePencilRoom
             _paintCanvasTex.Apply(false, false);
         }
 
+        public void PaintDripBlobAt(float u01, float rollAngleDeg, Color paintColor)
+        {
+            if (_paintCanvasTex == null || _paintCanvasPixels == null || _paintCanvasMask == null) return;
+            // Overloaded brush leaves a messy thick gravity run/blob dripping sideways down the barrel!
+            float topV = ((0.375f - (rollAngleDeg / 360f)) % 1f + 1f) % 1f;
+            int cx = Mathf.Clamp(Mathf.RoundToInt(u01 * (PaintTexW - 1)), 2, PaintTexW - 3);
+            int cy = Mathf.RoundToInt(topV * PaintTexH) % PaintTexH;
+            int dripLen = Mathf.Max(6, Mathf.RoundToInt(PaintTexH * 0.28f));
+
+            Color thickDark = paintColor * 0.72f;
+            for (int step = 0; step <= dripLen; step++)
+            {
+                float t = step / (float)dripLen;
+                int py = (cy + step + PaintTexH) % PaintTexH;
+                // Slightly wider bulbous droplet at bottom of the drip run
+                int halfW = t > 0.72f ? 4 : (t < 0.22f ? 3 : 2);
+                for (int dx = -halfW; dx <= halfW; dx++)
+                {
+                    int px = Mathf.Clamp(cx + dx, 0, PaintTexW - 1);
+                    float edge = Mathf.Abs(dx) / (float)Mathf.Max(1, halfW);
+                    Color c = UnityEngine.Color.Lerp(paintColor * 1.05f, thickDark, edge * 0.85f);
+                    int idx = py * PaintTexW + px;
+                    _paintCanvasPixels[idx] = new Color32(
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(c.r * 255f), 0, 255),
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(c.g * 255f), 0, 255),
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(c.b * 255f), 0, 255),
+                        255);
+                    if (!_paintCanvasMask[idx])
+                    {
+                        _paintCanvasMask[idx] = true;
+                        _paintCanvasPaintedCount++;
+                    }
+                }
+            }
+            HasCustomPaintedTexture = true;
+            LivePaintCoverage01 = (float)_paintCanvasPaintedCount / (PaintTexW * PaintTexH);
+            _paintCanvasTex.SetPixels32(_paintCanvasPixels);
+            _paintCanvasTex.Apply(false, false);
+        }
+
+        public int GetDistinctPaintedColorCount()
+        {
+            if (_paintCanvasPixels == null || _paintCanvasMask == null || _paintCanvasPaintedCount < 40)
+                return 0;
+
+            // Bucket painted pixels into coarse 4x4x4 RGB color bins to detect genuine multi-color / pattern work
+            var bins = new System.Collections.Generic.Dictionary<int, int>();
+            for (int idx = 0; idx < _paintCanvasPixels.Length; idx++)
+            {
+                if (!_paintCanvasMask[idx]) continue;
+                Color32 c = _paintCanvasPixels[idx];
+                int key = ((c.r >> 6) << 4) | ((c.g >> 6) << 2) | (c.b >> 6);
+                bins.TryGetValue(key, out int cur);
+                bins[key] = cur + 1;
+            }
+            int threshold = Mathf.Max(24, Mathf.RoundToInt(_paintCanvasPaintedCount * 0.085f));
+            int distinct = 0;
+            foreach (var kv in bins)
+                if (kv.Value >= threshold) distinct++;
+            return distinct;
+        }
+
         public PencilColor GetDominantPaintedColor(PencilColor fallback)
         {
             if (_paintCanvasPixels == null || _paintCanvasMask == null || _paintCanvasPaintedCount <= 0)
                 return fallback;
 
-            PencilColor[] palette = { PencilColor.Yellow, PencilColor.Red, PencilColor.Orange, PencilColor.Green, PencilColor.Teal, PencilColor.Black };
+            PencilColor[] palette = { PencilColor.Yellow, PencilColor.Red, PencilColor.White, PencilColor.Green, PencilColor.Teal, PencilColor.Black };
             Color[] paletteRgb = new Color[palette.Length];
             int[] counts = new int[palette.Length];
             for (int i = 0; i < palette.Length; i++) paletteRgb[i] = GetUnityColor(palette[i]);

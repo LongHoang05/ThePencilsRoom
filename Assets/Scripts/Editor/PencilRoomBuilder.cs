@@ -850,14 +850,15 @@ namespace ThePencilRoom.Editor
             // Metallic PaintTray (0.56m world) with all 6 equal-sized PaintCans fitted neatly inside the LEFT compartments (4 in upper-left bay + 2 in lower-left square wells)!
             var trayRoot = new GameObject("PaintTrayGroup").transform;
             trayRoot.SetParent(paintSt.transform, false);
-            trayRoot.localPosition = new Vector3(-0.22f, 0.008f, 0.04f);
-            trayRoot.localRotation = Quaternion.Euler(0f, -8f, 0f);
+            // Reference layout (Image 2): angled left (-108 deg), 6 cans across top (White, Green, Red, Black, Teal, Yellow)!
+            trayRoot.localPosition = new Vector3(-0.20f, 0.008f, 0.02f);
+            trayRoot.localRotation = Quaternion.Euler(0f, -108f, 0f);
             SpawnGlb("Assets/Art/Models/SM_Station_PaintTray.glb", trayRoot, Vector3.zero, 0.56f, Quaternion.identity);
 
             string[] canNames =
             {
                 "PaintCan_Yellow", "PaintCan_Red",
-                "PaintCan_Orange", "PaintCan_Green",
+                "PaintCan_White",  "PaintCan_Green",
                 "PaintCan_Teal",   "PaintCan_Black"
             };
             // Exact centers inside the wide rectangular bay (X: +0.019..+0.147, Z: -0.098..+0.095) — 3 rows x 2 cols, larger cans with clean margin!
@@ -879,11 +880,11 @@ namespace ThePencilRoom.Editor
                 canGo.transform.localRotation = Quaternion.Euler(0f, canYaws[ci], 0f);
             }
 
-            paintSt.SlotAnchor.localPosition = new Vector3(0.11f, 0.062f, 0.04f);
+            paintSt.SlotAnchor.localPosition = new Vector3(0.14f, 0.068f, 0.06f);
             var brushPivot = new GameObject("PaintBrushTool").transform;
             brushPivot.SetParent(paintSt.transform, false);
             // Rest naturally on the right side of the centered pencil with bristle tip at local (0,0,0)
-            brushPivot.localPosition = new Vector3(0.30f, 0.032f, 0.02f);
+            brushPivot.localPosition = new Vector3(0.33f, 0.032f, 0.03f);
             brushPivot.localRotation = Quaternion.Euler(0f, -12f, -82f);
             SpawnGlb("Assets/Art/Models/SM_Tool_PaintBrush.glb", brushPivot, Vector3.zero, 0.165f, Quaternion.identity);
             paintSt.AnimatedLeverOrHead = brushPivot;

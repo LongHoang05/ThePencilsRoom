@@ -512,9 +512,11 @@ namespace ThePencilRoom
                 return;
             }
 
-            if (fb.Mode == MiniMechanicMode.PhysicalChisel || fb.Mode == MiniMechanicMode.ScrewPressClamp)
+            if (fb.Mode == MiniMechanicMode.PhysicalChisel
+                || fb.Mode == MiniMechanicMode.ScrewPressClamp
+                || fb.Mode == MiniMechanicMode.GlueJustRight)
             {
-                // Diegetic 3D feedback (Station 1 brass gauge / Station 3 tactile heavy screw feel) — no center progress bar!
+                // Diegetic 3D feedback (Station 1 brass gauge / Station 3 glue bottle & heavy screw feel) — no center progress bar!
                 _miniPanel.SetActive(false);
                 if (_chiselTelPanel != null) _chiselTelPanel.SetActive(false);
                 return;

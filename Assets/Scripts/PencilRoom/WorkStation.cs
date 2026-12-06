@@ -1456,13 +1456,14 @@ namespace ThePencilRoom
                 _mixGraphiteRatio = SlottedItem.GraphiteRatio;
                 _mixMoisture = SlottedItem.WaterScoops > 0 ? 0.58f : 0.18f;
                 SlottedItem.MixMoisture = _mixMoisture;
-                SlottedItem.RefreshVisuals();
                 bool addedClay = item.ClayScoops > 0 && item.GraphiteScoops == 0;
+                Vector3 pourStartPos = item.transform.position;
+                Quaternion pourStartRot = item.transform.rotation;
+                int totalInBowl = SlottedItem.GraphiteScoops + SlottedItem.ClayScoops + SlottedItem.WaterScoops;
                 Destroy(item.gameObject);
-                PencilRoomAudio.Instance?.PlayMixSquish(addingWaterOnly ? 0.85f : 0.55f);
-                EmitColoredParticles(addingWaterOnly ? new Color(0.32f, 0.72f, 0.88f) : (addedClay ? new Color(0.90f, 0.88f, 0.82f) : new Color(0.15f, 0.15f, 0.17f)), addingWaterOnly ? 9 : 6);
+                PlayMortarPourAnimation(gm, pourStartPos, pourStartRot, addingWaterOnly, addedClay, totalInBowl, false);
                 string whatAdded = addingWaterOnly ? "Gáo Nước" : (addedClay ? "Đất Sét" : "Than Chì");
-                gm.NotifyToast($"Đã đổ thêm {whatAdded} vào cối! Hiện có: {SlottedItem.GraphiteScoops} Than + {SlottedItem.ClayScoops} Sét + {SlottedItem.WaterScoops} Nước  |  [F / LMB] Nhào!", new Color(0.32f, 0.90f, 0.95f));
+                gm.NotifyToast($"Đang đổ {whatAdded} vào cối... ({SlottedItem.GraphiteScoops} Than + {SlottedItem.ClayScoops} Sét + {SlottedItem.WaterScoops} Nước)  |  [F / LMB] Nhào!", new Color(0.32f, 0.90f, 0.95f));
                 return true;
             }
 
@@ -1657,6 +1658,8 @@ namespace ThePencilRoom
             if (col != null) col.enabled = true;
             item.Rb.isKinematic = true;
             item.Rb.useGravity = false;
+            Vector3 preSlotWorldPos = item.transform.position;
+            Quaternion preSlotWorldRot = item.transform.rotation;
             item.transform.SetParent(SlotAnchor, false);
             item.transform.localPosition = Vector3.zero;
             item.transform.localRotation = Quaternion.identity;
@@ -1673,7 +1676,11 @@ namespace ThePencilRoom
                 item.IsKneadingInBowl = true;
                 item.LiveKneadSquish = 0.1f;
                 item.RefreshVisuals();
-                gm.NotifyToast($"Đã đổ vào cối ({item.GraphiteScoops} Than + {item.ClayScoops} Sét + {item.WaterScoops} Nước)! Múc đủ Than, Đất Sét & 1 Gáo Nước rồi bấm [F] / giữ [LMB] nhào!", new Color(0.95f, 0.84f, 0.34f));
+                bool firstIsWater = item.WaterScoops > 0 && item.GraphiteScoops == 0 && item.ClayScoops == 0;
+                bool firstIsClay = item.ClayScoops > 0 && item.GraphiteScoops == 0;
+                int totalInBowl = item.GraphiteScoops + item.ClayScoops + item.WaterScoops;
+                PlayMortarPourAnimation(gm, preSlotWorldPos, preSlotWorldRot, firstIsWater, firstIsClay, totalInBowl, true);
+                gm.NotifyToast($"Đang đổ vào cối ({item.GraphiteScoops} Than + {item.ClayScoops} Sét + {item.WaterScoops} Nước)! Múc đủ Than, Đất Sét & 1 Gáo Nước rồi bấm [F / LMB] nhào!", new Color(0.95f, 0.84f, 0.34f));
             }
             else if (Kind == StationKind.LeadKiln && item.PartKind == RawPartKind.UnfiredLeadRod)
             {
@@ -3541,6 +3548,143 @@ namespace ThePencilRoom
         }
 
         private static Material _urpParticleMat;
+
+        private void PlayMortarPourAnimation(
+            PencilRoomGameManager gm, Vector3 startWorldPos, Quaternion startWorldRot,
+            bool isWater, bool isClay, int newTotalScoops, bool isFirstPour)
+        {
+            if (SlotAnchor == null) return;
+
+            // 1. Spawn temporary pouring ladle/scoop prop at player's hand position so it doesn't vanish instantly!
+            var pourRoot = new GameObject("_TempMortarPourTool");
+            pourRoot.transform.SetParent(SlotAnchor, false);
+            pourRoot.transform.position = startWorldPos;
+            pourRoot.transform.rotation = startWorldRot;
+
+            GameObject prefab = isWater ? gm?.WaterLadlePrefab : gm?.GraphiteScoopPrefab;
+            if (prefab != null)
+            {
+                var vis = Instantiate(prefab, pourRoot.transform);
+                vis.transform.localPosition = Vector3.zero;
+                vis.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                vis.transform.localScale = Vector3.one * 0.16f;
+                foreach (var c in vis.GetComponentsInChildren<Collider>(true)) Destroy(c);
+            }
+
+            // Contents inside scoop/ladle that shrink empty while pouring
+            var contents = GameObject.CreatePrimitive(isWater ? PrimitiveType.Cylinder : PrimitiveType.Sphere);
+            contents.name = "PourContents";
+            Destroy(contents.GetComponent<Collider>());
+            contents.transform.SetParent(pourRoot.transform, false);
+            contents.transform.localPosition = isWater ? new Vector3(0f, 0.020f, 0.055f) : new Vector3(0f, 0.012f, 0.045f);
+            contents.transform.localScale = isWater ? new Vector3(0.085f, 0.005f, 0.085f) : new Vector3(0.068f, 0.036f, 0.095f);
+            Color streamCol = isWater
+                ? new Color(0.58f, 0.88f, 0.98f, 0.82f)
+                : (isClay ? new Color(0.847f, 0.831f, 0.784f, 0.94f) : new Color(0.13f, 0.13f, 0.15f, 0.95f));
+            var cMat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+            if (cMat.HasProperty("_BaseColor")) cMat.SetColor("_BaseColor", streamCol);
+            if (cMat.HasProperty("_Smoothness")) cMat.SetFloat("_Smoothness", isWater ? 0.90f : 0.08f);
+            contents.GetComponent<Renderer>().sharedMaterial = cMat;
+
+            // 2. Attach PourPoint right at the front lip with custom stream ParticleSystem (water stream vs dragged powder)
+            var pourPt = new GameObject("PourPoint");
+            pourPt.transform.SetParent(pourRoot.transform, false);
+            pourPt.transform.localPosition = new Vector3(0f, 0.012f, 0.125f);
+            pourPt.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            var streamPs = pourPt.AddComponent<ParticleSystem>();
+            streamPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var sm = streamPs.main;
+            sm.playOnAwake = false;
+            sm.loop = true;
+            sm.simulationSpace = ParticleSystemSimulationSpace.World;
+            sm.startLifetime = isWater ? 0.36f : 0.62f;
+            sm.startSpeed = isWater ? 0.55f : 0.18f;
+            sm.startSize = isWater ? new ParticleSystem.MinMaxCurve(0.008f, 0.014f) : new ParticleSystem.MinMaxCurve(0.010f, 0.020f);
+            sm.gravityModifier = isWater ? 1.65f : 0.55f;
+            sm.startColor = streamCol;
+            var sh = streamPs.shape;
+            sh.enabled = true;
+            sh.shapeType = ParticleSystemShapeType.Cone;
+            sh.angle = isWater ? 6f : 16f;
+            sh.radius = isWater ? 0.008f : 0.018f;
+            var em = streamPs.emission;
+            em.enabled = true;
+            em.rateOverTime = isWater ? 95f : 72f;
+            if (!isWater)
+            {
+                // Gentle air drag on falling fine graphite/clay powder
+                var lim = streamPs.limitVelocityOverLifetime;
+                lim.enabled = true;
+                lim.dampen = 0.28f;
+                lim.limit = 0.65f;
+            }
+            var pr = pourPt.GetComponent<ParticleSystemRenderer>();
+            if (pr != null)
+            {
+                var pMat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit"));
+                if (pMat.HasProperty("_BaseColor")) pMat.SetColor("_BaseColor", streamCol);
+                if (pMat.HasProperty("_Color")) pMat.SetColor("_Color", streamCol);
+                pr.sharedMaterial = pMat;
+            }
+
+            // Prepare mortar dough rising scale (smooth 0.5s rise instead of instant 100% pop)
+            var doughTr = SlottedItem != null ? SlottedItem.DoughVisualTransform : null;
+            float fill01 = Mathf.Clamp01(0.42f + newTotalScoops * 0.145f);
+            Vector3 targetDoughScale = new Vector3(fill01, fill01, fill01);
+            if (doughTr != null && isFirstPour)
+                doughTr.localScale = new Vector3(0.32f, 0.08f, 0.32f);
+
+            // 3. DOTween Choreography (0.15s move -> 0.42s tilt 70° + stream at >35° + wrist flick -> 0.18s retract)
+            Vector3 startLocalPos = pourRoot.transform.localPosition;
+            Vector3 overMortarPos = new Vector3(0.05f, 0.23f, -0.09f);
+            pourRoot.transform.DOLocalMove(overMortarPos, 0.15f).SetEase(TweenEase.OutCubic);
+            pourRoot.transform.DOLocalRotate(new Vector3(12f, 0f, 0f), 0.14f).SetEase(TweenEase.OutCubic).OnComplete(() =>
+            {
+                if (pourRoot == null) return;
+                // Tilt to 70° over 0.36s; halfway through (~0.14s, crossing 35°) trigger stream, splash, audio, camera shake & dough rise!
+                pourRoot.transform.DOLocalRotate(new Vector3(70f, 0f, -10f), 0.36f).SetEase(TweenEase.InOutQuad).OnComplete(() =>
+                {
+                    if (pourRoot == null) return;
+                    // Quick wrist shake at end of pour to flick off last grains/drops
+                    pourRoot.transform.DOLocalRotate(new Vector3(82f, 0f, -14f), 0.06f).SetEase(TweenEase.OutCubic).OnComplete(() =>
+                    {
+                        if (pourRoot == null) return;
+                        pourRoot.transform.DOLocalRotate(new Vector3(60f, 0f, -6f), 0.06f).SetEase(TweenEase.InOutQuad).OnComplete(() =>
+                        {
+                            if (streamPs != null) streamPs.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                            if (pourRoot == null) return;
+                            pourRoot.transform.DOLocalMove(startLocalPos, 0.18f).SetEase(TweenEase.InCubic);
+                            pourRoot.transform.DOLocalRotate(new Vector3(0f, 0f, 0f), 0.18f).SetEase(TweenEase.InCubic).OnComplete(() =>
+                            {
+                                if (pourRoot != null) Destroy(pourRoot);
+                            });
+                        });
+                    });
+                });
+
+                // Trigger stream + splash + wet darkening + rising dough + audio + micro camera shake at tilt > 35° (delay 0.12s)
+                contents.transform.DOScale(Vector3.zero, 0.30f).SetDelay(0.12f).SetEase(TweenEase.InOutQuad);
+                pourPt.transform.DOScale(Vector3.one, 0.01f).SetDelay(0.12f).OnComplete(() =>
+                {
+                    if (streamPs != null) streamPs.Play();
+                    PencilRoomAudio.Instance?.PlayMixSquish(isWater ? 0.92f : 0.36f);
+                    if (Camera.main != null)
+                        Camera.main.transform.DOShakePosition(0.18f, 0.005f);
+                    if (DustParticles != null)
+                    {
+                        DustParticles.transform.localPosition = SlotAnchor.localPosition + Vector3.up * 0.03f;
+                        EmitColoredParticles(isWater ? new Color(0.75f, 0.95f, 1.0f) : streamCol, isWater ? 14 : 11);
+                    }
+                    if (SlottedItem != null)
+                    {
+                        SlottedItem.RefreshVisuals();
+                        var dTr = SlottedItem.DoughVisualTransform;
+                        if (dTr != null)
+                            dTr.DOScale(targetDoughScale, 0.50f).SetEase(TweenEase.OutCubic);
+                    }
+                });
+            });
+        }
 
         private void PlaySupplyScoopFeedback(PencilRoomGameManager gm, Color dustCol, float squishPitch)
         {

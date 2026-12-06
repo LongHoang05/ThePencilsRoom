@@ -42,6 +42,7 @@ namespace ThePencilRoom
         public bool IsLatheRounding;        // Live 16-segment square-to-round wood lathe mesh at Station 4
         public readonly float[] LatheSegRound = new float[16]; // 0 = square block, 1 = rounded pencil barrel
         public bool IsLivePainting;         // Live stroke-by-stroke texture painting on clean UV barrel at Station 5
+        public Transform DoughVisualTransform => _doughBlob;
         public float LivePaintCoverage01 { get; private set; }
         public float TipSharpness;          // 0..1 physical sharpening at Station 6 (>=0.85 = ready to write/deliver)
         public bool LeadTipSnapped;         // True if excessive feed force snapped lead tip while sharpening
@@ -593,9 +594,9 @@ namespace ThePencilRoom
                             Color heapCol = isWaterOnly
                                 ? new Color(0.24f, 0.56f, 0.68f)
                                 : ((ClayScoops > 0 && GraphiteScoops == 0)
-                                    ? new Color(0.88f, 0.86f, 0.80f)
-                                    : new Color(0.14f, 0.14f, 0.16f));
-                            SetMatStyle(hr.material, heapCol, isWaterOnly ? 0.85f : 0.12f, 0.04f);
+                                    ? new Color(0.847f, 0.831f, 0.784f) // Warm ivory #D8D4C8 clay
+                                    : new Color(0.11f, 0.11f, 0.125f));
+                            SetMatStyle(hr.material, heapCol, isWaterOnly ? 0.85f : 0.08f, 0.02f);
                         }
                     }
                 }
@@ -606,12 +607,29 @@ namespace ThePencilRoom
                     {
                         UpdateDoughDeformation();
                         float wet = Mathf.Clamp01(MixMoisture);
-                        float g = Mathf.Clamp01((GraphiteRatio - 0.40f) / 0.50f);
+                        int dryTotal = GraphiteScoops + ClayScoops;
                         if (_matDough != null)
                         {
-                            UpdateDoughMarbleTexture(g, wet, Mathf.Clamp01(MixHomogeneity));
-                            float glossy = Mathf.Lerp(0.08f, 0.26f, wet * Mathf.Lerp(0.35f, 1.0f, MixHomogeneity));
-                            SetMatStyle(_matDough, UnityEngine.Color.white, glossy, 0.04f);
+                            if (dryTotal <= 0 && WaterScoops > 0)
+                            {
+                                // Pure water pool at bottom of mortar before powders are added
+                                SetMatStyle(_matDough, new Color(0.16f, 0.44f, 0.52f), 0.88f, 0.06f);
+                            }
+                            else
+                            {
+                                float gFrac = Mathf.Clamp01(GraphiteScoops / (float)Mathf.Max(1, dryTotal));
+                                UpdateDoughMarbleTexture(gFrac, wet, Mathf.Clamp01(MixHomogeneity));
+                                // Linear blend: Warm Ivory Clay (#D8D4C8) <-> Charcoal Graphite (#1C1C20)
+                                Color ivoryClay = new Color(0.847f, 0.831f, 0.784f);
+                                Color charcoal = new Color(0.11f, 0.11f, 0.125f);
+                                Color dryCol = UnityEngine.Color.Lerp(ivoryClay, charcoal, gFrac);
+                                bool isWet = WaterScoops > 0;
+                                // Water absorption reaction: darken color by 25% & raise smoothness from 0.08 -> 0.26..0.40!
+                                Color finalCol = isWet ? (dryCol * 0.75f) : dryCol;
+                                finalCol.a = 1f;
+                                float smooth = isWet ? Mathf.Lerp(0.26f, 0.40f, Mathf.Clamp01(MixHomogeneity)) : 0.08f;
+                                SetMatStyle(_matDough, finalCol, smooth, isWet ? 0.05f : 0.0f);
+                            }
                         }
                     }
                 }

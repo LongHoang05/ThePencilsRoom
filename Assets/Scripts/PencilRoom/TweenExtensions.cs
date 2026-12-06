@@ -17,11 +17,12 @@ namespace ThePencilRoom
     public sealed class TweenHandle
     {
         internal Transform Target;
-        internal int PropKind; // 0 = LocalPos, 1 = LocalRot, 2 = LocalPosY
+        internal int PropKind; // 0 = LocalPos, 1 = LocalRot, 2 = LocalPosY, 3 = LocalScale, 4 = ShakePos
         internal Vector3 StartVec;
         internal Vector3 EndVec;
         internal Quaternion StartRot;
         internal Quaternion EndRot;
+        internal float ShakeStrength;
         internal float Duration;
         internal float Delay;
         internal float Elapsed;
@@ -89,6 +90,30 @@ namespace ThePencilRoom
             });
         }
 
+        public static TweenHandle DOScale(this Transform tr, Vector3 endScale, float duration)
+        {
+            return TweenRunner.Add(new TweenHandle
+            {
+                Target = tr,
+                PropKind = 3,
+                StartVec = tr.localScale,
+                EndVec = endScale,
+                Duration = Mathf.Max(0.001f, duration)
+            });
+        }
+
+        public static TweenHandle DOShakePosition(this Transform tr, float duration, float strength = 0.005f)
+        {
+            return TweenRunner.Add(new TweenHandle
+            {
+                Target = tr,
+                PropKind = 4,
+                StartVec = tr.localPosition,
+                ShakeStrength = strength,
+                Duration = Mathf.Max(0.01f, duration)
+            });
+        }
+
         public static void DOKill(this Transform tr) => TweenRunner.KillAll(tr);
     }
 
@@ -143,6 +168,7 @@ namespace ThePencilRoom
                     if (h.Delay > 0f) continue;
                     // Re-capture start values when delayed tween begins
                     if (h.PropKind == 1) h.StartRot = h.Target.localRotation;
+                    else if (h.PropKind == 3) h.StartVec = h.Target.localScale;
                     else h.StartVec = h.Target.localPosition;
                 }
 
@@ -160,6 +186,17 @@ namespace ThePencilRoom
                 }
                 else if (h.PropKind == 1)
                     h.Target.localRotation = Quaternion.SlerpUnclamped(h.StartRot, h.EndRot, e);
+                else if (h.PropKind == 3)
+                    h.Target.localScale = Vector3.LerpUnclamped(h.StartVec, h.EndVec, e);
+                else if (h.PropKind == 4)
+                {
+                    float decay = 1f - u;
+                    Vector3 jitter = new Vector3(
+                        UnityEngine.Random.Range(-1f, 1f),
+                        UnityEngine.Random.Range(-1f, 1f),
+                        0f) * (h.ShakeStrength * decay);
+                    h.Target.localPosition = u >= 1f ? h.StartVec : (h.StartVec + jitter);
+                }
 
                 if (u >= 1f)
                 {

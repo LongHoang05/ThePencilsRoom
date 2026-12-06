@@ -880,16 +880,16 @@ namespace ThePencilRoom
                 bool isRolling = isPowder && _bakeryStage == 1;
                 if (isRolling && _doughTransferT < 1f)
                 {
-                    _doughTransferT = Mathf.MoveTowards(_doughTransferT, 1f, Time.deltaTime / 0.85f);
+                    _doughTransferT = Mathf.MoveTowards(_doughTransferT, 1f, Time.deltaTime / 1.05f);
                     _pestlePlunge = 0f;
                 }
                 if (SlottedItem != null && isPowder)
                 {
                     SlottedItem.transform.localScale = Vector3.one * 1.48f;
-                    // SlottedItem is parented under SlotAnchor (in the Mortar Bowl on left of Workbench_ZoneB).
-                    // Phase 1: inside mortar bowl. Transfer: arcs into top funnel hopper -> shrinks as 3 rods extrude!
+                    // SlottedItem is parented under SlotAnchor (-0.56, 0.170, 0.08).
+                    // Phase 1: inside mortar bowl. Transfer: arcs visibly into top funnel hopper (0.282, 0.440, 0.280)!
                     Vector3 bowlPos = new Vector3(0f, 0.005f, 0f);
-                    Vector3 hopperPos = new Vector3(0.96f, 0.36f, 0.18f);
+                    Vector3 hopperPos = new Vector3(0.842f, 0.270f, 0.200f);
                     Vector3 boardPos = hopperPos;
 
                     if (isRolling && _doughTransferT >= 1f)
@@ -927,7 +927,7 @@ namespace ThePencilRoom
                 if (_catchTrayItem != null)
                 {
                     _catchTrayItem.transform.localScale = Vector3.one;
-                    _catchTrayItem.transform.localPosition = Vector3.Lerp(_catchTrayItem.transform.localPosition, new Vector3(0.96f, -0.170f, -0.36f), Time.deltaTime * 14f);
+                    _catchTrayItem.transform.localPosition = Vector3.Lerp(_catchTrayItem.transform.localPosition, new Vector3(0.842f, -0.170f, -0.420f), Time.deltaTime * 14f);
                 }
                 if (DiegeticBoardRoot != null)
                 {
@@ -2645,12 +2645,12 @@ namespace ThePencilRoom
         {
             if (_catchTrayItem == null)
             {
-                var tray = gm.SpawnItem(RawPartKind.UnfiredLeadRod, SlotAnchor.TransformPoint(new Vector3(0.96f, -0.170f, -0.36f)));
+                var tray = gm.SpawnItem(RawPartKind.UnfiredLeadRod, SlotAnchor.TransformPoint(new Vector3(0.842f, -0.170f, -0.420f)));
                 tray.IsClamped = true;
                 tray.Rb.isKinematic = true;
                 tray.Rb.useGravity = false;
                 tray.transform.SetParent(SlotAnchor, false);
-                tray.transform.localPosition = new Vector3(0.96f, -0.170f, -0.36f);
+                tray.transform.localPosition = new Vector3(0.842f, -0.170f, -0.420f);
                 tray.transform.localRotation = Quaternion.identity;
                 tray.GraphiteScoops = gScoops;
                 tray.ClayScoops = cScoops;

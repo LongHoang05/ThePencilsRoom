@@ -172,7 +172,7 @@ namespace ThePencilRoom
                 StationKind.ViseAndGroove when st.IsFittingLeadAnim => new Vector3(0.01f, 0.145f, -0.255f),
                 StationKind.GlueAndPress when st.IsFittingLeadAnim => new Vector3(0.00f, 0.165f, -0.235f),
                 StationKind.GlueAndPress when st.IsPressingPhase => new Vector3(0.00f, 0.86f, -0.94f),
-                StationKind.GraphiteCutter => new Vector3(0.24f, 0.48f, -0.64f),
+                StationKind.GraphiteCutter => new Vector3(0.46f, 0.64f, -1.12f),
                 StationKind.LeadKiln when (st.IsKilnAutoBaking || st.IsKilnExtracting) => st.transform.TransformDirection(new Vector3(0.02f, 0.02f, -0.92f)),
                 StationKind.LeadKiln => ((st.GetKilnTempKnobWorldPos() + st.GetKilnTimeKnobWorldPos()) * 0.5f + Vector3.up * 0.06f - st.transform.forward * 0.52f) - st.SlotAnchor.position,
                 StationKind.GlueAndPress => new Vector3(-0.14f, 0.38f, -0.62f),
@@ -256,7 +256,8 @@ namespace ThePencilRoom
                 bool isPressing = IsFocusMode && FocusedStation != null && FocusedStation.IsPressingPhase;
                 bool isGluing = IsFocusMode && FocusedStation != null && FocusedStation.IsGluingPhase;
                 float pressPunch = isPressing ? FocusedStation.PressResistance01 * 4.5f : 0f;
-                float baseFocusFov = isPressing ? 56f : (isGluing ? 50f : 44f);
+                bool isStation2 = IsFocusMode && FocusedStation != null && FocusedStation.Kind == StationKind.GraphiteCutter;
+                float baseFocusFov = isPressing ? 56f : (isStation2 ? 52f : (isGluing ? 50f : 44f));
                 float targetFov = IsFocusMode ? (baseFocusFov - pressPunch) : ((IsInspecting || IsStationZooming) ? (_baseFov - 13f) : _baseFov);
                 _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, targetFov, Time.deltaTime * 10f);
             }
@@ -269,7 +270,7 @@ namespace ThePencilRoom
                     StationKind.ViseAndGroove when FocusedStation.IsFittingLeadAnim => new Vector3(0f, 0.008f, 0f),
                     StationKind.GlueAndPress when FocusedStation.IsFittingLeadAnim => new Vector3(0f, 0.006f, 0f),
                     StationKind.GlueAndPress when FocusedStation.IsPressingPhase => new Vector3(0f, 0.36f, 0f),
-                    StationKind.GraphiteCutter => new Vector3(0.24f, -0.02f, 0.0f),
+                    StationKind.GraphiteCutter => new Vector3(0.46f, 0.14f, 0.06f),
                     StationKind.LeadKiln when (FocusedStation.IsKilnAutoBaking || FocusedStation.IsKilnExtracting) => new Vector3(0.02f, 0.02f, 0f),
                     StationKind.LeadKiln => ((FocusedStation.GetKilnTempKnobWorldPos() + FocusedStation.GetKilnTimeKnobWorldPos()) * 0.5f + Vector3.up * 0.06f) - FocusedStation.SlotAnchor.position,
                     StationKind.GlueAndPress => new Vector3(-0.12f, 0.04f, -0.02f),

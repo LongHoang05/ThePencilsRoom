@@ -463,26 +463,26 @@ namespace ThePencilRoom.Editor
                     cutSt.SecondaryAnimatedPart = gearPivot;
                 }
             }
-            var catchTray = SpawnGlb("Assets/Art/Models/SM_Material_LeadBakingTray.glb", cutSt.transform, new Vector3(0.40f, 0f, -0.28f), 0.38f, Quaternion.identity);
+            var catchTray = SpawnGlb("Assets/Art/Models/SM_Material_LeadBakingTray.glb", cutSt.transform, new Vector3(0.282f, 0f, -0.34f), 0.38f, Quaternion.identity);
             catchTray.name = "CatchTrayVisual";
             cutSt.DiegeticBoardRoot = catchTray;
             cutSt.ExtruderBodyTransform = grinderHolder.transform;
 
-            // NozzlePoint at brass extruder tip (local +Z points toward -Z / player / ceramic tray!)
+            // NozzlePoint positioned at the EXACT measured tip of the brass extruder nozzle (X=0.282, Y=0.165, Z=-0.110)
             var nozzlePt = new GameObject("ExtruderNozzlePoint").transform;
             nozzlePt.SetParent(cutSt.transform, false);
-            nozzlePt.localPosition = new Vector3(0.40f, 0.165f, -0.05f);
+            nozzlePt.localPosition = new Vector3(0.282f, 0.165f, -0.110f);
             nozzlePt.localRotation = Quaternion.Euler(0f, 180f, 0f);
             cutSt.ExtruderNozzlePoint = nozzlePt;
 
-            // 3 Ceramic Tray Slots (Slot_1, Slot_2, Slot_3) aligned over the grooves of the 0.38m catch tray
-            float[] traySlotXs = { 0.40f - 0.092f, 0.40f - 0.031f, 0.40f + 0.031f };
+            // 3 Ceramic Tray Slots (Slot_1, Slot_2, Slot_3) aligned over the grooves of the 0.38m catch tray directly under nozzle
+            float[] traySlotXs = { 0.282f - 0.092f, 0.282f - 0.031f, 0.282f + 0.031f };
             var slotArr = new Transform[3];
             for (int si = 0; si < 3; si++)
             {
                 var stSlot = new GameObject($"Slot_{si + 1}").transform;
                 stSlot.SetParent(cutSt.transform, false);
-                stSlot.localPosition = new Vector3(traySlotXs[si], 0.044f, -0.28f);
+                stSlot.localPosition = new Vector3(traySlotXs[si], 0.044f, -0.34f);
                 stSlot.localRotation = Quaternion.Euler(0f, 180f, 0f);
                 slotArr[si] = stSlot;
             }

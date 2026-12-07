@@ -3801,15 +3801,11 @@ namespace ThePencilRoom
             {
                 SlottedItem.RebuildCarvedMesh();
                 PencilRoomAudio.Instance?.PlayKnifeCarve(_pressure, SlottedItem.WoodMoisture, 0f);
-                Color chipCol = SlottedItem.WoodMoisture > 0.62f ? new Color(0.65f, 0.48f, 0.28f) : new Color(0.86f, 0.68f, 0.42f);
-                EmitColoredParticles(chipCol, 2);
-                gm.Player?.AddCameraImpulse(0.0018f);
-
-                if (_curlAccum >= 0.20f)
-                {
-                    _curlAccum = 0f;
-                    SpawnWoodCurlNearKnife();
-                }
+                if (DustParticles != null && SlotAnchor != null)
+                    DustParticles.transform.position = SlotAnchor.TransformPoint(new Vector3(_knifePosX, 0.016f, 0f));
+                Color chipCol = new Color(0.74f, 0.52f, 0.28f);
+                EmitColoredParticles(chipCol, 4);
+                gm.Player?.AddCameraImpulse(0.0014f);
             }
 
             if (SlottedItem.IsWoodRuined) return;

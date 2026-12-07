@@ -439,11 +439,10 @@ namespace ThePencilRoom.Editor
             var viseSt = CreateBenchStation("Station_ViseGroove", room.transform, new Vector3(-5.60f, 0.92f, 3.20f), StationKind.ViseAndGroove, "1. KẸP & ĐỤC RÃNH");
             viseSt.transform.localScale = Vector3.one * 1.68f;
 
-            // New 3-tier Mechanical Bench Vise (SM_Station1_BenchVise.glb: Vise_Base -> Vise_MovingJaw -> Vise_Handle, native BakedMaterial PBR!)
-            // Rotating +90° Y maps +X (MovingJaw + Handle) toward -Z (directly facing the player!)
+            // Mount Bench_Vise right at the FRONT EDGE of Workbench_ZoneA so Vise_Handle overhangs in clear air and spins 360° with ZERO table clipping!
             var benchViseHolder = new GameObject("Bench_Vise");
             benchViseHolder.transform.SetParent(viseSt.transform, false);
-            benchViseHolder.transform.localPosition = new Vector3(-0.04f, 0.0f, 0.06f);
+            benchViseHolder.transform.localPosition = new Vector3(-0.04f, 0.0f, -0.11f);
             benchViseHolder.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
             benchViseHolder.transform.localScale = Vector3.one * 0.34f;
             var viseGlbAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Station1_BenchVise.glb");
@@ -475,13 +474,13 @@ namespace ThePencilRoom.Editor
 
             viseSt.SecondaryAnimatedPart = benchViseCtrl.ViseMovingJaw != null ? benchViseCtrl.ViseMovingJaw : benchViseHolder.transform;
             // Lay the wood slat FLAT HORIZONTALLY nestled inside the jaws, top face flush with the silver jaw plates!
-            viseSt.SlotAnchor.localPosition = new Vector3(-0.04f, 0.140f, -0.038f);
+            viseSt.SlotAnchor.localPosition = new Vector3(-0.04f, 0.140f, -0.208f);
             viseSt.SlotAnchor.localRotation = Quaternion.identity;
 
             // New Woodcarving Gouge (SM_Tool_WoodcarvingGouge.glb wrapped so local +Z points directly out of Blade_Tip!)
             var gougeRestAnchor = new GameObject("Gouge_RestAnchor").transform;
             gougeRestAnchor.SetParent(viseSt.transform, false);
-            gougeRestAnchor.localPosition = new Vector3(0.28f, 0.020f, -0.06f);
+            gougeRestAnchor.localPosition = new Vector3(0.28f, 0.020f, -0.14f);
             gougeRestAnchor.localRotation = Quaternion.Euler(0f, -18f, 0f);
 
             var viseChiselPivot = new GameObject("Woodcarving_Gouge").transform;
@@ -496,13 +495,12 @@ namespace ThePencilRoom.Editor
             gougeTool.EnsureBladeTip();
             gougeTool.BladeTip.localPosition = new Vector3(0f, 0f, 0.11f);
 
-            // No legacy floating balloon glove — clean woodcarving gouge slides directly along the groove!
+            // No legacy floating balloon glove or giant white cartoon wood curls — use fine cedar sawdust particles at Blade_Tip!
             viseSt.FocusGloveHand = null;
-            var liveCurl = SpawnRawGlb("Assets/Art/Models/SM_Tool_LiveCurlCluster.glb", viseChiselPivot, new Vector3(0f, 0.002f, 0.002f), 1.0f, Quaternion.identity);
-            liveCurl.SetActive(false);
-            viseSt.LiveBladeCurl = liveCurl.transform;
+            viseSt.LiveBladeCurl = null;
             viseSt.AnimatedLeverOrHead = viseChiselPivot;
-            viseSt.WoodCurlPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Part_WoodCurl.glb");
+            viseSt.WoodCurlPrefab = null;
+            viseSt.DustParticles = CreateDustEmitter(viseSt.transform);
 
             // Station 1 State Machine Manager (Empty -> WoodPlaced -> Clamped -> Carving -> Processed -> ReadyToCollect)
             var st1Mgr = viseSt.gameObject.AddComponent<Station1_WoodworkingManager>();

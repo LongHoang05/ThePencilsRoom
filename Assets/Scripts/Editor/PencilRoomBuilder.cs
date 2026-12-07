@@ -453,9 +453,9 @@ namespace ThePencilRoom.Editor
                 var viseInst = (GameObject)PrefabUtility.InstantiatePrefab(viseFbxAsset, benchViseHolder.transform);
                 viseInst.name = "Vise_Base";
                 foreach (var c in viseInst.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
-                // Apply industrial cast-iron & brushed-steel PBR materials (FBX has untextured white default material)
-                var matViseBody = MakeMat(new Color(0.16f, 0.21f, 0.24f), 0.36f, 0.68f, null, null, null, texSteelNrm, 0.65f, texSteelMask);
-                var matViseHandle = MakeMat(new Color(0.56f, 0.58f, 0.60f), 0.58f, 0.88f, null, null, null, texSteelNrm, 0.35f, texSteelMask);
+                // Clean untextured industrial cast-iron & brushed-steel PBR (zero stretched UV stripes!)
+                var matViseBody = MakeMat(new Color(0.15f, 0.19f, 0.22f), 0.34f, 0.72f);
+                var matViseHandle = MakeMat(new Color(0.64f, 0.66f, 0.69f), 0.68f, 0.90f);
                 foreach (var r in viseInst.GetComponentsInChildren<Renderer>(true))
                 {
                     bool isHandle = r.name.IndexOf("Handle", System.StringComparison.OrdinalIgnoreCase) >= 0;
@@ -465,13 +465,14 @@ namespace ThePencilRoom.Editor
             var benchViseCtrl = benchViseHolder.AddComponent<BenchViseController>();
             benchViseCtrl.HandleSpinAxis = Vector3.right;
             benchViseCtrl.JawSlideAxis = Vector3.right;
-            benchViseCtrl.ThreadPitch = 0.00018f;
-            benchViseCtrl.MinJawOffset = 0.0f;
-            benchViseCtrl.MaxJawOffset = 0.0012f;
+            benchViseCtrl.ThreadPitch = 0.00045f;
+            benchViseCtrl.MinJawOffset = -0.0011f;
+            benchViseCtrl.MaxJawOffset = 0.0006f;
             benchViseCtrl.AutoResolveHierarchy();
             viseSt.SecondaryAnimatedPart = benchViseCtrl.ViseMovingJaw != null ? benchViseCtrl.ViseMovingJaw : benchViseHolder.transform;
-            viseSt.SlotAnchor.localPosition = new Vector3(-0.04f, 0.165f, 0.04f);
-            viseSt.SlotAnchor.localRotation = Quaternion.Euler(-88f, 0f, 0f);
+            // Lay the wood slat FLAT HORIZONTALLY right between the two vise jaws!
+            viseSt.SlotAnchor.localPosition = new Vector3(-0.04f, 0.145f, 0.01f);
+            viseSt.SlotAnchor.localRotation = Quaternion.identity;
 
             // New Woodcarving Gouge (SM_Tool_WoodcarvingGouge.glb wrapped so local +Z points directly out of Blade_Tip!)
             var gougeRestAnchor = new GameObject("Gouge_RestAnchor").transform;

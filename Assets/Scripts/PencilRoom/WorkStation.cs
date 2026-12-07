@@ -227,7 +227,7 @@ namespace ThePencilRoom
 
         public bool KeepsFocusActive =>
             SlottedItem != null && (
-                (Kind == StationKind.ViseAndGroove && (SlottedItem.Stage == PencilStage.RawBlock || _leadFitAnimActive))
+                (Kind == StationKind.ViseAndGroove && (SlottedItem.Stage == PencilStage.RawBlock || (SlottedItem.Stage == PencilStage.Grooved && _viseClamped) || _leadFitAnimActive))
                 || (Kind == StationKind.GraphiteCutter && SlottedItem.PartKind == RawPartKind.PowderPouch)
                 || (Kind == StationKind.LeadKiln && (SlottedItem.PartKind == RawPartKind.UnfiredLeadRod || _kilnExtractActive))
                 || (Kind == StationKind.GlueAndPress && (SlottedItem.Stage == PencilStage.LeadFitted || (SlottedItem.Stage == PencilStage.Assembled && _pressClampPending)))
@@ -267,6 +267,8 @@ namespace ThePencilRoom
         private int _deviationCount;
         private float _knotPosX = 0.02f;
         private bool _viseClamped;
+        private BenchViseController _benchVise;
+        private BenchViseController GetBenchVise() => _benchVise != null ? _benchVise : (_benchVise = GetComponentInChildren<BenchViseController>(true));
         private bool _activelyCuttingWood;
         private float _knifePosZ;
         private float _curlAccum;
@@ -2646,6 +2648,12 @@ namespace ThePencilRoom
                     gm.NotifyToast(msg, new Color(0.96f, 0.72f, 0.25f));
                     return null;
                 }
+                if (Kind == StationKind.ViseAndGroove && _viseClamped)
+                {
+                    gm.NotifyToast("Phôi gỗ vẫn đang bị kẹp chặt! Bấm [F / Chuột trái] vặn nới lỏng ê-tô trước khi nhấc ra!", new Color(0.96f, 0.72f, 0.25f));
+                    PencilRoomAudio.Instance?.PlayCrackError();
+                    return null;
+                }
                 var outItem = SlottedItem;
                 outItem.IsKneadingInBowl = false;
                 outItem.IsLatheRounding = false;
@@ -3124,13 +3132,16 @@ namespace ThePencilRoom
             {
                 if (!item.WoodPropsInitialized)
                     item.InitializeWoodPropertiesForDay(gm.Profile.Day);
-                _viseClamped = true;
+                _viseClamped = false;
+                item.IsClamped = false;
+                var bv = GetBenchVise();
+                if (bv != null) bv.SetClampProgress01(0f);
                 item.WoodGrainAngleDeg = 0f;
                 item.LiveViseYawOffset = 0f;
                 item.RefreshVisuals();
                 if (item.Stage == PencilStage.RawBlock)
                     gm.Player?.EnterFocusMode(this);
-                gm.NotifyToast("Đã kẹp gỗ tự động: Giữ [Chuột trái] để đục hết thanh gỗ! ([Esc] thoát)", new Color(0.55f, 0.92f, 0.62f));
+                gm.NotifyToast("Đã đặt gỗ ngang lên Ê-tô! Giữ [Chuột trái] (hoặc [D]) vặn tay quay siết chặt kẹp trước khi đục!", new Color(0.95f, 0.84f, 0.34f));
             }
             PencilRoomAudio.Instance?.PlayWoodBump(0.45f);
 
@@ -3486,6 +3497,40 @@ namespace ThePencilRoom
             PencilRoomGameManager gm, PlayerController player, Vector3 hitWorldPoint, Vector2 md, float scrollSteps,
             float rotateAxis, bool lmbHeld, bool lmbDown, bool rmbHeld, bool rDown, bool spaceDown, float dt)
         {
+            var bv = GetBenchVise();
+
+            // Phase 3: After carving 100%, player MUST turn handle counter-clockwise to loosen vise before collecting!
+            if (SlottedItem.Stage == PencilStage.Grooved && _viseClamped)
+            {
+                if (lmbDown && player != null && !player.IsFocusMode)
+                    player.EnterFocusMode(this);
+
+                bool loosenInput = lmbHeld || rotateAxis < -0.1f || scrollSteps < -0.1f;
+                if (loosenInput)
+                {
+                    float deltaDeg = -340f * dt - Mathf.Abs(md.x) * 1.6f;
+                    if (bv != null)
+                    {
+                        bv.TurnHandleByDegrees(deltaDeg);
+                        if (bv.ClampProgress01 <= 0.10f)
+                        {
+                            _viseClamped = false;
+                            SlottedItem.IsClamped = false;
+                            PencilRoomAudio.Instance?.PlayConfirmSpace();
+                            gm.NotifyToast("Đã nới lỏng ê-tô! Bấm [E] lấy phôi gỗ đã đục rãnh.", new Color(0.35f, 0.92f, 0.58f));
+                            player?.ExitFocusMode();
+                        }
+                    }
+                    else
+                    {
+                        _viseClamped = false;
+                        SlottedItem.IsClamped = false;
+                        player?.ExitFocusMode();
+                    }
+                }
+                return;
+            }
+
             if (SlottedItem.Stage != PencilStage.RawBlock)
             {
                 SlottedItem.SetKnotAlertVisual(false, -1, false);
@@ -3494,7 +3539,7 @@ namespace ThePencilRoom
                     gm.NotifyToast(SlottedItem.IsWoodRuined
                         ? "Phôi gỗ đã nứt vỡ — bấm [E] nhấc vứt Thùng Phế Liệu!"
                         : (SlottedItem.Stage == PencilStage.Grooved
-                            ? "Đã đục rãnh xong! Bấm [E] lấy gỗ lắp chì hoặc mang úp lên Trạm 3."
+                            ? "Đã đục rãnh & mở kẹp xong! Bấm [E] lấy gỗ sang Trạm 3."
                             : "Phôi này xong bước Trạm 1 rồi! Bấm [E] lấy sang Trạm 3."), new Color(0.95f, 0.78f, 0.30f));
                 }
                 return;
@@ -3513,6 +3558,33 @@ namespace ThePencilRoom
 
             if (lmbDown && player != null && !player.IsFocusMode)
                 player.EnterFocusMode(this);
+
+            // Phase 1: Mandatory Vise Cranking — MUST tighten Vise_Handle until IsClamped == true before carving!
+            if (!_viseClamped)
+            {
+                bool tightenInput = lmbHeld || rotateAxis > 0.1f || scrollSteps > 0.1f;
+                if (tightenInput)
+                {
+                    float deltaDeg = 320f * dt + Mathf.Abs(md.x) * 1.6f;
+                    if (bv != null)
+                    {
+                        bv.TurnHandleByDegrees(deltaDeg);
+                        if (bv.IsClamped)
+                        {
+                            _viseClamped = true;
+                            SlottedItem.IsClamped = true;
+                            PencilRoomAudio.Instance?.PlayConfirmSpace();
+                            gm.NotifyToast("Đã siết chặt ê-tô! Giữ [Chuột trái] để đục rãnh phôi gỗ.", new Color(0.35f, 0.92f, 0.58f));
+                        }
+                    }
+                    else
+                    {
+                        _viseClamped = true;
+                        SlottedItem.IsClamped = true;
+                    }
+                }
+                return;
+            }
 
             // Adjust baseline pressure via Scroll, and temporary feathering via Shift / Ctrl
             if (Mathf.Abs(scrollSteps) > 0.1f)
@@ -5608,14 +5680,36 @@ namespace ThePencilRoom
             var fb = new StationHudFeedback();
             if (SlottedItem == null || gm == null) return fb;
 
-            if (Kind == StationKind.ViseAndGroove && SlottedItem.Stage == PencilStage.RawBlock)
+            if (Kind == StationKind.ViseAndGroove && (SlottedItem.Stage == PencilStage.RawBlock || (SlottedItem.Stage == PencilStage.Grooved && _viseClamped)))
             {
+                var bv = GetBenchVise();
+                float clampP = bv != null ? bv.ClampProgress01 : (_viseClamped ? 1f : 0f);
                 fb.Active = true;
                 fb.Mode = MiniMechanicMode.PhysicalChisel;
-                fb.Title = "ĐỤC RÃNH TỰ ĐỘNG";
-                fb.VerbHint = "Giữ [Chuột trái] để tự đục hết thanh gỗ | [Space] Rút dao | [Esc] Thoát";
-                fb.GaugeValue = _pressure;
-                fb.PrimaryProgress = _workProgress;
+                if (SlottedItem.Stage == PencilStage.RawBlock && !_viseClamped)
+                {
+                    fb.Title = "1. VẶN Ê-TÔ KẸP GỖ";
+                    fb.VerbHint = "Giữ [Chuột trái] hoặc [D] để vặn tay quay siết chặt phôi gỗ | [Esc] Thoát";
+                    fb.GaugeValue = clampP;
+                    fb.PrimaryProgress = clampP;
+                    fb.ExtraWoodInfo = $"Độ siết ê-tô: {Mathf.RoundToInt(clampP * 100)}%";
+                }
+                else if (SlottedItem.Stage == PencilStage.Grooved && _viseClamped)
+                {
+                    fb.Title = "3. NỚI LỎNG Ê-TÔ";
+                    fb.VerbHint = "Giữ [Chuột trái] hoặc [A] để xoay mở ngàm kẹp lấy gỗ ra | [Esc] Thoát";
+                    fb.GaugeValue = 1f - clampP;
+                    fb.PrimaryProgress = 1f - clampP;
+                    fb.ExtraWoodInfo = $"Đang mở kẹp: {Mathf.RoundToInt((1f - clampP) * 100)}%";
+                }
+                else
+                {
+                    fb.Title = "2. ĐỤC RÃNH PHÔI GỖ";
+                    fb.VerbHint = "Giữ [Chuột trái] để đục rãnh dọc thanh gỗ | [Space] Rút dao | [Esc] Thoát";
+                    fb.GaugeValue = _pressure;
+                    fb.PrimaryProgress = _workProgress;
+                    fb.ExtraWoodInfo = $"Tiến độ đục: {Mathf.RoundToInt(_workProgress * 100)}%";
+                }
                 fb.SweetMin = 0.40f;
                 fb.SweetMax = 0.70f;
                 fb.DangerMin = 0.85f;
@@ -5623,7 +5717,6 @@ namespace ThePencilRoom
                 fb.ExtraAngleDeg = 0f;
                 fb.IsInSweetSpot = true;
                 fb.KnotAlert = false;
-                fb.ExtraWoodInfo = $"Tiến độ đục: {Mathf.RoundToInt(_workProgress * 100)}%";
                 fb.StatusWarning = SlottedItem.IsWoodRuined
                     ? "PHÔI ĐÃ NỨT VỠ — [E] VỨT THÙNG PHẾ LIỆU!"
                     : _liveWarning;

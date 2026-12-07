@@ -980,14 +980,14 @@ namespace ThePencilRoom.Editor
             inspSt.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
             inspSt.SlotAnchor.localPosition = new Vector3(-0.08f, 0.025f, 0.02f);
             inspSt.DustParticles = CreateDustEmitter(inspSt.transform);
-            // Vintage cast-iron crank PencilSharpener.glb (base bottom at -0.5422 -> y = +0.1057 at scale 0.195 sits flush on desk; rotated -64 deg so pencil enters from left and crank faces right-front!)
+            // Vintage cast-iron crank PencilSharpener.glb (base bottom at -0.5422 -> y = +0.1057 at scale 0.195 sits flush on desk; rotated -90 deg straight horizontal!)
             var sharpPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Station6_PencilSharpener.glb");
             if (sharpPrefab != null)
             {
                 var sharpGo = (GameObject)PrefabUtility.InstantiatePrefab(sharpPrefab, inspSt.transform);
                 sharpGo.name = "SM_Station6_PencilSharpener";
-                sharpGo.transform.localPosition = new Vector3(0.11f, 0.1057f, 0.03f);
-                sharpGo.transform.localRotation = Quaternion.Euler(0f, -64f, 0f);
+                sharpGo.transform.localPosition = new Vector3(0.08f, 0.1057f, 0.03f);
+                sharpGo.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
                 sharpGo.transform.localScale = Vector3.one * 0.195f;
                 var crankTr = sharpGo.transform.Find("CrankHandle");
                 var trayTr = sharpGo.transform.Find("ShavingsTray");

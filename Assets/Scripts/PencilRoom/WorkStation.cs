@@ -2994,9 +2994,9 @@ namespace ThePencilRoom
                         : "Chỉ bút chì đã hoàn thiện mới đặt vào cửa giao hàng!", new Color(0.95f, 0.50f, 0.28f));
                     return false;
                 }
-                if (!item.IsTipSharpened)
+                if (item.TipSharpness < 0.15f)
                 {
-                    gm.NotifyToast("Đầu bút chưa chuốt nhọn! Mang qua Bàn 6 (Gọt & Soi) [E] chuốt nhọn trước khi giao!", new Color(0.95f, 0.52f, 0.28f));
+                    gm.NotifyToast("Đầu bút chưa gọt! Mang qua Bàn 6 (Gọt & Soi) [E] gọt nhọn trước khi giao!", new Color(0.95f, 0.52f, 0.28f));
                     return false;
                 }
                 if (item.IsAnomalyRed)
@@ -3005,7 +3005,10 @@ namespace ThePencilRoom
                     gm.NotifyToast("Quản đốc không phản ứng... nhưng tiếng gõ lại dồn dập hơn.", new Color(0.95f, 0.45f, 0.32f));
                 }
                 PlaceOnDeliveryTray(item);
-                gm.NotifyToast($"Đã xếp lên khay giao hàng ({TrayItems.Count} cây). Bấm [F] kéo cần gạt để gửi!", new Color(0.32f, 0.90f, 0.58f));
+                if (!item.IsTipSharpened)
+                    gm.NotifyToast($"Đã xếp lên khay ({TrayItems.Count} cây) — LƯU Ý: đầu chì {(item.LeadTipSnapped ? "bị gãy ngòi" : "còn cùn")} dễ bị từ chối! [F] Gửi đơn", new Color(0.96f, 0.72f, 0.28f));
+                else
+                    gm.NotifyToast($"Đã xếp lên khay giao hàng ({TrayItems.Count} cây). Bấm [F] kéo cần gạt để gửi!", new Color(0.32f, 0.90f, 0.58f));
                 return true;
             }
 
@@ -3307,7 +3310,9 @@ namespace ThePencilRoom
             else if (Kind == StationKind.PaintAndFerrule && item.Stage == PencilStage.Sanded)
             {
                 item.IsLivePainting = true;
-                item.ResetPaintCanvas();
+                if (!item.HasCustomPaintedTexture)
+                    item.ResetPaintCanvas();
+                _paintLoad = item.LivePaintCoverage01;
                 item.RefreshVisuals();
                 _brushSweepX = 0f;
                 _isHoldingPaintBrush = false;
@@ -5242,7 +5247,9 @@ namespace ThePencilRoom
             if (!SlottedItem.IsLivePainting)
             {
                 SlottedItem.IsLivePainting = true;
-                SlottedItem.ResetPaintCanvas();
+                if (!SlottedItem.HasCustomPaintedTexture)
+                    SlottedItem.ResetPaintCanvas();
+                _paintLoad = SlottedItem.LivePaintCoverage01;
                 SlottedItem.RefreshVisuals();
             }
 
@@ -5817,14 +5824,14 @@ namespace ThePencilRoom
                 item.Quality.TipBluntOrSnapped = true;
                 intactCap = 4;
             }
-            else if (sharp < 0.72f)
+            else if (sharp < 0.65f)
             {
                 item.Quality.TipBluntOrSnapped = true;
                 intactCap = 5;
             }
-            else if (sharp < 0.85f)
+            else if (sharp < 0.80f)
             {
-                item.Quality.TipBluntOrSnapped = true;
+                item.Quality.TipBluntOrSnapped = false;
                 intactCap = 7;
             }
             else if (sharp < 0.92f)
@@ -5943,6 +5950,13 @@ namespace ThePencilRoom
 
             CaptureSharpenerBaseline(SlottedItem);
 
+            // [Space] finishes sharpening & triggers quality inspection immediately!
+            if (spaceDown)
+            {
+                RequestFinishSharpening(gm, player);
+                return;
+            }
+
             // Prevent clicks on the docked Station 6 HUD buttons from also triggering world-space insert or cranking!
             bool pointerOverUi = UnityEngine.EventSystems.EventSystem.current != null
                 && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();
@@ -5953,7 +5967,7 @@ namespace ThePencilRoom
                 if (!_sharpenerDragActive) lmbHeld = false;
             }
 
-            // Step 1: Pencil pulled out in front of the sharpener — inspect the actual 3D tip, spin with [RMB], or insert back in!
+            // Step 1: Pencil pulled out in front of the sharpener — inspect 3D tip, spin with [RMB], or click [LMB] to insert!
             if (!_sharpenerInserted)
             {
                 _sharpenerTipStress = Mathf.MoveTowards(_sharpenerTipStress, 0f, dt * 1.4f);
@@ -5961,12 +5975,12 @@ namespace ThePencilRoom
                 if (rmbHeld)
                     _sharpenerInspectRoll = (_sharpenerInspectRoll + md.x * 1.15f) % 360f;
 
-                if (lmbDown || spaceDown)
+                if (lmbDown)
                 {
                     if (SlottedItem.IsSharpenedToStub)
                     {
                         PencilRoomAudio.Instance?.PlayPressClank();
-                        SetWarning("Bút đã gọt cụt sát vòng đồng (7.6cm) — không thể gọt ngắn hơn nữa! Bấm [F] để nghiệm thu.", 1.8f);
+                        SetWarning("Bút đã gọt cụt sát vòng đồng (7.6cm) — bấm [Space] hoặc nút XONG để nghiệm thu.", 1.8f);
                         return;
                     }
                     _sharpenerInserted = true;
@@ -5979,8 +5993,16 @@ namespace ThePencilRoom
                 return;
             }
 
-            // Pull out anytime with [Space] or [RMB] click so player can inspect the freshly shaved tip with their own eyes!
-            if (spaceDown || rmbDown)
+            // Pure-mouse pull-out: click directly on the pencil barrel sticking out on the left OR right-click anywhere!
+            bool clickedLeftPencil = false;
+            if (lmbDown && Camera.main != null && UnityEngine.InputSystem.Mouse.current != null)
+            {
+                Vector2 mPos = UnityEngine.InputSystem.Mouse.current.position.ReadValue();
+                Vector3 holeSp = Camera.main.WorldToScreenPoint(GetSharpenerHoleWorldPos());
+                if (holeSp.z > 0.05f && mPos.x < holeSp.x - 24f && Mathf.Abs(mPos.y - holeSp.y) < 95f)
+                    clickedLeftPencil = true;
+            }
+            if (clickedLeftPencil || rmbDown)
             {
                 _sharpenerInserted = false;
                 _sharpenerDragActive = false;
@@ -5989,7 +6011,6 @@ namespace ThePencilRoom
                 _sharpenerRpmDeg = 0f;
                 EvaluateSharpeningQuality(SlottedItem);
                 PencilRoomAudio.Instance?.PlayWoodBump(0.38f);
-                gm.NotifyToast($"Rút bút ra soi ({SlottedItem.CurrentLengthCm:0.0}cm — {GetSharpenerVisualTipLabel()}) | [Space/LMB] Gọt tiếp | [F] Xong!", new Color(0.42f, 0.90f, 0.98f));
                 return;
             }
 
@@ -6001,18 +6022,10 @@ namespace ThePencilRoom
                 _pressure = Mathf.Clamp(_pressure + scrollSteps * 0.06f, 0.20f, 1.00f);
                 PencilRoomAudio.Instance?.PlayScrollTick(0.75f + _pressure * 0.45f);
             }
-            if (player.ShiftHeld) _pressure = Mathf.Clamp(_pressure + 0.36f * dt, 0.20f, 1.0f);
-            if (player.CtrlHeld) _pressure = Mathf.Clamp(_pressure - 0.36f * dt, 0.20f, 1.0f);
 
-            // Step 2: Tactile circular mouse cranking around the 3D CrankHandle (plus [A/D] keyboard fallback!)
+            // Step 2: Pure-mouse circular cranking around the 3D CrankHandle (no A/D keyboard crank!)
             float rawCrankDelta = 0f;
-            if (Mathf.Abs(rotateAxis) > 0.05f)
-            {
-                // Keyboard [A/D] steady speed scaled slightly by Shift/Ctrl pressure
-                float kbSpeed = player.ShiftHeld ? 335f : (player.CtrlHeld ? 160f : 230f);
-                rawCrankDelta = Mathf.Abs(rotateAxis) * kbSpeed * dt;
-            }
-            else if (lmbHeld)
+            if (lmbHeld)
             {
                 Camera cam = Camera.main;
                 var mouse = UnityEngine.InputSystem.Mouse.current;
@@ -6143,27 +6156,27 @@ namespace ThePencilRoom
             if (SlottedItem.LeadTipSnapped && SlottedItem.TipSharpness >= 0.48f)
             {
                 SlottedItem.LeadTipSnapped = false;
-                _sharpenerFeelCue = "Đã gọt qua đoạn gãy — ngòi mới đang lộ ra!";
+                _sharpenerFeelCue = "Ngòi mới đang lộ ra";
             }
             else if (_sharpenerTipStress >= 0.55f)
             {
-                _sharpenerFeelCue = "[!] RUNG MẠNH! Quay chậm lại hoặc giảm lực [Scroll] kẻo gãy ngòi!";
+                _sharpenerFeelCue = "Rung mạnh — giảm lực / quay chậm!";
             }
             else if (SlottedItem.TipSharpness < 0.40f)
             {
-                _sharpenerFeelCue = "Lưỡi đang ăn gỗ dày — quay đều tay...";
+                _sharpenerFeelCue = "Lưỡi đang ăn gỗ dày...";
             }
             else if (SlottedItem.TipSharpness < 0.78f)
             {
-                _sharpenerFeelCue = "Đang bào hình nón gỗ — giữ nhịp êm...";
+                _sharpenerFeelCue = "Đang bào chóp gỗ...";
             }
             else if (SlottedItem.TipSharpness < 0.93f)
             {
-                _sharpenerFeelCue = "Tay quay nhẹ dần, có bụi chì — sắp nhọn, giảm lực nhẹ tay!";
+                _sharpenerFeelCue = "Tay quay nhẹ dần — sắp nhọn";
             }
             else
             {
-                _sharpenerFeelCue = "Lưỡi quay trơn êm rồi — bấm [Space / RMB] rút ra soi thử!";
+                _sharpenerFeelCue = "Lưỡi quay trơn êm — chuột phải rút ra soi";
             }
 
             EvaluateSharpeningQuality(SlottedItem);

@@ -251,7 +251,7 @@ namespace ThePencilRoom
                 StationKind.GlueAndPress => new Vector3(-0.14f, 0.38f, -0.62f),
                 StationKind.TrimAndSand => new Vector3(0f, 0.26f, -0.36f),
                 StationKind.PaintAndFerrule => new Vector3(-0.13f, 0.50f, -0.72f),
-                StationKind.InspectionTray => st.transform.TransformDirection(new Vector3(0.32f, 0.24f, -0.72f)),
+                StationKind.InspectionTray => st.transform.TransformDirection(new Vector3(0.32f, 0.22f, -0.70f)),
                 _ => new Vector3(-0.005f, 0.008f, -0.340f)
             };
         }
@@ -355,7 +355,7 @@ namespace ThePencilRoom
                     StationKind.GlueAndPress => new Vector3(-0.12f, 0.04f, -0.02f),
                     StationKind.TrimAndSand => new Vector3(0f, 0.01f, 0.03f),
                     StationKind.PaintAndFerrule => new Vector3(-0.11f, -0.02f, -0.04f),
-                    StationKind.InspectionTray => FocusedStation.transform.TransformDirection(new Vector3(0.28f, 0.10f, 0.02f)),
+                    StationKind.InspectionTray => FocusedStation.transform.TransformDirection(new Vector3(0.24f, 0.11f, 0.02f)),
                     _ => new Vector3(0.005f, -0.010f, 0f)
                 };
                 // Compute aim vector from the final focus camera anchor so approaching from the back/opposite side of the bench

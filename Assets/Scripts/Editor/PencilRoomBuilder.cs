@@ -908,8 +908,8 @@ namespace ThePencilRoom.Editor
             var sandSt = CreateBenchStation("Station_TrimSand", room.transform, new Vector3(-0.10f, 0.92f, -1.80f), StationKind.TrimAndSand, "4. TIỆN TRÒN BÚT");
             sandSt.transform.localScale = Vector3.one * 1.72f;
             // New Industrial Sanding Machine (SM_Station4_SandingMachine.glb: Sander_Base -> Sander_Drum, Sander_SideCover)
-            // Rotated +90° Y so Sander_Drum's long axis (local Z) aligns along X parallel to the pencil workpiece!
-            var sanderHolder = SpawnGlb("Assets/Art/Models/SM_Station4_SandingMachine.glb", sandSt.transform, new Vector3(0f, 0.0f, 0.12f), 0.54f, Quaternion.Euler(0f, 90f, 0f));
+            // Rotated -90° Y so front sanding drum faces straight toward the player (-Z) with Sander_Drum's long axis along X!
+            var sanderHolder = SpawnGlb("Assets/Art/Models/SM_Station4_SandingMachine.glb", sandSt.transform, new Vector3(0f, 0.0f, 0.12f), 0.54f, Quaternion.Euler(0f, -90f, 0f));
             sanderHolder.name = "SandingMachine";
             Transform sanderDrum = null;
             foreach (Transform t in sanderHolder.GetComponentsInChildren<Transform>(true))

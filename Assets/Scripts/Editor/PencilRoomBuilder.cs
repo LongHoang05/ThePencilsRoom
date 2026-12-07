@@ -238,7 +238,46 @@ namespace ThePencilRoom.Editor
             var slt = supplyLightGo.AddComponent<Light>();
             slt.type = LightType.Point; slt.lightmapBakeType = LightmapBakeType.Baked; slt.color = new Color(0.78f, 0.88f, 0.80f); slt.range = 8.5f; slt.intensity = 2.4f;
 
-            CreateSupplyCrate("Supply_Wood", room.transform, new Vector3(-3.95f, 0f, 3.25f), StationKind.SupplyWood, "GỖ CEDAR [E]", "Assets/Art/Models/SM_Supply_WoodCrate.glb", Quaternion.Euler(0f, 180f, 0f));
+            // Zone A Supply_Wood: Rustic Open Wooden Crate on Pallet filled with neatly stacked Cedar Wood Billets!
+            var woodSt = SpawnStation("Supply_Wood", room.transform, new Vector3(-3.95f, 0f, 3.25f), StationKind.SupplyWood, "GỖ CEDAR [E]", new Vector3(1.12f, 0.90f, 0.92f));
+            SpawnGlb("Assets/Art/Models/SM_Wood_Pallet.glb", woodSt.transform, Vector3.zero, 1.04f, Quaternion.identity);
+            SpawnGlb("Assets/Art/Models/SM_Supply_WoodCrate.glb", woodSt.transform, new Vector3(0f, 0.12f, 0f), 1.05f, Quaternion.Euler(0f, 180f, 0f));
+            // Fill the interior of the rustic wooden crate with 3 staggered layers of raw Cedar Wood slats!
+            var texCedarBase = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Base.png");
+            var texCedarN = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Normal.png");
+            var texCedarM = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Mask.png");
+            var matCedarBillet = MakeMat(new Color(0.84f, 0.65f, 0.45f), 0.16f, 0f, null, texCedarBase, new Vector2(1.4f, 0.8f), texCedarN, 0.65f, texCedarM);
+            var woodStackRoot = new GameObject("CedarBilletStack").transform;
+            woodStackRoot.SetParent(woodSt.transform, false);
+            woodStackRoot.localPosition = new Vector3(0f, 0.21f, 0f);
+            float[] rowXs = { -0.21f, 0.21f };
+            float[] colZs = { -0.19f, -0.065f, 0.065f, 0.19f };
+            int billetIdx = 0;
+            for (int layer = 0; layer < 3; layer++)
+            {
+                float ly = layer * 0.052f;
+                for (int r = 0; r < rowXs.Length; r++)
+                {
+                    for (int c = 0; c < colZs.Length; c++)
+                    {
+                        // Leave 2 slight gaps on top layer so the stack looks organically hand-used!
+                        if (layer == 2 && ((r == 1 && c == 0) || (r == 0 && c == 3))) continue;
+                        billetIdx++;
+                        float jx = Mathf.Sin(billetIdx * 2.7f) * 0.012f;
+                        float jz = Mathf.Cos(billetIdx * 3.1f) * 0.008f;
+                        float jyRot = Mathf.Sin(billetIdx * 4.3f) * 4.2f;
+                        var slat = MakeBoxNoCol($"CedarSlat_{billetIdx}", woodStackRoot,
+                            new Vector3(rowXs[r] + jx, ly, colZs[c] + jz),
+                            new Vector3(0.36f, 0.044f, 0.095f), matCedarBillet);
+                        slat.transform.localRotation = Quaternion.Euler(0f, jyRot, 0f);
+                    }
+                }
+            }
+            // Add 2 angled top slats resting across the pile for authentic workshop silhouette
+            var topSlatA = MakeBoxNoCol("CedarSlat_TopA", woodStackRoot, new Vector3(-0.08f, 0.165f, -0.04f), new Vector3(0.38f, 0.044f, 0.095f), matCedarBillet);
+            topSlatA.transform.localRotation = Quaternion.Euler(4f, 14f, -3f);
+            var topSlatB = MakeBoxNoCol("CedarSlat_TopB", woodStackRoot, new Vector3(0.16f, 0.162f, 0.06f), new Vector3(0.38f, 0.044f, 0.095f), matCedarBillet);
+            topSlatB.transform.localRotation = Quaternion.Euler(-3f, -18f, 4f);
 
             // === ZONE B LEFT WING (U-SHAPED CLUSTER angled +18° inward embracing the player!) ===
             var supplyWing = new GameObject("ZoneB_SupplyCluster").transform;

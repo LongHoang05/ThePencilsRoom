@@ -49,7 +49,7 @@ namespace ThePencilRoom
         public float TipSymmetry = 1f;      // 0..1 concentricity of the shaved cone (jerky/overspeed cranking chips collar!)
         public int TipSnapCount;            // Number of times the graphite point broke during sharpening
         public bool LeadTipSnapped;         // True if excessive force or overspeed snapped lead tip while sharpening
-        public bool IsTipSharpened => TipSharpness >= 0.85f && !LeadTipSnapped;
+        public bool IsTipSharpened => TipSharpness >= 0.65f && !LeadTipSnapped;
         public bool IsSharpenedToStub => SharpenedLengthLoss >= 0.56f;
         public float CurrentLengthCm => Mathf.Lerp(18.0f, 7.6f, Mathf.Clamp01(SharpenedLengthLoss / 0.58f));
         public float GetCollarLocalX()
@@ -915,14 +915,14 @@ namespace ThePencilRoom
             }
             bool isShapedPencil = Stage >= PencilStage.Trimmed; // Trimmed / Sanded / Painted / Completed
             bool showPaintCanvas = (IsLivePainting && Stage == PencilStage.Sanded)
-                || (HasCustomPaintedTexture && Stage >= PencilStage.Painted);
+                || (HasCustomPaintedTexture && Stage >= PencilStage.Sanded);
             // Keep the exact same cedar LatheBody seamlessly from Pressed (once unclamped/picked up after Glue Press!) -> Lathe Rounding -> Sanded (before Paint)!
             bool showSandedLathe = Stage == PencilStage.Sanded && !showPaintCanvas && LivePaintFill <= 0.05f;
             bool showPressedLathe = Stage == PencilStage.Assembled && !IsClamped;
             bool showLathe = (IsLatheRounding && (Stage == PencilStage.Assembled || Stage == PencilStage.Trimmed))
                 || showPressedLathe || showSandedLathe;
             bool showCarveBody = !isShapedPencil && !showLathe;
-            bool showLead = Stage >= PencilStage.LeadFitted && (showCarveBody || (showLathe && TipSharpness < 0.20f));
+            bool showLead = Stage >= PencilStage.LeadFitted && (showCarveBody || ((showLathe || showPaintCanvas) && TipSharpness < 0.08f));
             bool showGlue = (Stage >= PencilStage.Glued && Stage < PencilStage.Assembled) || (LiveGlueFill > 0.04f && Stage <= PencilStage.Assembled && !showLathe);
             bool showTop = Stage == PencilStage.Assembled && !showLathe;
             bool showCoat = (isShapedPencil || LivePaintFill > 0.05f) && !showLathe && !showPaintCanvas;
@@ -948,13 +948,20 @@ namespace ThePencilRoom
                 _paintCanvasBarrel.gameObject.SetActive(showPaintCanvas);
                 if (showPaintCanvas)
                 {
-                    float paintRad = radScale * (Quality.PaintSmudged ? 1.06f : 1.0f);
+                    // Exact 1:1 silhouette with Station 4 LatheBody (per-segment LatheSegRound radii, NO global 0.80x shrink jump!)
+                    float smudgeScale = Quality.PaintSmudged ? 1.04f : 1.0f;
                     float collarX = GetCollarLocalX();
                     float crookedAmp = TipSharpness >= 0.08f ? (1f - Mathf.Clamp01(TipSymmetry)) * 0.014f : 0f;
                     // True vertex + world-locked UV trimming: NO X-scaling squish! Paint strokes near the tip are literally shaved off!
-                    _paintCanvasBarrel.localPosition = new Vector3(0f, 0.010f * (1f - paintRad), 0f);
-                    _paintCanvasBarrel.localScale = new Vector3(1f, paintRad, paintRad);
-                    UpdatePaintBarrelTrim(collarX, Stage >= PencilStage.Completed ? 0.132f : 0.148f, crookedAmp);
+                    _paintCanvasBarrel.localPosition = new Vector3(0f, 0.010f * (1f - smudgeScale), 0f);
+                    _paintCanvasBarrel.localScale = new Vector3(1f, smudgeScale, smudgeScale);
+                    UpdatePaintBarrelTrim(collarX, Stage >= PencilStage.Completed ? 0.132f : 0.150f, crookedAmp);
+                    if (_matPaintCanvas != null)
+                    {
+                        // Seamless matte cedar (0.24) before painting -> satin/glossy lacquer (0.62) as paint covers the barrel!
+                        float gloss = Mathf.Lerp(0.24f, Quality.PaintSmudged ? 0.28f : 0.62f, Mathf.Clamp01(LivePaintCoverage01));
+                        SetMatStyle(_matPaintCanvas, UnityEngine.Color.white, gloss, Mathf.Lerp(0.0f, 0.05f, LivePaintCoverage01));
+                    }
                 }
             }
 
@@ -999,8 +1006,8 @@ namespace ThePencilRoom
                     float xShift = Quality.LeadMisaligned ? 0.018f : 0f;
                     _leadCore.localPosition = new Vector3(xShift, 0f, Quality.LeadMisaligned ? 0.006f : 0f);
                     _leadCore.localRotation = Quaternion.identity;
-                    // Extend 3% past +/-0.150 during Lathe/Sanded so dark graphite core dots show cleanly on both flat ends!
-                    _leadCore.localScale = showLathe ? new Vector3(1.032f, 1f, 1f) : Vector3.one;
+                    // Extend 3% past +/-0.150 during Lathe/Sanded/LivePaint so dark graphite core dots show cleanly on both flat ends!
+                    _leadCore.localScale = (showLathe || (showPaintCanvas && Stage < PencilStage.Completed)) ? new Vector3(1.032f, 1f, 1f) : Vector3.one;
                 }
             }
             if (_glueBead != null)
@@ -2004,9 +2011,9 @@ namespace ThePencilRoom
             var mr = go.AddComponent<MeshRenderer>();
 
             const int segsX = 24;
-            const int segsR = 20;
-            const float halfLen = 0.148f;
-            const float rad = 0.0196f;
+            const int segsR = 24;
+            const float halfLen = 0.150f;
+            const float rad = 0.0195f;
             const float centerY = 0.010f;
             int ringStride = segsR + 1;
             int bodyVerts = (segsX + 1) * ringStride;
@@ -2072,7 +2079,7 @@ namespace ThePencilRoom
             };
             _paintCanvasPixels = new Color32[PaintTexW * PaintTexH];
             _paintCanvasMask = new bool[PaintTexW * PaintTexH];
-            _matPaintCanvas = CreateMat(UnityEngine.Color.white, 0.48f, 0.02f);
+            _matPaintCanvas = CreateMat(UnityEngine.Color.white, 0.24f, 0.0f);
             if (_matPaintCanvas.HasProperty("_BaseMap")) _matPaintCanvas.SetTexture("_BaseMap", _paintCanvasTex);
             if (_matPaintCanvas.HasProperty("_MainTex")) _matPaintCanvas.SetTexture("_MainTex", _paintCanvasTex);
             mr.sharedMaterial = _matPaintCanvas;
@@ -2082,13 +2089,22 @@ namespace ThePencilRoom
             ResetPaintCanvas();
         }
 
+        private float SampleSandedBarrelRadiusAtU(float u01)
+        {
+            float segF = Mathf.Clamp01(u01) * 15f;
+            int s0 = Mathf.Clamp(Mathf.FloorToInt(segF), 0, 15);
+            int s1 = Mathf.Clamp(s0 + 1, 0, 15);
+            float segRound = Mathf.Lerp(LatheSegRound[s0], LatheSegRound[s1], segF - s0);
+            float overThin = Mathf.Max(0f, segRound - 1f);
+            return Mathf.Max(0.0145f, 0.0195f - overThin * 0.0055f);
+        }
+
         private void UpdatePaintBarrelTrim(float collarX, float rightX, float crookedAmp)
         {
             if (_paintCanvasMesh == null || _paintCanvasVerts == null || _paintCanvasUvs == null) return;
             const int segsX = 24;
-            const int segsR = 20;
-            const float halfLen = 0.148f;
-            const float rad = 0.0196f;
+            const int segsR = 24;
+            const float halfLen = 0.150f;
             const float centerY = 0.010f;
             int ringStride = segsR + 1;
             int bodyVerts = (segsX + 1) * ringStride;
@@ -2105,6 +2121,7 @@ namespace ThePencilRoom
                     float x = Mathf.Lerp(ringLeft, safeRight, tx);
                     // World-locked UV: paint strokes NEVER squish or shrink — front paint is physically shaved off!
                     float u = Mathf.Clamp01(Mathf.InverseLerp(-halfLen, halfLen, x));
+                    float rad = SampleSandedBarrelRadiusAtU(u);
                     int idx = ix * ringStride + ir;
                     _paintCanvasVerts[idx] = new Vector3(x, centerY + Mathf.Sin(ang) * rad, Mathf.Cos(ang) * rad);
                     _paintCanvasUvs[idx] = new Vector2(u, v);
@@ -2250,7 +2267,7 @@ namespace ThePencilRoom
             const int coneRings = 6;
             const int leadRings = 4;
             int ringStride = segsR + 1;
-            const float baseRad = 0.0196f;
+            float baseRad = SampleSandedBarrelRadiusAtU(Mathf.InverseLerp(-0.150f, 0.150f, collarX));
             const float coreRad = 0.0046f;
             const float centerY = 0.010f;
 
@@ -2326,17 +2343,28 @@ namespace ThePencilRoom
             _paintCanvasPaintedCount = 0;
             LivePaintCoverage01 = 0f;
             HasCustomPaintedTexture = false;
+            bool hasWoodBase = _woodBaseClean != null && _woodBaseClean.Length == WoodTexW * WoodTexH;
             for (int y = 0; y < PaintTexH; y++)
             {
+                int srcY = Mathf.Clamp(Mathf.RoundToInt(((float)y / (PaintTexH - 1)) * (WoodTexH - 1)), 0, WoodTexH - 1);
                 float grain = Mathf.Sin(y * 1.15f) * 0.035f;
                 for (int x = 0; x < PaintTexW; x++)
                 {
-                    float g2 = Mathf.Sin((x * 0.14f + y * 0.45f)) * 0.025f;
-                    byte r = (byte)Mathf.Clamp(Mathf.RoundToInt((0.64f + grain + g2) * 255f), 0, 255);
-                    byte g = (byte)Mathf.Clamp(Mathf.RoundToInt((0.44f + grain * 0.8f + g2) * 255f), 0, 255);
-                    byte b = (byte)Mathf.Clamp(Mathf.RoundToInt((0.27f + grain * 0.6f) * 255f), 0, 255);
                     int idx = y * PaintTexW + x;
-                    _paintCanvasPixels[idx] = new Color32(r, g, b, 255);
+                    if (hasWoodBase)
+                    {
+                        // Copy exact cedar woodgrain from Station 1-4 (_woodBaseClean) so placing onto Station 5 is 100% seamless!
+                        int srcX = Mathf.Clamp(Mathf.RoundToInt(((float)x / (PaintTexW - 1)) * (WoodTexW - 1)), 0, WoodTexW - 1);
+                        _paintCanvasPixels[idx] = _woodBaseClean[srcY * WoodTexW + srcX];
+                    }
+                    else
+                    {
+                        float g2 = Mathf.Sin((x * 0.14f + y * 0.45f)) * 0.025f;
+                        byte r = (byte)Mathf.Clamp(Mathf.RoundToInt((0.64f + grain + g2) * 255f), 0, 255);
+                        byte g = (byte)Mathf.Clamp(Mathf.RoundToInt((0.44f + grain * 0.8f + g2) * 255f), 0, 255);
+                        byte b = (byte)Mathf.Clamp(Mathf.RoundToInt((0.27f + grain * 0.6f) * 255f), 0, 255);
+                        _paintCanvasPixels[idx] = new Color32(r, g, b, 255);
+                    }
                     _paintCanvasMask[idx] = false;
                 }
             }

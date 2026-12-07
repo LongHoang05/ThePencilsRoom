@@ -243,10 +243,10 @@ namespace ThePencilRoom.Editor
             SpawnGlb("Assets/Art/Models/SM_Wood_Pallet.glb", woodSt.transform, Vector3.zero, 1.04f, Quaternion.identity);
             SpawnGlb("Assets/Art/Models/SM_Supply_WoodCrate.glb", woodSt.transform, new Vector3(0f, 0.12f, 0f), 1.05f, Quaternion.Euler(0f, 180f, 0f));
             // Fill the interior of the rustic wooden crate with 3 staggered layers of raw Cedar Wood slats!
-            var texCedarBase = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Base.png");
+            var texCedarBilletBase = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Base.png");
             var texCedarN = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Normal.png");
             var texCedarM = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Mask.png");
-            var matCedarBillet = MakeMat(new Color(0.84f, 0.65f, 0.45f), 0.16f, 0f, null, texCedarBase, new Vector2(1.4f, 0.8f), texCedarN, 0.65f, texCedarM);
+            var matCedarBillet = MakeMat(new Color(0.84f, 0.65f, 0.45f), 0.16f, 0f, null, texCedarBilletBase, new Vector2(1.4f, 0.8f), texCedarN, 0.65f, texCedarM);
             var woodStackRoot = new GameObject("CedarBilletStack").transform;
             woodStackRoot.SetParent(woodSt.transform, false);
             woodStackRoot.localPosition = new Vector3(0f, 0.21f, 0f);

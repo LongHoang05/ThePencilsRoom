@@ -301,21 +301,25 @@ namespace ThePencilRoom.Editor
             MakeBoxNoCol("Water_CrateTopLip", waterSt.transform, new Vector3(0f, 0.33f, 0f), new Vector3(0.72f, 0.04f, 0.72f), matCrateTrim);
             MakeBoxNoCol("Water_CrateBotLip", waterSt.transform, new Vector3(0f, 0.02f, 0f), new Vector3(0.72f, 0.04f, 0.72f), matCrateTrim);
             SpawnGlb("Assets/Art/Models/SM_Supply_WaterBucket.glb", waterSt.transform, new Vector3(0f, 0.34f, 0f), 0.76f, Quaternion.Euler(0f, -20f, 0f));
-            var waterSurf = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            // Circular still-water shader surface centered dead-on the wooden bucket staves (-0.039, 0.625, -0.014, diameter 0.456m)!
+            var waterSurf = GameObject.CreatePrimitive(PrimitiveType.Quad);
             waterSurf.name = "Water_Surface";
             Object.DestroyImmediate(waterSurf.GetComponent<Collider>());
             waterSurf.transform.SetParent(waterSt.transform, false);
-            waterSurf.transform.localPosition = new Vector3(0f, 0.59f, 0f);
-            waterSurf.transform.localScale = new Vector3(0.37f, 0.012f, 0.37f);
-            var waterMat = MakeMat(new Color(0.10f, 0.38f, 0.46f, 0.65f), 0.92f, 0.04f, null, null, new Vector2(2.4f, 2.4f), texFloorNrm, 0.18f, null);
-            if (waterMat.HasProperty("_Surface")) waterMat.SetFloat("_Surface", 1f); // Transparent
-            if (waterMat.HasProperty("_Blend")) waterMat.SetFloat("_Blend", 0f);
-            if (waterMat.HasProperty("_SrcBlend")) waterMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-            if (waterMat.HasProperty("_DstBlend")) waterMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-            if (waterMat.HasProperty("_ZWrite")) waterMat.SetFloat("_ZWrite", 0f);
-            waterMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            waterMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
-            waterSurf.GetComponent<Renderer>().sharedMaterial = waterMat;
+            waterSurf.transform.localPosition = new Vector3(-0.039f, 0.625f, -0.014f);
+            waterSurf.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            waterSurf.transform.localScale = new Vector3(0.456f, 0.456f, 1f);
+            var waterSurfMr = waterSurf.GetComponent<Renderer>();
+            waterSurfMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var bucketWaterMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/Art/M_BucketWater.mat");
+            if (bucketWaterMat == null)
+            {
+                Shader ws = Shader.Find("ThePencilRoom/URP_PaintRinseWater");
+                bucketWaterMat = ws != null ? new Material(ws) : MakeMat(new Color(0.18f, 0.44f, 0.52f, 0.48f), 0.94f, 0.02f);
+                if (bucketWaterMat.HasProperty("_CircularMask")) bucketWaterMat.SetFloat("_CircularMask", 1f);
+                if (bucketWaterMat.HasProperty("_WaterColor")) bucketWaterMat.SetColor("_WaterColor", new Color(0.52f, 0.78f, 0.86f, 0.38f));
+            }
+            waterSurfMr.sharedMaterial = bucketWaterMat;
             waterSt.SecondaryAnimatedPart = waterSurf.transform;
             var ladlePivot = new GameObject("SupplyToolPivot").transform;
             ladlePivot.SetParent(waterSt.transform, false);
@@ -861,21 +865,22 @@ namespace ThePencilRoom.Editor
                 "PaintCan_White",  "PaintCan_Green",
                 "PaintCan_Teal",   "PaintCan_Black"
             };
-            // Exact centers inside the wide rectangular bay (X: +0.019..+0.147, Z: -0.098..+0.095) — 3 rows x 2 cols, larger cans with clean margin!
+            // Exact laser-measured inner cavity of right bay: X [+0.016..+0.126] (ctr 0.071), Z [-0.084..+0.084], floor Y=0.005!
+            // 3 rows x 2 cols at max snug chunky size 0.106 (radius ~0.0246) -> big proud tins with ~3-6mm clearance from ALL 4 walls, zero clipping!
             Vector3[] canOffsets =
             {
-                new Vector3(0.052f, 0.017f,  0.062f), // Yellow (top-left)
-                new Vector3(0.114f, 0.017f,  0.062f), // Red    (top-right)
-                new Vector3(0.052f, 0.017f, -0.001f), // Orange (mid-left)
-                new Vector3(0.114f, 0.017f, -0.001f), // Green  (mid-right)
-                new Vector3(0.052f, 0.017f, -0.064f), // Teal   (bottom-left)
-                new Vector3(0.114f, 0.017f, -0.064f), // Black  (bottom-right)
+                new Vector3(0.0435f, 0.006f,  0.0555f), // Yellow (top-left)
+                new Vector3(0.0985f, 0.006f,  0.0555f), // Red    (top-right)
+                new Vector3(0.0435f, 0.006f,  0.0000f), // White  (mid-left)
+                new Vector3(0.0985f, 0.006f,  0.0000f), // Green  (mid-right)
+                new Vector3(0.0435f, 0.006f, -0.0555f), // Teal   (bottom-left)
+                new Vector3(0.0985f, 0.006f, -0.0555f), // Black  (bottom-right)
             };
             float[] canYaws = { 18f, 105f, 245f, 62f, 302f, 195f };
             for (int ci = 0; ci < canNames.Length; ci++)
             {
                 // Spawn unrotated first so SpawnGlb measures identical unrotated cylinder bounds for all 6 cans, THEN apply yaw!
-                var canGo = SpawnGlb("Assets/Art/Models/SM_Tool_PaintCan.glb", trayRoot, canOffsets[ci], 0.092f, Quaternion.identity);
+                var canGo = SpawnGlb("Assets/Art/Models/SM_Tool_PaintCan.glb", trayRoot, canOffsets[ci], 0.106f, Quaternion.identity);
                 canGo.name = canNames[ci];
                 canGo.transform.localRotation = Quaternion.Euler(0f, canYaws[ci], 0f);
             }

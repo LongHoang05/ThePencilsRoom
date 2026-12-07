@@ -153,8 +153,19 @@ namespace ThePencilRoom
         private Material _matTrayLeads;
         private readonly GameObject[] _trayLeadRods = new GameObject[4];
         private GameObject _waterLadleVisual;
+        private Transform _ladleWaterTr;
+        private Material _matLadleWater;
+        private bool _sloshInitialized;
+        private Vector3 _sloshPrevPos;
+        private Vector3 _sloshPrevVel;
+        private Vector2 _sloshTilt;
+        private Vector2 _sloshVel;
+        private float _sloshAgitation;
         private Transform _mortarWaterPool;
         private Material _matMortarWater;
+        private float _mortarSloshPhase;
+        private float _mortarSloshAgitation;
+        private float _lastMortarMixSeen;
         private Texture2D _doughTex;
         private Color32[] _doughTexPixels;
         private float _lastDoughTexMix = -1f;
@@ -179,6 +190,130 @@ namespace ThePencilRoom
         private RawPartKind _builtKind = (RawPartKind)(-1);
 
         private float _lastBumpSfxTime;
+
+        private void LateUpdate()
+        {
+            // 1. Live mortar water slosh & ripple while swirling the pestle at Station 2 (glass-still when untouched!)
+            if (_mortarWaterPool != null && _mortarWaterPool.gameObject.activeInHierarchy && _matMortarWater != null)
+            {
+                float dtM = Mathf.Clamp(Time.deltaTime, 0.0001f, 0.05f);
+                float mixDelta = Mathf.Abs(MixHomogeneity - _lastMortarMixSeen);
+                _lastMortarMixSeen = MixHomogeneity;
+                bool stirring = LiveKneadSquish > 0.04f || mixDelta > 0.0005f;
+                float targetAg = stirring ? Mathf.Clamp01(0.45f + LiveKneadSquish * 0.75f + mixDelta * 35f) : 0f;
+                _mortarSloshAgitation = Mathf.Lerp(_mortarSloshAgitation, targetAg, dtM * (stirring ? 10f : 3.2f));
+                if (_mortarSloshAgitation < 0.004f) _mortarSloshAgitation = 0f;
+
+                if (_mortarSloshAgitation > 0.001f)
+                {
+                    _mortarSloshPhase += dtM * (6.8f + _mortarSloshAgitation * 4.5f);
+                    float sx = Mathf.Cos(_mortarSloshPhase) * 0.009f * _mortarSloshAgitation;
+                    float sz = Mathf.Sin(_mortarSloshPhase) * 0.009f * _mortarSloshAgitation;
+                    if (_matMortarWater.HasProperty("_Slosh"))
+                        _matMortarWater.SetVector("_Slosh", new Vector4(sx, 0f, sz, _mortarSloshAgitation * 0.9f));
+                }
+                else if (_matMortarWater.HasProperty("_Slosh"))
+                {
+                    _matMortarWater.SetVector("_Slosh", Vector4.zero);
+                }
+            }
+
+            // 2. Live inertial liquid slosh inside the held Copper Water Ladle
+            if (_waterLadleVisual == null || !_waterLadleVisual.activeInHierarchy || _ladleWaterTr == null || _matLadleWater == null)
+            {
+                _sloshInitialized = false;
+                return;
+            }
+
+            float dt = Mathf.Clamp(Time.deltaTime, 0.0001f, 0.05f);
+            Vector3 curPos = _ladleWaterTr.position;
+
+            if (!_sloshInitialized)
+            {
+                _sloshPrevPos = curPos;
+                _sloshPrevVel = Vector3.zero;
+                _sloshInitialized = true;
+            }
+
+            Vector3 curVel = (curPos - _sloshPrevPos) / dt;
+            Vector3 worldAcc = (curVel - _sloshPrevVel) / dt;
+            // Clamp spikes (e.g. instant grab snap) so slosh stays physically natural inside the copper rim
+            if (worldAcc.sqrMagnitude > 225f) worldAcc = worldAcc.normalized * 15f;
+            _sloshPrevPos = curPos;
+            _sloshPrevVel = Vector3.Lerp(_sloshPrevVel, curVel, Mathf.Clamp01(dt * 18f));
+
+            // Project gravity + inertial acceleration into the ladle's local horizontal XZ plane
+            Vector3 localDown = _ladleWaterTr.InverseTransformDirection(Vector3.down);
+            Vector3 localAcc = _ladleWaterTr.InverseTransformDirection(worldAcc);
+            Vector3 localVel = _ladleWaterTr.InverseTransformDirection(curVel);
+
+            // Equilibrium tilt: water levels against gravity AND surges opposite to ladle acceleration & sway!
+            float targetX = Mathf.Clamp(localDown.x * 0.022f - localAcc.x * 0.0024f - localVel.x * 0.0030f, -0.024f, 0.024f);
+            float targetZ = Mathf.Clamp(localDown.z * 0.022f - localAcc.z * 0.0024f - localVel.z * 0.0030f, -0.024f, 0.024f);
+
+            // 2D damped harmonic oscillator (authentic liquid wave inertia & settling!)
+            const float stiffness = 52f;
+            const float damping = 4.4f;
+            _sloshVel.x += ((targetX - _sloshTilt.x) * stiffness - _sloshVel.x * damping) * dt;
+            _sloshVel.y += ((targetZ - _sloshTilt.y) * stiffness - _sloshVel.y * damping) * dt;
+            _sloshTilt.x = Mathf.Clamp(_sloshTilt.x + _sloshVel.x * dt, -0.026f, 0.026f);
+            _sloshTilt.y = Mathf.Clamp(_sloshTilt.y + _sloshVel.y * dt, -0.026f, 0.026f);
+
+            // Agitation excites capillary surface ripples & wet rim glint while moving, decaying smoothly to 0 when still
+            float energy = Mathf.Clamp01(_sloshVel.magnitude * 6.5f + _sloshTilt.magnitude * 18f);
+            _sloshAgitation = Mathf.Lerp(_sloshAgitation, energy, dt * (energy > _sloshAgitation ? 14f : 4.5f));
+            if (_sloshAgitation < 0.004f) _sloshAgitation = 0f;
+
+            if (_matLadleWater.HasProperty("_Slosh"))
+                _matLadleWater.SetVector("_Slosh", new Vector4(_sloshTilt.x, 0f, _sloshTilt.y, _sloshAgitation));
+        }
+
+        private static Mesh CreateSubdividedHorizontalWaterMesh(float widthX, float depthZ, int segX, int segZ)
+        {
+            int vx = segX + 1;
+            int vz = segZ + 1;
+            var verts = new Vector3[vx * vz];
+            var norms = new Vector3[vx * vz];
+            var uvs = new Vector2[vx * vz];
+            var tris = new int[segX * segZ * 6];
+
+            for (int iz = 0; iz < vz; iz++)
+            {
+                float v = iz / (float)segZ;
+                float z = (v - 0.5f) * depthZ;
+                for (int ix = 0; ix < vx; ix++)
+                {
+                    float u = ix / (float)segX;
+                    float x = (u - 0.5f) * widthX;
+                    int idx = iz * vx + ix;
+                    verts[idx] = new Vector3(x, 0f, z);
+                    norms[idx] = Vector3.up;
+                    uvs[idx] = new Vector2(u, v);
+                }
+            }
+
+            int ti = 0;
+            for (int iz = 0; iz < segZ; iz++)
+            {
+                for (int ix = 0; ix < segX; ix++)
+                {
+                    int i00 = iz * vx + ix;
+                    int i10 = i00 + 1;
+                    int i01 = i00 + vx;
+                    int i11 = i01 + 1;
+                    tris[ti++] = i00; tris[ti++] = i01; tris[ti++] = i10;
+                    tris[ti++] = i10; tris[ti++] = i01; tris[ti++] = i11;
+                }
+            }
+
+            var mesh = new Mesh { name = "LadleWaterSurfaceMesh" };
+            mesh.vertices = verts;
+            mesh.normals = norms;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
 
         private void Awake()
         {
@@ -298,13 +433,13 @@ namespace ThePencilRoom
                     inst.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
                     inst.transform.localScale = Vector3.one * 0.16f;
                     foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Destroy(c);
-                    // Small graphite powder heap resting inside the scoop bowl
+                    // Small graphite/clay powder heap resting dead-center inside the metal scoop bowl (-Z end of SM_Tool_PowderScoop!)
                     var mound = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                     mound.name = "ScoopPowderHeap";
                     Destroy(mound.GetComponent<Collider>());
                     mound.transform.SetParent(holder.transform, false);
-                    mound.transform.localPosition = new Vector3(0f, 0.012f, 0.045f);
-                    mound.transform.localScale = new Vector3(0.068f, 0.036f, 0.095f);
+                    mound.transform.localPosition = new Vector3(0f, 0.005f, -0.082f);
+                    mound.transform.localScale = new Vector3(0.066f, 0.028f, 0.092f);
                     mound.GetComponent<Renderer>().sharedMaterial = (ClayScoops > 0 && GraphiteScoops == 0)
                         ? CreateMat(new Color(0.88f, 0.86f, 0.80f), 0.12f, 0f)
                         : _matGraphite;
@@ -325,13 +460,32 @@ namespace ThePencilRoom
                     lInst.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
                     lInst.transform.localScale = Vector3.one * 0.16f;
                     foreach (var c in lInst.GetComponentsInChildren<Collider>(true)) Destroy(c);
-                    var waterDisc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    waterDisc.name = "LadleWaterSurface";
-                    Destroy(waterDisc.GetComponent<Collider>());
+
+                    // Subdivided horizontal circular water surface dead-center inside the copper pot bowl (-Z = -0.084, diameter 0.114)
+                    // Horizontal XZ mesh (localRotation = identity) so shader vertex slosh posOS.y tilts strictly along ladle UP!
+                    var waterDisc = new GameObject("LadleWaterSurface");
                     waterDisc.transform.SetParent(ladleHolder.transform, false);
-                    waterDisc.transform.localPosition = new Vector3(0f, 0.020f, 0.055f);
-                    waterDisc.transform.localScale = new Vector3(0.088f, 0.005f, 0.088f);
-                    waterDisc.GetComponent<Renderer>().sharedMaterial = CreateMat(new Color(0.24f, 0.56f, 0.68f), 0.90f, 0.08f);
+                    waterDisc.transform.localPosition = new Vector3(0f, 0.012f, -0.084f);
+                    waterDisc.transform.localRotation = Quaternion.identity;
+                    waterDisc.transform.localScale = Vector3.one;
+                    var waterMf = waterDisc.AddComponent<MeshFilter>();
+                    waterMf.sharedMesh = CreateSubdividedHorizontalWaterMesh(0.114f, 0.114f, 14, 14);
+                    var waterMr = waterDisc.AddComponent<MeshRenderer>();
+                    waterMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    var waterMatAsset = Resources.Load<Material>("Art/M_BucketWater") ?? Resources.Load<Material>("Art/M_PaintRinseWater");
+                    Shader waterShader = Shader.Find("ThePencilRoom/URP_PaintRinseWater");
+                    _matLadleWater = waterMatAsset != null
+                        ? new Material(waterMatAsset)
+                        : (waterShader != null ? new Material(waterShader) : CreateMat(new Color(0.24f, 0.56f, 0.68f), 0.90f, 0.08f));
+                    if (_matLadleWater.HasProperty("_CircularMask")) _matLadleWater.SetFloat("_CircularMask", 1f);
+                    if (_matLadleWater.HasProperty("_WaterColor")) _matLadleWater.SetColor("_WaterColor", new Color(0.54f, 0.80f, 0.88f, 0.42f));
+                    if (_matLadleWater.HasProperty("_Murkiness")) _matLadleWater.SetFloat("_Murkiness", 0f);
+                    if (_matLadleWater.HasProperty("_DipTime")) _matLadleWater.SetFloat("_DipTime", Time.time);
+                    if (_matLadleWater.HasProperty("_DipStrength")) _matLadleWater.SetFloat("_DipStrength", 0.85f);
+                    waterMr.sharedMaterial = _matLadleWater;
+                    _ladleWaterTr = waterDisc.transform;
+                    _sloshVel = new Vector2(0.065f, -0.055f); // Initial slosh right after scooping water!
+                    _sloshAgitation = 0.75f;
                     ladleHolder.SetActive(false);
                     _waterLadleVisual = ladleHolder;
                 }
@@ -346,22 +500,26 @@ namespace ThePencilRoom
                 _doughBlob = doughGo.transform;
                 _doughBlob.gameObject.SetActive(false);
 
-                // Dedicated flat transparent water surface inside the mortar bowl (visible when water is poured!)
-                var waterPoolGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                waterPoolGo.name = "MortarWaterPool";
-                Destroy(waterPoolGo.GetComponent<Collider>());
+                // Dedicated circular URP water surface inside the mortar bowl (clear glass-still when poured, ripples & turns to graphite slurry while kneading!)
+                var waterPoolGo = new GameObject("MortarWaterPool");
                 waterPoolGo.transform.SetParent(root, false);
                 waterPoolGo.transform.localPosition = new Vector3(0f, -0.012f, 0f);
-                waterPoolGo.transform.localScale = new Vector3(0.22f, 0.008f, 0.22f);
-                _matMortarWater = CreateMat(new Color(0.14f, 0.44f, 0.54f, 0.64f), 0.92f, 0.06f);
-                if (_matMortarWater.HasProperty("_Surface")) _matMortarWater.SetFloat("_Surface", 1f);
-                if (_matMortarWater.HasProperty("_Blend")) _matMortarWater.SetFloat("_Blend", 0f);
-                if (_matMortarWater.HasProperty("_SrcBlend")) _matMortarWater.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                if (_matMortarWater.HasProperty("_DstBlend")) _matMortarWater.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                if (_matMortarWater.HasProperty("_ZWrite")) _matMortarWater.SetFloat("_ZWrite", 0f);
-                _matMortarWater.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                _matMortarWater.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
-                waterPoolGo.GetComponent<Renderer>().sharedMaterial = _matMortarWater;
+                waterPoolGo.transform.localRotation = Quaternion.identity;
+                waterPoolGo.transform.localScale = new Vector3(0.22f, 1f, 0.22f);
+                var poolMf = waterPoolGo.AddComponent<MeshFilter>();
+                poolMf.sharedMesh = CreateSubdividedHorizontalWaterMesh(1f, 1f, 16, 16);
+                var poolMr = waterPoolGo.AddComponent<MeshRenderer>();
+                poolMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var poolMatAsset = Resources.Load<Material>("Art/M_BucketWater") ?? Resources.Load<Material>("Art/M_PaintRinseWater");
+                Shader poolWaterShader = Shader.Find("ThePencilRoom/URP_PaintRinseWater");
+                _matMortarWater = poolMatAsset != null
+                    ? new Material(poolMatAsset)
+                    : (poolWaterShader != null ? new Material(poolWaterShader) : CreateMat(new Color(0.54f, 0.80f, 0.88f, 0.40f), 0.92f, 0.04f));
+                if (_matMortarWater.HasProperty("_CircularMask")) _matMortarWater.SetFloat("_CircularMask", 1f);
+                if (_matMortarWater.HasProperty("_WaterColor")) _matMortarWater.SetColor("_WaterColor", new Color(0.54f, 0.80f, 0.88f, 0.36f));
+                if (_matMortarWater.HasProperty("_DeepColor")) _matMortarWater.SetColor("_DeepColor", new Color(0.18f, 0.20f, 0.21f, 0.86f));
+                if (_matMortarWater.HasProperty("_Murkiness")) _matMortarWater.SetFloat("_Murkiness", 0f);
+                poolMr.sharedMaterial = _matMortarWater;
                 _mortarWaterPool = waterPoolGo.transform;
                 _mortarWaterPool.gameObject.SetActive(false);
 
@@ -626,23 +784,38 @@ namespace ThePencilRoom
                 bool hasWater = WaterScoops > 0;
                 if (_mortarWaterPool != null)
                 {
-                    // Real flat transparent water surface inside the mortar (visible for pure water OR shallow puddle until kneaded in!)
+                    // Real circular URP water surface inside the mortar (clear when pure water, clouds to graphite/clay slurry as you knead!)
                     float absorb01 = dryTotal > 0 ? Mathf.Clamp01(MixHomogeneity / 0.65f) : 0f;
                     bool showPool = IsKneadingInBowl && !IsRollingOnBoard && hasWater && absorb01 < 0.98f;
+                    bool justShown = showPool && !_mortarWaterPool.gameObject.activeSelf;
                     _mortarWaterPool.gameObject.SetActive(showPool);
                     if (showPool)
                     {
-                        float poolSize = Mathf.Lerp(dryTotal == 0 ? 0.22f : 0.24f, 0.10f, absorb01);
+                        float poolSize = Mathf.Lerp(dryTotal == 0 ? 0.22f : 0.24f, 0.11f, absorb01);
                         float poolY = dryTotal == 0 ? (-0.016f + Mathf.Clamp(WaterScoops, 1, 2) * 0.012f) : Mathf.Lerp(-0.008f, -0.024f, absorb01);
                         _mortarWaterPool.localPosition = new Vector3(0f, poolY, 0f);
-                        _mortarWaterPool.localScale = new Vector3(poolSize, 0.006f, poolSize);
+                        _mortarWaterPool.localScale = new Vector3(poolSize, 1f, poolSize);
                         if (_matMortarWater != null)
                         {
-                            Color waterCol = dryTotal > 0
-                                ? UnityEngine.Color.Lerp(new Color(0.14f, 0.44f, 0.54f, 0.64f), new Color(0.10f, 0.14f, 0.16f, 0.52f), GraphiteRatio)
-                                : new Color(0.14f, 0.44f, 0.54f, 0.66f);
-                            waterCol.a *= (1f - absorb01 * 0.85f);
-                            SetMatStyle(_matMortarWater, waterCol, 0.92f, 0.06f);
+                            float fade = 1f - absorb01 * 0.85f;
+                            if (_matMortarWater.HasProperty("_WaterColor"))
+                            {
+                                _matMortarWater.SetColor("_WaterColor", new Color(0.54f, 0.80f, 0.88f, 0.36f * fade));
+                                Color slurryCol = UnityEngine.Color.Lerp(new Color(0.68f, 0.66f, 0.60f, 0.86f * fade), new Color(0.14f, 0.15f, 0.16f, 0.88f * fade), GraphiteRatio);
+                                _matMortarWater.SetColor("_DeepColor", slurryCol);
+                                float murk = dryTotal > 0 ? Mathf.Clamp01(0.18f + absorb01 * 0.82f) : 0f;
+                                _matMortarWater.SetFloat("_Murkiness", murk);
+                                if (justShown)
+                                {
+                                    _matMortarWater.SetFloat("_DipTime", Time.time);
+                                    _matMortarWater.SetFloat("_DipStrength", 1.15f);
+                                }
+                            }
+                            else
+                            {
+                                Color waterCol = new Color(0.54f, 0.80f, 0.88f, 0.42f * fade);
+                                SetMatStyle(_matMortarWater, waterCol, 0.92f, 0.06f);
+                            }
                         }
                     }
                 }

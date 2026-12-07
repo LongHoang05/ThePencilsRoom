@@ -74,6 +74,8 @@ namespace ThePencilRoom
         public bool BuiltByMachine;
         public bool GlueOverflow;
         public bool OverSanded;
+        public bool TipBluntOrSnapped;
+        public bool TipUneven;
 
         public int TotalScore => Mathf.Clamp(
             Straightness + CoreAlignment + SurfaceSmoothness + PaintCoverage + LengthAccuracy + FerruleAndEraser + Intactness,
@@ -101,8 +103,10 @@ namespace ThePencilRoom
             if (OverSanded) sb.Append("Mài mỏng/xước; ");
             if (PaintSmudged) sb.Append("Sơn lem/chảy; ");
             if (WrongColorOrGrade) sb.Append("Sai màu/độ cứng; ");
-            if (LengthAccuracy < 6) sb.Append("Sai chiều dài; ");
+            if (LengthAccuracy < 6) sb.Append("Quá ngắn/sai dài; ");
             if (FerruleAndEraser < 6) sb.Append("Tẩy gắn lệch; ");
+            if (TipBluntOrSnapped) sb.Append("Đầu chì cùn/gãy; ");
+            if (TipUneven) sb.Append("Gọt vát lệch; ");
             if (Intactness < 7) sb.Append("Va đập trầy; ");
             return sb.Length == 0 ? "Không có lỗi." : sb.ToString().TrimEnd(' ', ';');
         }

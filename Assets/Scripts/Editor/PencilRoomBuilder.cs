@@ -481,7 +481,7 @@ namespace ThePencilRoom.Editor
             // Mount Bench_Vise right at the FRONT EDGE of Workbench_ZoneA so Vise_Handle overhangs in clear air and spins 360° with ZERO table clipping!
             var benchViseHolder = new GameObject("Bench_Vise");
             benchViseHolder.transform.SetParent(viseSt.transform, false);
-            benchViseHolder.transform.localPosition = new Vector3(-0.04f, 0.0f, -0.11f);
+            benchViseHolder.transform.localPosition = new Vector3(-0.04f, 0.0f, -0.095f);
             benchViseHolder.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
             benchViseHolder.transform.localScale = Vector3.one * 0.34f;
             var viseGlbAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Station1_BenchVise.glb");
@@ -495,8 +495,8 @@ namespace ThePencilRoom.Editor
             benchViseCtrl.HandleSpinAxis = Vector3.right;
             benchViseCtrl.JawSlideAxis = Vector3.right;
             benchViseCtrl.ThreadPitch = 0.045f;
-            benchViseCtrl.MinJawOffset = -0.19f;
-            benchViseCtrl.MaxJawOffset = 0.06f;
+            benchViseCtrl.MinJawOffset = -0.15f;
+            benchViseCtrl.MaxJawOffset = 0.0f;
             benchViseCtrl.AutoResolveHierarchy();
             if (benchViseCtrl.HandleGripAnchor != null)
             {
@@ -513,7 +513,7 @@ namespace ThePencilRoom.Editor
 
             viseSt.SecondaryAnimatedPart = benchViseCtrl.ViseMovingJaw != null ? benchViseCtrl.ViseMovingJaw : benchViseHolder.transform;
             // Lay the wood slat FLAT HORIZONTALLY nestled inside the jaws, top face flush with the silver jaw plates!
-            viseSt.SlotAnchor.localPosition = new Vector3(-0.04f, 0.140f, -0.208f);
+            viseSt.SlotAnchor.localPosition = new Vector3(-0.04f, 0.140f, -0.193f);
             viseSt.SlotAnchor.localRotation = Quaternion.identity;
 
             // New Woodcarving Gouge (SM_Tool_WoodcarvingGouge.glb wrapped so local +Z points directly out of Blade_Tip!)

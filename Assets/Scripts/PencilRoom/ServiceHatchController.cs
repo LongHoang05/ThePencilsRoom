@@ -19,12 +19,17 @@ namespace ThePencilRoom
         [SerializeField] private Transform hatchBellClapper;
         [SerializeField] private Transform hatchBellRope;
         [SerializeField] private RopeSpringChain ropeSpringChain;
+        [Tooltip("Cánh tay thò từ trong hộc tối ra lấy bút khi chuông rung và cửa mở.")]
+        [SerializeField] private Transform deliveryHandRoot;
+        [SerializeField] private HandPoseController deliveryHandPose;
 
-        [Header("Shutter Door Motion (Cửa sập thép)")]
+        [Header("Shutter Door Motion (Cửa sập thép cuốn vào khung)")]
         [Tooltip("Trục trượt cục bộ của Hatch_ShutterDoor (mặc định +Y trượt lên).")]
         [SerializeField] private Vector3 slideAxis = Vector3.up;
         [Tooltip("Khoảng cách trượt mở tối đa (m).")]
-        [SerializeField] private float openDistance = 0.44f;
+        [SerializeField] private float openDistance = 0.42f;
+        [Tooltip("Thu gọn chiều cao cửa khi kéo lên để cửa cuộn gọn trong khung, không trồi lên sau lưng chuông.")]
+        [SerializeField, Range(0.08f, 1f)] private float openShutterScaleY = 0.14f;
         [Tooltip("Thời gian tăng/giảm tốc SmoothDamp tạo cảm giác cửa sắt nặng.")]
         [SerializeField] private float shutterSmoothTime = 0.24f;
         [Tooltip("Vận tốc trượt tối đa (m/s).")]
@@ -59,19 +64,27 @@ namespace ThePencilRoom
         [SerializeField] private AudioClip shutterSlideClip;
         [SerializeField] private AudioClip shutterThudClip;
 
+        [Header("Delivery Hand Sequence (Tay thò ra lấy bút)")]
+        [SerializeField] private Vector3 handRetractedLocalPos = new Vector3(0.0f, -0.22f, -0.44f);
+        [SerializeField] private Vector3 handExtendedLocalPos = new Vector3(0.0f, -0.20f, 0.24f);
+
         [Header("Gameplay Events")]
         public UnityEvent OnBellRung;
         public UnityEvent OnShutterOpened;
         public UnityEvent OnShutterClosed;
+        public UnityEvent OnHandGrabbedItems;
 
         public bool IsOpen { get; private set; }
         public bool IsMoving { get; private set; }
+        public bool IsDeliverySequenceRunning { get; private set; }
 
         // Cached rest transforms
         private Vector3 _shutterRestLocalPos;
+        private Vector3 _shutterRestLocalScale = Vector3.one;
         private Quaternion _bellRestLocalRot;
         private Quaternion _clapperRestLocalRot;
         private Vector3 _ropeRestLocalPos;
+        private Vector3 _ropeRestLocalScale = Vector3.one;
         private Quaternion _ropeRestLocalRot;
         private bool _initialized;
 
@@ -113,20 +126,125 @@ namespace ThePencilRoom
                 hatchBellRope = FindChildContains(transform, "Hatch_BellRope");
             if (ropeSpringChain == null && hatchBellRope != null)
                 ropeSpringChain = hatchBellRope.GetComponent<RopeSpringChain>();
+            if (deliveryHandRoot == null)
+                deliveryHandRoot = FindChildContains(transform, "DeliveryHandPivot");
+            if (deliveryHandPose == null && deliveryHandRoot != null)
+                deliveryHandPose = deliveryHandRoot.GetComponentInChildren<HandPoseController>(true);
         }
 
         private void CaptureRestTransforms()
         {
             if (_initialized) return;
-            if (hatchShutterDoor != null) _shutterRestLocalPos = hatchShutterDoor.localPosition;
+            if (hatchShutterDoor != null)
+            {
+                _shutterRestLocalPos = hatchShutterDoor.localPosition;
+                _shutterRestLocalScale = hatchShutterDoor.localScale;
+            }
             if (hatchBell != null) _bellRestLocalRot = hatchBell.localRotation;
             if (hatchBellClapper != null) _clapperRestLocalRot = hatchBellClapper.localRotation;
             if (hatchBellRope != null)
             {
+                // Seat the top knot firmly INSIDE the clapper loop (+3.2 cm up) so the rope never floats detached!
+                hatchBellRope.localPosition += new Vector3(0f, 0.032f, 0f);
                 _ropeRestLocalPos = hatchBellRope.localPosition;
+                _ropeRestLocalScale = hatchBellRope.localScale;
                 _ropeRestLocalRot = hatchBellRope.localRotation;
             }
+            if (deliveryHandRoot != null)
+            {
+                deliveryHandRoot.localPosition = handRetractedLocalPos;
+                deliveryHandRoot.gameObject.SetActive(false);
+            }
             _initialized = true;
+        }
+
+        /// <summary>
+        /// Chạy trọn bộ hoạt họa giao hàng: Rung chuông -> Cửa thép tự kéo lên -> Bàn tay thò ra lấy bút -> Rút tay vào -> Đóng cửa lại!
+        /// </summary>
+        public void TriggerDeliverySequence(System.Action onHandGrabPencils = null)
+        {
+            if (!_initialized) CaptureRestTransforms();
+            if (IsDeliverySequenceRunning)
+            {
+                RingBell();
+                return;
+            }
+            StartCoroutine(DeliverySequenceRoutine(onHandGrabPencils));
+        }
+
+        private System.Collections.IEnumerator DeliverySequenceRoutine(System.Action onHandGrabPencils)
+        {
+            IsDeliverySequenceRunning = true;
+
+            // 1. Ring the brass bell
+            RingBell();
+            yield return new WaitForSeconds(0.45f);
+
+            // 2. Open steel shutter smoothly (rolls up inside upper frame!)
+            OpenShutter();
+            float waitOpen = 0f;
+            while (IsMoving && waitOpen < 2.2f)
+            {
+                waitOpen += Time.deltaTime;
+                yield return null;
+            }
+            yield return new WaitForSeconds(0.18f);
+
+            // 3. Creepy hand reaches out from the dark chute to grab the pencils!
+            if (deliveryHandRoot != null)
+            {
+                deliveryHandRoot.gameObject.SetActive(true);
+                deliveryHandRoot.localPosition = handRetractedLocalPos;
+                if (deliveryHandPose != null) deliveryHandPose.SetPose(HandPoseType.OpenReach, 0.14f);
+
+                // Reach out smoothly
+                float reachDur = 0.52f;
+                for (float t = 0f; t < reachDur; t += Time.deltaTime)
+                {
+                    float u = Mathf.SmoothStep(0f, 1f, t / reachDur);
+                    deliveryHandRoot.localPosition = Vector3.Lerp(handRetractedLocalPos, handExtendedLocalPos, u);
+                    yield return null;
+                }
+                deliveryHandRoot.localPosition = handExtendedLocalPos;
+
+                // Grab fingers closed + collect pencils!
+                if (deliveryHandPose != null) deliveryHandPose.SetPose(HandPoseType.GrabBlock, 0.12f);
+                PencilRoomAudio.Instance?.PlayWoodBump(0.50f);
+                yield return new WaitForSeconds(0.18f);
+
+                onHandGrabPencils?.Invoke();
+                OnHandGrabbedItems?.Invoke();
+                yield return new WaitForSeconds(0.16f);
+
+                // Retract hand smoothly back into the dark chute
+                float retDur = 0.48f;
+                for (float t = 0f; t < retDur; t += Time.deltaTime)
+                {
+                    float u = Mathf.SmoothStep(0f, 1f, t / retDur);
+                    deliveryHandRoot.localPosition = Vector3.Lerp(handExtendedLocalPos, handRetractedLocalPos, u);
+                    yield return null;
+                }
+                deliveryHandRoot.localPosition = handRetractedLocalPos;
+                deliveryHandRoot.gameObject.SetActive(false);
+            }
+            else
+            {
+                onHandGrabPencils?.Invoke();
+                OnHandGrabbedItems?.Invoke();
+                yield return new WaitForSeconds(0.45f);
+            }
+
+            // 4. Close the heavy steel shutter shut!
+            yield return new WaitForSeconds(0.15f);
+            CloseShutter();
+            float waitClose = 0f;
+            while (IsMoving && waitClose < 2.2f)
+            {
+                waitClose += Time.deltaTime;
+                yield return null;
+            }
+
+            IsDeliverySequenceRunning = false;
         }
 
         // =========================================================================
@@ -219,13 +337,24 @@ namespace ThePencilRoom
                 dt);
 
             Vector3 dir = slideAxis.sqrMagnitude > 0.0001f ? slideAxis.normalized : Vector3.up;
+            float openFrac = openDistance > 0.001f ? Mathf.Clamp01(_shutterCurrentOffset / openDistance) : 0f;
             hatchShutterDoor.localPosition = _shutterRestLocalPos + dir * _shutterCurrentOffset;
+            // Roll/retract shutter height smoothly into upper steel header so it NEVER pokes out behind the brass bell!
+            hatchShutterDoor.localScale = new Vector3(
+                _shutterRestLocalScale.x,
+                _shutterRestLocalScale.y * Mathf.Lerp(1f, openShutterScaleY, openFrac),
+                _shutterRestLocalScale.z);
 
             if (Mathf.Abs(_shutterCurrentOffset - _shutterTargetOffset) <= 0.0025f)
             {
                 _shutterCurrentOffset = _shutterTargetOffset;
                 _shutterVelocity = 0f;
+                float finalFrac = openDistance > 0.001f ? Mathf.Clamp01(_shutterCurrentOffset / openDistance) : 0f;
                 hatchShutterDoor.localPosition = _shutterRestLocalPos + dir * _shutterCurrentOffset;
+                hatchShutterDoor.localScale = new Vector3(
+                    _shutterRestLocalScale.x,
+                    _shutterRestLocalScale.y * Mathf.Lerp(1f, openShutterScaleY, finalFrac),
+                    _shutterRestLocalScale.z);
                 IsMoving = false;
 
                 bool nowOpen = _shutterTargetOffset > openDistance * 0.5f;
@@ -301,7 +430,10 @@ namespace ThePencilRoom
                 _ropeDropVel = 0f;
             }
 
-            hatchBellRope.localPosition = _ropeRestLocalPos + Vector3.down * _ropeCurrentDrop;
+            // Keep top knot firmly anchored to clapper & elastically stretch rope length when pulled (ZERO detachment gap!)
+            hatchBellRope.localPosition = _ropeRestLocalPos;
+            float stretchY = 1f + (_ropeCurrentDrop / Mathf.Max(0.01f, ropePullDistance)) * 0.09f;
+            hatchBellRope.localScale = new Vector3(_ropeRestLocalScale.x, _ropeRestLocalScale.y * stretchY, _ropeRestLocalScale.z);
 
             // Subtle counter-rotation against parent bell + clapper angle so rope hangs naturally under gravity
             Vector3 axis = swingAxis.sqrMagnitude > 0.0001f ? swingAxis.normalized : Vector3.right;

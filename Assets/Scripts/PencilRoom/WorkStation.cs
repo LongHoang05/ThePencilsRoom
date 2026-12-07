@@ -6598,11 +6598,16 @@ namespace ThePencilRoom
                     var hatch = GetComponentInChildren<ServiceHatchController>(true);
                     if (hatch != null)
                     {
-                        hatch.RingBell();
-                        hatch.ToggleShutter();
+                        hatch.TriggerDeliverySequence(() =>
+                        {
+                            if (TrayItems.Count > 0)
+                                gm.SubmitDeliveryCrate(TrayItems);
+                        });
                     }
-                    if (TrayItems.Count > 0)
+                    else if (TrayItems.Count > 0)
+                    {
                         gm.SubmitDeliveryCrate(TrayItems);
+                    }
                     break;
                 case StationKind.GrooveMachine:
                     if (!gm.Profile.HasGrooveMachine) gm.NotifyToast("Chưa mua Máy Cắt Rãnh (800 Cr trong [Tab]).", new Color(0.95f, 0.72f, 0.25f));

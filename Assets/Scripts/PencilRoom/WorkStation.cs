@@ -3542,26 +3542,15 @@ namespace ThePencilRoom
             }
             _workProgress = depthSum / PencilItem.CarveSegCount;
 
-            // Evaluate closest uncleared knot, weak spot & warning ring
+            // Wood knot mechanic removed — smooth uninterrupted carving across the entire cedar slat
             float segLen = 0.298f / PencilItem.CarveSegCount;
             int hoverSeg = Mathf.Clamp(Mathf.FloorToInt((_knifePosX + 0.149f) / segLen), 0, PencilItem.CarveSegCount - 1);
             int nearKnotSeg = -1;
-            int minDistKnot = 99;
-            if (!SlottedItem.Knot1Cleared)
-            {
-                int d1 = Mathf.Abs(hoverSeg - SlottedItem.KnotSeg);
-                if (d1 <= 2) { minDistKnot = d1; nearKnotSeg = SlottedItem.KnotSeg; }
-            }
-            if (SlottedItem.KnotSeg2 >= 0 && !SlottedItem.Knot2Cleared)
-            {
-                int d2 = Mathf.Abs(hoverSeg - SlottedItem.KnotSeg2);
-                if (d2 <= 2 && d2 < minDistKnot) { minDistKnot = d2; nearKnotSeg = SlottedItem.KnotSeg2; }
-            }
-            bool nearKnotZone = nearKnotSeg >= 0;
-            bool hittingKnot = nearKnotZone && minDistKnot <= 1;
-            bool nearWeakSpot = SlottedItem.WeakSeg >= 0 && Mathf.Abs(hoverSeg - SlottedItem.WeakSeg) <= 1;
+            bool nearKnotZone = false;
+            bool hittingKnot = false;
+            bool nearWeakSpot = false;
             bool sharp = gm.Profile.HasSharpKnife;
-            float knotDangerP = sharp ? 0.78f : (gm.Profile.Day <= 2 ? 0.72f : 0.68f);
+            float knotDangerP = 1f;
 
             SlottedItem.SetKnotAlertVisual(false, -1, false);
 
@@ -5621,11 +5610,6 @@ namespace ThePencilRoom
 
             if (Kind == StationKind.ViseAndGroove && SlottedItem.Stage == PencilStage.RawBlock)
             {
-                float segLen = 0.298f / PencilItem.CarveSegCount;
-                int hoverSeg = Mathf.Clamp(Mathf.FloorToInt((_knifePosX + 0.149f) / segLen), 0, PencilItem.CarveSegCount - 1);
-                bool inKnot = (!SlottedItem.Knot1Cleared && Mathf.Abs(hoverSeg - SlottedItem.KnotSeg) <= 2)
-                           || (SlottedItem.KnotSeg2 >= 0 && !SlottedItem.Knot2Cleared && Mathf.Abs(hoverSeg - SlottedItem.KnotSeg2) <= 2);
-
                 fb.Active = true;
                 fb.Mode = MiniMechanicMode.PhysicalChisel;
                 fb.Title = "ĐỤC RÃNH TỰ ĐỘNG";
@@ -5638,7 +5622,7 @@ namespace ThePencilRoom
                 fb.TrackDeviation = 0f;
                 fb.ExtraAngleDeg = 0f;
                 fb.IsInSweetSpot = true;
-                fb.KnotAlert = inKnot;
+                fb.KnotAlert = false;
                 fb.ExtraWoodInfo = $"Tiến độ đục: {Mathf.RoundToInt(_workProgress * 100)}%";
                 fb.StatusWarning = SlottedItem.IsWoodRuined
                     ? "PHÔI ĐÃ NỨT VỠ — [E] VỨT THÙNG PHẾ LIỆU!"

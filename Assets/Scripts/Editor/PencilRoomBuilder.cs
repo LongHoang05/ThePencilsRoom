@@ -800,7 +800,8 @@ namespace ThePencilRoom.Editor
             wallDuct.transform.localScale = new Vector3(0.115f, 1.16f, 0.115f);
             wallDuct.GetComponent<Renderer>().sharedMaterial = pipeMat;
 
-            kilnSt.SlotAnchor.localPosition = new Vector3(-0.18f, 1.12f, -0.18f);
+            // Recessed deep inside the hollow furnace chamber so the 0.38m ceramic tray stays 100% behind the closed door while baking!
+            kilnSt.SlotAnchor.localPosition = new Vector3(-0.18f, 1.06f, 0.06f);
             // Warm red-orange interior chamber glow light INSIDE the hollow furnace cavity!
             var kilnGlowGo = new GameObject("KilnGlowLight");
             kilnGlowGo.transform.SetParent(kilnSt.transform, false);

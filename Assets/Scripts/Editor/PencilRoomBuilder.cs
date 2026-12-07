@@ -440,30 +440,55 @@ namespace ThePencilRoom.Editor
             viseSt.transform.localScale = Vector3.one * 1.68f;
 
             // New 3-tier Mechanical Bench Vise (SM_Station1_BenchVise.fbx: Vise_Base -> Vise_MovingJaw -> Vise_Handle)
-            var benchViseHolder = SpawnGlb("Assets/Art/Models/SM_Station1_BenchVise.fbx", viseSt.transform, Vector3.zero, 0.36f, Quaternion.identity);
-            benchViseHolder.name = "Bench_Vise";
+            // Keep native FBX (100,100,100) scale & (270,0,0) rotation intact inside Bench_Vise wrapper!
+            // Rotating +90° Y maps +X (MovingJaw + Handle) toward -Z (directly facing the player!)
+            var benchViseHolder = new GameObject("Bench_Vise");
+            benchViseHolder.transform.SetParent(viseSt.transform, false);
+            benchViseHolder.transform.localPosition = new Vector3(-0.04f, 0.0f, 0.06f);
+            benchViseHolder.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            benchViseHolder.transform.localScale = Vector3.one * 0.34f;
+            var viseFbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Station1_BenchVise.fbx");
+            if (viseFbxAsset != null)
+            {
+                var viseInst = (GameObject)PrefabUtility.InstantiatePrefab(viseFbxAsset, benchViseHolder.transform);
+                viseInst.name = "Vise_Base";
+                foreach (var c in viseInst.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+                // Apply industrial cast-iron & brushed-steel PBR materials (FBX has untextured white default material)
+                var matViseBody = MakeMat(new Color(0.16f, 0.21f, 0.24f), 0.36f, 0.68f, null, null, null, texSteelNrm, 0.65f, texSteelMask);
+                var matViseHandle = MakeMat(new Color(0.56f, 0.58f, 0.60f), 0.58f, 0.88f, null, null, null, texSteelNrm, 0.35f, texSteelMask);
+                foreach (var r in viseInst.GetComponentsInChildren<Renderer>(true))
+                {
+                    bool isHandle = r.name.IndexOf("Handle", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                    r.sharedMaterial = isHandle ? matViseHandle : matViseBody;
+                }
+            }
             var benchViseCtrl = benchViseHolder.AddComponent<BenchViseController>();
+            benchViseCtrl.HandleSpinAxis = Vector3.right;
+            benchViseCtrl.JawSlideAxis = Vector3.right;
+            benchViseCtrl.ThreadPitch = 0.00018f;
+            benchViseCtrl.MinJawOffset = 0.0f;
+            benchViseCtrl.MaxJawOffset = 0.0012f;
             benchViseCtrl.AutoResolveHierarchy();
             viseSt.SecondaryAnimatedPart = benchViseCtrl.ViseMovingJaw != null ? benchViseCtrl.ViseMovingJaw : benchViseHolder.transform;
-            viseSt.SlotAnchor.localPosition = new Vector3(0.045f, 0.175f, 0f);
+            viseSt.SlotAnchor.localPosition = new Vector3(-0.04f, 0.165f, 0.04f);
             viseSt.SlotAnchor.localRotation = Quaternion.Euler(-88f, 0f, 0f);
 
             // New Woodcarving Gouge (SM_Tool_WoodcarvingGouge.glb wrapped so local +Z points directly out of Blade_Tip!)
             var gougeRestAnchor = new GameObject("Gouge_RestAnchor").transform;
             gougeRestAnchor.SetParent(viseSt.transform, false);
-            gougeRestAnchor.localPosition = new Vector3(0.28f, 0.025f, -0.10f);
-            gougeRestAnchor.localRotation = Quaternion.Euler(0f, -22f, 0f);
+            gougeRestAnchor.localPosition = new Vector3(0.28f, 0.020f, -0.06f);
+            gougeRestAnchor.localRotation = Quaternion.Euler(0f, -18f, 0f);
 
             var viseChiselPivot = new GameObject("Woodcarving_Gouge").transform;
             viseChiselPivot.SetParent(viseSt.transform, false);
-            viseChiselPivot.localPosition = new Vector3(0.045f, 0.168f, -0.019f);
-            viseChiselPivot.localRotation = Quaternion.identity;
-            var gougeVis = SpawnGlb("Assets/Art/Models/SM_Tool_WoodcarvingGouge.glb", viseChiselPivot, new Vector3(0f, -0.015f, 0f), 0.17f, Quaternion.Euler(0f, 90f, 0f));
+            viseChiselPivot.localPosition = gougeRestAnchor.localPosition;
+            viseChiselPivot.localRotation = gougeRestAnchor.localRotation;
+            var gougeVis = SpawnGlb("Assets/Art/Models/SM_Tool_WoodcarvingGouge.glb", viseChiselPivot, Vector3.zero, 0.22f, Quaternion.Euler(0f, 90f, 0f));
             gougeVis.name = "Gouge_Mesh";
             var gougeTool = viseChiselPivot.gameObject.AddComponent<WoodGougeTool>();
             gougeTool.RestAnchor = gougeRestAnchor;
             gougeTool.EnsureBladeTip();
-            gougeTool.BladeTip.localPosition = new Vector3(0f, 0f, 0.085f);
+            gougeTool.BladeTip.localPosition = new Vector3(0f, 0f, 0.11f);
 
             var knifeGlove = SpawnRawGlb("Assets/Art/Models/SM_Tool_KnifeGloveHand.glb", viseChiselPivot, Vector3.zero, 1.0f, Quaternion.identity);
             knifeGlove.SetActive(false);

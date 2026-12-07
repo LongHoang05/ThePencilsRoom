@@ -461,8 +461,8 @@ namespace ThePencilRoom.Editor
             benchViseCtrl.MaxJawOffset = 0.06f;
             benchViseCtrl.AutoResolveHierarchy();
             viseSt.SecondaryAnimatedPart = benchViseCtrl.ViseMovingJaw != null ? benchViseCtrl.ViseMovingJaw : benchViseHolder.transform;
-            // Lay the wood slat FLAT HORIZONTALLY right between the two vise jaws!
-            viseSt.SlotAnchor.localPosition = new Vector3(-0.04f, 0.145f, 0.01f);
+            // Lay the wood slat FLAT HORIZONTALLY dead-center in the gap between the two steel vise jaws!
+            viseSt.SlotAnchor.localPosition = new Vector3(-0.04f, 0.132f, -0.068f);
             viseSt.SlotAnchor.localRotation = Quaternion.identity;
 
             // New Woodcarving Gouge (SM_Tool_WoodcarvingGouge.glb wrapped so local +Z points directly out of Blade_Tip!)
@@ -482,9 +482,8 @@ namespace ThePencilRoom.Editor
             gougeTool.EnsureBladeTip();
             gougeTool.BladeTip.localPosition = new Vector3(0f, 0f, 0.11f);
 
-            var knifeGlove = SpawnRawGlb("Assets/Art/Models/SM_Tool_KnifeGloveHand.glb", viseChiselPivot, Vector3.zero, 1.0f, Quaternion.identity);
-            knifeGlove.SetActive(false);
-            viseSt.FocusGloveHand = knifeGlove;
+            // No legacy floating balloon glove — clean woodcarving gouge slides directly along the groove!
+            viseSt.FocusGloveHand = null;
             var liveCurl = SpawnRawGlb("Assets/Art/Models/SM_Tool_LiveCurlCluster.glb", viseChiselPivot, new Vector3(0f, 0.002f, 0.002f), 1.0f, Quaternion.identity);
             liveCurl.SetActive(false);
             viseSt.LiveBladeCurl = liveCurl.transform;
@@ -523,16 +522,8 @@ namespace ThePencilRoom.Editor
             UnityEngine.Object.DestroyImmediate(bulbBead.GetComponent<Collider>());
             bulbBead.GetComponent<Renderer>().sharedMaterial = bulbMat;
 
-            // Diegetic Torn Craft-Paper + Brass Analog Gauge Card hanging right under the suspended wood billet
-            var diegeticBoard = SpawnRawGlb("Assets/Art/Models/SM_Vise_DiegeticBoard.glb", viseSt.transform, new Vector3(0.052f, 0.111f, -0.015f), 1.08f, Quaternion.Euler(5f, 0f, 0f));
-            var angNeedle = SpawnRawGlb("Assets/Art/Models/SM_Vise_DialNeedle.glb", diegeticBoard.transform, new Vector3(-0.00612f, -0.00512f, 0f), 1.0f, Quaternion.identity);
-            var pressNeedle = SpawnRawGlb("Assets/Art/Models/SM_Vise_DialNeedle.glb", diegeticBoard.transform, new Vector3(0.02754f, 0f, 0f), 1.0f, Quaternion.identity);
-            var depthSlider = SpawnRawGlb("Assets/Art/Models/SM_Vise_DepthSlider.glb", diegeticBoard.transform, new Vector3(-0.03468f, -0.02176f, 0f), 1.0f, Quaternion.identity);
-            diegeticBoard.SetActive(false);
-            viseSt.DiegeticBoardRoot = diegeticBoard;
-            viseSt.DiegeticAngleNeedle = angNeedle.transform;
-            viseSt.DiegeticPressNeedle = pressNeedle.transform;
-            viseSt.DiegeticDepthSlider = depthSlider.transform;
+            // Legacy DiegeticBoard removed so it doesn't clip into the new cast-iron Bench Vise
+            viseSt.DiegeticBoardRoot = null;
 
             var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-0.42f, 0.92f, 3.20f), StationKind.GraphiteCutter, "2. NHÀO & NẶN CHÌ");
             // Anti-slip rubber mat + contact graphite dust ring under Mortar Bowl

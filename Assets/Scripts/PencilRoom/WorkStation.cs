@@ -3699,13 +3699,20 @@ namespace ThePencilRoom
             _bladeStuck = false;
             _bladeVibration = 0.16f;
 
-            if (AnimatedLeverOrHead != null && _capturedToolOrigin)
+            if (AnimatedLeverOrHead != null && SlotAnchor != null)
             {
                 float currentDepth = Mathf.Min(1f, SlottedItem.SegDepth[hoverSeg]);
-                float plungeZ = _baseToolLocalPos.z + currentDepth * 0.005f + _pressure * 0.004f;
-                float vibY = Mathf.Sin(Time.time * 64f) * 0.0005f;
-                AnimatedLeverOrHead.localPosition = new Vector3(_baseToolLocalPos.x + _knifePosX, _baseToolLocalPos.y + vibY, plungeZ);
-                AnimatedLeverOrHead.localRotation = _baseToolLocalRot * Quaternion.Euler(0f, 0f, _knifeDir * 4f);
+                float vibY = Mathf.Sin(Time.time * 64f) * 0.0006f;
+                // Position Woodcarving_Gouge so its steel Blade_Tip (+Z) digs DEAD-CENTER along the horizontal wood slat groove!
+                Vector3 slotPos = SlotAnchor.localPosition;
+                float handleTrailX = -_knifeDir * 0.095f;
+                Vector3 targetPos = new Vector3(
+                    slotPos.x + _knifePosX + handleTrailX,
+                    slotPos.y + 0.052f - currentDepth * 0.005f + vibY,
+                    slotPos.z);
+                Quaternion targetRot = Quaternion.Euler(22f, _knifeDir < 0f ? -90f : 90f, 0f);
+                AnimatedLeverOrHead.localPosition = Vector3.Lerp(AnimatedLeverOrHead.localPosition, targetPos, dt * 24f);
+                AnimatedLeverOrHead.localRotation = Quaternion.Slerp(AnimatedLeverOrHead.localRotation, targetRot, dt * 18f);
             }
 
             float carveAmount = Mathf.Clamp((stepDist / 0.042f) * Mathf.Lerp(0.85f, 1.35f, _pressure), 0.01f, 0.55f);
@@ -3761,7 +3768,13 @@ namespace ThePencilRoom
             if (deepCount >= PencilItem.CarveSegCount - 1)
             {
                 CompleteViseGroove(gm, shallowFinish: false);
-                player?.ExitFocusMode();
+                if (AnimatedLeverOrHead != null && _capturedToolOrigin)
+                {
+                    AnimatedLeverOrHead.DOLocalMove(_baseToolLocalPos, 0.25f).SetEase(TweenEase.OutCubic);
+                    AnimatedLeverOrHead.DOLocalRotate(_baseToolLocalRot.eulerAngles, 0.25f).SetEase(TweenEase.OutCubic);
+                }
+                if (!_viseClamped)
+                    player?.ExitFocusMode();
             }
         }
 

@@ -44,9 +44,36 @@ namespace ThePencilRoom
         public bool IsLivePainting;         // Live stroke-by-stroke texture painting on clean UV barrel at Station 5
         public bool HasCustomPaintedTexture { get; private set; } // Preserves exact hand-painted colors/patterns after Station 5!
         public float LivePaintCoverage01 { get; private set; }
-        public float TipSharpness;          // 0..1 physical sharpening at Station 6 (>=0.85 = ready to write/deliver)
-        public bool LeadTipSnapped;         // True if excessive feed force snapped lead tip while sharpening
-        public bool IsTipSharpened => TipSharpness >= 0.85f;
+        public float TipSharpness;          // 0..1 physical sharpening at Station 6 (>=0.85 = usable, >=0.92 = needle-sharp!)
+        public float SharpenedLengthLoss;   // 0..0.58 physical wood shaved off from the front (0 = 18.0cm, 0.58 = ~7.6cm stub!)
+        public float TipSymmetry = 1f;      // 0..1 concentricity of the shaved cone (jerky/overspeed cranking chips collar!)
+        public int TipSnapCount;            // Number of times the graphite point broke during sharpening
+        public bool LeadTipSnapped;         // True if excessive force or overspeed snapped lead tip while sharpening
+        public bool IsTipSharpened => TipSharpness >= 0.85f && !LeadTipSnapped;
+        public bool IsSharpenedToStub => SharpenedLengthLoss >= 0.56f;
+        public float CurrentLengthCm => Mathf.Lerp(18.0f, 7.6f, Mathf.Clamp01(SharpenedLengthLoss / 0.58f));
+        public float GetCollarLocalX()
+        {
+            float shortenX = Mathf.Clamp(SharpenedLengthLoss, 0f, 0.58f) * 0.19f;
+            if (TipSharpness < 0.02f)
+                return Mathf.Min(0.075f, -0.148f + shortenX);
+            float coneLen = Mathf.Lerp(0.006f, 0.056f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(TipSharpness / 0.92f)));
+            return Mathf.Min(0.075f, -0.148f + coneLen + shortenX);
+        }
+        public float GetFrontTipLocalX()
+        {
+            float collarX = GetCollarLocalX();
+            if (TipSharpness < 0.02f)
+                return collarX;
+            float coneLen = Mathf.Lerp(0.006f, 0.056f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(TipSharpness / 0.92f)));
+            float woodTipX = collarX - coneLen;
+            if (TipSharpness < 0.25f)
+                return woodTipX;
+            if (LeadTipSnapped)
+                return woodTipX - 0.0045f;
+            float leadLen = Mathf.Lerp(0.003f, 0.028f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.25f, 1.0f, TipSharpness)));
+            return woodTipX - leadLen;
+        }
         public bool HasSecretText;
         public string SecretCarvedText = "";
         public bool IsReturnedEvidence;
@@ -144,11 +171,22 @@ namespace ThePencilRoom
         private Mesh _latheMesh;
         private Vector3[] _latheVerts;
         private Transform _paintCanvasBarrel;
+        private Mesh _paintCanvasMesh;
+        private Vector3[] _paintCanvasVerts;
+        private Vector2[] _paintCanvasUvs;
         private Texture2D _paintCanvasTex;
         private Color32[] _paintCanvasPixels;
         private bool[] _paintCanvasMask;
         private int _paintCanvasPaintedCount;
         private Material _matPaintCanvas;
+        private Transform _procConeTr;
+        private Mesh _procConeMesh;
+        private Vector3[] _procConeVerts;
+        private Material _matProcCone;
+        private Transform _procLeadTr;
+        private Mesh _procLeadMesh;
+        private Vector3[] _procLeadVerts;
+        private Material _matProcLead;
         private Material _matDough;
         private Material _matTrayLeads;
         private readonly GameObject[] _trayLeadRods = new GameObject[4];
@@ -593,9 +631,15 @@ namespace ThePencilRoom
                     _glueGuideSegs[gi] = guide;
                 }
                 BuildGluePuddleRibbon(root);
-                _topWood = SpawnArtPart("Art/SM_Pencil_TopWood", "TopWood", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.30f, 0.022f, 0.046f), _matWood);
+                _topWood = SpawnArtPart("Art/SM_Pencil_TopWood", "TopWood", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.30f, 0.022f, 0.046f), _matCedarMatch);
+                if (_matCedarMatch != null && _topWood != null)
+                {
+                    foreach (var r in _topWood.GetComponentsInChildren<Renderer>(true))
+                        r.sharedMaterial = _matCedarMatch;
+                }
                 BuildLatheBodyMesh(root);
                 BuildPaintCanvasBarrel(root);
+                BuildProceduralShavedTip(root);
 
                 _paintCoat = SpawnArtPart("Art/SM_Pencil_HexBarrel", "PaintCoat", root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.044f, 0.135f, 0.044f), _matPaintDynamic, true);
                 _woodCone = SpawnArtPart("Art/SM_Pencil_WoodCone", "WoodCone", root, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.032f, 0.032f, 0.032f), _matWood, true);
@@ -857,7 +901,11 @@ namespace ThePencilRoom
             if (_visualRoot != null)
             {
                 float grainVisualYaw = Stage == PencilStage.RawBlock ? WoodGrainAngleDeg * 0.10f : 0f;
-                _visualRoot.localRotation = Quaternion.Euler(VisualRollAngleDeg, LiveViseYawOffset + grainVisualYaw, 0f);
+                // Spin concentrically around the unified pencil centerline Y = +0.010 (zero wobble during Lathe & Paint!)
+                Quaternion rot = Quaternion.Euler(VisualRollAngleDeg, LiveViseYawOffset + grainVisualYaw, 0f);
+                Vector3 centerPivot = new Vector3(0f, 0.010f, 0f);
+                _visualRoot.localRotation = rot;
+                _visualRoot.localPosition = centerPivot - rot * centerPivot;
             }
 
             bool hasGroove = Stage >= PencilStage.Grooved || LiveGrooveProgress > 0.12f;
@@ -865,14 +913,18 @@ namespace ThePencilRoom
             {
                 for (int i = 0; i < CarveSegCount; i++) { SegDepth[i] = 1f; SegOffsetZ[i] = 0f; }
             }
-            bool isShapedPencil = Stage >= PencilStage.Trimmed; // Trimmed / Sanded / Painted / Completed use sharpened hex pencil geometry!
-            bool showLathe = IsLatheRounding && (Stage == PencilStage.Assembled || Stage == PencilStage.Trimmed);
-            bool showCarveBody = !isShapedPencil && !showLathe;
-            bool showLead = Stage >= PencilStage.LeadFitted && !isShapedPencil && !showLathe;
-            bool showGlue = (Stage >= PencilStage.Glued && Stage < PencilStage.Assembled) || (LiveGlueFill > 0.04f && Stage <= PencilStage.Assembled && !showLathe);
-            bool showTop = Stage == PencilStage.Assembled && !showLathe;
+            bool isShapedPencil = Stage >= PencilStage.Trimmed; // Trimmed / Sanded / Painted / Completed
             bool showPaintCanvas = (IsLivePainting && Stage == PencilStage.Sanded)
                 || (HasCustomPaintedTexture && Stage >= PencilStage.Painted);
+            // Keep the exact same cedar LatheBody seamlessly from Pressed (once unclamped/picked up after Glue Press!) -> Lathe Rounding -> Sanded (before Paint)!
+            bool showSandedLathe = Stage == PencilStage.Sanded && !showPaintCanvas && LivePaintFill <= 0.05f;
+            bool showPressedLathe = Stage == PencilStage.Assembled && !IsClamped;
+            bool showLathe = (IsLatheRounding && (Stage == PencilStage.Assembled || Stage == PencilStage.Trimmed))
+                || showPressedLathe || showSandedLathe;
+            bool showCarveBody = !isShapedPencil && !showLathe;
+            bool showLead = Stage >= PencilStage.LeadFitted && (showCarveBody || (showLathe && TipSharpness < 0.20f));
+            bool showGlue = (Stage >= PencilStage.Glued && Stage < PencilStage.Assembled) || (LiveGlueFill > 0.04f && Stage <= PencilStage.Assembled && !showLathe);
+            bool showTop = Stage == PencilStage.Assembled && !showLathe;
             bool showCoat = (isShapedPencil || LivePaintFill > 0.05f) && !showLathe && !showPaintCanvas;
             bool showCompleted = Stage >= PencilStage.Completed;
 
@@ -881,7 +933,15 @@ namespace ThePencilRoom
             if (_latheBody != null)
             {
                 _latheBody.gameObject.SetActive(showLathe);
-                if (showLathe) UpdateLatheDeformation();
+                if (showLathe)
+                {
+                    if (showSandedLathe)
+                    {
+                        for (int i = 0; i < LatheSegRound.Length; i++)
+                            if (LatheSegRound[i] < 1f) LatheSegRound[i] = 1f;
+                    }
+                    UpdateLatheDeformation();
+                }
             }
             if (_paintCanvasBarrel != null)
             {
@@ -889,7 +949,12 @@ namespace ThePencilRoom
                 if (showPaintCanvas)
                 {
                     float paintRad = radScale * (Quality.PaintSmudged ? 1.06f : 1.0f);
+                    float collarX = GetCollarLocalX();
+                    float crookedAmp = TipSharpness >= 0.08f ? (1f - Mathf.Clamp01(TipSymmetry)) * 0.014f : 0f;
+                    // True vertex + world-locked UV trimming: NO X-scaling squish! Paint strokes near the tip are literally shaved off!
+                    _paintCanvasBarrel.localPosition = new Vector3(0f, 0.010f * (1f - paintRad), 0f);
                     _paintCanvasBarrel.localScale = new Vector3(1f, paintRad, paintRad);
+                    UpdatePaintBarrelTrim(collarX, Stage >= PencilStage.Completed ? 0.132f : 0.148f, crookedAmp);
                 }
             }
 
@@ -898,8 +963,9 @@ namespace ThePencilRoom
                 _baseWood.gameObject.SetActive(showCarveBody);
                 if (showCarveBody)
                 {
-                    _baseWood.localPosition = new Vector3(0f, -0.005f, 0f);
-                    _baseWood.localScale = new Vector3(1f, 0.65f, 1f);
+                    // Align BaseWood flush under CarveTopSlab with exact 0.044 width & -0.013..+0.002 base height (no overhang step!)
+                    _baseWood.localPosition = new Vector3(0f, -0.003f, 0f);
+                    _baseWood.localScale = new Vector3(1f, 0.72f, 1f);
                     ApplyCrackTint(_baseWood, Quality.WoodCracked || ShowLiveCrackScar);
                 }
             }
@@ -907,7 +973,13 @@ namespace ThePencilRoom
             {
                 _carveMr.gameObject.SetActive(showCarveBody);
                 if (_carveCol != null) _carveCol.enabled = showCarveBody && IsClamped && Stage == PencilStage.RawBlock;
-                if (showCarveBody) RebuildCarvedMesh();
+                if (showCarveBody)
+                {
+                    // Keep CarveTopSlab width (0.052) flush with BaseWood/TopWood (0.044) once capped/pressed!
+                    float zFit = Stage >= PencilStage.Assembled ? (0.022f / 0.026f) : 1.0f;
+                    _carveMr.transform.localScale = new Vector3(1f, 1f, zFit);
+                    RebuildCarvedMesh();
+                }
             }
             // Hide legacy primitive strips so runtime PBR texture-painted knots, moisture, grain, and pencil line render natively!
             if (_guideLine != null) _guideLine.gameObject.SetActive(false);
@@ -927,6 +999,8 @@ namespace ThePencilRoom
                     float xShift = Quality.LeadMisaligned ? 0.018f : 0f;
                     _leadCore.localPosition = new Vector3(xShift, 0f, Quality.LeadMisaligned ? 0.006f : 0f);
                     _leadCore.localRotation = Quaternion.identity;
+                    // Extend 3% past +/-0.150 during Lathe/Sanded so dark graphite core dots show cleanly on both flat ends!
+                    _leadCore.localScale = showLathe ? new Vector3(1.032f, 1f, 1f) : Vector3.one;
                 }
             }
             if (_glueBead != null)
@@ -962,11 +1036,14 @@ namespace ThePencilRoom
                 _topWood.gameObject.SetActive(showTop);
                 if (showTop)
                 {
-                    _topWood.localPosition = Vector3.zero;
+                    // Seat TopWood flush onto the carved bottom half (exact 0.044 x 0.044 pressed block matching LatheBody roundT=0!)
+                    _topWood.localPosition = new Vector3(0f, -0.001f, 0f);
                     _topWood.localRotation = Quaternion.identity;
-                    _topWood.localScale = new Vector3(1f, radScale, radScale);
+                    _topWood.localScale = new Vector3(1f, 1.0f, 1.0f);
                 }
             }
+
+            float tipCollarX = GetCollarLocalX();
 
             if (_paintCoat != null)
             {
@@ -974,7 +1051,12 @@ namespace ThePencilRoom
                 if (showCoat)
                 {
                     float paintRad = radScale * (Quality.PaintSmudged ? 1.06f : 1.0f);
-                    float paintLen = (Stage >= PencilStage.Painted || LivePaintFill <= 0.05f) ? 1f : Mathf.Clamp(LivePaintFill, 0.25f, 1f);
+                    float baseLen = (Stage >= PencilStage.Painted || LivePaintFill <= 0.05f) ? 1f : Mathf.Clamp(LivePaintFill, 0.25f, 1f);
+                    float shortenScale = Mathf.Clamp((0.130f - tipCollarX) / 0.220f, 0.14f, 1.25f);
+                    float paintLen = baseLen * shortenScale;
+                    // Keep back edge (+0.130) pinned flush against Ferrule while front collar meets tipCollarX!
+                    float coatPosX = 0.130f * (1f - paintLen);
+                    _paintCoat.localPosition = new Vector3(coatPosX, 0.010f * (1f - paintRad), 0f);
                     _paintCoat.localScale = new Vector3(paintLen, paintRad, paintRad);
 
                     bool hasPaintCol = Stage >= PencilStage.Painted || LivePaintFill > 0.05f;
@@ -985,18 +1067,34 @@ namespace ThePencilRoom
                         mr.sharedMaterial = _matPaintDynamic;
                 }
             }
-            bool showTipCone = isShapedPencil && TipSharpness >= 0.20f;
-            float tipLen = showTipCone ? Mathf.Lerp(0.32f, 1.0f, Mathf.InverseLerp(0.20f, 1.0f, TipSharpness)) : 0f;
-            if (_woodCone != null)
+
+            // Use seamless procedural shaved cedar cone & progressive/broken graphite tip (0.00mm flush with round barrel!)
+            if (_woodCone != null) _woodCone.gameObject.SetActive(false);
+            if (_leadTip != null) _leadTip.gameObject.SetActive(false);
+
+            bool showProcTip = isShapedPencil && TipSharpness >= 0.02f;
+            if (_procConeTr != null)
             {
-                _woodCone.gameObject.SetActive(showTipCone);
-                if (showTipCone) _woodCone.localScale = new Vector3(tipLen, radScale, radScale);
+                _procConeTr.gameObject.SetActive(showProcTip);
+                if (showProcTip)
+                {
+                    float tipRad = radScale * (showPaintCanvas && Quality.PaintSmudged ? 1.06f : 1.0f);
+                    _procConeTr.localPosition = new Vector3(0f, 0.010f * (1f - tipRad), 0f);
+                    _procConeTr.localScale = new Vector3(1f, tipRad, tipRad);
+                }
             }
-            if (_leadTip != null)
+            if (_procLeadTr != null)
             {
-                _leadTip.gameObject.SetActive(showTipCone && !LeadTipSnapped);
-                if (showTipCone) _leadTip.localScale = new Vector3(tipLen, radScale, radScale);
+                _procLeadTr.gameObject.SetActive(showProcTip);
+                if (showProcTip)
+                {
+                    float tipRad = radScale * (showPaintCanvas && Quality.PaintSmudged ? 1.06f : 1.0f);
+                    _procLeadTr.localPosition = new Vector3(0f, 0.010f * (1f - tipRad), 0f);
+                    _procLeadTr.localScale = new Vector3(1f, tipRad, tipRad);
+                }
             }
+            if (showProcTip)
+                UpdateProceduralShavedTip(tipCollarX);
 
             if (_ferrule != null) _ferrule.gameObject.SetActive(showCompleted);
             if (_eraser != null) _eraser.gameObject.SetActive(showCompleted);
@@ -1790,10 +1888,10 @@ namespace ThePencilRoom
             mr.sharedMaterial = _matCedarMatch != null ? _matCedarMatch : _matWood;
 
             const int segsX = 16;
-            const int segsR = 20;
+            const int segsR = 24; // Multiple of 8 -> hits exact 45/135/225/315 deg square corners cleanly at roundT=0!
             int ringStride = segsR + 1;
             int bodyVerts = (segsX + 1) * ringStride;
-            // +2 center cap vertices + 2 cap rings so both ends are solid
+            // +2 center cap vertices so both ends are solid
             _latheVerts = new Vector3[bodyVerts + 2];
             var uvs = new Vector2[bodyVerts + 2];
             var tris = new System.Collections.Generic.List<int>();
@@ -1804,7 +1902,8 @@ namespace ThePencilRoom
                 for (int ir = 0; ir <= segsR; ir++)
                 {
                     float v = (float)ir / segsR;
-                    uvs[ix * ringStride + ir] = new Vector2(u * 2f, v);
+                    // Continuous 0..1 wood grain along full pencil length (zero mid-barrel UV seam!)
+                    uvs[ix * ringStride + ir] = new Vector2(u, v);
                 }
             }
             uvs[bodyVerts] = new Vector2(0.5f, 0.5f);
@@ -1847,37 +1946,46 @@ namespace ThePencilRoom
         {
             if (_latheMesh == null || _latheVerts == null) return;
             const int segsX = 16;
-            const int segsR = 20;
+            const int segsR = 24;
             int ringStride = segsR + 1;
             int bodyVerts = (segsX + 1) * ringStride;
-            const float halfLen = 0.150f;
+            // Exact length of pressed wood block (-0.150..+0.150); trims front collar cleanly without squishing as wood is shaved off!
+            float minX = TipSharpness >= 0.02f ? GetCollarLocalX() : (-0.150f + Mathf.Clamp(SharpenedLengthLoss, 0f, 0.58f) * 0.19f);
+            float maxX = 0.150f;
+            float crookedAmp = TipSharpness >= 0.08f ? (1f - Mathf.Clamp01(TipSymmetry)) * 0.014f : 0f;
 
             for (int ix = 0; ix <= segsX; ix++)
             {
-                float x = Mathf.Lerp(-halfLen, halfLen, (float)ix / segsX);
+                float tX = (float)ix / segsX;
                 float rLeft = LatheSegRound[Mathf.Clamp(ix - 1, 0, segsX - 1)];
                 float rRight = LatheSegRound[Mathf.Clamp(ix, 0, segsX - 1)];
                 float roundT = Mathf.Clamp01(0.5f * (rLeft + rRight));
                 float overThin = Mathf.Max(0f, 0.5f * (rLeft + rRight) - 1f);
-                float targetRad = Mathf.Max(0.013f, 0.0175f - overThin * 0.006f);
+                float targetRad = Mathf.Max(0.0145f, 0.0195f - overThin * 0.0055f);
+                float smoothT = Mathf.SmoothStep(0f, 1f, roundT);
+                // Seamless vertical centerline: matches pressed BaseWood+TopWood (+0.009) -> rounded WoodCone/Ferrule (+0.010)!
+                float centerY = Mathf.Lerp(0.009f, 0.010f, smoothT);
 
                 for (int ir = 0; ir <= segsR; ir++)
                 {
                     float ang = ((float)ir / segsR) * Mathf.PI * 2f;
                     float ca = Mathf.Cos(ang);
                     float sa = Mathf.Sin(ang);
-                    // Square cross-section (0.023 x 0.021) morphing smoothly into a sleek round pencil barrel!
+                    float ringMinX = minX + Mathf.Sin(ang + 0.7f) * crookedAmp;
+                    float x = Mathf.Lerp(ringMinX, maxX, tX);
+                    // At roundT=0: exact crisp 90-deg pressed cedar block (0.044 H x 0.044 W, Y=[-0.013..+0.031], Z=[-0.022..+0.022])!
+                    // At roundT=1: exact rounded cedar barrel (radius 0.0195, diameter 0.0390) matching Station 5 & Station 6!
                     float maxAxis = Mathf.Max(Mathf.Abs(ca), Mathf.Abs(sa));
-                    float sqY = (sa / Mathf.Max(0.001f, maxAxis)) * 0.021f;
-                    float sqZ = (ca / Mathf.Max(0.001f, maxAxis)) * 0.023f;
+                    float sqY = (sa / Mathf.Max(0.001f, maxAxis)) * 0.022f;
+                    float sqZ = (ca / Mathf.Max(0.001f, maxAxis)) * 0.022f;
                     float rdY = sa * targetRad;
                     float rdZ = ca * targetRad;
-                    float smoothT = Mathf.SmoothStep(0f, 1f, roundT);
-                    _latheVerts[ix * ringStride + ir] = new Vector3(x, Mathf.Lerp(sqY, rdY, smoothT), Mathf.Lerp(sqZ, rdZ, smoothT));
+                    _latheVerts[ix * ringStride + ir] = new Vector3(x, centerY + Mathf.Lerp(sqY, rdY, smoothT), Mathf.Lerp(sqZ, rdZ, smoothT));
                 }
             }
-            _latheVerts[bodyVerts] = new Vector3(-halfLen, 0f, 0f);
-            _latheVerts[bodyVerts + 1] = new Vector3(halfLen, 0f, 0f);
+            float capY = Mathf.Lerp(0.009f, 0.010f, Mathf.Clamp01(LatheSegRound[0]));
+            _latheVerts[bodyVerts] = new Vector3(minX, capY, 0f);
+            _latheVerts[bodyVerts + 1] = new Vector3(maxX, capY, 0f);
 
             _latheMesh.vertices = _latheVerts;
             _latheMesh.RecalculateNormals();
@@ -1896,9 +2004,10 @@ namespace ThePencilRoom
             var mr = go.AddComponent<MeshRenderer>();
 
             const int segsX = 24;
-            const int segsR = 18;
-            const float halfLen = 0.138f;
-            const float rad = 0.0178f;
+            const int segsR = 20;
+            const float halfLen = 0.148f;
+            const float rad = 0.0196f;
+            const float centerY = 0.010f;
             int ringStride = segsR + 1;
             int bodyVerts = (segsX + 1) * ringStride;
             var verts = new Vector3[bodyVerts + 2];
@@ -1913,13 +2022,13 @@ namespace ThePencilRoom
                 {
                     float v = (float)ir / segsR;
                     float ang = v * Mathf.PI * 2f;
-                    // v=0.25 -> top (+Y facing brush)
-                    verts[ix * ringStride + ir] = new Vector3(x, Mathf.Sin(ang) * rad, Mathf.Cos(ang) * rad);
+                    // v=0.25 -> top (+Y facing brush), centered on unified pencil axis Y = +0.010!
+                    verts[ix * ringStride + ir] = new Vector3(x, centerY + Mathf.Sin(ang) * rad, Mathf.Cos(ang) * rad);
                     uvs[ix * ringStride + ir] = new Vector2(u, v);
                 }
             }
-            verts[bodyVerts] = new Vector3(-halfLen, 0f, 0f);
-            verts[bodyVerts + 1] = new Vector3(halfLen, 0f, 0f);
+            verts[bodyVerts] = new Vector3(-halfLen, centerY, 0f);
+            verts[bodyVerts + 1] = new Vector3(halfLen, centerY, 0f);
             uvs[bodyVerts] = new Vector2(0f, 0.5f);
             uvs[bodyVerts + 1] = new Vector2(1f, 0.5f);
 
@@ -1943,12 +2052,16 @@ namespace ThePencilRoom
             }
 
             var mesh = new Mesh { name = "PaintCanvasBarrelMesh" };
+            mesh.MarkDynamic();
             mesh.vertices = verts;
             mesh.uv = uvs;
             mesh.triangles = tris.ToArray();
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             mf.sharedMesh = mesh;
+            _paintCanvasMesh = mesh;
+            _paintCanvasVerts = verts;
+            _paintCanvasUvs = uvs;
 
             _paintCanvasTex = new Texture2D(PaintTexW, PaintTexH, TextureFormat.RGBA32, false)
             {
@@ -1967,6 +2080,244 @@ namespace ThePencilRoom
             _paintCanvasBarrel = go.transform;
             _paintCanvasBarrel.gameObject.SetActive(false);
             ResetPaintCanvas();
+        }
+
+        private void UpdatePaintBarrelTrim(float collarX, float rightX, float crookedAmp)
+        {
+            if (_paintCanvasMesh == null || _paintCanvasVerts == null || _paintCanvasUvs == null) return;
+            const int segsX = 24;
+            const int segsR = 20;
+            const float halfLen = 0.148f;
+            const float rad = 0.0196f;
+            const float centerY = 0.010f;
+            int ringStride = segsR + 1;
+            int bodyVerts = (segsX + 1) * ringStride;
+
+            float safeRight = Mathf.Max(collarX + 0.014f, rightX);
+            for (int ix = 0; ix <= segsX; ix++)
+            {
+                float tx = (float)ix / segsX;
+                for (int ir = 0; ir <= segsR; ir++)
+                {
+                    float v = (float)ir / segsR;
+                    float ang = v * Mathf.PI * 2f;
+                    float ringLeft = Mathf.Min(safeRight - 0.012f, collarX + Mathf.Sin(ang + 0.7f) * crookedAmp);
+                    float x = Mathf.Lerp(ringLeft, safeRight, tx);
+                    // World-locked UV: paint strokes NEVER squish or shrink — front paint is physically shaved off!
+                    float u = Mathf.Clamp01(Mathf.InverseLerp(-halfLen, halfLen, x));
+                    int idx = ix * ringStride + ir;
+                    _paintCanvasVerts[idx] = new Vector3(x, centerY + Mathf.Sin(ang) * rad, Mathf.Cos(ang) * rad);
+                    _paintCanvasUvs[idx] = new Vector2(u, v);
+                }
+            }
+            _paintCanvasVerts[bodyVerts] = new Vector3(collarX, centerY, 0f);
+            _paintCanvasVerts[bodyVerts + 1] = new Vector3(safeRight, centerY, 0f);
+            _paintCanvasUvs[bodyVerts] = new Vector2(Mathf.Clamp01(Mathf.InverseLerp(-halfLen, halfLen, collarX)), 0.5f);
+            _paintCanvasUvs[bodyVerts + 1] = new Vector2(Mathf.Clamp01(Mathf.InverseLerp(-halfLen, halfLen, safeRight)), 0.5f);
+
+            _paintCanvasMesh.vertices = _paintCanvasVerts;
+            _paintCanvasMesh.uv = _paintCanvasUvs;
+            _paintCanvasMesh.RecalculateNormals();
+            _paintCanvasMesh.RecalculateBounds();
+        }
+
+        private void BuildProceduralShavedTip(Transform parent)
+        {
+            const int segsR = 20;
+            int ringStride = segsR + 1;
+
+            // 1. Freshly Shaved Cedar Wood Cone (6 rings from paint collar -> graphite collar, 0.00mm flush with PaintCanvasBarrel!)
+            const int coneRings = 6;
+            int coneBodyVerts = (coneRings + 1) * ringStride;
+            _procConeVerts = new Vector3[coneBodyVerts + 1];
+            var cUvs = new Vector2[coneBodyVerts + 1];
+            var cTris = new System.Collections.Generic.List<int>();
+            for (int ix = 0; ix <= coneRings; ix++)
+            {
+                float u = (float)ix / coneRings;
+                for (int ir = 0; ir <= segsR; ir++)
+                    cUvs[ix * ringStride + ir] = new Vector2(u, (float)ir / segsR);
+            }
+            cUvs[coneBodyVerts] = new Vector2(1f, 0.5f);
+
+            for (int ix = 0; ix < coneRings; ix++)
+            {
+                for (int ir = 0; ir < segsR; ir++)
+                {
+                    int v00 = ix * ringStride + ir;
+                    int v01 = v00 + 1;
+                    int v10 = (ix + 1) * ringStride + ir;
+                    int v11 = v10 + 1;
+                    cTris.Add(v00); cTris.Add(v11); cTris.Add(v10);
+                    cTris.Add(v00); cTris.Add(v01); cTris.Add(v11);
+                }
+            }
+            // Front cap closing the wood cone end
+            int tipRingStart = coneRings * ringStride;
+            for (int ir = 0; ir < segsR; ir++)
+            {
+                cTris.Add(coneBodyVerts);
+                cTris.Add(tipRingStart + ir);
+                cTris.Add(tipRingStart + ir + 1);
+            }
+
+            _procConeMesh = new Mesh { name = "ProceduralShavedCone" };
+            _procConeMesh.MarkDynamic();
+            _procConeMesh.vertices = _procConeVerts;
+            _procConeMesh.uv = cUvs;
+            _procConeMesh.triangles = cTris.ToArray();
+
+            var coneGo = new GameObject("ProceduralWoodCone");
+            coneGo.transform.SetParent(parent, false);
+            coneGo.AddComponent<MeshFilter>().sharedMesh = _procConeMesh;
+            var coneMr = coneGo.AddComponent<MeshRenderer>();
+            var cedarTex = new Texture2D(128, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+            var px = new Color32[128 * 64];
+            for (int y = 0; y < 64; y++)
+            {
+                float ringGrain = Mathf.Sin(y * 1.45f) * 0.045f + Mathf.Sin(y * 3.7f) * 0.025f;
+                for (int x = 0; x < 128; x++)
+                {
+                    float u = x / 127f;
+                    float fiber = Mathf.Sin(x * 0.32f + y * 0.9f) * 0.022f;
+                    float shade = Mathf.Lerp(0.92f, 1.05f, u) + ringGrain + fiber;
+                    byte r = (byte)Mathf.Clamp(Mathf.RoundToInt(0.76f * shade * 255f), 0, 255);
+                    byte g = (byte)Mathf.Clamp(Mathf.RoundToInt(0.56f * shade * 255f), 0, 255);
+                    byte b = (byte)Mathf.Clamp(Mathf.RoundToInt(0.36f * shade * 255f), 0, 255);
+                    px[y * 128 + x] = new Color32(r, g, b, 255);
+                }
+            }
+            cedarTex.SetPixels32(px);
+            cedarTex.Apply(false, false);
+            _matProcCone = CreateMat(UnityEngine.Color.white, 0.24f, 0.0f);
+            if (_matProcCone.HasProperty("_BaseMap")) _matProcCone.SetTexture("_BaseMap", cedarTex);
+            if (_matProcCone.HasProperty("_MainTex")) _matProcCone.SetTexture("_MainTex", cedarTex);
+            coneMr.sharedMaterial = _matProcCone;
+            coneGo.SetActive(false);
+            _procConeTr = coneGo.transform;
+
+            // 2. Live Graphite Core Tip (blunt embedded core -> sleek needle point OR jagged snapped stump!)
+            const int leadRings = 4;
+            int leadBodyVerts = (leadRings + 1) * ringStride;
+            _procLeadVerts = new Vector3[leadBodyVerts + 1];
+            var lUvs = new Vector2[leadBodyVerts + 1];
+            var lTris = new System.Collections.Generic.List<int>();
+            for (int ix = 0; ix <= leadRings; ix++)
+                for (int ir = 0; ir <= segsR; ir++)
+                    lUvs[ix * ringStride + ir] = new Vector2((float)ix / leadRings, (float)ir / segsR);
+            lUvs[leadBodyVerts] = new Vector2(1f, 0.5f);
+
+            for (int ix = 0; ix < leadRings; ix++)
+            {
+                for (int ir = 0; ir < segsR; ir++)
+                {
+                    int v00 = ix * ringStride + ir;
+                    int v01 = v00 + 1;
+                    int v10 = (ix + 1) * ringStride + ir;
+                    int v11 = v10 + 1;
+                    lTris.Add(v00); lTris.Add(v11); lTris.Add(v10);
+                    lTris.Add(v00); lTris.Add(v01); lTris.Add(v11);
+                }
+            }
+            int leadTipStart = leadRings * ringStride;
+            for (int ir = 0; ir < segsR; ir++)
+            {
+                lTris.Add(leadBodyVerts);
+                lTris.Add(leadTipStart + ir);
+                lTris.Add(leadTipStart + ir + 1);
+            }
+
+            _procLeadMesh = new Mesh { name = "ProceduralGraphiteTip" };
+            _procLeadMesh.MarkDynamic();
+            _procLeadMesh.vertices = _procLeadVerts;
+            _procLeadMesh.uv = lUvs;
+            _procLeadMesh.triangles = lTris.ToArray();
+
+            var leadGo = new GameObject("ProceduralLeadTip");
+            leadGo.transform.SetParent(parent, false);
+            leadGo.AddComponent<MeshFilter>().sharedMesh = _procLeadMesh;
+            var leadMr = leadGo.AddComponent<MeshRenderer>();
+            _matProcLead = CreateMat(new Color(0.14f, 0.145f, 0.16f), 0.52f, 0.25f);
+            leadMr.sharedMaterial = _matProcLead;
+            leadGo.SetActive(false);
+            _procLeadTr = leadGo.transform;
+        }
+
+        private void UpdateProceduralShavedTip(float collarX)
+        {
+            if (_procConeMesh == null || _procConeVerts == null || _procLeadMesh == null || _procLeadVerts == null) return;
+            const int segsR = 20;
+            const int coneRings = 6;
+            const int leadRings = 4;
+            int ringStride = segsR + 1;
+            const float baseRad = 0.0196f;
+            const float coreRad = 0.0046f;
+            const float centerY = 0.010f;
+
+            float coneT = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(TipSharpness / 0.92f));
+            float coneLen = Mathf.Lerp(0.006f, 0.056f, coneT);
+            float woodTipX = collarX - coneLen;
+            // Blunt wood narrows continuously from full barrel radius down to graphite core radius as you crank!
+            float woodEndRad = Mathf.Lerp(0.0178f, coreRad, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(TipSharpness / 0.62f)));
+            float crookedAmp = TipSharpness >= 0.08f ? (1f - Mathf.Clamp01(TipSymmetry)) * 0.014f : 0f;
+
+            for (int ix = 0; ix <= coneRings; ix++)
+            {
+                float t = (float)ix / coneRings;
+                float r = Mathf.Lerp(baseRad, woodEndRad, t);
+                for (int ir = 0; ir <= segsR; ir++)
+                {
+                    float ang = ((float)ir / segsR) * Mathf.PI * 2f;
+                    // Back collar follows the exact wavy/straight barrel trim; tapers smoothly into concentric woodTipX!
+                    float ringCollarX = collarX + Mathf.Sin(ang + 0.7f) * crookedAmp;
+                    float x = Mathf.Lerp(ringCollarX, woodTipX, t);
+                    _procConeVerts[ix * ringStride + ir] = new Vector3(x, centerY + Mathf.Sin(ang) * r, Mathf.Cos(ang) * r);
+                }
+            }
+            _procConeVerts[(coneRings + 1) * ringStride] = new Vector3(woodTipX, centerY, 0f);
+            _procConeMesh.vertices = _procConeVerts;
+            _procConeMesh.RecalculateNormals();
+            _procConeMesh.RecalculateBounds();
+
+            // Update graphite tip: embedded flat dot -> blunt nub -> sleek needle OR jagged broken graphite stump!
+            float leadBaseX = woodTipX + 0.0012f; // 1.2mm tuck inside wood collar for zero seam
+            float leadLen;
+            float leadEndRad;
+            if (TipSharpness < 0.25f)
+            {
+                leadLen = 0.0018f;
+                leadEndRad = coreRad * 0.96f;
+            }
+            else if (LeadTipSnapped)
+            {
+                // Jagged broken graphite stump protruding slightly from wood cone!
+                leadLen = 0.0048f;
+                leadEndRad = coreRad * 0.78f;
+            }
+            else
+            {
+                float lt = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.25f, 1.0f, TipSharpness));
+                leadLen = Mathf.Lerp(0.003f, 0.028f, lt);
+                leadEndRad = Mathf.Lerp(coreRad * 0.88f, 0.00065f, lt);
+            }
+
+            float leadTipX = woodTipX - leadLen;
+            for (int ix = 0; ix <= leadRings; ix++)
+            {
+                float t = (float)ix / leadRings;
+                float r = Mathf.Lerp(coreRad, leadEndRad, t);
+                for (int ir = 0; ir <= segsR; ir++)
+                {
+                    float ang = ((float)ir / segsR) * Mathf.PI * 2f;
+                    float chip = LeadTipSnapped ? (Mathf.Sin(ang * 2f + 0.6f) * 0.0016f * t) : 0f;
+                    float x = Mathf.Lerp(leadBaseX, leadTipX, t) + chip;
+                    _procLeadVerts[ix * ringStride + ir] = new Vector3(x, centerY + Mathf.Sin(ang) * r, Mathf.Cos(ang) * r);
+                }
+            }
+            _procLeadVerts[(leadRings + 1) * ringStride] = new Vector3(leadTipX + (LeadTipSnapped ? 0.0008f : 0f), centerY, 0f);
+            _procLeadMesh.vertices = _procLeadVerts;
+            _procLeadMesh.RecalculateNormals();
+            _procLeadMesh.RecalculateBounds();
         }
 
         public void ResetPaintCanvas()

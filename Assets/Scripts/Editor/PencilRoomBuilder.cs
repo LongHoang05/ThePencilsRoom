@@ -978,16 +978,24 @@ namespace ThePencilRoom.Editor
             var inspSt = CreateBenchStation("Station_InspectTray", room.transform, new Vector3(4.70f, 0.92f, -2.40f), StationKind.InspectionTray, "6. GẮN TẨY, CHUỐT & SOI");
             inspSt.transform.localScale = Vector3.one * 1.65f;
             inspSt.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
-            inspSt.SlotAnchor.localPosition = new Vector3(0f, 0.070f, 0.04f);
+            inspSt.SlotAnchor.localPosition = new Vector3(-0.08f, 0.025f, 0.02f);
             inspSt.DustParticles = CreateDustEmitter(inspSt.transform);
-            SpawnRawGlb("Assets/Art/Models/SM_Station_DeskSharpener.glb", inspSt.transform, new Vector3(-0.26f, 0.0f, 0.04f), 1.0f, Quaternion.identity);
-            var crankPivot = new GameObject("SharpenerCrankPivot").transform;
-            crankPivot.SetParent(inspSt.transform, false);
-            crankPivot.localPosition = new Vector3(-0.32f, 0.095f, 0.04f);
-            SpawnRawGlb("Assets/Art/Models/SM_Tool_SharpenerCrank.glb", crankPivot, Vector3.zero, 1.0f, Quaternion.identity);
-            inspSt.AnimatedLeverOrHead = crankPivot;
+            // Vintage cast-iron crank PencilSharpener.glb (base bottom at -0.5422 -> y = +0.1057 at scale 0.195 sits flush on desk; rotated -64 deg so pencil enters from left and crank faces right-front!)
+            var sharpPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Station6_PencilSharpener.glb");
+            if (sharpPrefab != null)
+            {
+                var sharpGo = (GameObject)PrefabUtility.InstantiatePrefab(sharpPrefab, inspSt.transform);
+                sharpGo.name = "SM_Station6_PencilSharpener";
+                sharpGo.transform.localPosition = new Vector3(0.11f, 0.1057f, 0.03f);
+                sharpGo.transform.localRotation = Quaternion.Euler(0f, -64f, 0f);
+                sharpGo.transform.localScale = Vector3.one * 0.195f;
+                var crankTr = sharpGo.transform.Find("CrankHandle");
+                var trayTr = sharpGo.transform.Find("ShavingsTray");
+                inspSt.AnimatedLeverOrHead = crankTr != null ? crankTr : sharpGo.transform;
+                inspSt.SecondaryAnimatedPart = trayTr;
+            }
             SpawnGlb("Assets/Art/Models/SM_Inspect_Lamp.glb", inspSt.transform, new Vector3(0.50f, 0.0f, 0.35f), 0.44f, Quaternion.Euler(0f, -130f, 0f));
-            SpawnGlb("Assets/Art/Models/SM_Inspect_Loupe.glb", inspSt.transform, new Vector3(-0.34f, 0.02f, 0.24f), 0.25f, Quaternion.Euler(0f, 24f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Inspect_Loupe.glb", inspSt.transform, new Vector3(-0.48f, 0.02f, 0.30f), 0.25f, Quaternion.Euler(0f, 24f, 0f));
             var inspLightGo = new GameObject("InspectSpot");
             inspLightGo.transform.SetParent(inspSt.transform, false);
             inspLightGo.transform.localPosition = new Vector3(0.32f, 0.72f, 0.22f);

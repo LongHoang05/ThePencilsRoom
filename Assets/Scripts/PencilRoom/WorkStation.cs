@@ -132,7 +132,51 @@ namespace ThePencilRoom
             if (IsPaintingPhase && _paintLoad >= 0.80f)
                 FinalizePaintStep(gm, player);
         }
-        public bool UsesFreeCursorDrag => IsViseCrankingPhase || IsGluingPhase || (IsPressingPhase && _lidDropT >= 1f) || IsKilnReadyToSet || IsKilnAutoBaking || IsPaintingPhase;
+        public bool CanUseSharpener => Kind == StationKind.InspectionTray && SlottedItem != null
+            && (SlottedItem.Stage >= PencilStage.Completed || (SlottedItem.Stage == PencilStage.Sanded && SlottedItem.Color == PencilColor.Natural));
+        public bool IsSharpenerPhase
+        {
+            get
+            {
+                if (!CanUseSharpener) return false;
+                var p = PencilRoomGameManager.Instance?.Player;
+                return p != null && p.IsFocusMode && p.FocusedStation == this;
+            }
+        }
+        public bool IsSharpenerPencilInserted => _sharpenerInserted;
+        public float SharpenerProgress01 => SlottedItem != null ? SlottedItem.TipSharpness : 0f;
+        public float SharpenerCrankAngleDeg => _crankAngleDeg;
+        public float SharpenerStress01 => _sharpenerTipStress;
+        public float SharpenerPressure01 => _pressure;
+        public float SharpenerRpmDeg => _sharpenerRpmDeg;
+        public float SharpenerLengthCm => SlottedItem != null ? SlottedItem.CurrentLengthCm : 18.0f;
+        public string SharpenerFeelCue => _sharpenerFeelCue;
+        public string GetSharpenerVisualTipLabel()
+        {
+            if (SlottedItem == null) return "";
+            if (SlottedItem.LeadTipSnapped) return "GÃY NGÒI CHÌ — cần gọt lại!";
+            if (SlottedItem.TipSharpness < 0.12f) return "Đầu phẳng (chưa gọt)";
+            if (SlottedItem.TipSharpness < 0.48f) return "Mới lộ gỗ, đầu còn rất tù";
+            if (SlottedItem.TipSharpness < 0.78f) return "Đầu chì hơi tù";
+            if (SlottedItem.TipSharpness < 0.92f) return "Khá nhọn (chưa thật sắc)";
+            if (SlottedItem.TipSymmetry < 0.80f) return "Nhọn nhưng vát gỗ hơi lệch";
+            return "Mũi chì NHỌN SẮC & ĐỀU!";
+        }
+        public Vector3 GetSharpenerHoleWorldPos()
+        {
+            Transform sharpRoot = GetSharpenerRoot();
+            if (sharpRoot != null)
+                return sharpRoot.TransformPoint(new Vector3(0.1273f, 0.2094f, 0.3577f));
+            return SlotAnchor != null ? SlotAnchor.position + Vector3.up * 0.06f : transform.position;
+        }
+        public Vector3 GetSharpenerCrankWorldPos()
+        {
+            Transform sharpRoot = GetSharpenerRoot();
+            if (sharpRoot != null)
+                return sharpRoot.TransformPoint(new Vector3(0.1273f, 0.2094f, -0.58f));
+            return AnimatedLeverOrHead != null ? AnimatedLeverOrHead.position : transform.position;
+        }
+        public bool UsesFreeCursorDrag => IsViseCrankingPhase || IsGluingPhase || (IsPressingPhase && _lidDropT >= 1f) || IsKilnReadyToSet || IsKilnAutoBaking || IsPaintingPhase || IsSharpenerPhase;
         public bool IsKilnReadyToSet => Kind == StationKind.LeadKiln && SlottedItem != null && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod && !_kilnAutoBaking;
         public bool IsKilnAutoBaking => Kind == StationKind.LeadKiln && _kilnAutoBaking;
         public int KilnHeatLevel => _kilnHeatLevel;
@@ -251,7 +295,7 @@ namespace ThePencilRoom
                 || (Kind == StationKind.GlueAndPress && (SlottedItem.Stage == PencilStage.LeadFitted || (SlottedItem.Stage == PencilStage.Assembled && _pressClampPending)))
                 || (Kind == StationKind.TrimAndSand && (SlottedItem.Stage == PencilStage.Assembled || SlottedItem.Stage == PencilStage.Trimmed))
                 || (Kind == StationKind.PaintAndFerrule && SlottedItem.Stage == PencilStage.Sanded)
-                || (Kind == StationKind.InspectionTray && SlottedItem.TipSharpness < 1.0f && (SlottedItem.Stage >= PencilStage.Completed || (SlottedItem.Stage == PencilStage.Sanded && SlottedItem.Color == PencilColor.Natural)))
+                || CanUseSharpener
             );
 
         public bool LocksCameraWhileWorking =>
@@ -262,7 +306,7 @@ namespace ThePencilRoom
                 || Kind == StationKind.GlueAndPress
                 || Kind == StationKind.TrimAndSand
                 || (Kind == StationKind.PaintAndFerrule && (SlottedItem.Stage == PencilStage.Sanded || _crimpPending))
-                || (Kind == StationKind.InspectionTray && SlottedItem.TipSharpness < 1.0f && SlottedItem.Stage >= PencilStage.Sanded)
+                || CanUseSharpener
             );
 
         // Shared & per-station tactile state
@@ -481,6 +525,31 @@ namespace ThePencilRoom
         private bool _crimpPending;
         private float _crimpPos;
         private float _crankAngleDeg;
+
+        // Station 6 interactive cast-iron PencilSharpener.glb state (realistic free-form insert / crank / pull-out inspect!)
+        private bool _sharpenerInserted;
+        private float _sharpenerInsertT;
+        private bool _sharpenerDragActive;
+        private float _sharpenerPrevMouseAngle;
+        private float _sharpenerVibeTimer;
+        private float _sharpenerTipStress;
+        private float _sharpenerRpmDeg;
+        private float _sharpenerInspectRoll;
+        private string _sharpenerFeelCue = "";
+        private int _sharpenerBaseIntactness;
+        private int _sharpenerBaseLength;
+        private int _sharpenerBaseSmoothness;
+        private bool _sharpenerBaseCaptured;
+        private Transform _sharpenerRootCache;
+        private Vector3 _sharpenerTrayBaseLocalPos;
+        private bool _sharpenerTrayCaptured;
+
+        private Transform GetSharpenerRoot()
+        {
+            if (_sharpenerRootCache == null)
+                _sharpenerRootCache = transform.Find("SM_Station6_PencilSharpener");
+            return _sharpenerRootCache;
+        }
 
         private PencilColor _selectedPaint = PencilColor.Yellow;
         private GraphiteGrade _selectedGrade = GraphiteGrade.HB;
@@ -2254,12 +2323,93 @@ namespace ThePencilRoom
             }
             if (Kind == StationKind.InspectionTray)
             {
+                Transform sharpRoot = GetSharpenerRoot();
+                if (sharpRoot != null)
+                {
+                    if (AnimatedLeverOrHead == null)
+                        AnimatedLeverOrHead = sharpRoot.Find("CrankHandle");
+                    if (SecondaryAnimatedPart == null)
+                        SecondaryAnimatedPart = sharpRoot.Find("ShavingsTray");
+                    if (!_capturedToolOrigin && AnimatedLeverOrHead != null)
+                        CaptureToolOrigin();
+                    if (!_sharpenerTrayCaptured && SecondaryAnimatedPart != null)
+                    {
+                        _sharpenerTrayBaseLocalPos = SecondaryAnimatedPart.localPosition;
+                        _sharpenerTrayCaptured = true;
+                    }
+                }
+
+                // Spin CrankHandle cleanly around its exact Blender local Z axle!
                 if (AnimatedLeverOrHead != null && _capturedToolOrigin)
-                    AnimatedLeverOrHead.localRotation = _baseToolLocalRot * Quaternion.Euler(_crankAngleDeg, 0f, 0f);
+                {
+                    if (sharpRoot != null)
+                        AnimatedLeverOrHead.localRotation = _baseToolLocalRot * Quaternion.Euler(0f, 0f, -_crankAngleDeg);
+                    else
+                        AnimatedLeverOrHead.localRotation = _baseToolLocalRot * Quaternion.Euler(_crankAngleDeg, 0f, 0f);
+                }
+
+                if (_sharpenerVibeTimer > 0f)
+                {
+                    _sharpenerVibeTimer = Mathf.Max(0f, _sharpenerVibeTimer - Time.deltaTime);
+                    if (_sharpenerTrayCaptured && SecondaryAnimatedPart != null)
+                    {
+                        float j = _sharpenerVibeTimer > 0.01f ? Mathf.Sin(Time.time * 62f) * 0.008f : 0f;
+                        SecondaryAnimatedPart.localPosition = _sharpenerTrayBaseLocalPos + new Vector3(j, 0f, j * 0.5f);
+                    }
+                }
+                else if (_sharpenerTrayCaptured && SecondaryAnimatedPart != null)
+                {
+                    SecondaryAnimatedPart.localPosition = Vector3.Lerp(SecondaryAnimatedPart.localPosition, _sharpenerTrayBaseLocalPos, Time.deltaTime * 16f);
+                }
+
                 if (SlottedItem != null && SlottedItem.Stage >= PencilStage.Sanded)
                 {
-                    Vector3 targetPos = !SlottedItem.IsTipSharpened ? new Vector3(-0.055f, 0.025f, 0f) : Vector3.zero;
-                    SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, targetPos, Time.deltaTime * 12f);
+                    if (sharpRoot != null && IsSharpenerPhase)
+                    {
+                        // Smoothly animate pencil insertion into the real open circular hole on +Z face of SM_Station6_PencilSharpener!
+                        float targetInsert = _sharpenerInserted ? 1f : 0f;
+                        _sharpenerInsertT = Mathf.MoveTowards(_sharpenerInsertT, targetInsert, Time.deltaTime * 2.8f);
+                        float eased = Mathf.SmoothStep(0f, 1f, _sharpenerInsertT);
+
+                        Vector3 holeRimWorld = sharpRoot.TransformPoint(new Vector3(0.1273f, 0.2094f, 0.3577f));
+                        Vector3 holeOutDir = sharpRoot.forward; // +Z extends outward from the circular pencil hole
+                        Vector3 sharpUp = sharpRoot.up;
+
+                        // Dynamic front-tip distance based on real physical shortening & cone length!
+                        float itemScale = Mathf.Max(0.25f, SlottedItem.transform.lossyScale.x);
+                        float frontTipAbsX = Mathf.Abs(SlottedItem.GetFrontTipLocalX());
+                        float shortenX = Mathf.Clamp(SlottedItem.SharpenedLengthLoss, 0f, 0.58f) * 0.19f;
+                        // Pulled out: real physical front tip hovers cleanly ~5.5cm outside the hole so player can visually inspect the freshly shaved cone & needle!
+                        float outDistWaiting = (frontTipAbsX + 0.036f) * itemScale;
+                        // Inserted: barrel feeds deeper inside the steel blades as wood is shaved off (ferrule visibly approaches the sharpener mouth!)
+                        float outDistInserted = Mathf.Max(-0.075f, (0.090f - shortenX - 0.036f - SlottedItem.TipSharpness * 0.014f)) * itemScale;
+                        float vibe = _sharpenerVibeTimer > 0.01f ? Mathf.Sin(Time.time * 58f) * (0.0018f + _sharpenerTipStress * 0.0024f) : 0f;
+                        Vector3 targetWorldPos = holeRimWorld + holeOutDir * (Mathf.Lerp(outDistWaiting, outDistInserted, eased) + vibe) - sharpUp * (0.010f * itemScale);
+                        Quaternion targetWorldRot = sharpRoot.rotation * Quaternion.Euler(0f, -90f, 0f);
+
+                        SlottedItem.transform.position = Vector3.Lerp(SlottedItem.transform.position, targetWorldPos, Time.deltaTime * 16f);
+                        SlottedItem.transform.rotation = Quaternion.Slerp(SlottedItem.transform.rotation, targetWorldRot, Time.deltaTime * 16f);
+                        if (_sharpenerInserted)
+                        {
+                            // Tactile blade chatter while cranking (vibrates harder as stress climbs toward snapping!)
+                            float chatterAmp = 2.4f + _sharpenerTipStress * 8.0f;
+                            SlottedItem.VisualRollAngleDeg = _sharpenerVibeTimer > 0.01f ? Mathf.Sin(Time.time * 48f) * chatterAmp : 0f;
+                        }
+                        else
+                        {
+                            // Slow gentle rotation when pulled out so player can inspect 360 deg of the cone & lead tip (plus RMB drag!)
+                            _sharpenerInspectRoll = (_sharpenerInspectRoll + Time.deltaTime * 28f) % 360f;
+                            SlottedItem.VisualRollAngleDeg = _sharpenerInspectRoll;
+                        }
+                    }
+                    else
+                    {
+                        // Resting horizontally on the inspection desk mat (waiting for FerruleKit OR freshly sharpened & pulled out!)
+                        _sharpenerInsertT = Mathf.MoveTowards(_sharpenerInsertT, 0f, Time.deltaTime * 3.5f);
+                        SlottedItem.VisualRollAngleDeg = Mathf.Lerp(SlottedItem.VisualRollAngleDeg, 0f, Time.deltaTime * 10f);
+                        SlottedItem.transform.localPosition = Vector3.Lerp(SlottedItem.transform.localPosition, Vector3.zero, Time.deltaTime * 10f);
+                        SlottedItem.transform.localRotation = Quaternion.Slerp(SlottedItem.transform.localRotation, Quaternion.identity, Time.deltaTime * 10f);
+                    }
                 }
             }
             if (Kind == StationKind.GlueAndPress)
@@ -3055,8 +3205,15 @@ namespace ThePencilRoom
                     gm.TriggerImpactStamp("GẮN TẨY & VÒNG ĐỒNG 10/10!", new Color(0.98f, 0.80f, 0.25f), true);
                     if (!SlottedItem.IsTipSharpened)
                     {
+                        _sharpenerInserted = false;
+                        _sharpenerInsertT = 0f;
+                        _sharpenerDragActive = false;
+                        _sharpenerTipStress = 0f;
+                        _sharpenerRpmDeg = 0f;
+                        _sharpenerBaseCaptured = false;
+                        CaptureSharpenerBaseline(SlottedItem);
                         gm.Player?.EnterFocusMode(this);
-                        gm.NotifyToast("Đã gắn tẩy xong! Giờ giữ [LMB] + Xoay chuột chuốt nhọn đầu bút!", new Color(0.32f, 0.94f, 0.60f));
+                        gm.NotifyToast("Đã gắn tẩy xong! [LMB / Space] đút bút vào lỗ, quay tay gọt thỏa thích, [Space / RMB] rút ra soi, [F] Xong!", new Color(0.32f, 0.94f, 0.60f));
                     }
                     else
                     {
@@ -3183,10 +3340,17 @@ namespace ThePencilRoom
                 {
                     gm.NotifyToast("Đã đặt bút lên Bàn 6! Lấy [Bộ Tẩy & Vòng Đồng] bấm [E] gắn vào trước rồi chuốt nhọn!", new Color(0.96f, 0.84f, 0.34f));
                 }
-                else if (!item.IsTipSharpened && (item.Stage >= PencilStage.Completed || (item.Stage == PencilStage.Sanded && item.Color == PencilColor.Natural)))
+                else if (CanUseSharpener)
                 {
+                    _sharpenerInserted = false;
+                    _sharpenerInsertT = 0f;
+                    _sharpenerDragActive = false;
+                    _sharpenerTipStress = 0f;
+                    _sharpenerRpmDeg = 0f;
+                    _sharpenerBaseCaptured = false;
+                    CaptureSharpenerBaseline(item);
                     gm.Player?.EnterFocusMode(this);
-                    gm.NotifyToast("Bàn 6: Giữ [LMB] + Xoay chuột/[A-D] quay tay chuốt nhọn đầu bút!", new Color(0.96f, 0.84f, 0.34f));
+                    gm.NotifyToast("Bàn 6: Click [LMB / Space] đút bút vào lỗ, quay tay gọt thỏa thích, [Space / RMB] rút ra soi, [F] Xong!", new Color(0.96f, 0.84f, 0.34f));
                 }
                 else
                 {
@@ -3202,6 +3366,14 @@ namespace ThePencilRoom
             _workProgress = 0f;
             _pressure = 0.55f;
             _basePressure = 0.55f;
+            _sharpenerInserted = false;
+            _sharpenerInsertT = 0f;
+            _sharpenerDragActive = false;
+            _sharpenerVibeTimer = 0f;
+            _sharpenerTipStress = 0f;
+            _sharpenerRpmDeg = 0f;
+            _sharpenerFeelCue = "";
+            _sharpenerBaseCaptured = false;
             _knifePosX = 0.13f;
             _knifePosZ = 0f;
             _knifeDir = -1f;
@@ -3300,6 +3472,10 @@ namespace ThePencilRoom
             _crimpPending = false;
             _crimpPos = 0f;
             _crankAngleDeg = 0f;
+            _sharpenerInserted = false;
+            _sharpenerInsertT = 0f;
+            _sharpenerDragActive = false;
+            _sharpenerVibeTimer = 0f;
             _liveWarning = "";
             _warningTimer = 0f;
 
@@ -3520,7 +3696,7 @@ namespace ThePencilRoom
                     StepPaintAndFerrule(gm, player, mouseDelta, scrollSteps, rotateAxis, lmbHeld, lmbDown, lmbUp, rmbHeld, spaceDown, dt);
                     break;
                 case StationKind.InspectionTray:
-                    StepInspectionSharpener(gm, player, mouseDelta, scrollSteps, rotateAxis, lmbHeld, lmbDown, dt);
+                    StepInspectionSharpener(gm, player, mouseDelta, scrollSteps, rotateAxis, lmbHeld, lmbDown, rmbHeld, rmbDown, spaceDown, dt);
                     break;
             }
         }
@@ -4986,6 +5162,8 @@ namespace ThePencilRoom
                 _workProgress = 1f;
                 _latheEngaged = false;
                 _sanderMotorOn = false;
+                for (int i = 0; i < 16; i++)
+                    if (SlottedItem.LatheSegRound[i] < 1f) SlottedItem.LatheSegRound[i] = 1f;
                 SlottedItem.IsLatheRounding = false;
                 SlottedItem.Stage = PencilStage.Sanded;
                 SlottedItem.Quality.SurfaceSmoothness = SlottedItem.Quality.OverSanded ? 10 : 15;
@@ -5605,9 +5783,148 @@ namespace ThePencilRoom
                 gm.TriggerMemoryReaction(_selectedPaint, false);
         }
 
+        private void CaptureSharpenerBaseline(PencilItem item)
+        {
+            if (item == null || _sharpenerBaseCaptured) return;
+            _sharpenerBaseIntactness = Mathf.Clamp(item.Quality.Intactness, 5, 10);
+            _sharpenerBaseLength = Mathf.Clamp(item.Quality.LengthAccuracy, 5, 10);
+            _sharpenerBaseSmoothness = Mathf.Clamp(item.Quality.SurfaceSmoothness, 6, 15);
+            _sharpenerBaseCaptured = true;
+        }
+
+        public void EvaluateSharpeningQuality(PencilItem item)
+        {
+            if (item == null) return;
+            CaptureSharpenerBaseline(item);
+
+            // 1. Physical length accuracy (full 18cm = 10/10; grinding down to stub or wasting wood after repeated snaps penalizes!)
+            float loss = item.SharpenedLengthLoss;
+            int lenScore;
+            if (loss <= 0.145f) lenScore = 10;
+            else if (loss <= 0.21f) lenScore = 9;
+            else if (loss <= 0.28f) lenScore = 8;
+            else if (loss <= 0.36f) lenScore = 6;
+            else if (loss <= 0.45f) lenScore = 4;
+            else lenScore = 2;
+            item.Quality.LengthAccuracy = Mathf.Min(_sharpenerBaseLength, lenScore);
+
+            // 2. Tip sharpness & intactness (strict sweet spot >= 0.92 unbroken & concentric for full marks!)
+            bool snapped = item.LeadTipSnapped;
+            float sharp = item.TipSharpness;
+            int intactCap;
+            if (snapped)
+            {
+                item.Quality.TipBluntOrSnapped = true;
+                intactCap = 4;
+            }
+            else if (sharp < 0.72f)
+            {
+                item.Quality.TipBluntOrSnapped = true;
+                intactCap = 5;
+            }
+            else if (sharp < 0.85f)
+            {
+                item.Quality.TipBluntOrSnapped = true;
+                intactCap = 7;
+            }
+            else if (sharp < 0.92f)
+            {
+                item.Quality.TipBluntOrSnapped = false;
+                intactCap = 8;
+            }
+            else
+            {
+                item.Quality.TipBluntOrSnapped = false;
+                intactCap = Mathf.Max(6, 10 - item.TipSnapCount);
+            }
+            item.Quality.Intactness = Mathf.Min(_sharpenerBaseIntactness, intactCap);
+
+            // 3. Concentricity of shaved collar (jerky/overspeed cranking leaves an uneven chipped cone!)
+            if (item.TipSymmetry < 0.78f && sharp >= 0.20f)
+            {
+                item.Quality.TipUneven = true;
+                item.Quality.SurfaceSmoothness = Mathf.Max(5, _sharpenerBaseSmoothness - 2);
+            }
+            else
+            {
+                item.Quality.TipUneven = false;
+                item.Quality.SurfaceSmoothness = _sharpenerBaseSmoothness;
+            }
+        }
+
+        public void RequestSharpenerToggleInsert(PencilRoomGameManager gm)
+        {
+            if (!IsSharpenerPhase || SlottedItem == null) return;
+            CaptureSharpenerBaseline(SlottedItem);
+            if (!_sharpenerInserted)
+            {
+                if (SlottedItem.IsSharpenedToStub)
+                {
+                    PencilRoomAudio.Instance?.PlayPressClank();
+                    SetWarning("Bút đã gọt cụt sát vòng đồng (7.6cm) — bấm Xong để nghiệm thu!", 1.8f);
+                    return;
+                }
+                _sharpenerInserted = true;
+                _sharpenerDragActive = false;
+                _sharpenerTipStress = 0f;
+                _sharpenerFeelCue = SlottedItem.TipSharpness < 0.70f ? "Đưa vào lưỡi cắt — giữ chuột xoay tay quay..." : "Đầu đã mảnh — quay thật nhẹ & đều tay!";
+                PencilRoomAudio.Instance?.PlayWoodBump(0.55f);
+                gm?.Player?.AddCameraImpulse(0.005f);
+            }
+            else
+            {
+                _sharpenerInserted = false;
+                _sharpenerDragActive = false;
+                _sharpenerVibeTimer = 0f;
+                _sharpenerTipStress = 0f;
+                _sharpenerRpmDeg = 0f;
+                EvaluateSharpeningQuality(SlottedItem);
+                PencilRoomAudio.Instance?.PlayWoodBump(0.38f);
+            }
+        }
+
+        public void RequestSharpenerAdjustPressure(float delta)
+        {
+            if (!IsSharpenerPhase) return;
+            _pressure = Mathf.Clamp(_pressure + delta, 0.20f, 1.00f);
+            PencilRoomAudio.Instance?.PlayScrollTick(0.75f + _pressure * 0.45f);
+        }
+
+        public void RequestSharpenerSpinInspect(float deltaDeg)
+        {
+            if (!IsSharpenerPhase || _sharpenerInserted) return;
+            _sharpenerInspectRoll = (_sharpenerInspectRoll + deltaDeg) % 360f;
+        }
+
+        public void RequestFinishSharpening(PencilRoomGameManager gm, PlayerController player)
+        {
+            if (!IsSharpenerPhase) return;
+            OnSharpenerFocusExited(gm);
+            player?.ExitFocusMode();
+            PencilRoomAudio.Instance?.PlayConfirmSpace();
+        }
+
+        public void OnSharpenerFocusExited(PencilRoomGameManager gm)
+        {
+            if (Kind != StationKind.InspectionTray) return;
+            _sharpenerInserted = false;
+            _sharpenerDragActive = false;
+            _sharpenerVibeTimer = 0f;
+            _sharpenerTipStress = 0f;
+            _sharpenerRpmDeg = 0f;
+            _sharpenerFeelCue = "";
+            if (SlottedItem != null && CanUseSharpener)
+            {
+                SlottedItem.VisualRollAngleDeg = 0f;
+                EvaluateSharpeningQuality(SlottedItem);
+                SlottedItem.RefreshVisuals();
+                gm?.InspectPencilItem(SlottedItem);
+            }
+        }
+
         private void StepInspectionSharpener(
             PencilRoomGameManager gm, PlayerController player, Vector2 md, float scrollSteps,
-            float rotateAxis, bool lmbHeld, bool lmbDown, float dt)
+            float rotateAxis, bool lmbHeld, bool lmbDown, bool rmbHeld, bool rmbDown, bool spaceDown, float dt)
         {
             if (SlottedItem == null || SlottedItem.PartKind != RawPartKind.PencilWorkpiece) return;
             if (SlottedItem.Stage == PencilStage.Painted)
@@ -5616,65 +5933,241 @@ namespace ThePencilRoom
                     gm.NotifyToast("Gắn [Bộ Tẩy & Vòng Đồng] bằng [E] trước khi chuốt nhọn!", new Color(0.96f, 0.78f, 0.28f));
                 return;
             }
-            if (SlottedItem.Stage < PencilStage.Sanded || SlottedItem.TipSharpness >= 1.0f) return;
-
-            if (Mathf.Abs(scrollSteps) > 0.1f)
-            {
-                _pressure = Mathf.Clamp(_pressure + scrollSteps * 0.07f, 0.25f, 1.00f);
-                PencilRoomAudio.Instance?.PlayScrollTick(0.75f + _pressure * 0.45f);
-            }
-            if (player != null && player.ShiftHeld) _pressure = Mathf.Clamp(_pressure + 0.38f * dt, 0.25f, 1.0f);
-            if (player != null && player.CtrlHeld) _pressure = Mathf.Clamp(_pressure - 0.38f * dt, 0.25f, 1.0f);
-
-            if (!lmbHeld) return;
-
-            float motion = md.magnitude + Mathf.Abs(rotateAxis) * 14f;
-            if (motion < 0.35f)
+            if (!CanUseSharpener) return;
+            if (player == null || !player.IsFocusMode || player.FocusedStation != this)
             {
                 if (lmbDown)
-                    SetWarning("Hãy xoay chuột hoặc [A/D] để quay tay gọt bút!", 1.1f);
+                    player?.EnterFocusMode(this);
                 return;
             }
 
-            // Crank rotation & physical wood shavings
-            float crankDelta = Mathf.Clamp(motion * 2.8f, 4f, 45f);
-            _crankAngleDeg = (_crankAngleDeg + crankDelta) % 360f;
-            EmitColoredParticles(new Color(0.84f, 0.64f, 0.38f), 2);
-            PencilRoomAudio.Instance?.PlayKnifeCarve(_pressure, 0.25f, 0f);
+            CaptureSharpenerBaseline(SlottedItem);
 
-            if (_pressure > 0.85f)
+            // Prevent clicks on the docked Station 6 HUD buttons from also triggering world-space insert or cranking!
+            bool pointerOverUi = UnityEngine.EventSystems.EventSystem.current != null
+                && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();
+            if (pointerOverUi)
             {
-                if (!SlottedItem.LeadTipSnapped)
+                lmbDown = false;
+                rmbDown = false;
+                if (!_sharpenerDragActive) lmbHeld = false;
+            }
+
+            // Step 1: Pencil pulled out in front of the sharpener — inspect the actual 3D tip, spin with [RMB], or insert back in!
+            if (!_sharpenerInserted)
+            {
+                _sharpenerTipStress = Mathf.MoveTowards(_sharpenerTipStress, 0f, dt * 1.4f);
+                _sharpenerRpmDeg = Mathf.MoveTowards(_sharpenerRpmDeg, 0f, dt * 360f);
+                if (rmbHeld)
+                    _sharpenerInspectRoll = (_sharpenerInspectRoll + md.x * 1.15f) % 360f;
+
+                if (lmbDown || spaceDown)
                 {
-                    SlottedItem.LeadTipSnapped = true;
-                    SlottedItem.TipSharpness = Mathf.Max(0f, SlottedItem.TipSharpness - 0.30f);
-                    SlottedItem.Quality.LengthAccuracy = Mathf.Max(5, SlottedItem.Quality.LengthAccuracy - 1);
-                    SlottedItem.Quality.Intactness = Mathf.Max(5, SlottedItem.Quality.Intactness - 1);
-                    SlottedItem.RefreshVisuals();
-                    PencilRoomAudio.Instance?.PlayGraphiteSnap();
-                    gm.Player?.AddCameraImpulse(0.015f);
-                    gm.TriggerImpactStamp("GÃY ĐẦU CHÌ!", new Color(0.95f, 0.32f, 0.24f), false, true);
-                    SetWarning("ĐẨY QUÁ MẠNH (>85%) — GÃY MŨI CHÌ! Cuộn [Scroll↓] rồi chuốt lại!", 1.6f);
+                    if (SlottedItem.IsSharpenedToStub)
+                    {
+                        PencilRoomAudio.Instance?.PlayPressClank();
+                        SetWarning("Bút đã gọt cụt sát vòng đồng (7.6cm) — không thể gọt ngắn hơn nữa! Bấm [F] để nghiệm thu.", 1.8f);
+                        return;
+                    }
+                    _sharpenerInserted = true;
+                    _sharpenerDragActive = false;
+                    _sharpenerTipStress = 0f;
+                    _sharpenerFeelCue = SlottedItem.TipSharpness < 0.70f ? "Đưa vào lưỡi cắt..." : "Đầu đã khá mảnh — quay thật nhẹ & đều tay!";
+                    PencilRoomAudio.Instance?.PlayWoodBump(0.55f);
+                    gm.Player?.AddCameraImpulse(0.005f);
                 }
                 return;
             }
 
-            if (SlottedItem.LeadTipSnapped && SlottedItem.TipSharpness >= 0.45f)
-                SlottedItem.LeadTipSnapped = false;
+            // Pull out anytime with [Space] or [RMB] click so player can inspect the freshly shaved tip with their own eyes!
+            if (spaceDown || rmbDown)
+            {
+                _sharpenerInserted = false;
+                _sharpenerDragActive = false;
+                _sharpenerVibeTimer = 0f;
+                _sharpenerTipStress = 0f;
+                _sharpenerRpmDeg = 0f;
+                EvaluateSharpeningQuality(SlottedItem);
+                PencilRoomAudio.Instance?.PlayWoodBump(0.38f);
+                gm.NotifyToast($"Rút bút ra soi ({SlottedItem.CurrentLengthCm:0.0}cm — {GetSharpenerVisualTipLabel()}) | [Space/LMB] Gọt tiếp | [F] Xong!", new Color(0.42f, 0.90f, 0.98f));
+                return;
+            }
 
-            float eff = _pressure < 0.38f ? 0.45f : 1.0f;
-            SlottedItem.TipSharpness = Mathf.Clamp01(SlottedItem.TipSharpness + Mathf.Clamp(motion * 0.0042f, 0.004f, 0.036f) * eff);
-            SlottedItem.RefreshVisuals();
+            // Wait briefly for the pencil insert glide animation to seat into the blades
+            if (_sharpenerInsertT < 0.75f) return;
 
-            if (SlottedItem.TipSharpness >= 1.0f)
+            if (Mathf.Abs(scrollSteps) > 0.1f)
+            {
+                _pressure = Mathf.Clamp(_pressure + scrollSteps * 0.06f, 0.20f, 1.00f);
+                PencilRoomAudio.Instance?.PlayScrollTick(0.75f + _pressure * 0.45f);
+            }
+            if (player.ShiftHeld) _pressure = Mathf.Clamp(_pressure + 0.36f * dt, 0.20f, 1.0f);
+            if (player.CtrlHeld) _pressure = Mathf.Clamp(_pressure - 0.36f * dt, 0.20f, 1.0f);
+
+            // Step 2: Tactile circular mouse cranking around the 3D CrankHandle (plus [A/D] keyboard fallback!)
+            float rawCrankDelta = 0f;
+            if (Mathf.Abs(rotateAxis) > 0.05f)
+            {
+                // Keyboard [A/D] steady speed scaled slightly by Shift/Ctrl pressure
+                float kbSpeed = player.ShiftHeld ? 335f : (player.CtrlHeld ? 160f : 230f);
+                rawCrankDelta = Mathf.Abs(rotateAxis) * kbSpeed * dt;
+            }
+            else if (lmbHeld)
+            {
+                Camera cam = Camera.main;
+                var mouse = UnityEngine.InputSystem.Mouse.current;
+                if (cam != null && mouse != null)
+                {
+                    Vector2 mPos = mouse.position.ReadValue();
+                    Vector3 csp = cam.WorldToScreenPoint(GetSharpenerCrankWorldPos());
+                    Vector2 dir = mPos - new Vector2(csp.x, csp.y);
+                    float curAngle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+                    if (!_sharpenerDragActive || lmbDown)
+                    {
+                        _sharpenerDragActive = true;
+                        _sharpenerPrevMouseAngle = curAngle;
+                    }
+                    else
+                    {
+                        float dAng = Mathf.DeltaAngle(_sharpenerPrevMouseAngle, curAngle);
+                        _sharpenerPrevMouseAngle = curAngle;
+                        if (dir.magnitude > 16f && Mathf.Abs(dAng) > 0.20f)
+                            rawCrankDelta = Mathf.Clamp(Mathf.Abs(dAng) * 1.35f, 0f, 620f * dt);
+                        else if (md.magnitude > 0.4f)
+                            rawCrankDelta = Mathf.Clamp(md.magnitude * 2.1f, 0f, 520f * dt);
+                    }
+                }
+                else if (md.magnitude > 0.35f)
+                {
+                    rawCrankDelta = Mathf.Clamp(md.magnitude * 2.5f, 4f, 45f);
+                }
+            }
+            else
+            {
+                _sharpenerDragActive = false;
+            }
+
+            if (rawCrankDelta < 0.25f)
+            {
+                _sharpenerRpmDeg = Mathf.MoveTowards(_sharpenerRpmDeg, 0f, dt * 420f);
+                _sharpenerTipStress = Mathf.MoveTowards(_sharpenerTipStress, 0f, dt * 0.45f);
+                return;
+            }
+
+            // Hit metal ferrule stub limit!
+            if (SlottedItem.IsSharpenedToStub)
+            {
+                _sharpenerVibeTimer = 0.08f;
+                PencilRoomAudio.Instance?.PlayPressClank();
+                SetWarning("CẠCH! Đã gọt sát vòng đồng (7.6cm) — bấm [Space/RMB] rút bút ra!", 1.5f);
+                return;
+            }
+
+            // Realistic mechanical blade bite: blunt wood resists heavier; razor-sharp point glides smoother & lighter!
+            float biteFactor = Mathf.Lerp(1.0f, 0.26f, Mathf.SmoothStep(0f, 1f, SlottedItem.TipSharpness));
+            float resistScale = Mathf.Lerp(0.76f, 1.08f, 1f - biteFactor);
+            float crankDelta = rawCrankDelta * resistScale;
+            float instantRpm = crankDelta / Mathf.Max(0.004f, dt);
+            _sharpenerRpmDeg = Mathf.Lerp(_sharpenerRpmDeg, instantRpm, Mathf.Clamp01(dt * 10f));
+
+            // Crank rotation, cutter vibration, real cedar wood shavings & graphite dust around ShavingsTray!
+            _crankAngleDeg = (_crankAngleDeg + crankDelta) % 360f;
+            _sharpenerVibeTimer = 0.14f;
+            if (DustParticles != null)
+            {
+                Transform sharpRoot = GetSharpenerRoot();
+                if (sharpRoot != null)
+                    DustParticles.transform.position = sharpRoot.TransformPoint(new Vector3(0.12f, -0.22f, 0.05f));
+            }
+            // Wood curls while biting wood; transitions to fine graphite dust as the point finishes!
+            if (Random.value < Mathf.Lerp(0.82f, 0.28f, SlottedItem.TipSharpness))
+                EmitColoredParticles(new Color(0.88f, 0.67f, 0.40f), SlottedItem.TipSharpness < 0.72f ? 2 : 1);
+            if (SlottedItem.TipSharpness > 0.62f && Random.value < Mathf.Lerp(0.18f, 0.62f, SlottedItem.TipSharpness))
+                EmitColoredParticles(new Color(0.16f, 0.17f, 0.19f), 1);
+
+            // Realistic shaving acoustics: heavier woody crunch when blunt -> crisp whisper as tip nears razor-sharp!
+            float audioIntensity = Mathf.Clamp01(_pressure * Mathf.Lerp(1.05f, 0.58f, SlottedItem.TipSharpness));
+            float audioGritty = Mathf.Lerp(0.36f, 0.06f, SlottedItem.TipSharpness);
+            PencilRoomAudio.Instance?.PlayKnifeCarve(audioIntensity, audioGritty, _sharpenerTipStress * 0.45f);
+
+            // Real physical wood consumption: EVERY turn shortens the pencil! Over-sharpening eats wood faster!
+            float overEatMult = SlottedItem.TipSharpness >= 0.94f ? 1.35f : 1.0f;
+            float woodEat = (crankDelta / 360f) * Mathf.Lerp(0.020f, 0.048f, _pressure) * overEatMult;
+            SlottedItem.SharpenedLengthLoss = Mathf.Clamp(SlottedItem.SharpenedLengthLoss + woodEat, 0f, 0.58f);
+
+            // Real skill physics: thin graphite point is fragile! Overspeed, excess feed force, or over-grinding snaps the tip!
+            float fragility = Mathf.Lerp(0.22f, 1.75f, Mathf.SmoothStep(0.30f, 1.0f, SlottedItem.TipSharpness));
+            float forceExcess = Mathf.Max(0f, _pressure - 0.70f) * 3.8f;
+            float speedExcess = Mathf.Max(0f, (_sharpenerRpmDeg - 295f) / 145f);
+            float overGrindStress = SlottedItem.TipSharpness >= 0.97f ? (0.42f + Mathf.Max(0f, _pressure - 0.52f) * 1.6f) : 0f;
+
+            if (forceExcess > 0.01f || speedExcess > 0.01f || overGrindStress > 0.01f)
+            {
+                _sharpenerTipStress = Mathf.Clamp01(_sharpenerTipStress + (forceExcess + speedExcess * 1.15f + overGrindStress) * fragility * dt);
+                // Erratic overspeed / jammed feed force chips & tilts the shaved wood collar!
+                if (speedExcess > 0.15f || forceExcess > 0.25f)
+                    SlottedItem.TipSymmetry = Mathf.Clamp01(SlottedItem.TipSymmetry - (speedExcess * 0.14f + forceExcess * 0.08f) * dt);
+            }
+            else
+            {
+                // Steady smooth rhythm at gentle pressure relieves blade stress and polishes cone symmetry!
+                _sharpenerTipStress = Mathf.MoveTowards(_sharpenerTipStress, 0f, dt * 0.65f);
+                if (_pressure >= 0.36f && _pressure <= 0.68f && _sharpenerRpmDeg >= 85f && _sharpenerRpmDeg <= 275f)
+                    SlottedItem.TipSymmetry = Mathf.MoveTowards(SlottedItem.TipSymmetry, 1.0f, dt * 0.16f);
+            }
+
+            // Instant hard snap if force > 88% on a forming point OR cumulative stress hits 100%!
+            if (_sharpenerTipStress >= 1.0f || (_pressure > 0.88f && SlottedItem.TipSharpness > 0.35f))
+            {
+                SlottedItem.LeadTipSnapped = true;
+                SlottedItem.TipSnapCount++;
+                SlottedItem.TipSharpness = Mathf.Min(SlottedItem.TipSharpness, 0.24f);
+                SlottedItem.TipSymmetry = Mathf.Max(0.45f, SlottedItem.TipSymmetry - 0.18f);
+                _sharpenerTipStress = 0f;
+                EvaluateSharpeningQuality(SlottedItem);
+                SlottedItem.RefreshVisuals();
+                EmitColoredParticles(new Color(0.14f, 0.14f, 0.16f), 6);
+                PencilRoomAudio.Instance?.PlayGraphiteSnap();
+                gm.Player?.AddCameraImpulse(0.018f);
+                gm.TriggerImpactStamp("RẮC! GÃY NGÒI CHÌ!", new Color(0.95f, 0.30f, 0.22f), false, true);
+                SetWarning("GÃY MŨI CHÌ! Giảm lực [Scroll↓] & quay đều tay hơn — tiếp tục quay để gọt lại mũi mới!", 2.2f);
+                _sharpenerFeelCue = "RẮC! Gãy ngòi bên trong — cần gọt lại!";
+                return;
+            }
+
+            // Advance tip sharpness (~3.8 smooth turns from flat -> needle-sharp, NEVER auto-ejects!)
+            float eff = _pressure < 0.32f ? 0.45f : (_pressure > 0.72f ? 1.12f : 1.0f);
+            SlottedItem.TipSharpness = Mathf.Clamp01(SlottedItem.TipSharpness + (crankDelta / 1380f) * eff);
+
+            // Once you shave past the snapped stump cleanly, a fresh unbroken graphite point emerges!
+            if (SlottedItem.LeadTipSnapped && SlottedItem.TipSharpness >= 0.48f)
             {
                 SlottedItem.LeadTipSnapped = false;
-                SlottedItem.RefreshVisuals();
-                player?.ExitFocusMode();
-                PencilRoomAudio.Instance?.PlayConfirmSpace();
-                gm.TriggerImpactStamp("CHUỐT NHỌN HOÀN HẢO!", new Color(0.32f, 0.94f, 0.60f), true);
-                gm.InspectPencilItem(SlottedItem);
+                _sharpenerFeelCue = "Đã gọt qua đoạn gãy — ngòi mới đang lộ ra!";
             }
+            else if (_sharpenerTipStress >= 0.55f)
+            {
+                _sharpenerFeelCue = "[!] RUNG MẠNH! Quay chậm lại hoặc giảm lực [Scroll] kẻo gãy ngòi!";
+            }
+            else if (SlottedItem.TipSharpness < 0.40f)
+            {
+                _sharpenerFeelCue = "Lưỡi đang ăn gỗ dày — quay đều tay...";
+            }
+            else if (SlottedItem.TipSharpness < 0.78f)
+            {
+                _sharpenerFeelCue = "Đang bào hình nón gỗ — giữ nhịp êm...";
+            }
+            else if (SlottedItem.TipSharpness < 0.93f)
+            {
+                _sharpenerFeelCue = "Tay quay nhẹ dần, có bụi chì — sắp nhọn, giảm lực nhẹ tay!";
+            }
+            else
+            {
+                _sharpenerFeelCue = "Lưỡi quay trơn êm rồi — bấm [Space / RMB] rút ra soi thử!";
+            }
+
+            EvaluateSharpeningQuality(SlottedItem);
+            SlottedItem.RefreshVisuals();
         }
 
         private static Material _urpParticleMat;
@@ -5970,7 +6463,7 @@ namespace ThePencilRoom
                 fb.IsInSweetSpot = true;
                 fb.StatusWarning = !string.IsNullOrEmpty(_liveWarning) ? _liveWarning : $"Độ phủ sơn bóng: {paintPct}%";
             }
-            else if (Kind == StationKind.InspectionTray && SlottedItem.Stage >= PencilStage.Sanded && !SlottedItem.IsTipSharpened)
+            else if (Kind == StationKind.InspectionTray && SlottedItem.Stage >= PencilStage.Sanded)
             {
                 if (SlottedItem.Stage == PencilStage.Painted)
                 {
@@ -5983,20 +6476,37 @@ namespace ThePencilRoom
                     fb.IsInSweetSpot = true;
                     fb.StatusWarning = "Chưa gắn tẩy & vòng đồng!";
                 }
-                else
+                else if (IsSharpenerPhase)
                 {
-                    int shPct = Mathf.RoundToInt(SlottedItem.TipSharpness * 100f);
                     fb.Active = true;
                     fb.Mode = MiniMechanicMode.SharpenTip;
-                    fb.Title = $"BÀN 6: CHUỐT NHỌN ĐẦU CHÌ ({shPct}%)";
-                    fb.VerbHint = "Giữ [LMB] + Xoay chuột / [A-D] quay tay gọt | [Scroll] Lực đẩy 40–70% (Quá >85% gãy ngòi!)";
-                    fb.PrimaryProgress = SlottedItem.TipSharpness;
-                    fb.GaugeValue = _pressure;
-                    fb.SweetMin = 0.40f;
-                    fb.SweetMax = 0.70f;
-                    fb.DangerMin = 0.85f;
-                    fb.IsInSweetSpot = _pressure >= 0.40f && _pressure <= 0.70f;
-                    fb.StatusWarning = !string.IsNullOrEmpty(_liveWarning) ? _liveWarning : $"Độ nhọn đầu bút: {shPct}% (Cần >= 85% để viết & giao)";
+                    if (_sharpenerInserted)
+                    {
+                        fb.Title = $"BÀN 6: GỌT BÚT THỦ CÔNG — Dài: {SlottedItem.CurrentLengthCm:0.0} cm";
+                        fb.VerbHint = "Giữ [LMB] xoay tay cầm / [A-D] gọt | [Scroll] Lực đẩy 38–68% | [Space / RMB] Rút ra soi | [F] Xong";
+                        // No cheat % spoiler while tip is inside the steel housing — show blade stress vs feed force!
+                        fb.PrimaryProgress = 1f - Mathf.Clamp01(SlottedItem.SharpenedLengthLoss / 0.58f);
+                        fb.GaugeValue = _pressure;
+                        fb.SweetMin = 0.38f;
+                        fb.SweetMax = 0.68f;
+                        fb.DangerMin = 0.78f;
+                        fb.IsInSweetSpot = _pressure >= 0.38f && _pressure <= 0.68f && _sharpenerTipStress < 0.45f;
+                        fb.StatusWarning = !string.IsNullOrEmpty(_liveWarning)
+                            ? _liveWarning
+                            : (!string.IsNullOrEmpty(_sharpenerFeelCue) ? _sharpenerFeelCue : "Quay đều tay & lắng nghe tiếng lưỡi cắt...");
+                    }
+                    else
+                    {
+                        fb.Title = $"BÀN 6: SOI ĐẦU BÚT — Dài: {SlottedItem.CurrentLengthCm:0.0} cm";
+                        fb.VerbHint = "Click [LMB / Space] Đút vào gọt tiếp | Giữ [RMB] Xoay soi đầu chì 360° | [F] Xong & Nghiệm thu";
+                        fb.PrimaryProgress = 1f - Mathf.Clamp01(SlottedItem.SharpenedLengthLoss / 0.58f);
+                        fb.GaugeValue = _pressure;
+                        fb.SweetMin = 0.38f;
+                        fb.SweetMax = 0.68f;
+                        fb.DangerMin = 0.78f;
+                        fb.IsInSweetSpot = !SlottedItem.LeadTipSnapped && SlottedItem.TipSharpness >= 0.92f;
+                        fb.StatusWarning = !string.IsNullOrEmpty(_liveWarning) ? _liveWarning : $"Quan sát thực tế: {GetSharpenerVisualTipLabel()}";
+                    }
                 }
             }
 
@@ -6094,7 +6604,26 @@ namespace ThePencilRoom
                     }
                     break;
                 case StationKind.ViseAndGroove:
+                    break;
                 case StationKind.InspectionTray:
+                    if (CanUseSharpener)
+                    {
+                        if (player != null && player.IsFocusMode && player.FocusedStation == this)
+                        {
+                            OnSharpenerFocusExited(gm);
+                            player.ExitFocusMode();
+                            PencilRoomAudio.Instance?.PlayConfirmSpace();
+                        }
+                        else if (player != null)
+                        {
+                            _sharpenerInserted = false;
+                            _sharpenerDragActive = false;
+                            _sharpenerTipStress = 0f;
+                            CaptureSharpenerBaseline(SlottedItem);
+                            player.EnterFocusMode(this);
+                            gm.NotifyToast("Vào máy gọt! [LMB/Space] Đút bút vào lỗ | Quay tay gọt | [Space/RMB] Rút ra soi | [F] Xong!", new Color(0.40f, 0.90f, 0.98f));
+                        }
+                    }
                     break;
                 case StationKind.RedTapeDrawer:
                     gm.InteractArchiveDiary(transform.position);
@@ -6296,9 +6825,13 @@ namespace ThePencilRoom
                         : "[E] Lấy bút đã sơn mang sang Bàn 6 (Gắn Tẩy & Chuốt Nhọn)"),
                 StationKind.InspectionTray => SlottedItem == null
                     ? "Bàn 6: Gắn Tẩy, Chuốt Nhọn & Soi Chất Lượng ([E] đặt bút vào)"
-                    : (!SlottedItem.IsTipSharpened && SlottedItem.Stage >= PencilStage.Sanded
-                        ? $"[Giữ LMB + Xoay Chuột/A-D] Chuốt nhọn ({Mathf.RoundToInt(SlottedItem.TipSharpness * 100)}%) | [Scroll] Lực {Mathf.RoundToInt(_pressure * 100)}%"
-                        : $"[E] Lấy bút: {SlottedItem.Quality.TotalScore}/100 (Hạng {SlottedItem.Quality.Grade}) — {SlottedItem.Quality.BuildDefectSummary()}"),
+                    : (SlottedItem.Stage == PencilStage.Painted
+                        ? "Bàn 6: Lấy [Bộ Tẩy & Vòng Đồng] bấm [E] gắn vào đuôi bút trước khi gọt!"
+                        : (IsSharpenerPhase
+                            ? (_sharpenerInserted
+                                ? $"[Giữ LMB + Xoay / A-D] Gọt tự do (Dài {SlottedItem.CurrentLengthCm:0.0}cm) | [Space / RMB] Rút ra soi | [F] Xong"
+                                : $"[LMB / Space] Đút bút vào lỗ gọt | [RMB] Xoay soi đầu chì | [F] Xong & Nghiệm thu")
+                            : $"[F] Gọt bút thêm ({SlottedItem.CurrentLengthCm:0.0}cm)  |  [E] Lấy bút: {SlottedItem.Quality.TotalScore}/100 (Hạng {SlottedItem.Quality.Grade})")),
                 StationKind.DeliveryHatch => $"Cửa Giao Hàng (Trên khay: {TrayItems.Count} bút)  |  [E] Đặt/Lấy  |  [F] KÉO CẦN GỬI ĐƠN",
                 StationKind.ScrapBin => "[E] Vứt phôi hỏng vào Thùng Phế Liệu",
                 StationKind.GrooveMachine => !gm.Profile.HasGrooveMachine

@@ -593,7 +593,12 @@ namespace ThePencilRoom
                     _glueGuideSegs[gi] = guide;
                 }
                 BuildGluePuddleRibbon(root);
-                _topWood = SpawnArtPart("Art/SM_Pencil_TopWood", "TopWood", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.30f, 0.022f, 0.046f), _matWood);
+                _topWood = SpawnArtPart("Art/SM_Pencil_TopWood", "TopWood", root, PrimitiveType.Cube, Vector3.zero, new Vector3(0.30f, 0.022f, 0.046f), _matCedarMatch);
+                if (_matCedarMatch != null && _topWood != null)
+                {
+                    foreach (var r in _topWood.GetComponentsInChildren<Renderer>(true))
+                        r.sharedMaterial = _matCedarMatch;
+                }
                 BuildLatheBodyMesh(root);
                 BuildPaintCanvasBarrel(root);
 
@@ -857,7 +862,11 @@ namespace ThePencilRoom
             if (_visualRoot != null)
             {
                 float grainVisualYaw = Stage == PencilStage.RawBlock ? WoodGrainAngleDeg * 0.10f : 0f;
-                _visualRoot.localRotation = Quaternion.Euler(VisualRollAngleDeg, LiveViseYawOffset + grainVisualYaw, 0f);
+                // Spin concentrically around the unified pencil centerline Y = +0.010 (zero wobble during Lathe & Paint!)
+                Quaternion rot = Quaternion.Euler(VisualRollAngleDeg, LiveViseYawOffset + grainVisualYaw, 0f);
+                Vector3 centerPivot = new Vector3(0f, 0.010f, 0f);
+                _visualRoot.localRotation = rot;
+                _visualRoot.localPosition = centerPivot - rot * centerPivot;
             }
 
             bool hasGroove = Stage >= PencilStage.Grooved || LiveGrooveProgress > 0.12f;
@@ -865,14 +874,18 @@ namespace ThePencilRoom
             {
                 for (int i = 0; i < CarveSegCount; i++) { SegDepth[i] = 1f; SegOffsetZ[i] = 0f; }
             }
-            bool isShapedPencil = Stage >= PencilStage.Trimmed; // Trimmed / Sanded / Painted / Completed use sharpened hex pencil geometry!
-            bool showLathe = IsLatheRounding && (Stage == PencilStage.Assembled || Stage == PencilStage.Trimmed);
-            bool showCarveBody = !isShapedPencil && !showLathe;
-            bool showLead = Stage >= PencilStage.LeadFitted && !isShapedPencil && !showLathe;
-            bool showGlue = (Stage >= PencilStage.Glued && Stage < PencilStage.Assembled) || (LiveGlueFill > 0.04f && Stage <= PencilStage.Assembled && !showLathe);
-            bool showTop = Stage == PencilStage.Assembled && !showLathe;
+            bool isShapedPencil = Stage >= PencilStage.Trimmed; // Trimmed / Sanded / Painted / Completed
             bool showPaintCanvas = (IsLivePainting && Stage == PencilStage.Sanded)
                 || (HasCustomPaintedTexture && Stage >= PencilStage.Painted);
+            // Keep the exact same cedar LatheBody seamlessly from Pressed (once unclamped/picked up after Glue Press!) -> Lathe Rounding -> Sanded (before Paint)!
+            bool showSandedLathe = Stage == PencilStage.Sanded && !showPaintCanvas && LivePaintFill <= 0.05f;
+            bool showPressedLathe = Stage == PencilStage.Assembled && !IsClamped;
+            bool showLathe = (IsLatheRounding && (Stage == PencilStage.Assembled || Stage == PencilStage.Trimmed))
+                || showPressedLathe || showSandedLathe;
+            bool showCarveBody = !isShapedPencil && !showLathe;
+            bool showLead = Stage >= PencilStage.LeadFitted && (showCarveBody || (showLathe && TipSharpness < 0.20f));
+            bool showGlue = (Stage >= PencilStage.Glued && Stage < PencilStage.Assembled) || (LiveGlueFill > 0.04f && Stage <= PencilStage.Assembled && !showLathe);
+            bool showTop = Stage == PencilStage.Assembled && !showLathe;
             bool showCoat = (isShapedPencil || LivePaintFill > 0.05f) && !showLathe && !showPaintCanvas;
             bool showCompleted = Stage >= PencilStage.Completed;
 
@@ -881,7 +894,15 @@ namespace ThePencilRoom
             if (_latheBody != null)
             {
                 _latheBody.gameObject.SetActive(showLathe);
-                if (showLathe) UpdateLatheDeformation();
+                if (showLathe)
+                {
+                    if (showSandedLathe)
+                    {
+                        for (int i = 0; i < LatheSegRound.Length; i++)
+                            if (LatheSegRound[i] < 1f) LatheSegRound[i] = 1f;
+                    }
+                    UpdateLatheDeformation();
+                }
             }
             if (_paintCanvasBarrel != null)
             {
@@ -889,7 +910,12 @@ namespace ThePencilRoom
                 if (showPaintCanvas)
                 {
                     float paintRad = radScale * (Quality.PaintSmudged ? 1.06f : 1.0f);
-                    _paintCanvasBarrel.localScale = new Vector3(1f, paintRad, paintRad);
+                    // Trim -X slightly when sharpened so WoodCone (-0.140..-0.088) meets the painted barrel flush!
+                    bool sharpened = TipSharpness >= 0.20f;
+                    float xScale = sharpened ? 0.76f : 1.0f;
+                    float xPos = sharpened ? 0.022f : 0.0f;
+                    _paintCanvasBarrel.localPosition = new Vector3(xPos, 0.010f * (1f - paintRad), 0f);
+                    _paintCanvasBarrel.localScale = new Vector3(xScale, paintRad, paintRad);
                 }
             }
 
@@ -898,8 +924,9 @@ namespace ThePencilRoom
                 _baseWood.gameObject.SetActive(showCarveBody);
                 if (showCarveBody)
                 {
-                    _baseWood.localPosition = new Vector3(0f, -0.005f, 0f);
-                    _baseWood.localScale = new Vector3(1f, 0.65f, 1f);
+                    // Align BaseWood flush under CarveTopSlab with exact 0.044 width & -0.013..+0.002 base height (no overhang step!)
+                    _baseWood.localPosition = new Vector3(0f, -0.003f, 0f);
+                    _baseWood.localScale = new Vector3(1f, 0.72f, 1f);
                     ApplyCrackTint(_baseWood, Quality.WoodCracked || ShowLiveCrackScar);
                 }
             }
@@ -907,7 +934,13 @@ namespace ThePencilRoom
             {
                 _carveMr.gameObject.SetActive(showCarveBody);
                 if (_carveCol != null) _carveCol.enabled = showCarveBody && IsClamped && Stage == PencilStage.RawBlock;
-                if (showCarveBody) RebuildCarvedMesh();
+                if (showCarveBody)
+                {
+                    // Keep CarveTopSlab width (0.052) flush with BaseWood/TopWood (0.044) once capped/pressed!
+                    float zFit = Stage >= PencilStage.Assembled ? (0.022f / 0.026f) : 1.0f;
+                    _carveMr.transform.localScale = new Vector3(1f, 1f, zFit);
+                    RebuildCarvedMesh();
+                }
             }
             // Hide legacy primitive strips so runtime PBR texture-painted knots, moisture, grain, and pencil line render natively!
             if (_guideLine != null) _guideLine.gameObject.SetActive(false);
@@ -927,6 +960,8 @@ namespace ThePencilRoom
                     float xShift = Quality.LeadMisaligned ? 0.018f : 0f;
                     _leadCore.localPosition = new Vector3(xShift, 0f, Quality.LeadMisaligned ? 0.006f : 0f);
                     _leadCore.localRotation = Quaternion.identity;
+                    // Extend 3% past +/-0.150 during Lathe/Sanded so dark graphite core dots show cleanly on both flat ends!
+                    _leadCore.localScale = showLathe ? new Vector3(1.032f, 1f, 1f) : Vector3.one;
                 }
             }
             if (_glueBead != null)
@@ -962,9 +997,10 @@ namespace ThePencilRoom
                 _topWood.gameObject.SetActive(showTop);
                 if (showTop)
                 {
-                    _topWood.localPosition = Vector3.zero;
+                    // Seat TopWood flush onto the carved bottom half (exact 0.044 x 0.044 pressed block matching LatheBody roundT=0!)
+                    _topWood.localPosition = new Vector3(0f, -0.001f, 0f);
                     _topWood.localRotation = Quaternion.identity;
-                    _topWood.localScale = new Vector3(1f, radScale, radScale);
+                    _topWood.localScale = new Vector3(1f, 1.0f, 1.0f);
                 }
             }
 
@@ -1790,10 +1826,10 @@ namespace ThePencilRoom
             mr.sharedMaterial = _matCedarMatch != null ? _matCedarMatch : _matWood;
 
             const int segsX = 16;
-            const int segsR = 20;
+            const int segsR = 24; // Multiple of 8 -> hits exact 45/135/225/315 deg square corners cleanly at roundT=0!
             int ringStride = segsR + 1;
             int bodyVerts = (segsX + 1) * ringStride;
-            // +2 center cap vertices + 2 cap rings so both ends are solid
+            // +2 center cap vertices so both ends are solid
             _latheVerts = new Vector3[bodyVerts + 2];
             var uvs = new Vector2[bodyVerts + 2];
             var tris = new System.Collections.Generic.List<int>();
@@ -1804,7 +1840,8 @@ namespace ThePencilRoom
                 for (int ir = 0; ir <= segsR; ir++)
                 {
                     float v = (float)ir / segsR;
-                    uvs[ix * ringStride + ir] = new Vector2(u * 2f, v);
+                    // Continuous 0..1 wood grain along full pencil length (zero mid-barrel UV seam!)
+                    uvs[ix * ringStride + ir] = new Vector2(u, v);
                 }
             }
             uvs[bodyVerts] = new Vector2(0.5f, 0.5f);
@@ -1847,37 +1884,43 @@ namespace ThePencilRoom
         {
             if (_latheMesh == null || _latheVerts == null) return;
             const int segsX = 16;
-            const int segsR = 20;
+            const int segsR = 24;
             int ringStride = segsR + 1;
             int bodyVerts = (segsX + 1) * ringStride;
-            const float halfLen = 0.150f;
+            // Exact length of pressed wood block (-0.150..+0.150); pulls left end to -0.088 cleanly when sharpened at Station 6!
+            float minX = TipSharpness >= 0.20f ? -0.088f : -0.150f;
+            float maxX = 0.150f;
 
             for (int ix = 0; ix <= segsX; ix++)
             {
-                float x = Mathf.Lerp(-halfLen, halfLen, (float)ix / segsX);
+                float x = Mathf.Lerp(minX, maxX, (float)ix / segsX);
                 float rLeft = LatheSegRound[Mathf.Clamp(ix - 1, 0, segsX - 1)];
                 float rRight = LatheSegRound[Mathf.Clamp(ix, 0, segsX - 1)];
                 float roundT = Mathf.Clamp01(0.5f * (rLeft + rRight));
                 float overThin = Mathf.Max(0f, 0.5f * (rLeft + rRight) - 1f);
-                float targetRad = Mathf.Max(0.013f, 0.0175f - overThin * 0.006f);
+                float targetRad = Mathf.Max(0.0145f, 0.0195f - overThin * 0.0055f);
+                float smoothT = Mathf.SmoothStep(0f, 1f, roundT);
+                // Seamless vertical centerline: matches pressed BaseWood+TopWood (+0.009) -> rounded WoodCone/Ferrule (+0.010)!
+                float centerY = Mathf.Lerp(0.009f, 0.010f, smoothT);
 
                 for (int ir = 0; ir <= segsR; ir++)
                 {
                     float ang = ((float)ir / segsR) * Mathf.PI * 2f;
                     float ca = Mathf.Cos(ang);
                     float sa = Mathf.Sin(ang);
-                    // Square cross-section (0.023 x 0.021) morphing smoothly into a sleek round pencil barrel!
+                    // At roundT=0: exact crisp 90-deg pressed cedar block (0.044 H x 0.044 W, Y=[-0.013..+0.031], Z=[-0.022..+0.022])!
+                    // At roundT=1: exact rounded cedar barrel (radius 0.0195, diameter 0.0390) matching Station 5 & Station 6!
                     float maxAxis = Mathf.Max(Mathf.Abs(ca), Mathf.Abs(sa));
-                    float sqY = (sa / Mathf.Max(0.001f, maxAxis)) * 0.021f;
-                    float sqZ = (ca / Mathf.Max(0.001f, maxAxis)) * 0.023f;
+                    float sqY = (sa / Mathf.Max(0.001f, maxAxis)) * 0.022f;
+                    float sqZ = (ca / Mathf.Max(0.001f, maxAxis)) * 0.022f;
                     float rdY = sa * targetRad;
                     float rdZ = ca * targetRad;
-                    float smoothT = Mathf.SmoothStep(0f, 1f, roundT);
-                    _latheVerts[ix * ringStride + ir] = new Vector3(x, Mathf.Lerp(sqY, rdY, smoothT), Mathf.Lerp(sqZ, rdZ, smoothT));
+                    _latheVerts[ix * ringStride + ir] = new Vector3(x, centerY + Mathf.Lerp(sqY, rdY, smoothT), Mathf.Lerp(sqZ, rdZ, smoothT));
                 }
             }
-            _latheVerts[bodyVerts] = new Vector3(-halfLen, 0f, 0f);
-            _latheVerts[bodyVerts + 1] = new Vector3(halfLen, 0f, 0f);
+            float capY = Mathf.Lerp(0.009f, 0.010f, Mathf.Clamp01(LatheSegRound[0]));
+            _latheVerts[bodyVerts] = new Vector3(minX, capY, 0f);
+            _latheVerts[bodyVerts + 1] = new Vector3(maxX, capY, 0f);
 
             _latheMesh.vertices = _latheVerts;
             _latheMesh.RecalculateNormals();
@@ -1896,9 +1939,10 @@ namespace ThePencilRoom
             var mr = go.AddComponent<MeshRenderer>();
 
             const int segsX = 24;
-            const int segsR = 18;
-            const float halfLen = 0.138f;
-            const float rad = 0.0178f;
+            const int segsR = 20;
+            const float halfLen = 0.148f;
+            const float rad = 0.0196f;
+            const float centerY = 0.010f;
             int ringStride = segsR + 1;
             int bodyVerts = (segsX + 1) * ringStride;
             var verts = new Vector3[bodyVerts + 2];
@@ -1913,13 +1957,13 @@ namespace ThePencilRoom
                 {
                     float v = (float)ir / segsR;
                     float ang = v * Mathf.PI * 2f;
-                    // v=0.25 -> top (+Y facing brush)
-                    verts[ix * ringStride + ir] = new Vector3(x, Mathf.Sin(ang) * rad, Mathf.Cos(ang) * rad);
+                    // v=0.25 -> top (+Y facing brush), centered on unified pencil axis Y = +0.010!
+                    verts[ix * ringStride + ir] = new Vector3(x, centerY + Mathf.Sin(ang) * rad, Mathf.Cos(ang) * rad);
                     uvs[ix * ringStride + ir] = new Vector2(u, v);
                 }
             }
-            verts[bodyVerts] = new Vector3(-halfLen, 0f, 0f);
-            verts[bodyVerts + 1] = new Vector3(halfLen, 0f, 0f);
+            verts[bodyVerts] = new Vector3(-halfLen, centerY, 0f);
+            verts[bodyVerts + 1] = new Vector3(halfLen, centerY, 0f);
             uvs[bodyVerts] = new Vector2(0f, 0.5f);
             uvs[bodyVerts + 1] = new Vector2(1f, 0.5f);
 

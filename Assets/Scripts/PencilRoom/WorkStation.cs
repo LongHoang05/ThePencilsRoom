@@ -4830,6 +4830,8 @@ namespace ThePencilRoom
             {
                 _workProgress = 1f;
                 _latheEngaged = false;
+                for (int i = 0; i < 16; i++)
+                    if (SlottedItem.LatheSegRound[i] < 1f) SlottedItem.LatheSegRound[i] = 1f;
                 SlottedItem.IsLatheRounding = false;
                 SlottedItem.Stage = PencilStage.Sanded;
                 SlottedItem.Quality.SurfaceSmoothness = SlottedItem.Quality.OverSanded ? 10 : 15;

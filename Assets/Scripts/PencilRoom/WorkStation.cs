@@ -746,15 +746,29 @@ namespace ThePencilRoom
             };
             int[] seeds = { 13, 37, 59, 71, 109, 149 };
 
+            // Exact laser-measured inner bay slots for the 6 chunky cans inside SM_Station_PaintTray (X: 0.016..0.126, Z: -0.084..0.084, floor Y=0.005)
+            Vector3[] exactCanSlots =
+            {
+                new Vector3(0.0435f, 0.006f,  0.0555f),
+                new Vector3(0.0985f, 0.006f,  0.0555f),
+                new Vector3(0.0435f, 0.006f,  0.0000f),
+                new Vector3(0.0985f, 0.006f,  0.0000f),
+                new Vector3(0.0435f, 0.006f, -0.0555f),
+                new Vector3(0.0985f, 0.006f, -0.0555f)
+            };
+
             for (int i = 0; i < canNames.Length; i++)
             {
                 var canTr = trayGroup.Find(canNames[i]);
                 if (canTr == null && i == 2) canTr = trayGroup.Find("PaintCan_Orange"); // Works immediately before scene rebuild!
                 if (canTr == null) continue;
 
+                // Enforce exact snug non-clipping position & target chunky radius (0.0244 = max safe fit inside 0.110 bay!)
+                canTr.localPosition = exactCanSlots[i];
+
                 Color paintCol = PencilItem.GetUnityColor(PaintPotOrder[i]);
-                float canH = 0.054f;
-                float canR = 0.0258f;
+                float canH = 0.056f;
+                float canR = 0.0244f;
 
                 // Measure EXACT unrotated cylinder height & radius from Mesh.bounds (NEVER rotated world AABB which inflates by sqrt(2)!)
                 var canMf = canTr.GetComponentInChildren<MeshFilter>(true);
@@ -763,8 +777,16 @@ namespace ThePencilRoom
                     Bounds mb = canMf.sharedMesh.bounds;
                     float relScaleY = Mathf.Abs(canMf.transform.lossyScale.y) / Mathf.Max(0.0001f, Mathf.Abs(canTr.lossyScale.y));
                     float relScaleX = Mathf.Abs(canMf.transform.lossyScale.x) / Mathf.Max(0.0001f, Mathf.Abs(canTr.lossyScale.x));
+                    float rawR = mb.size.x * relScaleX * 0.5f;
+                    if (rawR > 0.001f && Mathf.Abs(rawR - 0.0244f) > 0.0005f)
+                    {
+                        float factor = 0.0244f / rawR;
+                        canTr.localScale *= factor;
+                        relScaleX *= factor;
+                        relScaleY *= factor;
+                    }
                     canH = Mathf.Clamp(mb.size.y * relScaleY, 0.032f, 0.095f);
-                    canR = Mathf.Clamp(mb.size.x * relScaleX * 0.5f, 0.015f, 0.045f);
+                    canR = Mathf.Clamp(mb.size.x * relScaleX * 0.5f, 0.015f, 0.026f);
                 }
 
                 // Bright silvery galvanized tin metal (metallic 0.64 + roughness 0.30 keeps crisp metallic highlights without turning black in underground lighting!)
@@ -830,13 +852,13 @@ namespace ThePencilRoom
 
         private void SetupLeftTrayCraftingZones(Transform trayGroup, Shader litShader)
         {
-            // Coordinates measured directly from SM_Station_PaintTray.glb left bays:
-            // - Upper-left big bay (Color Mixing): center (-0.075, 0.017, +0.030)
-            // - Lower-left square well 1 (Rinse Water): center (-0.110, 0.025, -0.070)
-            // - Lower-left square well 2 (Wipe Sponge Pad): center (-0.036, 0.021, -0.070)
-            Vector3 mixLocalInTray = new Vector3(-0.075f, 0.018f, 0.030f);
-            Vector3 rinseLocalInTray = new Vector3(-0.110f, 0.024f, -0.070f);
-            Vector3 wipeLocalInTray = new Vector3(-0.036f, 0.022f, -0.070f);
+            // Exact laser-measured cavity centers of SM_Station_PaintTray.glb (in PaintTrayGroup local space):
+            // - Upper-left big bay (Color Mixing):   X [-0.122..-0.008] (ctr -0.065), Z [-0.028..+0.076] (ctr +0.024), floor y=0.015
+            // - Lower-left small bay 1 (Rinse Water): X [-0.118..-0.070] (ctr -0.094), Z [-0.078..-0.038] (ctr -0.058), floor y=0.015
+            // - Lower-left small bay 2 (Wipe Sponge): X [-0.058..-0.008] (ctr -0.033), Z [-0.080..-0.036] (ctr -0.058), floor y=0.015
+            Vector3 mixLocalInTray = new Vector3(-0.065f, 0.0168f, 0.024f);
+            Vector3 rinseLocalInTray = new Vector3(-0.094f, 0.0268f, -0.058f);
+            Vector3 wipeLocalInTray = new Vector3(-0.033f, 0.0218f, -0.058f);
 
             _mixBayLocalPos = transform.InverseTransformPoint(trayGroup.TransformPoint(mixLocalInTray));
             _rinseWellLocalPos = transform.InverseTransformPoint(trayGroup.TransformPoint(rinseLocalInTray));
@@ -849,7 +871,7 @@ namespace ThePencilRoom
             Destroy(mixGo.GetComponent<Collider>());
             mixGo.transform.SetParent(trayGroup, false);
             mixGo.transform.localPosition = mixLocalInTray;
-            mixGo.transform.localScale = new Vector3(0.098f, 0.0022f, 0.088f);
+            mixGo.transform.localScale = new Vector3(0.094f, 0.0020f, 0.084f);
             _mixPuddleTex = new Texture2D(64, 64, TextureFormat.RGBA32, false)
             {
                 wrapMode = TextureWrapMode.Clamp,
@@ -864,26 +886,43 @@ namespace ThePencilRoom
             mixGo.SetActive(false);
             _mixPuddleTr = mixGo.transform;
 
-            // B. #2 Rinse Water Well (translucent glossy water that clouds murkily as you wash colors off the brush!)
-            var waterGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            waterGo.name = "RinseWaterWell";
-            Destroy(waterGo.GetComponent<Collider>());
+            // B. #2 Rinse Water Well — real animated URP water surface shader (ripples, Fresnel shine, interactive brush-dip rings & murkiness!)
+            var waterGo = new GameObject("RinseWaterWell");
             waterGo.transform.SetParent(trayGroup, false);
             waterGo.transform.localPosition = rinseLocalInTray;
-            waterGo.transform.localScale = new Vector3(0.056f, 0.008f, 0.046f);
-            _rinseWaterMat = CreateTransparentUrpLit(litShader, 0.92f);
-            _rinseWaterColor = new Color(0.68f, 0.88f, 0.94f, 0.56f);
-            if (_rinseWaterMat.HasProperty("_BaseColor")) _rinseWaterMat.SetColor("_BaseColor", _rinseWaterColor);
-            if (_rinseWaterMat.HasProperty("_Color")) _rinseWaterMat.SetColor("_Color", _rinseWaterColor);
-            waterGo.GetComponent<Renderer>().sharedMaterial = _rinseWaterMat;
+            waterGo.transform.localRotation = Quaternion.identity;
+            waterGo.transform.localScale = Vector3.one;
+            var waterMf = waterGo.AddComponent<MeshFilter>();
+            waterMf.sharedMesh = CreateSubdividedWaterSurfaceMesh(0.050f, 0.042f, 18, 18);
+            var waterMr = waterGo.AddComponent<MeshRenderer>();
+            waterMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            waterMr.receiveShadows = true;
 
-            // C. #2 Wipe Sponge / Rag Pad (aged cloth pad that records real smears of excess paint wiped off the brush!)
+            var waterMatAsset = Resources.Load<Material>("Art/M_PaintRinseWater");
+            Shader waterShader = Shader.Find("ThePencilRoom/URP_PaintRinseWater");
+            if (waterMatAsset != null)
+                _rinseWaterMat = new Material(waterMatAsset);
+            else if (waterShader != null)
+                _rinseWaterMat = new Material(waterShader);
+            else
+                _rinseWaterMat = CreateTransparentUrpLit(litShader, 0.94f);
+
+            _rinseWaterColor = new Color(0.56f, 0.84f, 0.90f, 0.36f);
+            if (_rinseWaterMat.HasProperty("_WaterColor")) _rinseWaterMat.SetColor("_WaterColor", _rinseWaterColor);
+            if (_rinseWaterMat.HasProperty("_DeepColor")) _rinseWaterMat.SetColor("_DeepColor", new Color(0.20f, 0.36f, 0.40f, 0.84f));
+            if (_rinseWaterMat.HasProperty("_Murkiness")) _rinseWaterMat.SetFloat("_Murkiness", 0f);
+            if (_rinseWaterMat.HasProperty("_DipTime")) _rinseWaterMat.SetFloat("_DipTime", -20f);
+            if (_rinseWaterMat.HasProperty("_DipStrength")) _rinseWaterMat.SetFloat("_DipStrength", 0f);
+            if (_rinseWaterMat.HasProperty("_BaseColor")) _rinseWaterMat.SetColor("_BaseColor", _rinseWaterColor);
+            waterMr.sharedMaterial = _rinseWaterMat;
+
+            // C. #2 Wipe Sponge / Rag Pad — dead-center inside mid-left square well with clean margin on all 4 walls!
             var padGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
             padGo.name = "WipeSpongePad";
             Destroy(padGo.GetComponent<Collider>());
             padGo.transform.SetParent(trayGroup, false);
             padGo.transform.localPosition = wipeLocalInTray;
-            padGo.transform.localScale = new Vector3(0.052f, 0.010f, 0.044f);
+            padGo.transform.localScale = new Vector3(0.045f, 0.013f, 0.039f);
             _wipePadTex = new Texture2D(64, 64, TextureFormat.RGBA32, false)
             {
                 wrapMode = TextureWrapMode.Clamp,
@@ -898,6 +937,53 @@ namespace ThePencilRoom
             if (padMat.HasProperty("_Smoothness")) padMat.SetFloat("_Smoothness", 0.14f);
             if (padMat.HasProperty("_Metallic")) padMat.SetFloat("_Metallic", 0f);
             padGo.GetComponent<Renderer>().sharedMaterial = padMat;
+        }
+
+        private static Mesh CreateSubdividedWaterSurfaceMesh(float widthX, float depthZ, int segX, int segZ)
+        {
+            int vx = segX + 1;
+            int vz = segZ + 1;
+            var verts = new Vector3[vx * vz];
+            var norms = new Vector3[vx * vz];
+            var uvs = new Vector2[vx * vz];
+            var tris = new int[segX * segZ * 6];
+
+            for (int iz = 0; iz < vz; iz++)
+            {
+                float v = iz / (float)segZ;
+                float z = (v - 0.5f) * depthZ;
+                for (int ix = 0; ix < vx; ix++)
+                {
+                    float u = ix / (float)segX;
+                    float x = (u - 0.5f) * widthX;
+                    int idx = iz * vx + ix;
+                    verts[idx] = new Vector3(x, 0f, z);
+                    norms[idx] = Vector3.up;
+                    uvs[idx] = new Vector2(u, v);
+                }
+            }
+
+            int ti = 0;
+            for (int iz = 0; iz < segZ; iz++)
+            {
+                for (int ix = 0; ix < segX; ix++)
+                {
+                    int i00 = iz * vx + ix;
+                    int i10 = i00 + 1;
+                    int i01 = i00 + vx;
+                    int i11 = i01 + 1;
+                    tris[ti++] = i00; tris[ti++] = i01; tris[ti++] = i10;
+                    tris[ti++] = i10; tris[ti++] = i01; tris[ti++] = i11;
+                }
+            }
+
+            var mesh = new Mesh { name = "RinseWaterSurfaceMesh" };
+            mesh.vertices = verts;
+            mesh.normals = norms;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         private void ResetWipePadTexture()
@@ -2628,6 +2714,13 @@ namespace ThePencilRoom
             if (Kind == StationKind.SupplyWater)
             {
                 PlaySupplyScoopFeedback(gm, new Color(0.72f, 0.92f, 0.98f), 0.92f);
+                var wsTr = transform.Find("Water_Surface");
+                var wsMr = wsTr != null ? wsTr.GetComponent<Renderer>() : null;
+                if (wsMr != null && wsMr.material != null && wsMr.material.HasProperty("_DipTime"))
+                {
+                    wsMr.material.SetFloat("_DipTime", Time.time);
+                    wsMr.material.SetFloat("_DipStrength", 1.15f);
+                }
                 var pouch = gm.SpawnItem(RawPartKind.PowderPouch, SlotAnchor.position + Vector3.up * 0.2f);
                 pouch.Grade = GraphiteGrade.HB;
                 pouch.GraphiteScoops = 0;
@@ -4944,14 +5037,22 @@ namespace ThePencilRoom
                         {
                             PencilRoomAudio.Instance?.PlayPaintDip();
                             TriggerPaintRippleAt(_rinseWellLocalPos + Vector3.up * 0.004f, _rinseWaterColor);
+                            if (_rinseWaterMat != null)
+                            {
+                                if (_rinseWaterMat.HasProperty("_DipTime")) _rinseWaterMat.SetFloat("_DipTime", Time.time);
+                                if (_rinseWaterMat.HasProperty("_DipStrength")) _rinseWaterMat.SetFloat("_DipStrength", 1.25f);
+                                if (_rinseWaterMat.HasProperty("_DipCenter")) _rinseWaterMat.SetVector("_DipCenter", new Vector4(0.5f, 0.5f, 0f, 0f));
+                            }
                         }
                         if (_brushInkAmount > 0.01f)
                         {
-                            // Tint rinse water murkier with the pigment being washed off!
-                            _rinseWaterMurkiness = Mathf.Clamp01(_rinseWaterMurkiness + dt * 0.22f);
-                            _rinseWaterColor = Color.Lerp(_rinseWaterColor, new Color(_activeBrushColor.r, _activeBrushColor.g, _activeBrushColor.b, 0.78f), dt * 0.55f);
+                            // Tint rinse water murkier with the pigment being washed off & drive custom water shader swirls!
+                            _rinseWaterMurkiness = Mathf.Clamp01(_rinseWaterMurkiness + dt * 0.24f);
+                            _rinseWaterColor = Color.Lerp(_rinseWaterColor, new Color(_activeBrushColor.r, _activeBrushColor.g, _activeBrushColor.b, 0.84f), dt * 0.65f);
                             if (_rinseWaterMat != null)
                             {
+                                if (_rinseWaterMat.HasProperty("_Murkiness")) _rinseWaterMat.SetFloat("_Murkiness", _rinseWaterMurkiness);
+                                if (_rinseWaterMat.HasProperty("_DeepColor")) _rinseWaterMat.SetColor("_DeepColor", new Color(_rinseWaterColor.r, _rinseWaterColor.g, _rinseWaterColor.b, 0.86f));
                                 if (_rinseWaterMat.HasProperty("_BaseColor")) _rinseWaterMat.SetColor("_BaseColor", _rinseWaterColor);
                                 if (_rinseWaterMat.HasProperty("_Color")) _rinseWaterMat.SetColor("_Color", _rinseWaterColor);
                             }

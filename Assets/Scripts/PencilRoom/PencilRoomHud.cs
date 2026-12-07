@@ -100,6 +100,21 @@ namespace ThePencilRoom
         private int _paintUiSpinDir;
         private float _paintUiHoldDuration;
 
+        // Station 6 Unified Craftsman Dock (clean bottom-center controls + telemetry, zero overlap over 3D sharpener!)
+        private GameObject _sharpenerDockPanel;
+        private TextMeshProUGUI _sharpLengthText;
+        private TextMeshProUGUI _sharpPressText;
+        private RectTransform _sharpPressFill;
+        private Image _sharpPressFillImg;
+        private RectTransform _sharpPressNeedle;
+        private TextMeshProUGUI _sharpStatusText;
+        private Image _sharpToggleBtnImg;
+        private TextMeshProUGUI _sharpToggleBtnText;
+        private GameObject _sharpPressMinusBtn;
+        private GameObject _sharpPressPlusBtn;
+        private GameObject _sharpSpinInspectBtn;
+        private bool _sharpUiSpinHeld;
+
         private TextMeshProUGUI _clipOrderText;
         private TextMeshProUGUI _clipCreditsText;
         private TextMeshProUGUI _clipLoreText;
@@ -238,8 +253,9 @@ namespace ThePencilRoom
                 }
             }
 
+            bool inSharpener = gm.Player != null && gm.Player.IsFocusMode && gm.Player.FocusedStation != null && gm.Player.FocusedStation.IsSharpenerPhase;
             string prompt = gm.Player != null ? gm.Player.GetInteractionPrompt() : "";
-            bool activePrompt = !string.IsNullOrEmpty(prompt) && !prompt.StartsWith("Tìm nguyên liệu");
+            bool activePrompt = !inSharpener && !string.IsNullOrEmpty(prompt) && !prompt.StartsWith("Tìm nguyên liệu");
             if (_promptPanel != null) _promptPanel.SetActive(activePrompt);
             if (activePrompt) _promptText.text = prompt;
 
@@ -281,7 +297,102 @@ namespace ThePencilRoom
             UpdateMiniMechanicHud(gm);
             UpdatePressHandleRingHud(gm);
             UpdatePaintControlsHud(gm);
+            UpdateSharpenerDockHud(gm);
             UpdateDay1TutorialHud(gm);
+        }
+
+        private void UpdateSharpenerDockHud(PencilRoomGameManager gm)
+        {
+            if (_sharpenerDockPanel == null) return;
+            var st = gm.Player != null && gm.Player.IsFocusMode ? gm.Player.FocusedStation : null;
+            bool show = st != null && st.IsSharpenerPhase;
+            if (_sharpenerDockPanel.activeSelf != show)
+            {
+                _sharpenerDockPanel.SetActive(show);
+                if (!show) _sharpUiSpinHeld = false;
+            }
+            if (!show) return;
+
+            bool inserted = st.IsSharpenerPencilInserted;
+            bool stub = st.SlottedItem != null && st.SlottedItem.IsSharpenedToStub;
+            float lenCm = st.SharpenerLengthCm;
+            float press = st.SharpenerPressure01;
+            float stress = st.SharpenerStress01;
+
+            if (_sharpUiSpinHeld && !inserted)
+                st.RequestSharpenerSpinInspect(195f * Time.deltaTime);
+
+            if (_sharpLengthText != null)
+            {
+                _sharpLengthText.text = $"DÀI: {lenCm:0.0} cm";
+                _sharpLengthText.color = lenCm >= 15.0f
+                    ? new Color(0.95f, 0.90f, 0.74f)
+                    : (lenCm >= 12.0f ? new Color(0.96f, 0.72f, 0.30f) : new Color(0.96f, 0.36f, 0.28f));
+            }
+
+            if (_sharpPressText != null)
+            {
+                int pPct = Mathf.RoundToInt(press * 100f);
+                _sharpPressText.text = $"LỰC: {pPct}%";
+                _sharpPressText.color = press >= 0.78f
+                    ? new Color(0.96f, 0.34f, 0.26f)
+                    : (press >= 0.38f && press <= 0.68f ? new Color(0.38f, 0.94f, 0.64f) : new Color(0.96f, 0.80f, 0.34f));
+            }
+
+            const float gaugeW = 148f;
+            if (_sharpPressFill != null)
+                _sharpPressFill.sizeDelta = new Vector2(Mathf.Clamp01(press) * gaugeW, 12f);
+            if (_sharpPressFillImg != null)
+                _sharpPressFillImg.color = press >= 0.78f
+                    ? new Color(0.88f, 0.24f, 0.20f, 0.95f)
+                    : (press >= 0.38f && press <= 0.68f ? new Color(0.28f, 0.78f, 0.46f, 0.95f) : new Color(0.86f, 0.64f, 0.24f, 0.92f));
+            if (_sharpPressNeedle != null)
+                _sharpPressNeedle.anchoredPosition = new Vector2(Mathf.Clamp01(press) * gaugeW - 2f, 0f);
+
+            if (_sharpStatusText != null)
+            {
+                if (inserted)
+                {
+                    string cue = !string.IsNullOrEmpty(st.SharpenerFeelCue) ? st.SharpenerFeelCue : "Giữ [LMB] xoay tay cầm (hoặc [A/D]) để gọt...";
+                    _sharpStatusText.text = cue;
+                    _sharpStatusText.color = stress >= 0.55f
+                        ? new Color(0.98f, 0.34f, 0.26f)
+                        : (st.SharpenerProgress01 >= 0.92f ? new Color(0.36f, 0.96f, 0.66f) : new Color(0.95f, 0.88f, 0.68f));
+                }
+                else
+                {
+                    string tipLbl = st.GetSharpenerVisualTipLabel();
+                    _sharpStatusText.text = $"Soi mũi: {tipLbl}";
+                    bool snapped = st.SlottedItem != null && st.SlottedItem.LeadTipSnapped;
+                    bool sharpOk = st.SlottedItem != null && !snapped && st.SlottedItem.TipSharpness >= 0.92f;
+                    _sharpStatusText.color = snapped
+                        ? new Color(0.98f, 0.36f, 0.28f)
+                        : (sharpOk ? new Color(0.36f, 0.96f, 0.66f) : new Color(0.68f, 0.90f, 0.98f));
+                }
+            }
+
+            if (_sharpToggleBtnText != null && _sharpToggleBtnImg != null)
+            {
+                if (inserted)
+                {
+                    _sharpToggleBtnText.text = "<< RÚT RA SOI  [Space / RMB]";
+                    _sharpToggleBtnImg.color = new Color(0.22f, 0.34f, 0.48f, 0.96f);
+                }
+                else if (stub)
+                {
+                    _sharpToggleBtnText.text = "[X] ĐÃ GỌT CỤT SÁT TẨY";
+                    _sharpToggleBtnImg.color = new Color(0.36f, 0.20f, 0.18f, 0.92f);
+                }
+                else
+                {
+                    _sharpToggleBtnText.text = ">> ĐÚT VÀO GỌT  [Space]";
+                    _sharpToggleBtnImg.color = new Color(0.16f, 0.44f, 0.54f, 0.96f);
+                }
+            }
+
+            if (_sharpPressMinusBtn != null) _sharpPressMinusBtn.SetActive(inserted);
+            if (_sharpPressPlusBtn != null) _sharpPressPlusBtn.SetActive(inserted);
+            if (_sharpSpinInspectBtn != null) _sharpSpinInspectBtn.SetActive(!inserted);
         }
 
         private void UpdatePaintControlsHud(PencilRoomGameManager gm)
@@ -333,15 +444,56 @@ namespace ThePencilRoom
             bool showPressHandle = st != null && st.IsPressingPhase && st.UsesFreeCursorDrag && Camera.main != null;
             bool showStation2Knead = st != null && st.IsStation2Kneading && Camera.main != null;
             bool showStation2Extrude = st != null && st.IsStation2Extruding && Camera.main != null;
+            bool showSharpener = st != null && st.IsSharpenerPhase && Camera.main != null;
             bool showKiln = st != null && (st.IsKilnReadyToSet || st.IsKilnAutoBaking) && Camera.main != null;
 
             if (_kilnTempRingRoot != null) _kilnTempRingRoot.gameObject.SetActive(showKiln);
             if (_kilnTimeRingRoot != null) _kilnTimeRingRoot.gameObject.SetActive(showKiln);
 
-            bool show = showViseHandle || showGluePickup || showBrushPickup || showPaintZoneHover || showPaintWipeHint || showPaintDipHint || showPressHandle || showStation2Knead || showStation2Extrude || showKiln;
+            bool show = showViseHandle || showGluePickup || showBrushPickup || showPaintZoneHover || showPaintWipeHint || showPaintDipHint || showPressHandle || showStation2Knead || showStation2Extrude || showSharpener || showKiln;
             _pressHandleRingRoot.gameObject.SetActive(show);
             if (!show) return;
             _pressHandleRingImg.enabled = true;
+
+            if (showSharpener)
+            {
+                bool inserted = st.IsSharpenerPencilInserted;
+                Vector3 targetW = inserted ? st.GetSharpenerCrankWorldPos() : st.GetSharpenerHoleWorldPos();
+                Vector3 ssp = Camera.main.WorldToScreenPoint(targetW);
+                if (ssp.z <= 0.05f) { _pressHandleRingRoot.gameObject.SetActive(false); return; }
+                _pressHandleRingRoot.position = new Vector3(ssp.x, ssp.y, 0f);
+
+                if (!inserted)
+                {
+                    float pulse = 0.88f + Mathf.Sin(Time.unscaledTime * 6.5f) * 0.10f;
+                    _pressHandleRingRoot.localScale = Vector3.one * (0.76f * pulse);
+                    bool stub = st.SlottedItem != null && st.SlottedItem.IsSharpenedToStub;
+                    Color col = stub ? new Color(0.95f, 0.45f, 0.28f, 0.92f) : new Color(0.38f, 0.92f, 0.98f, 0.92f);
+                    _pressHandleRingImg.color = col;
+                    _pressHandleKnobRt.gameObject.SetActive(false);
+                    _pressHandleLabelText.text = stub ? "[X] ĐÃ CỤT" : ">> ĐÚT BÚT";
+                    _pressHandleLabelText.color = col;
+                }
+                else
+                {
+                    float stress = st.SharpenerStress01;
+                    float press = st.SharpenerPressure01;
+                    float pulse = stress > 0.45f ? (1.0f + Mathf.Sin(Time.unscaledTime * 18f) * 0.08f * stress) : 1.0f;
+                    _pressHandleRingRoot.localScale = Vector3.one * (0.86f * pulse);
+                    Color safeCol = (press >= 0.38f && press <= 0.68f)
+                        ? new Color(0.34f, 0.94f, 0.66f, 0.92f)
+                        : new Color(0.96f, 0.78f, 0.34f, 0.90f);
+                    Color col = Color.Lerp(safeCol, new Color(0.98f, 0.28f, 0.22f, 0.98f), Mathf.Clamp01(stress * 1.25f));
+                    _pressHandleRingImg.color = col;
+                    _pressHandleKnobRt.gameObject.SetActive(true);
+                    _pressHandleKnobImg.color = Color.white;
+                    float radS = (-Time.unscaledTime * 165f - st.SharpenerCrankAngleDeg) * Mathf.Deg2Rad;
+                    _pressHandleKnobRt.anchoredPosition = new Vector2(Mathf.Cos(radS) * 64f, Mathf.Sin(radS) * 64f);
+                    _pressHandleLabelText.text = stress >= 0.55f ? "[!] NHẸ TAY!" : "QUAY TAY GỌT";
+                    _pressHandleLabelText.color = col;
+                }
+                return;
+            }
 
             if (showViseHandle)
             {
@@ -653,9 +805,10 @@ namespace ThePencilRoom
             if (fb.Mode == MiniMechanicMode.PhysicalChisel
                 || fb.Mode == MiniMechanicMode.ScrewPressClamp
                 || fb.Mode == MiniMechanicMode.GlueJustRight
-                || fb.Mode == MiniMechanicMode.PaintRotateTiming)
+                || fb.Mode == MiniMechanicMode.PaintRotateTiming
+                || fb.Mode == MiniMechanicMode.SharpenTip)
             {
-                // Diegetic 3D feedback (Station 1 brass gauge / Station 3 glue & screw / Station 5 brush & pots) — no center progress bar!
+                // Diegetic 3D feedback & dedicated station docks — no redundant center progress bar!
                 _miniPanel.SetActive(false);
                 if (_chiselTelPanel != null) _chiselTelPanel.SetActive(false);
                 return;
@@ -1158,6 +1311,77 @@ namespace ThePencilRoom
             });
             _paintDoneBtn.SetActive(false);
             _paintControlsBar.SetActive(false);
+
+            // Station 6 Unified Craftsman Dock (bottom-center, sits cleanly on the lower wood desk below the sharpener!)
+            _sharpenerDockPanel = CreatePaperPanel("SharpenerDock", _hudRoot.transform, new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(760f, 102f), darkSlate);
+            _sharpenerDockPanel.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f);
+
+            // Row 1: Length badge | Feed-Force mini bar (sweet 38–68%, danger >78%) | Live Tactile / Visual Inspection Status
+            _sharpLengthText = CreateText("SharpLen", _sharpenerDockPanel.transform, "DÀI: 18.0 cm", 12.5f, FontStyles.Bold, new Color(0.95f, 0.90f, 0.74f), TextAlignmentOptions.Left, new Vector2(18f, -12f), new Vector2(106f, 22f), new Vector2(0f, 1f));
+            _sharpPressText = CreateText("SharpPressLbl", _sharpenerDockPanel.transform, "LỰC: 55%", 12f, FontStyles.Bold, new Color(0.38f, 0.94f, 0.64f), TextAlignmentOptions.Left, new Vector2(130f, -12f), new Vector2(78f, 22f), new Vector2(0f, 1f));
+
+            var spBg = CreatePanel("SharpPressBg", _sharpenerDockPanel.transform, new Vector2(0f, 1f), new Vector2(212f, -17f), new Vector2(148f, 12f), new Color(0.09f, 0.10f, 0.12f, 0.95f));
+            spBg.GetComponent<RectTransform>().pivot = new Vector2(0f, 1f);
+            CreatePanel("SpSweet", spBg.transform, new Vector2(0f, 0.5f), new Vector2(148f * 0.38f, 0f), new Vector2(148f * 0.30f, 12f), new Color(0.28f, 0.76f, 0.44f, 0.34f)).GetComponent<RectTransform>().pivot = new Vector2(0f, 0.5f);
+            CreatePanel("SpDanger", spBg.transform, new Vector2(0f, 0.5f), new Vector2(148f * 0.78f, 0f), new Vector2(148f * 0.22f, 12f), new Color(0.86f, 0.22f, 0.18f, 0.42f)).GetComponent<RectTransform>().pivot = new Vector2(0f, 0.5f);
+            var spFillGo = CreatePanel("SpFill", spBg.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(82f, 12f), new Color(0.28f, 0.78f, 0.46f, 0.95f));
+            _sharpPressFill = spFillGo.GetComponent<RectTransform>();
+            _sharpPressFill.pivot = new Vector2(0f, 0.5f);
+            _sharpPressFillImg = spFillGo.GetComponent<Image>();
+            _sharpPressNeedle = CreatePanel("SpNeedle", spBg.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(3f, 16f), Color.white).GetComponent<RectTransform>();
+            _sharpPressNeedle.pivot = new Vector2(0f, 0.5f);
+
+            _sharpStatusText = CreateText("SharpStat", _sharpenerDockPanel.transform, "", 12f, FontStyles.Bold, new Color(0.95f, 0.88f, 0.68f), TextAlignmentOptions.Right, new Vector2(-18f, -12f), new Vector2(374f, 22f), new Vector2(1f, 1f));
+
+            // Subtle divider line between Row 1 and Row 2
+            var divGo = CreatePanel("SharpDiv", _sharpenerDockPanel.transform, new Vector2(0.5f, 1f), new Vector2(0f, -43f), new Vector2(724f, 1.5f), new Color(1f, 1f, 1f, 0.12f));
+            divGo.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
+
+            // Row 2: Clean Clickable Controls (Insert/Pull-Out | Pressure -/+ or Spin 360° | Done & Inspect)
+            var toggleBtn = CreateButton("SharpToggleBtn", _sharpenerDockPanel.transform, ">> ĐÚT VÀO GỌT  [Space]", new Vector2(0.5f, 0f), new Vector2(-236f, 29f), new Vector2(246f, 36f), new Color(0.16f, 0.44f, 0.54f, 0.96f), Color.white, 12.2f, () =>
+            {
+                var gm = PencilRoomGameManager.Instance;
+                var st = gm != null && gm.Player != null ? gm.Player.FocusedStation : null;
+                if (st != null && st.IsSharpenerPhase)
+                    st.RequestSharpenerToggleInsert(gm);
+            });
+            _sharpToggleBtnImg = toggleBtn.GetComponent<Image>();
+            _sharpToggleBtnText = toggleBtn.GetComponentInChildren<TextMeshProUGUI>();
+
+            _sharpPressMinusBtn = CreateButton("SharpPressMinusBtn", _sharpenerDockPanel.transform, "- NHẸ LỰC", new Vector2(0.5f, 0f), new Vector2(-42f, 29f), new Vector2(114f, 36f), new Color(0.20f, 0.24f, 0.28f, 0.96f), new Color(0.84f, 0.92f, 0.98f), 11.8f, () =>
+            {
+                var gm = PencilRoomGameManager.Instance;
+                var st = gm != null && gm.Player != null ? gm.Player.FocusedStation : null;
+                if (st != null && st.IsSharpenerPhase)
+                    st.RequestSharpenerAdjustPressure(-0.08f);
+            });
+
+            _sharpPressPlusBtn = CreateButton("SharpPressPlusBtn", _sharpenerDockPanel.transform, "+ TĂNG LỰC", new Vector2(0.5f, 0f), new Vector2(82f, 29f), new Vector2(114f, 36f), new Color(0.20f, 0.24f, 0.28f, 0.96f), new Color(0.98f, 0.86f, 0.66f), 11.8f, () =>
+            {
+                var gm = PencilRoomGameManager.Instance;
+                var st = gm != null && gm.Player != null ? gm.Player.FocusedStation : null;
+                if (st != null && st.IsSharpenerPhase)
+                    st.RequestSharpenerAdjustPressure(0.08f);
+            });
+
+            _sharpSpinInspectBtn = CreateButton("SharpSpinBtn", _sharpenerDockPanel.transform, "XOAY SOI 360°  [RMB]", new Vector2(0.5f, 0f), new Vector2(20f, 29f), new Vector2(236f, 36f), new Color(0.20f, 0.24f, 0.28f, 0.96f), new Color(0.96f, 0.88f, 0.64f), 11.8f, () =>
+            {
+                var gm = PencilRoomGameManager.Instance;
+                var st = gm != null && gm.Player != null ? gm.Player.FocusedStation : null;
+                if (st != null && st.IsSharpenerPhase)
+                    st.RequestSharpenerSpinInspect(45f);
+            });
+            AttachHoldPointerEvents(_sharpSpinInspectBtn, () => { _sharpUiSpinHeld = true; }, () => { _sharpUiSpinHeld = false; });
+
+            CreateButton("SharpDoneBtn", _sharpenerDockPanel.transform, "XONG & NGHIỆM THU  [F]", new Vector2(0.5f, 0f), new Vector2(256f, 29f), new Vector2(210f, 36f), new Color(0.18f, 0.50f, 0.32f, 0.96f), Color.white, 12.2f, () =>
+            {
+                var gm = PencilRoomGameManager.Instance;
+                var st = gm != null && gm.Player != null ? gm.Player.FocusedStation : null;
+                if (st != null && st.IsSharpenerPhase)
+                    st.RequestFinishSharpening(gm, gm.Player);
+            });
+            _sharpenerDockPanel.SetActive(false);
+
             _tutorialBanner.SetActive(false);
         }
 

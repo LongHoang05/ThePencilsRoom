@@ -1053,6 +1053,30 @@ namespace ThePencilRoom.Editor
                     var doorTrig = shutterTr.gameObject.AddComponent<HatchInteractTrigger>();
                     doorTrig.Configure(hatchCtrl, HatchTriggerPart.ShutterDoor);
                 }
+                // Dark chute interior shadow backing so opening the shutter reveals a pitch-dark service shaft
+                MakeBoxNoCol("Hatch_DarkShaftBacking", hatchRoot.transform, new Vector3(0f, -0.08f, -0.36f), new Vector3(0.72f, 0.72f, 0.04f), MakeMat(new Color(0.02f, 0.02f, 0.025f), 0.04f, 0f));
+
+                // Creepy dark-sleeved delivery hand hidden inside the chute behind the shutter (reaches out along +Z when bell rings!)
+                var deliveryHandPivot = new GameObject("DeliveryHandPivot").transform;
+                deliveryHandPivot.SetParent(hatchRoot.transform, false);
+                deliveryHandPivot.localPosition = new Vector3(0f, -0.22f, -0.44f);
+                deliveryHandPivot.localRotation = Quaternion.identity;
+                var handPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/Right_Arm_Rigged.prefab");
+                if (handPrefab != null)
+                {
+                    var handInst = (GameObject)PrefabUtility.InstantiatePrefab(handPrefab, deliveryHandPivot);
+                    handInst.name = "DeliveryHand_Arm";
+                    handInst.transform.localPosition = new Vector3(0f, 0f, -0.24f);
+                    handInst.transform.localRotation = Quaternion.Euler(0f, 0f, -15f);
+                    handInst.transform.localScale = Vector3.one * 0.85f;
+                    // Render on Default layer 0 so it sits physically inside the world chute behind the shutter
+                    foreach (Transform ht in handInst.GetComponentsInChildren<Transform>(true))
+                        ht.gameObject.layer = 0;
+                    foreach (var hc in handInst.GetComponentsInChildren<Collider>(true))
+                        Object.DestroyImmediate(hc);
+                }
+                deliveryHandPivot.gameObject.SetActive(false);
+
                 hatchCtrl.AutoResolveHierarchy();
             }
             delivSt.SlotAnchor.localPosition = new Vector3(0.05f, 0.96f, 0f);

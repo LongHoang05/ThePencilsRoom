@@ -90,6 +90,8 @@ namespace ThePencilRoom.Editor
                     HandPoseType.GrabBlock => "GrabBlock (Nắm thanh gỗ)",
                     HandPoseType.CarryTray => "CarryTray (Bưng khay gốm)",
                     HandPoseType.OpenReach => "OpenReach (Xòe tay vươn ra)",
+                    HandPoseType.GripHandle => "GripHandle (Nắm tay quay ê-tô)",
+                    HandPoseType.HoldGouge => "HoldGouge (Cầm cán đục gỗ)",
                     _ => pose.ToString()
                 };
 

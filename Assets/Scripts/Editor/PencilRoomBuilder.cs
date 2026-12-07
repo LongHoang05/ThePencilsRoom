@@ -436,20 +436,35 @@ namespace ThePencilRoom.Editor
             }
             CreateAmbientDustMotes("BenchDustMotes", room.transform, new Vector3(-0.1f, 1.38f, -1.75f), new Vector3(4.6f, 0.65f, 0.95f), new Color(1.0f, 0.82f, 0.50f, 0.34f), 28);
 
-            var viseSt = CreateBenchStation("Station_ViseGroove", room.transform, new Vector3(-5.60f, 0.92f, 3.20f), StationKind.ViseAndGroove, "1. KẸP & DAO RÃNH");
+            var viseSt = CreateBenchStation("Station_ViseGroove", room.transform, new Vector3(-5.60f, 0.92f, 3.20f), StationKind.ViseAndGroove, "1. KẸP & ĐỤC RÃNH");
             viseSt.transform.localScale = Vector3.one * 1.68f;
-            SpawnRawGlb("Assets/Art/Models/SM_Station_Vise.glb", viseSt.transform, Vector3.zero, 1.0f, Quaternion.identity);
-            var jawPivot = new GameObject("ViseFrontJawPivot").transform;
-            jawPivot.SetParent(viseSt.transform, false);
-            jawPivot.localPosition = new Vector3(-0.148f, 0.200f, 0f);
-            SpawnRawGlb("Assets/Art/Models/SM_Vise_FrontJaw.glb", jawPivot, Vector3.zero, 1.0f, Quaternion.identity);
-            viseSt.SecondaryAnimatedPart = jawPivot;
+
+            // New 3-tier Mechanical Bench Vise (SM_Station1_BenchVise.fbx: Vise_Base -> Vise_MovingJaw -> Vise_Handle)
+            var benchViseHolder = SpawnGlb("Assets/Art/Models/SM_Station1_BenchVise.fbx", viseSt.transform, Vector3.zero, 0.36f, Quaternion.identity);
+            benchViseHolder.name = "Bench_Vise";
+            var benchViseCtrl = benchViseHolder.AddComponent<BenchViseController>();
+            benchViseCtrl.AutoResolveHierarchy();
+            viseSt.SecondaryAnimatedPart = benchViseCtrl.ViseMovingJaw != null ? benchViseCtrl.ViseMovingJaw : benchViseHolder.transform;
             viseSt.SlotAnchor.localPosition = new Vector3(0.045f, 0.175f, 0f);
             viseSt.SlotAnchor.localRotation = Quaternion.Euler(-88f, 0f, 0f);
-            var viseChiselPivot = new GameObject("ViseChiselTipPivot").transform;
+
+            // New Woodcarving Gouge (SM_Tool_WoodcarvingGouge.glb wrapped so local +Z points directly out of Blade_Tip!)
+            var gougeRestAnchor = new GameObject("Gouge_RestAnchor").transform;
+            gougeRestAnchor.SetParent(viseSt.transform, false);
+            gougeRestAnchor.localPosition = new Vector3(0.28f, 0.025f, -0.10f);
+            gougeRestAnchor.localRotation = Quaternion.Euler(0f, -22f, 0f);
+
+            var viseChiselPivot = new GameObject("Woodcarving_Gouge").transform;
             viseChiselPivot.SetParent(viseSt.transform, false);
             viseChiselPivot.localPosition = new Vector3(0.045f, 0.168f, -0.019f);
-            SpawnRawGlb("Assets/Art/Models/SM_Tool_GrooveKnife.glb", viseChiselPivot, Vector3.zero, 1.0f, Quaternion.identity);
+            viseChiselPivot.localRotation = Quaternion.identity;
+            var gougeVis = SpawnGlb("Assets/Art/Models/SM_Tool_WoodcarvingGouge.glb", viseChiselPivot, new Vector3(0f, -0.015f, 0f), 0.17f, Quaternion.Euler(0f, 90f, 0f));
+            gougeVis.name = "Gouge_Mesh";
+            var gougeTool = viseChiselPivot.gameObject.AddComponent<WoodGougeTool>();
+            gougeTool.RestAnchor = gougeRestAnchor;
+            gougeTool.EnsureBladeTip();
+            gougeTool.BladeTip.localPosition = new Vector3(0f, 0f, 0.085f);
+
             var knifeGlove = SpawnRawGlb("Assets/Art/Models/SM_Tool_KnifeGloveHand.glb", viseChiselPivot, Vector3.zero, 1.0f, Quaternion.identity);
             knifeGlove.SetActive(false);
             viseSt.FocusGloveHand = knifeGlove;
@@ -458,6 +473,13 @@ namespace ThePencilRoom.Editor
             viseSt.LiveBladeCurl = liveCurl.transform;
             viseSt.AnimatedLeverOrHead = viseChiselPivot;
             viseSt.WoodCurlPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Part_WoodCurl.glb");
+
+            // Station 1 State Machine Manager (Empty -> WoodPlaced -> Clamped -> Carving -> Processed -> ReadyToCollect)
+            var st1Mgr = viseSt.gameObject.AddComponent<Station1_WoodworkingManager>();
+            st1Mgr.BenchVise = benchViseCtrl;
+            st1Mgr.GougeTool = gougeTool;
+            st1Mgr.LinkedWorkStation = viseSt;
+            st1Mgr.ShavingsParticles = CreateDustEmitter(viseSt.transform);
             // Station 1 Warm Amber Desk Lamp (Mixed for real-time shadows on moving hands/wood + baked bounce)
             var viseSpotGo = new GameObject("ViseWorkLight");
             viseSpotGo.transform.SetParent(viseSt.transform, false);

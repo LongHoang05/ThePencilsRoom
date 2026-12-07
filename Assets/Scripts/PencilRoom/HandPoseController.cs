@@ -13,7 +13,9 @@ namespace ThePencilRoom
         PinchPencil = 4, // Cầm kẹp bút chì / lõi chì / bộ tẩy nhỏ
         GrabBlock = 5,   // Nắm khối gỗ Cedar thô / nắp gỗ
         CarryTray = 6,   // Bưng khay gốm chì sống / chì nung
-        OpenReach = 7    // Xòe bàn tay vươn ra đón / buông đồ vật
+        OpenReach = 7,   // Xòe bàn tay vươn ra đón / buông đồ vật
+        GripHandle = 8,  // Nắm tay quay ê-tô cơ khí
+        HoldGouge = 9    // Cầm cán đục gỗ (Woodcarving_Gouge)
     }
 
     [Serializable]
@@ -257,6 +259,59 @@ namespace ThePencilRoom
             if (tool != null && tool.parent == RightHandSocket)
                 tool.SetParent(newParent, true);
             SetPose(HandPoseType.Relaxed);
+        }
+
+        private Transform _worldGripAnchor;
+        private Transform _savedArmParent;
+        private Vector3 _savedArmLocalPos;
+        private Quaternion _savedArmLocalRot;
+        private bool _isAnchoredToWorld;
+
+        /// <summary>
+        /// Gắn tạm cánh tay phải bám theo điểm nắm trên tay quay ê-tô (HandleGripAnchor) với pose GripHandle.
+        /// </summary>
+        public void AttachToWorldAnchor(Transform worldAnchor, HandPoseType pose = HandPoseType.GripHandle)
+        {
+            if (worldAnchor == null) return;
+            if (!_isAnchoredToWorld)
+            {
+                _savedArmParent = transform.parent;
+                _savedArmLocalPos = transform.localPosition;
+                _savedArmLocalRot = transform.localRotation;
+                _isAnchoredToWorld = true;
+            }
+            _worldGripAnchor = worldAnchor;
+            SetPose(pose, 0.12f);
+        }
+
+        /// <summary>
+        /// Nhả tay khỏi tay quay ê-tô và trả cánh tay về ArmsHolder với tư thế Relaxed.
+        /// </summary>
+        public void ReleaseFromWorldAnchor(HandPoseType returnPose = HandPoseType.Relaxed)
+        {
+            if (!_isAnchoredToWorld) return;
+            _worldGripAnchor = null;
+            _isAnchoredToWorld = false;
+            if (_savedArmParent != null)
+            {
+                transform.SetParent(_savedArmParent, false);
+                transform.DOLocalMove(_savedArmLocalPos, 0.18f).SetEase(TweenEase.OutCubic);
+                transform.DOLocalRotate(_savedArmLocalRot.eulerAngles, 0.18f).SetEase(TweenEase.OutCubic);
+            }
+            SetPose(returnPose, 0.18f);
+        }
+
+        private void LateUpdate()
+        {
+            if (_isAnchoredToWorld && _worldGripAnchor != null)
+            {
+                Vector3 socketOffsetWorld = RightHandSocket != null
+                    ? (RightHandSocket.position - transform.position)
+                    : Vector3.zero;
+                Vector3 desiredPos = _worldGripAnchor.position - socketOffsetWorld;
+                transform.position = Vector3.Lerp(transform.position, desiredPos, Time.deltaTime * 18f);
+                transform.rotation = Quaternion.Slerp(transform.rotation, _worldGripAnchor.rotation, Time.deltaTime * 16f);
+            }
         }
 
         // =========================================================================
@@ -792,6 +847,24 @@ namespace ThePencilRoom
                         curlDeg = jIdx == 1 ? 32f : (jIdx == 2 ? 28f : 18f);
                     else
                         curlDeg = jIdx == 1 ? 72f : (jIdx == 2 ? 84f : 64f);
+                    break;
+
+                case HandPoseType.GripHandle:
+                    // Firm fist wrap around the mechanical bench vise handle
+                    if (isThumb)
+                        curlDeg = jIdx == 1 ? 40f : (jIdx == 2 ? 38f : 26f);
+                    else
+                        curlDeg = (jIdx == 1 ? 66f : (jIdx == 2 ? 78f : 58f)) + fingerCascade * 0.4f;
+                    break;
+
+                case HandPoseType.HoldGouge:
+                    // Woodcarving gouge grip: palm hugs wooden handle, index guides shaft forward along +Z
+                    if (isThumb)
+                        curlDeg = jIdx == 1 ? 30f : (jIdx == 2 ? 26f : 18f);
+                    else if (isIndex)
+                        curlDeg = jIdx == 1 ? 36f : (jIdx == 2 ? 44f : 30f);
+                    else
+                        curlDeg = (jIdx == 1 ? 56f : (jIdx == 2 ? 68f : 48f)) + fingerCascade * 0.4f;
                     break;
             }
         }

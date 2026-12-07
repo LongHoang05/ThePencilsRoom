@@ -3514,10 +3514,10 @@ namespace ThePencilRoom
         private float ComputeViseCircularDragDelta(bool lmbHeld, bool lmbDown, bool tighten, float rotateAxis, float scrollSteps, float dt)
         {
             float deltaDeg = 0f;
-            if (lmbHeld && Mouse.current != null && Camera.main != null)
+            if (lmbHeld && UnityEngine.InputSystem.Mouse.current != null && Camera.main != null)
             {
                 Vector3 sp = Camera.main.WorldToScreenPoint(GetViseHandleWorldPos());
-                Vector2 mPos = Mouse.current.position.ReadValue();
+                Vector2 mPos = UnityEngine.InputSystem.Mouse.current.position.ReadValue();
                 Vector2 diff = mPos - new Vector2(sp.x, sp.y);
                 if (diff.sqrMagnitude > 36f)
                 {

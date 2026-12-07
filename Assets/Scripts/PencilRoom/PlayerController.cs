@@ -802,11 +802,11 @@ namespace ThePencilRoom
                             LeftArmPose.gameObject.SetActive(true);
                             Transform leftTarget = bv.WoodSteadyAnchor != null ? bv.WoodSteadyAnchor : FocusedStation.SlotAnchor;
                             if (leftTarget != null)
-                                LeftArmPose.AttachToWorldAnchor(leftTarget, HandPoseType.GrabBlock);
+                                LeftArmPose.AttachToWorldAnchor(leftTarget, HandPoseType.GrabBlock, CameraTransform, true);
                         }
                         if (RightArmPose != null && bv.HandleGripAnchor != null)
                         {
-                            RightArmPose.AttachToWorldAnchor(bv.HandleGripAnchor, HandPoseType.GripHandle);
+                            RightArmPose.AttachToWorldAnchor(bv.HandleGripAnchor, HandPoseType.GripHandle, CameraTransform, false);
                         }
                     }
                 }

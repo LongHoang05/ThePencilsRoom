@@ -262,6 +262,8 @@ namespace ThePencilRoom
         }
 
         private Transform _worldGripAnchor;
+        private Transform _worldAimCamera;
+        private bool _worldAimLeftShoulder;
         private Transform _savedArmParent;
         private Vector3 _savedArmLocalPos;
         private Quaternion _savedArmLocalRot;
@@ -270,7 +272,7 @@ namespace ThePencilRoom
         /// <summary>
         /// Gắn tạm cánh tay phải bám theo điểm nắm trên tay quay ê-tô (HandleGripAnchor) với pose GripHandle.
         /// </summary>
-        public void AttachToWorldAnchor(Transform worldAnchor, HandPoseType pose = HandPoseType.GripHandle)
+        public void AttachToWorldAnchor(Transform worldAnchor, HandPoseType pose = HandPoseType.GripHandle, Transform aimFromCamera = null, bool useLeftShoulder = false)
         {
             if (worldAnchor == null) return;
             if (!_isAnchoredToWorld)
@@ -281,6 +283,8 @@ namespace ThePencilRoom
                 _isAnchoredToWorld = true;
             }
             _worldGripAnchor = worldAnchor;
+            _worldAimCamera = aimFromCamera;
+            _worldAimLeftShoulder = useLeftShoulder;
             SetPose(pose, 0.12f);
         }
 
@@ -305,7 +309,24 @@ namespace ThePencilRoom
         {
             if (_isAnchoredToWorld && _worldGripAnchor != null)
             {
-                transform.rotation = Quaternion.Slerp(transform.rotation, _worldGripAnchor.rotation, Time.deltaTime * 18f);
+                Quaternion targetRot;
+                if (_worldAimCamera != null)
+                {
+                    // Aim forearm naturally from off-screen lower-left / lower-right shoulder toward anchor (zero floating elbow cuff & zero 360° wrist twist!)
+                    Vector3 shoulder = _worldAimCamera.position
+                        + _worldAimCamera.right * (_worldAimLeftShoulder ? -0.32f : 0.28f)
+                        - _worldAimCamera.up * 0.28f
+                        - _worldAimCamera.forward * 0.12f;
+                    Vector3 dir = _worldGripAnchor.position - shoulder;
+                    if (dir.sqrMagnitude < 0.0001f) dir = _worldAimCamera.forward;
+                    targetRot = Quaternion.LookRotation(dir.normalized, _worldAimCamera.up);
+                }
+                else
+                {
+                    targetRot = _worldGripAnchor.rotation;
+                }
+
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 18f);
                 Vector3 socketOffsetWorld = RightHandSocket != null
                     ? (RightHandSocket.position - transform.position)
                     : Vector3.zero;

@@ -488,7 +488,8 @@ namespace ThePencilRoom.Editor
             viseChiselPivot.SetParent(viseSt.transform, false);
             viseChiselPivot.localPosition = gougeRestAnchor.localPosition;
             viseChiselPivot.localRotation = gougeRestAnchor.localRotation;
-            var gougeVis = SpawnGlb("Assets/Art/Models/SM_Tool_WoodcarvingGouge.glb", viseChiselPivot, Vector3.zero, 0.22f, Quaternion.Euler(0f, 90f, 0f));
+            // -90° Y puts the SHARP STEEL BLADE along local +Z (carving into wood) and wooden handle along -Z!
+            var gougeVis = SpawnGlb("Assets/Art/Models/SM_Tool_WoodcarvingGouge.glb", viseChiselPivot, Vector3.zero, 0.22f, Quaternion.Euler(0f, -90f, 0f));
             gougeVis.name = "Gouge_Mesh";
             var gougeTool = viseChiselPivot.gameObject.AddComponent<WoodGougeTool>();
             gougeTool.RestAnchor = gougeRestAnchor;

@@ -132,7 +132,7 @@ namespace ThePencilRoom
             if (IsPaintingPhase && _paintLoad >= 0.80f)
                 FinalizePaintStep(gm, player);
         }
-        public bool UsesFreeCursorDrag => IsGluingPhase || (IsPressingPhase && _lidDropT >= 1f) || IsKilnReadyToSet || IsKilnAutoBaking || IsPaintingPhase;
+        public bool UsesFreeCursorDrag => IsViseCrankingPhase || IsGluingPhase || (IsPressingPhase && _lidDropT >= 1f) || IsKilnReadyToSet || IsKilnAutoBaking || IsPaintingPhase;
         public bool IsKilnReadyToSet => Kind == StationKind.LeadKiln && SlottedItem != null && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod && !_kilnAutoBaking;
         public bool IsKilnAutoBaking => Kind == StationKind.LeadKiln && _kilnAutoBaking;
         public int KilnHeatLevel => _kilnHeatLevel;
@@ -230,6 +230,18 @@ namespace ThePencilRoom
             Kind == StationKind.ViseAndGroove && SlottedItem != null
             && ((SlottedItem.Stage == PencilStage.RawBlock && !_viseClamped)
                 || (SlottedItem.Stage == PencilStage.Grooved && _viseClamped));
+        public bool IsViseLooseningPhase =>
+            Kind == StationKind.ViseAndGroove && SlottedItem != null && SlottedItem.Stage == PencilStage.Grooved && _viseClamped;
+        public float ViseClampProgress01 => GetBenchVise() != null ? GetBenchVise().ClampProgress01 : (_viseClamped ? 1f : 0f);
+        public float ViseHandleAngleDeg => GetBenchVise() != null ? GetBenchVise().CurrentHandleAngle : 0f;
+        public Vector3 GetViseHandleWorldPos()
+        {
+            var bv = GetBenchVise();
+            if (bv != null && bv.ViseHandle != null) return bv.ViseHandle.position;
+            return SlotAnchor != null ? SlotAnchor.position + new Vector3(0f, -0.10f, -0.24f) : transform.position;
+        }
+        private bool _viseDragActive;
+        private float _visePrevMouseAngle;
 
         public bool KeepsFocusActive =>
             SlottedItem != null && (
@@ -3499,28 +3511,69 @@ namespace ThePencilRoom
             }
         }
 
+        private float ComputeViseCircularDragDelta(bool lmbHeld, bool lmbDown, bool tighten, float rotateAxis, float scrollSteps, float dt)
+        {
+            float deltaDeg = 0f;
+            if (lmbHeld && Mouse.current != null && Camera.main != null)
+            {
+                Vector3 sp = Camera.main.WorldToScreenPoint(GetViseHandleWorldPos());
+                Vector2 mPos = Mouse.current.position.ReadValue();
+                Vector2 diff = mPos - new Vector2(sp.x, sp.y);
+                if (diff.sqrMagnitude > 36f)
+                {
+                    float curAng = Mathf.Atan2(diff.y, diff.x) * Mathf.Rad2Deg;
+                    if (!_viseDragActive || lmbDown)
+                    {
+                        _visePrevMouseAngle = curAng;
+                        _viseDragActive = true;
+                    }
+                    else
+                    {
+                        float dAng = Mathf.DeltaAngle(_visePrevMouseAngle, curAng);
+                        _visePrevMouseAngle = curAng;
+                        // Clockwise = negative screen angle (tighten), counter-clockwise = positive (loosen)
+                        float directed = tighten ? -dAng : dAng;
+                        if (directed > 0.15f)
+                            deltaDeg += Mathf.Clamp(directed * 1.35f, 0f, 38f);
+                    }
+                }
+            }
+            else
+            {
+                _viseDragActive = false;
+            }
+
+            // Optional keyboard / scroll fallback
+            if (tighten && (rotateAxis > 0.1f || scrollSteps > 0.1f))
+                deltaDeg += 260f * dt;
+            else if (!tighten && (rotateAxis < -0.1f || scrollSteps < -0.1f))
+                deltaDeg += 280f * dt;
+
+            return deltaDeg;
+        }
+
         private void StepViseAndGroove(
             PencilRoomGameManager gm, PlayerController player, Vector3 hitWorldPoint, Vector2 md, float scrollSteps,
             float rotateAxis, bool lmbHeld, bool lmbDown, bool rmbHeld, bool rDown, bool spaceDown, float dt)
         {
             var bv = GetBenchVise();
 
-            // Phase 3: After carving 100%, player MUST turn handle counter-clockwise to loosen vise before collecting!
+            // Phase 3: After carving 100%, player rotates the diegetic circle ring counter-clockwise to loosen vise!
             if (SlottedItem.Stage == PencilStage.Grooved && _viseClamped)
             {
                 if (lmbDown && player != null && !player.IsFocusMode)
                     player.EnterFocusMode(this);
 
-                bool loosenInput = lmbHeld || rotateAxis < -0.1f || scrollSteps < -0.1f;
-                if (loosenInput)
+                float deltaDeg = ComputeViseCircularDragDelta(lmbHeld, lmbDown, tighten: false, rotateAxis, scrollSteps, dt);
+                if (Mathf.Abs(deltaDeg) > 0.01f)
                 {
-                    float deltaDeg = -340f * dt - Mathf.Abs(md.x) * 1.6f;
                     if (bv != null)
                     {
-                        bv.TurnHandleByDegrees(deltaDeg);
+                        bv.TurnHandleByDegrees(-Mathf.Abs(deltaDeg));
                         if (bv.ClampProgress01 <= 0.10f)
                         {
                             _viseClamped = false;
+                            _viseDragActive = false;
                             SlottedItem.IsClamped = false;
                             PencilRoomAudio.Instance?.PlayConfirmSpace();
                             gm.NotifyToast("Đã nới lỏng ê-tô! Bấm [E] lấy phôi gỗ đã đục rãnh.", new Color(0.35f, 0.92f, 0.58f));
@@ -3565,19 +3618,19 @@ namespace ThePencilRoom
             if (lmbDown && player != null && !player.IsFocusMode)
                 player.EnterFocusMode(this);
 
-            // Phase 1: Mandatory Vise Cranking — MUST tighten Vise_Handle until IsClamped == true before carving!
+            // Phase 1: Mandatory Vise Cranking — rotate the diegetic circle ring clockwise to clamp wood tight!
             if (!_viseClamped)
             {
-                bool tightenInput = lmbHeld || rotateAxis > 0.1f || scrollSteps > 0.1f;
-                if (tightenInput)
+                float deltaDeg = ComputeViseCircularDragDelta(lmbHeld, lmbDown, tighten: true, rotateAxis, scrollSteps, dt);
+                if (Mathf.Abs(deltaDeg) > 0.01f)
                 {
-                    float deltaDeg = 320f * dt + Mathf.Abs(md.x) * 1.6f;
                     if (bv != null)
                     {
-                        bv.TurnHandleByDegrees(deltaDeg);
+                        bv.TurnHandleByDegrees(Mathf.Abs(deltaDeg));
                         if (bv.IsClamped)
                         {
                             _viseClamped = true;
+                            _viseDragActive = false;
                             SlottedItem.IsClamped = true;
                             PencilRoomAudio.Instance?.PlayConfirmSpace();
                             gm.NotifyToast("Đã siết chặt ê-tô! Giữ [Chuột trái] để đục rãnh phôi gỗ.", new Color(0.35f, 0.92f, 0.58f));

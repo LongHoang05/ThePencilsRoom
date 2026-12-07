@@ -329,6 +329,7 @@ namespace ThePencilRoom
             bool showPaintZoneHover = st != null && st.IsPaintingPhase && st.IsHoldingPaintBrush && !st.IsBrushDipping && !string.IsNullOrEmpty(st.HoveredPaintTrayZoneLabel) && Camera.main != null;
             bool showPaintWipeHint = st != null && st.IsPaintingPhase && st.IsHoldingPaintBrush && !st.IsBrushDipping && !showPaintZoneHover && st.IsBrushOverloaded && Camera.main != null;
             bool showPaintDipHint = st != null && st.IsPaintingPhase && st.IsHoldingPaintBrush && !st.IsBrushDipping && !showPaintZoneHover && st.BrushInk01 <= 0.04f && Camera.main != null;
+            bool showViseHandle = st != null && st.IsViseCrankingPhase && Camera.main != null;
             bool showPressHandle = st != null && st.IsPressingPhase && st.UsesFreeCursorDrag && Camera.main != null;
             bool showStation2Knead = st != null && st.IsStation2Kneading && Camera.main != null;
             bool showStation2Extrude = st != null && st.IsStation2Extruding && Camera.main != null;
@@ -337,10 +338,36 @@ namespace ThePencilRoom
             if (_kilnTempRingRoot != null) _kilnTempRingRoot.gameObject.SetActive(showKiln);
             if (_kilnTimeRingRoot != null) _kilnTimeRingRoot.gameObject.SetActive(showKiln);
 
-            bool show = showGluePickup || showBrushPickup || showPaintZoneHover || showPaintWipeHint || showPaintDipHint || showPressHandle || showStation2Knead || showStation2Extrude || showKiln;
+            bool show = showViseHandle || showGluePickup || showBrushPickup || showPaintZoneHover || showPaintWipeHint || showPaintDipHint || showPressHandle || showStation2Knead || showStation2Extrude || showKiln;
             _pressHandleRingRoot.gameObject.SetActive(show);
             if (!show) return;
             _pressHandleRingImg.enabled = true;
+
+            if (showViseHandle)
+            {
+                Vector3 vsp = Camera.main.WorldToScreenPoint(st.GetViseHandleWorldPos());
+                if (vsp.z <= 0.05f) { _pressHandleRingRoot.gameObject.SetActive(false); return; }
+                _pressHandleRingRoot.position = new Vector3(vsp.x, vsp.y, 0f);
+                _pressHandleRingRoot.localScale = Vector3.one * 1.02f;
+                bool loosening = st.IsViseLooseningPhase;
+                float prog = loosening ? (1f - st.ViseClampProgress01) : st.ViseClampProgress01;
+                Color col = Color.Lerp(
+                    loosening ? new Color(0.46f, 0.88f, 0.98f, 0.92f) : new Color(0.96f, 0.78f, 0.34f, 0.92f),
+                    new Color(0.32f, 0.94f, 0.64f, 0.96f),
+                    prog);
+                _pressHandleRingImg.color = col;
+                _pressHandleKnobRt.gameObject.SetActive(true);
+                _pressHandleKnobImg.color = Color.white;
+                float dirSign = loosening ? 1f : -1f;
+                float radV = (dirSign * Time.unscaledTime * 175f - st.ViseHandleAngleDeg) * Mathf.Deg2Rad;
+                _pressHandleKnobRt.anchoredPosition = new Vector2(Mathf.Cos(radV) * 64f, Mathf.Sin(radV) * 64f);
+                int pct = Mathf.RoundToInt(prog * 100f);
+                _pressHandleLabelText.text = loosening
+                    ? $"↺ GIỮ [CHUỘT TRÁI] + XOAY NGƯỢC MỞ Ê-TÔ ({pct}%)"
+                    : $"↻ GIỮ [CHUỘT TRÁI] + XOAY VÒNG TRÒN SIẾT Ê-TÔ ({pct}%)";
+                _pressHandleLabelText.color = col;
+                return;
+            }
 
             if (showStation2Knead)
             {

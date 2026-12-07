@@ -2288,15 +2288,33 @@ namespace ThePencilRoom.Editor
             MakeBoxNoCol("BadgeCard", badgeSt.transform, new Vector3(0f, 0.015f, 0f), new Vector3(0.16f, 0.012f, 0.22f), matPaper);
             MakeBoxNoCol("BadgeCrack", badgeSt.transform, new Vector3(0f, 0.024f, 0f), new Vector3(0.14f, 0.006f, 0.02f), matRed);
 
-            // 2. Chained Frightened Teenage Son huddled near North Wall (3.8, floorY, 5.65)
+            // 2. Chained Frightened Teenage Son huddled on a chair near North Wall (3.8, floorY, 5.65)
             var sonSt = SpawnStation("Basement_ChainedSon", baseRoot, new Vector3(3.8f, floorY, 5.65f), StationKind.BasementChainedSon,
                 "CẬU THIẾU NIÊN BỊ XÍCH [E/F]", new Vector3(1.45f, 1.65f, 1.45f));
-            var matSonCloth = MakeMat(new Color(0.28f, 0.30f, 0.33f), 0.15f, 0f);
-            var matSkin = MakeMat(new Color(0.76f, 0.66f, 0.58f), 0.22f, 0f);
-            // Huddled seated posture (knees drawn up, head bowed)
-            MakeBoxNoCol("SonLegs", sonSt.transform, new Vector3(0f, 0.24f, -0.18f), new Vector3(0.42f, 0.46f, 0.40f), matSonCloth);
-            MakeBoxNoCol("SonTorso", sonSt.transform, new Vector3(0f, 0.56f, 0.08f), new Vector3(0.44f, 0.56f, 0.26f), matSonCloth);
-            MakeBoxNoCol("SonHead", sonSt.transform, new Vector3(0f, 0.94f, 0.02f), new Vector3(0.22f, 0.25f, 0.22f), matSkin);
+            // Industrial chair facing -Z (SM_Chair_Industrial backrest is on +Z, so identity faces -Z toward the player!)
+            var sonChairPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Chair_Industrial.glb");
+            if (sonChairPrefab != null)
+            {
+                var chairGo = (GameObject)PrefabUtility.InstantiatePrefab(sonChairPrefab, sonSt.transform);
+                chairGo.name = "Basement_SonChair";
+                chairGo.transform.localPosition = new Vector3(0f, 0f, 0.04f);
+                chairGo.transform.localRotation = Quaternion.identity;
+                chairGo.transform.localScale = Vector3.one * 1.05f;
+                foreach (var c in chairGo.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+            }
+            // Rigged Dung.glb character posed deeply slumped forward on the chair
+            var sonPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Basement_Son.glb");
+            if (sonPrefab != null)
+            {
+                var sonModel = (GameObject)PrefabUtility.InstantiatePrefab(sonPrefab, sonSt.transform);
+                sonModel.name = "SM_Basement_Son";
+                sonModel.transform.localPosition = new Vector3(0f, 0f, 0.04f);
+                sonModel.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                sonModel.transform.localScale = Vector3.one * 0.86f;
+                var poseCtrl = sonModel.AddComponent<BasementSonPoseController>();
+                poseCtrl.ResolveAndCaptureBind();
+                poseCtrl.ApplySlumpedPose(0f, false);
+            }
 
             // Iron Chain linking ankle to North wall anchor (hidden when unlocked!)
             sonChains = new GameObject("Basement_SonChains");

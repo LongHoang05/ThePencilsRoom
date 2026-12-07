@@ -22,6 +22,9 @@ namespace ThePencilRoom
         public HandPoseController RightArmPose;
         public HandPoseController LeftArmPose;
         public FPSHandSway ArmsSway;
+        [Header("FPS Arms Visibility")]
+        [Tooltip("Bật để hiện 2 cánh tay FPS; tắt để ẩn tay (cầm vật phẩm trực tiếp gọn mắt).")]
+        public bool ShowFpsArms = false;
         public float MoveSpeed = 4.4f;
         public float SprintSpeed = 6.6f;
         public float CrouchSpeed = 2.4f;
@@ -662,15 +665,15 @@ namespace ThePencilRoom
             if (col != null) col.enabled = false;
             _inspectRotOffset = Quaternion.identity;
 
-            // Render held item in the same FPS_Arms overlay depth buffer as the rigged hands so fingers wrap around it cleanly!
-            if (RightArmPose != null && _fpsArmsLayer >= 0)
+            // Render held item in the same FPS_Arms overlay depth buffer as the rigged hands ONLY when FPS arms are visible
+            if (ShowFpsArms && RightArmPose != null && _fpsArmsLayer >= 0)
                 SetLayerRecursive(item.gameObject, _fpsArmsLayer);
 
             bool twoHandTray = item.PartKind == RawPartKind.UnfiredLeadRod || item.PartKind == RawPartKind.GraphiteRod;
             if (LeftArmPose != null)
             {
-                LeftArmPose.gameObject.SetActive(twoHandTray && !IsFocusMode);
-                if (twoHandTray) LeftArmPose.SetPose(HandPoseType.CarryTray, 0.12f);
+                LeftArmPose.gameObject.SetActive(ShowFpsArms && twoHandTray && !IsFocusMode);
+                if (ShowFpsArms && twoHandTray) LeftArmPose.SetPose(HandPoseType.CarryTray, 0.12f);
             }
 
             TriggerHandAction(anim, GetHoldHandPose(item));
@@ -782,7 +785,7 @@ namespace ThePencilRoom
             if (_pressPointTimer > 0f) _pressPointTimer -= Time.deltaTime;
 
             if (ArmsHolderTransform != null)
-                ArmsHolderTransform.gameObject.SetActive(!IsFocusMode);
+                ArmsHolderTransform.gameObject.SetActive(ShowFpsArms && !IsFocusMode);
 
             if (ArmsSway != null)
                 ArmsSway.enabled = true;
@@ -829,7 +832,7 @@ namespace ThePencilRoom
 
             if (LeftArmPose != null)
             {
-                bool showLeftRigged = !IsFocusMode && twoHandTray;
+                bool showLeftRigged = ShowFpsArms && !IsFocusMode && twoHandTray;
                 if (LeftArmPose.gameObject.activeSelf != showLeftRigged)
                     LeftArmPose.gameObject.SetActive(showLeftRigged);
                 if (showLeftRigged && LeftArmPose.CurrentPose != HandPoseType.CarryTray)
@@ -838,8 +841,8 @@ namespace ThePencilRoom
 
             if (GloveHandTransform != null)
             {
-                GloveHandTransform.gameObject.SetActive(!IsFocusMode && !hasRiggedRightArm);
-                if (!hasRiggedRightArm)
+                GloveHandTransform.gameObject.SetActive(ShowFpsArms && !IsFocusMode && !hasRiggedRightArm);
+                if (ShowFpsArms && !hasRiggedRightArm)
                 {
                     Vector3 handTarget = twoHandTray
                         ? new Vector3(0.145f, -0.185f, 0.44f)
@@ -851,7 +854,7 @@ namespace ThePencilRoom
             }
             if (LeftGloveHandTransform != null)
             {
-                bool useLegacyLeftGlove = !IsFocusMode && twoHandTray && LeftArmPose == null && !hasRiggedRightArm;
+                bool useLegacyLeftGlove = ShowFpsArms && !IsFocusMode && twoHandTray && LeftArmPose == null && !hasRiggedRightArm;
                 LeftGloveHandTransform.gameObject.SetActive(useLegacyLeftGlove);
                 if (useLegacyLeftGlove)
                 {
@@ -860,8 +863,8 @@ namespace ThePencilRoom
                 }
             }
 
-            // Fallback positioning if no rigged arm is present (when rigged arm exists, SyncHeldItemToHandSocket locks directly to Hand Sockets in LateUpdate!)
-            if (ArmsSway == null)
+            // Fallback positioning if FPS arms are hidden or no rigged arm is present
+            if (!ShowFpsArms || ArmsSway == null)
                 SyncHeldItemToHandSocket(false);
         }
 
@@ -869,8 +872,8 @@ namespace ThePencilRoom
         {
             if (HeldItem == null || CameraTransform == null) return;
             bool twoHandTray = HeldItem.PartKind == RawPartKind.UnfiredLeadRod || HeldItem.PartKind == RawPartKind.GraphiteRod;
-            Transform rightSocket = RightArmPose != null ? RightArmPose.RightHandSocket : null;
-            Transform leftSocket = LeftArmPose != null ? LeftArmPose.RightHandSocket : null;
+            Transform rightSocket = ShowFpsArms && RightArmPose != null ? RightArmPose.RightHandSocket : null;
+            Transform leftSocket = ShowFpsArms && LeftArmPose != null ? LeftArmPose.RightHandSocket : null;
 
             // 1. Two-handed Ceramic Lead Tray locked squarely between BOTH rigged Left & Right Hands!
             if (twoHandTray && !IsFocusMode && rightSocket != null && leftSocket != null)

@@ -233,6 +233,7 @@ namespace ThePencilRoom
             return st.Kind switch
             {
                 StationKind.ViseAndGroove when st.IsFittingLeadAnim => new Vector3(0.01f, 0.145f, -0.255f),
+                StationKind.ViseAndGroove => new Vector3(0.00f, 0.44f, -0.44f),
                 StationKind.GlueAndPress when st.IsFittingLeadAnim => new Vector3(0.00f, 0.165f, -0.235f),
                 StationKind.GlueAndPress when st.IsPressingPhase => new Vector3(0.00f, 0.86f, -0.94f),
                 StationKind.GraphiteCutter when st.IsStation2Extruding => new Vector3(0.86f, 0.44f, -0.92f),
@@ -322,7 +323,7 @@ namespace ThePencilRoom
                 bool isGluing = IsFocusMode && FocusedStation != null && FocusedStation.IsGluingPhase;
                 bool isPainting = IsFocusMode && FocusedStation != null && FocusedStation.IsPaintingPhase;
                 float pressPunch = isPressing ? FocusedStation.PressResistance01 * 4.5f : 0f;
-                bool isStation2 = IsFocusMode && FocusedStation != null && FocusedStation.Kind == StationKind.GraphiteCutter;
+                bool isStation2 = IsFocusMode && FocusedStation != null && (FocusedStation.Kind == StationKind.GraphiteCutter || FocusedStation.Kind == StationKind.ViseAndGroove);
                 float baseFocusFov = isPressing ? 56f : (isPainting ? 56f : (isStation2 ? 52f : (isGluing ? 50f : 44f)));
                 float targetFov = IsFocusMode ? (baseFocusFov - pressPunch) : ((IsInspecting || IsStationZooming) ? (_baseFov - 13f) : _baseFov);
                 _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, targetFov, Time.deltaTime * 10f);
@@ -335,6 +336,7 @@ namespace ThePencilRoom
                 Vector3 lookOffset = FocusedStation.Kind switch
                 {
                     StationKind.ViseAndGroove when FocusedStation.IsFittingLeadAnim => new Vector3(0f, 0.008f, 0f),
+                    StationKind.ViseAndGroove => new Vector3(0f, -0.02f, -0.04f),
                     StationKind.GlueAndPress when FocusedStation.IsFittingLeadAnim => new Vector3(0f, 0.006f, 0f),
                     StationKind.GlueAndPress when FocusedStation.IsPressingPhase => new Vector3(0f, 0.36f, 0f),
                     StationKind.GraphiteCutter when FocusedStation.IsStation2Extruding => new Vector3(0.84f, 0.04f, -0.08f),
@@ -362,9 +364,10 @@ namespace ThePencilRoom
                         transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
                     }
                     Vector3 dir = toSlot.normalized;
-                    float maxPitch = (FocusedStation.Kind == StationKind.GraphiteCutter
+                    float maxPitch = (FocusedStation.Kind == StationKind.ViseAndGroove
+                        || FocusedStation.Kind == StationKind.GraphiteCutter
                         || FocusedStation.Kind == StationKind.GlueAndPress
-                        || FocusedStation.Kind == StationKind.PaintAndFerrule) ? 52f : 42f;
+                        || FocusedStation.Kind == StationKind.PaintAndFerrule) ? 56f : 42f;
                     float targetPitch = Mathf.Clamp(-Mathf.Asin(Mathf.Clamp(dir.y, -0.95f, 0.95f)) * Mathf.Rad2Deg, 2f, maxPitch);
                     _pitch = Mathf.Lerp(_pitch, targetPitch, Time.deltaTime * 10f);
                     CameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);

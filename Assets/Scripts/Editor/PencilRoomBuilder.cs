@@ -439,35 +439,26 @@ namespace ThePencilRoom.Editor
             var viseSt = CreateBenchStation("Station_ViseGroove", room.transform, new Vector3(-5.60f, 0.92f, 3.20f), StationKind.ViseAndGroove, "1. KẸP & ĐỤC RÃNH");
             viseSt.transform.localScale = Vector3.one * 1.68f;
 
-            // New 3-tier Mechanical Bench Vise (SM_Station1_BenchVise.fbx: Vise_Base -> Vise_MovingJaw -> Vise_Handle)
-            // Keep native FBX (100,100,100) scale & (270,0,0) rotation intact inside Bench_Vise wrapper!
+            // New 3-tier Mechanical Bench Vise (SM_Station1_BenchVise.glb: Vise_Base -> Vise_MovingJaw -> Vise_Handle, native BakedMaterial PBR!)
             // Rotating +90° Y maps +X (MovingJaw + Handle) toward -Z (directly facing the player!)
             var benchViseHolder = new GameObject("Bench_Vise");
             benchViseHolder.transform.SetParent(viseSt.transform, false);
             benchViseHolder.transform.localPosition = new Vector3(-0.04f, 0.0f, 0.06f);
             benchViseHolder.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
             benchViseHolder.transform.localScale = Vector3.one * 0.34f;
-            var viseFbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Station1_BenchVise.fbx");
-            if (viseFbxAsset != null)
+            var viseGlbAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Station1_BenchVise.glb");
+            if (viseGlbAsset != null)
             {
-                var viseInst = (GameObject)PrefabUtility.InstantiatePrefab(viseFbxAsset, benchViseHolder.transform);
-                viseInst.name = "Vise_Base";
+                var viseInst = (GameObject)PrefabUtility.InstantiatePrefab(viseGlbAsset, benchViseHolder.transform);
+                viseInst.name = "SM_Station1_BenchVise";
                 foreach (var c in viseInst.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
-                // Clean untextured industrial cast-iron & brushed-steel PBR (zero stretched UV stripes!)
-                var matViseBody = MakeMat(new Color(0.15f, 0.19f, 0.22f), 0.34f, 0.72f);
-                var matViseHandle = MakeMat(new Color(0.64f, 0.66f, 0.69f), 0.68f, 0.90f);
-                foreach (var r in viseInst.GetComponentsInChildren<Renderer>(true))
-                {
-                    bool isHandle = r.name.IndexOf("Handle", System.StringComparison.OrdinalIgnoreCase) >= 0;
-                    r.sharedMaterial = isHandle ? matViseHandle : matViseBody;
-                }
             }
             var benchViseCtrl = benchViseHolder.AddComponent<BenchViseController>();
             benchViseCtrl.HandleSpinAxis = Vector3.right;
             benchViseCtrl.JawSlideAxis = Vector3.right;
-            benchViseCtrl.ThreadPitch = 0.00045f;
-            benchViseCtrl.MinJawOffset = -0.0011f;
-            benchViseCtrl.MaxJawOffset = 0.0006f;
+            benchViseCtrl.ThreadPitch = 0.045f;
+            benchViseCtrl.MinJawOffset = -0.14f;
+            benchViseCtrl.MaxJawOffset = 0.06f;
             benchViseCtrl.AutoResolveHierarchy();
             viseSt.SecondaryAnimatedPart = benchViseCtrl.ViseMovingJaw != null ? benchViseCtrl.ViseMovingJaw : benchViseHolder.transform;
             // Lay the wood slat FLAT HORIZONTALLY right between the two vise jaws!

@@ -434,6 +434,8 @@ namespace ThePencilRoom
         private int _sectorMask;
         private float _sandSlideX;
         private bool _latheEngaged;
+        private bool _sanderMotorOn;
+        private float _sanderRpm01;
         private float _idleSpotTime;
         private float _sandTotalLoad;
 
@@ -2575,14 +2577,26 @@ namespace ThePencilRoom
                     }
                 }
             }
-            if (Kind == StationKind.TrimAndSand && SlottedItem != null && SlottedItem.Stage < PencilStage.Sanded)
+            if (Kind == StationKind.TrimAndSand)
             {
-                float zPush = _latheEngaged ? 0.036f : 0f;
-                SlottedItem.transform.localPosition = Vector3.Lerp(
-                    SlottedItem.transform.localPosition,
-                    new Vector3(_sandSlideX, 0f, zPush),
-                    Time.deltaTime * 16f);
-                _latheEngaged = false;
+                float rpmTarget = _sanderMotorOn ? 1f : 0f;
+                float rpmRate = _sanderMotorOn ? 1.55f : 0.90f;
+                _sanderRpm01 = Mathf.MoveTowards(_sanderRpm01, rpmTarget, Time.deltaTime * rpmRate);
+                if (_sanderRpm01 > 0.01f && AnimatedLeverOrHead != null)
+                {
+                    // Spin Sander_Drum smoothly around its true cylinder axis (local Z)!
+                    AnimatedLeverOrHead.Rotate(0f, 0f, 1650f * _sanderRpm01 * Time.deltaTime, Space.Self);
+                }
+
+                if (SlottedItem != null && SlottedItem.Stage < PencilStage.Sanded)
+                {
+                    float zPush = _latheEngaged ? 0.036f : 0f;
+                    SlottedItem.transform.localPosition = Vector3.Lerp(
+                        SlottedItem.transform.localPosition,
+                        new Vector3(_sandSlideX, 0f, zPush),
+                        Time.deltaTime * 16f);
+                    _latheEngaged = false;
+                }
             }
 
             if (AnimatedLeverOrHead == null || !_capturedToolOrigin) return;
@@ -5086,10 +5100,22 @@ namespace ThePencilRoom
                 return;
             }
 
+            // Require Sander_Drum spindle to be powered on and spinning before sanding!
+            if (_sanderRpm01 < 0.55f)
+            {
+                _latheEngaged = false;
+                if (lmbDown)
+                {
+                    PencilRoomAudio.Instance?.PlayCrackError();
+                    gm.NotifyToast(_sanderMotorOn
+                        ? "Trục mài đang tăng tốc — chờ 1 giây cho trục xoay đủ vòng rồi mài!"
+                        : "Trục máy mài CHƯA QUAY! Bấm [F] bật công tắc cho trục xoay tròn trước khi mài!", new Color(0.96f, 0.72f, 0.25f));
+                }
+                return;
+            }
+
             _latheEngaged = true;
-            // High-RPM lathe spin on both sanding drum & pencil workpiece!
-            if (AnimatedLeverOrHead != null)
-                AnimatedLeverOrHead.Rotate(1800f * dt, 0f, 0f, Space.Self);
+            // Spin pencil workpiece against the rotating Sander_Drum (drum itself spins in Update around local Z)!
             _rollAngleDeg = (_rollAngleDeg + 780f * dt) % 360f;
             SlottedItem.VisualRollAngleDeg = _rollAngleDeg;
 
@@ -5135,6 +5161,7 @@ namespace ThePencilRoom
             {
                 _workProgress = 1f;
                 _latheEngaged = false;
+                _sanderMotorOn = false;
                 for (int i = 0; i < 16; i++)
                     if (SlottedItem.LatheSegRound[i] < 1f) SlottedItem.LatheSegRound[i] = 1f;
                 SlottedItem.IsLatheRounding = false;
@@ -6400,19 +6427,26 @@ namespace ThePencilRoom
             {
                 int roundedSegs = 0;
                 for (int i = 0; i < 16; i++) if (SlottedItem.LatheSegRound[i] >= 0.88f) roundedSegs++;
+                bool drumReady = _sanderRpm01 >= 0.55f;
                 fb.Active = true;
                 fb.Mode = MiniMechanicMode.RotateSand360;
-                fb.Title = $"TRẠM 4: TIỆN TRÒN THÂN BÚT ({roundedSegs}/16 ĐOẠN)";
-                fb.VerbHint = "Giữ [Chuột trái] quay & áp vào trống mài + Di chuột Trái/Phải (hoặc [A/D]) bào tròn hết thân gỗ!";
-                fb.PrimaryProgress = _workProgress;
-                fb.GaugeValue = _workProgress;
+                fb.Title = drumReady
+                    ? $"TRẠM 4: TIỆN TRÒN THÂN BÚT ({roundedSegs}/16 ĐOẠN)"
+                    : "TRẠM 4: BẬT TRỤC MÁY MÀI [F]";
+                fb.VerbHint = drumReady
+                    ? "Giữ [Chuột trái] áp vào trống mài + Di chuột Trái/Phải (hoặc [A/D]) bào tròn hết thân gỗ | [F] Tắt máy"
+                    : "Bấm [F] bật công tắc cho trục mài xoay tròn trước khi giữ [Chuột trái] mài bút!";
+                fb.PrimaryProgress = drumReady ? _workProgress : _sanderRpm01;
+                fb.GaugeValue = drumReady ? _workProgress : _sanderRpm01;
                 fb.SweetMin = 0.85f;
                 fb.SweetMax = 1.00f;
                 fb.DangerMin = 1.00f;
-                fb.IsInSweetSpot = true;
+                fb.IsInSweetSpot = drumReady;
                 fb.StatusWarning = !string.IsNullOrEmpty(_liveWarning)
                     ? _liveWarning
-                    : $"Đã tiện tròn {roundedSegs}/16 đoạn thân gỗ";
+                    : (drumReady
+                        ? $"Trục đang quay — đã tiện tròn {roundedSegs}/16 đoạn thân gỗ"
+                        : (_sanderMotorOn ? "Trục đang tăng tốc..." : "Máy đang TẮT — bấm [F] để bật trục xoay!"));
             }
             else if (Kind == StationKind.PaintAndFerrule && SlottedItem.Stage == PencilStage.Sanded)
             {
@@ -6491,6 +6525,20 @@ namespace ThePencilRoom
                     break;
                 case StationKind.SupplyWater:
                     gm.NotifyToast("Bấm [E] múc 1 Gáo Nước từ Thùng Gỗ đổ vào Cối Trạm 2 để trộn ẩm bột!", new Color(0.45f, 0.88f, 0.98f));
+                    break;
+                case StationKind.TrimAndSand:
+                    _sanderMotorOn = !_sanderMotorOn;
+                    PencilRoomAudio.Instance?.PlayConfirmSpace();
+                    if (_sanderMotorOn)
+                    {
+                        if (SlottedItem != null && SlottedItem.Stage < PencilStage.Sanded)
+                            player?.EnterFocusMode(this);
+                        gm.NotifyToast("ĐÃ BẬT MÁY MÀI — Trục đang xoay tròn! Giữ [Chuột trái] + Di chuột Trái/Phải để mài tròn bút.", new Color(0.32f, 0.92f, 0.62f));
+                    }
+                    else
+                    {
+                        gm.NotifyToast("Đã tắt công tắc máy mài.", new Color(0.84f, 0.84f, 0.78f));
+                    }
                     break;
                 case StationKind.GraphiteCutter:
                     if (SlottedItem != null && SlottedItem.PartKind == RawPartKind.PowderPouch)

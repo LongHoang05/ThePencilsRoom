@@ -907,13 +907,22 @@ namespace ThePencilRoom.Editor
 
             var sandSt = CreateBenchStation("Station_TrimSand", room.transform, new Vector3(-0.10f, 0.92f, -1.80f), StationKind.TrimAndSand, "4. TIỆN TRÒN BÚT");
             sandSt.transform.localScale = Vector3.one * 1.72f;
-            SpawnGlb("Assets/Art/Models/SM_Station_SandWheel.glb", sandSt.transform, new Vector3(0f, 0.02f, 0.14f), 0.44f, Quaternion.identity);
-            sandSt.SlotAnchor.localPosition = new Vector3(0f, 0.075f, -0.075f);
-            var sandPivot = new GameObject("SandDrumPivot").transform;
-            sandPivot.SetParent(sandSt.transform, false);
-            sandPivot.localPosition = new Vector3(0f, 0.115f, 0.04f);
-            SpawnRawGlb("Assets/Art/Models/SM_Tool_SandDrum.glb", sandPivot, Vector3.zero, 1.0f, Quaternion.identity);
-            sandSt.AnimatedLeverOrHead = sandPivot;
+            // New Industrial Sanding Machine (SM_Station4_SandingMachine.glb: Sander_Base -> Sander_Drum, Sander_SideCover)
+            // Rotated -90° Y so front sanding drum faces straight toward the player (-Z) with Sander_Drum's long axis along X!
+            var sanderHolder = SpawnGlb("Assets/Art/Models/SM_Station4_SandingMachine.glb", sandSt.transform, new Vector3(0f, 0.0f, 0.12f), 0.54f, Quaternion.Euler(0f, -90f, 0f));
+            sanderHolder.name = "SandingMachine";
+            Transform sanderDrum = null;
+            foreach (Transform t in sanderHolder.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.IndexOf("Sander_Drum", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    sanderDrum = t;
+                    break;
+                }
+            }
+            sandSt.AnimatedLeverOrHead = sanderDrum != null ? sanderDrum : sanderHolder.transform;
+            sandSt.SlotAnchor.localPosition = new Vector3(0f, 0.155f, -0.095f);
+            sandSt.DustParticles = CreateDustEmitter(sandSt.transform);
 
             var paintSt = CreateBenchStation("Station_PaintFerrule", room.transform, new Vector3(1.80f, 0.92f, -1.80f), StationKind.PaintAndFerrule, "5. SƠN BÚT CHÌ");
             paintSt.transform.localScale = Vector3.one * 1.70f;

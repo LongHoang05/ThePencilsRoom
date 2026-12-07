@@ -305,12 +305,12 @@ namespace ThePencilRoom
         {
             if (_isAnchoredToWorld && _worldGripAnchor != null)
             {
+                transform.rotation = Quaternion.Slerp(transform.rotation, _worldGripAnchor.rotation, Time.deltaTime * 18f);
                 Vector3 socketOffsetWorld = RightHandSocket != null
                     ? (RightHandSocket.position - transform.position)
                     : Vector3.zero;
                 Vector3 desiredPos = _worldGripAnchor.position - socketOffsetWorld;
-                transform.position = Vector3.Lerp(transform.position, desiredPos, Time.deltaTime * 18f);
-                transform.rotation = Quaternion.Slerp(transform.rotation, _worldGripAnchor.rotation, Time.deltaTime * 16f);
+                transform.position = Vector3.Lerp(transform.position, desiredPos, Time.deltaTime * 22f);
             }
         }
 

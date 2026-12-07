@@ -23,6 +23,8 @@ namespace ThePencilRoom
         public Transform WorkpieceSocket;
         [Tooltip("Điểm bám cho tay phải khi đang vặn tay quay ê-tô.")]
         public Transform HandleGripAnchor;
+        [Tooltip("Điểm đặt tay trái giữ cố định thanh gỗ trong lúc tay phải vặn ê-tô.")]
+        public Transform WoodSteadyAnchor;
 
         [Header("Mechanical Axes & Travel (Local Space)")]
         [Tooltip("Trục cục bộ mà Vise_Handle xoay quanh (trục vít).")]

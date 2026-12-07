@@ -225,6 +225,7 @@ namespace ThePencilRoom
         public readonly List<PencilItem> TrayItems = new List<PencilItem>();
         private readonly Queue<GameObject> _curlPool = new Queue<GameObject>();
 
+        public BenchViseController BenchVise => GetBenchVise();
         public bool IsViseCrankingPhase =>
             Kind == StationKind.ViseAndGroove && SlottedItem != null
             && ((SlottedItem.Stage == PencilStage.RawBlock && !_viseClamped)

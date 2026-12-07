@@ -61,6 +61,7 @@ namespace ThePencilRoom
         private int _fpsArmsLayer = -1;
         private float _releaseOpenHandTimer;
         private float _pressPointTimer;
+        private bool _wasViseCrankingHands;
 
         private void Awake()
         {
@@ -776,12 +777,56 @@ namespace ThePencilRoom
         private void UpdateHeldTransform()
         {
             bool twoHandTray = HeldItem != null && (HeldItem.PartKind == RawPartKind.UnfiredLeadRod || HeldItem.PartKind == RawPartKind.GraphiteRod);
+            bool viseCranking = IsFocusMode && FocusedStation != null && FocusedStation.IsViseCrankingPhase;
             bool hasRiggedRightArm = RightArmPose != null;
             if (_releaseOpenHandTimer > 0f) _releaseOpenHandTimer -= Time.deltaTime;
             if (_pressPointTimer > 0f) _pressPointTimer -= Time.deltaTime;
 
             if (ArmsHolderTransform != null)
-                ArmsHolderTransform.gameObject.SetActive(!IsFocusMode);
+                ArmsHolderTransform.gameObject.SetActive(!IsFocusMode || viseCranking);
+
+            if (ArmsSway != null)
+                ArmsSway.enabled = !viseCranking;
+
+            // Two-hand Station 1 clamping animation: Left hand steadies the wood slat, Right hand grips & turns Vise_Handle!
+            if (viseCranking)
+            {
+                var bv = FocusedStation.BenchVise;
+                if (bv != null)
+                {
+                    if (!_wasViseCrankingHands)
+                    {
+                        _wasViseCrankingHands = true;
+                        if (LeftArmPose != null)
+                        {
+                            LeftArmPose.gameObject.SetActive(true);
+                            Transform leftTarget = bv.WoodSteadyAnchor != null ? bv.WoodSteadyAnchor : FocusedStation.SlotAnchor;
+                            if (leftTarget != null)
+                                LeftArmPose.AttachToWorldAnchor(leftTarget, HandPoseType.GrabBlock);
+                        }
+                        if (RightArmPose != null && bv.HandleGripAnchor != null)
+                        {
+                            RightArmPose.AttachToWorldAnchor(bv.HandleGripAnchor, HandPoseType.GripHandle);
+                        }
+                    }
+                }
+                if (GloveHandTransform != null) GloveHandTransform.gameObject.SetActive(false);
+                if (LeftGloveHandTransform != null) LeftGloveHandTransform.gameObject.SetActive(false);
+                return;
+            }
+            else if (_wasViseCrankingHands)
+            {
+                _wasViseCrankingHands = false;
+                if (LeftArmPose != null)
+                {
+                    LeftArmPose.ReleaseFromWorldAnchor(HandPoseType.Relaxed);
+                    LeftArmPose.gameObject.SetActive(false);
+                }
+                if (RightArmPose != null)
+                {
+                    RightArmPose.ReleaseFromWorldAnchor(HandPoseType.Relaxed);
+                }
+            }
 
             bool nearButton = HeldItem == null && !IsFocusMode && IsButtonOrSwitchStation(HoveredStation);
             bool nearGrabbable = HeldItem == null && !IsFocusMode && ((HoveredItem != null && !HoveredItem.IsClamped) || IsSupplyOrPickupStation(HoveredStation));

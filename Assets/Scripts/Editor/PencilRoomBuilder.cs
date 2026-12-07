@@ -457,12 +457,25 @@ namespace ThePencilRoom.Editor
             benchViseCtrl.HandleSpinAxis = Vector3.right;
             benchViseCtrl.JawSlideAxis = Vector3.right;
             benchViseCtrl.ThreadPitch = 0.045f;
-            benchViseCtrl.MinJawOffset = -0.14f;
+            benchViseCtrl.MinJawOffset = -0.19f;
             benchViseCtrl.MaxJawOffset = 0.06f;
             benchViseCtrl.AutoResolveHierarchy();
+            if (benchViseCtrl.HandleGripAnchor != null)
+            {
+                // Right knob of T-handle (+Z in Bench_Vise local space -> +X world = right side for Right Hand!)
+                benchViseCtrl.HandleGripAnchor.localPosition = new Vector3(0.06f, 0f, 0.36f);
+                benchViseCtrl.HandleGripAnchor.localRotation = Quaternion.Euler(0f, -90f, 0f);
+            }
+            // Left-hand steady anchor resting on the left side of the horizontal wood slat during vise clamping
+            var woodSteady = new GameObject("WoodSteadyAnchor").transform;
+            woodSteady.SetParent(viseSt.transform, false);
+            woodSteady.localPosition = new Vector3(-0.15f, 0.148f, -0.045f);
+            woodSteady.localRotation = Quaternion.Euler(22f, 28f, -12f);
+            benchViseCtrl.WoodSteadyAnchor = woodSteady;
+
             viseSt.SecondaryAnimatedPart = benchViseCtrl.ViseMovingJaw != null ? benchViseCtrl.ViseMovingJaw : benchViseHolder.transform;
-            // Lay the wood slat FLAT HORIZONTALLY dead-center in the gap between the two steel vise jaws!
-            viseSt.SlotAnchor.localPosition = new Vector3(-0.04f, 0.132f, -0.068f);
+            // Lay the wood slat FLAT HORIZONTALLY nestled inside the jaws, top face flush with the silver jaw plates!
+            viseSt.SlotAnchor.localPosition = new Vector3(-0.04f, 0.140f, -0.038f);
             viseSt.SlotAnchor.localRotation = Quaternion.identity;
 
             // New Woodcarving Gouge (SM_Tool_WoodcarvingGouge.glb wrapped so local +Z points directly out of Blade_Tip!)

@@ -69,11 +69,11 @@ namespace ThePencilRoom
         public float[] SegDepth = new float[CarveSegCount];
         public float[] SegOffsetZ = new float[CarveSegCount];
         public bool[] SegSplintered = new bool[CarveSegCount];
-        public int KnotSeg = 11;
+        public int KnotSeg = -1;
         public int KnotSeg2 = -1;
-        public int WeakSeg = -1; // Fiber weak spot (Day 2+)
-        public bool Knot1Cleared;
-        public bool Knot2Cleared;
+        public int WeakSeg = -1;
+        public bool Knot1Cleared = true;
+        public bool Knot2Cleared = true;
         public bool IsWoodRuined;
         public float WoodGrainAngleDeg; // -16..+16 deg; 0 deg = aligned with groove cut
         public float WoodMoisture = 0.40f; // 0..1 (<0.25 dry/brittle, 0.25..0.60 ideal, >0.62 damp/sticky, >0.80 bad glue)
@@ -344,11 +344,11 @@ namespace ThePencilRoom
         {
             WoodPropsInitialized = true;
             IsWoodRuined = false;
-            KnotSeg = day <= 1 ? Random.Range(7, 13) : Random.Range(5, 11);
-            KnotSeg2 = day >= 3 ? Random.Range(12, 17) : -1;
-            WeakSeg = day >= 2 ? (KnotSeg > 6 ? 3 : 16) : -1;
-            Knot1Cleared = false;
-            Knot2Cleared = false;
+            KnotSeg = -1;
+            KnotSeg2 = -1;
+            WeakSeg = -1;
+            Knot1Cleared = true;
+            Knot2Cleared = true;
             float maxGrain = Mathf.Lerp(7.5f, 15.5f, Mathf.Clamp01((day - 1) / 6f));
             WoodGrainAngleDeg = (Random.value > 0.5f ? 1f : -1f) * Random.Range(3.5f, maxGrain);
             WoodMoisture = day <= 1
@@ -1368,7 +1368,7 @@ namespace ThePencilRoom
                 }
             }
 
-            PaintKnot(KnotSeg, 0.22f);
+            if (KnotSeg >= 0) PaintKnot(KnotSeg, 0.22f);
             if (KnotSeg2 >= 0) PaintKnot(KnotSeg2, -0.04f);
 
             // Weak fiber pale patch

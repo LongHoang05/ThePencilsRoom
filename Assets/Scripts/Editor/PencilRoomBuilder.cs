@@ -238,7 +238,46 @@ namespace ThePencilRoom.Editor
             var slt = supplyLightGo.AddComponent<Light>();
             slt.type = LightType.Point; slt.lightmapBakeType = LightmapBakeType.Baked; slt.color = new Color(0.78f, 0.88f, 0.80f); slt.range = 8.5f; slt.intensity = 2.4f;
 
-            CreateSupplyCrate("Supply_Wood", room.transform, new Vector3(-3.95f, 0f, 3.25f), StationKind.SupplyWood, "GỖ CEDAR [E]", "Assets/Art/Models/SM_Supply_WoodCrate.glb", Quaternion.Euler(0f, 180f, 0f));
+            // Zone A Supply_Wood: Rustic Open Wooden Crate on Pallet filled with neatly stacked Cedar Wood Billets!
+            var woodSt = SpawnStation("Supply_Wood", room.transform, new Vector3(-3.95f, 0f, 3.25f), StationKind.SupplyWood, "GỖ CEDAR [E]", new Vector3(1.12f, 0.90f, 0.92f));
+            SpawnGlb("Assets/Art/Models/SM_Wood_Pallet.glb", woodSt.transform, Vector3.zero, 1.04f, Quaternion.identity);
+            SpawnGlb("Assets/Art/Models/SM_Supply_WoodCrate.glb", woodSt.transform, new Vector3(0f, 0.12f, 0f), 1.05f, Quaternion.Euler(0f, 180f, 0f));
+            // Fill the interior of the rustic wooden crate with 3 staggered layers of raw Cedar Wood slats!
+            var texCedarBilletBase = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Base.png");
+            var texCedarN = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Normal.png");
+            var texCedarM = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Mask.png");
+            var matCedarBillet = MakeMat(new Color(0.84f, 0.65f, 0.45f), 0.16f, 0f, null, texCedarBilletBase, new Vector2(1.4f, 0.8f), texCedarN, 0.65f, texCedarM);
+            var woodStackRoot = new GameObject("CedarBilletStack").transform;
+            woodStackRoot.SetParent(woodSt.transform, false);
+            woodStackRoot.localPosition = new Vector3(0f, 0.21f, 0f);
+            float[] rowXs = { -0.21f, 0.21f };
+            float[] colZs = { -0.19f, -0.065f, 0.065f, 0.19f };
+            int billetIdx = 0;
+            for (int layer = 0; layer < 3; layer++)
+            {
+                float ly = layer * 0.052f;
+                for (int r = 0; r < rowXs.Length; r++)
+                {
+                    for (int c = 0; c < colZs.Length; c++)
+                    {
+                        // Leave 2 slight gaps on top layer so the stack looks organically hand-used!
+                        if (layer == 2 && ((r == 1 && c == 0) || (r == 0 && c == 3))) continue;
+                        billetIdx++;
+                        float jx = Mathf.Sin(billetIdx * 2.7f) * 0.012f;
+                        float jz = Mathf.Cos(billetIdx * 3.1f) * 0.008f;
+                        float jyRot = Mathf.Sin(billetIdx * 4.3f) * 4.2f;
+                        var slat = MakeBoxNoCol($"CedarSlat_{billetIdx}", woodStackRoot,
+                            new Vector3(rowXs[r] + jx, ly, colZs[c] + jz),
+                            new Vector3(0.36f, 0.044f, 0.095f), matCedarBillet);
+                        slat.transform.localRotation = Quaternion.Euler(0f, jyRot, 0f);
+                    }
+                }
+            }
+            // Add 2 angled top slats resting across the pile for authentic workshop silhouette
+            var topSlatA = MakeBoxNoCol("CedarSlat_TopA", woodStackRoot, new Vector3(-0.08f, 0.165f, -0.04f), new Vector3(0.38f, 0.044f, 0.095f), matCedarBillet);
+            topSlatA.transform.localRotation = Quaternion.Euler(4f, 14f, -3f);
+            var topSlatB = MakeBoxNoCol("CedarSlat_TopB", woodStackRoot, new Vector3(0.16f, 0.162f, 0.06f), new Vector3(0.38f, 0.044f, 0.095f), matCedarBillet);
+            topSlatB.transform.localRotation = Quaternion.Euler(-3f, -18f, 4f);
 
             // === ZONE B LEFT WING (U-SHAPED CLUSTER angled +18° inward embracing the player!) ===
             var supplyWing = new GameObject("ZoneB_SupplyCluster").transform;
@@ -251,14 +290,6 @@ namespace ThePencilRoom.Editor
             graphSt.transform.localRotation = Quaternion.identity;
             SpawnGlb("Assets/Art/Models/SM_Wood_Pallet.glb", graphSt.transform, Vector3.zero, 0.98f, Quaternion.identity);
             SpawnGlb("Assets/Art/Models/SM_Supply_GraphiteBarrel.glb", graphSt.transform, new Vector3(0f, 0.12f, 0f), 0.94f, Quaternion.identity);
-            var graphLevel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            graphLevel.name = "Graphite_Level";
-            Object.DestroyImmediate(graphLevel.GetComponent<Collider>());
-            graphLevel.transform.SetParent(graphSt.transform, false);
-            graphLevel.transform.localPosition = new Vector3(0f, 0.78f, 0f);
-            graphLevel.transform.localScale = new Vector3(0.56f, 0.10f, 0.56f);
-            graphLevel.GetComponent<Renderer>().sharedMaterial = MakeMat(new Color(0.11f, 0.11f, 0.13f), 0.08f, 0.0f);
-            graphSt.SecondaryAnimatedPart = graphLevel.transform;
             var graphScoopPivot = new GameObject("SupplyToolPivot").transform;
             graphScoopPivot.SetParent(graphSt.transform, false);
             graphScoopPivot.localPosition = new Vector3(0.06f, 0.97f, -0.06f);
@@ -277,14 +308,6 @@ namespace ThePencilRoom.Editor
             MakeBoxNoCol("Clay_CrateTopLip", claySt.transform, new Vector3(0f, 0.33f, 0f), new Vector3(0.74f, 0.04f, 0.74f), matCrateTrim);
             MakeBoxNoCol("Clay_CrateBotLip", claySt.transform, new Vector3(0f, 0.02f, 0f), new Vector3(0.74f, 0.04f, 0.74f), matCrateTrim);
             SpawnGlb("Assets/Art/Models/SM_Supply_ClayBarrel.glb", claySt.transform, new Vector3(0f, 0.34f, 0f), 0.68f, Quaternion.Euler(0f, 25f, 0f));
-            var clayLevel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            clayLevel.name = "Clay_Level";
-            Object.DestroyImmediate(clayLevel.GetComponent<Collider>());
-            clayLevel.transform.SetParent(claySt.transform, false);
-            clayLevel.transform.localPosition = new Vector3(0f, 0.67f, 0f);
-            clayLevel.transform.localScale = new Vector3(0.38f, 0.02f, 0.38f);
-            clayLevel.GetComponent<Renderer>().sharedMaterial = MakeMat(new Color(0.776f, 0.753f, 0.698f), 0.06f, 0.0f);
-            claySt.SecondaryAnimatedPart = clayLevel.transform;
             var clayScoopPivot = new GameObject("SupplyToolPivot").transform;
             clayScoopPivot.SetParent(claySt.transform, false);
             clayScoopPivot.localPosition = new Vector3(0.05f, 0.78f, -0.05f);
@@ -436,28 +459,78 @@ namespace ThePencilRoom.Editor
             }
             CreateAmbientDustMotes("BenchDustMotes", room.transform, new Vector3(-0.1f, 1.38f, -1.75f), new Vector3(4.6f, 0.65f, 0.95f), new Color(1.0f, 0.82f, 0.50f, 0.34f), 28);
 
-            var viseSt = CreateBenchStation("Station_ViseGroove", room.transform, new Vector3(-5.60f, 0.92f, 3.20f), StationKind.ViseAndGroove, "1. KẸP & DAO RÃNH");
+            var viseSt = CreateBenchStation("Station_ViseGroove", room.transform, new Vector3(-5.60f, 0.92f, 3.20f), StationKind.ViseAndGroove, "1. KẸP & ĐỤC RÃNH");
             viseSt.transform.localScale = Vector3.one * 1.68f;
-            SpawnRawGlb("Assets/Art/Models/SM_Station_Vise.glb", viseSt.transform, Vector3.zero, 1.0f, Quaternion.identity);
-            var jawPivot = new GameObject("ViseFrontJawPivot").transform;
-            jawPivot.SetParent(viseSt.transform, false);
-            jawPivot.localPosition = new Vector3(-0.148f, 0.200f, 0f);
-            SpawnRawGlb("Assets/Art/Models/SM_Vise_FrontJaw.glb", jawPivot, Vector3.zero, 1.0f, Quaternion.identity);
-            viseSt.SecondaryAnimatedPart = jawPivot;
-            viseSt.SlotAnchor.localPosition = new Vector3(0.045f, 0.175f, 0f);
-            viseSt.SlotAnchor.localRotation = Quaternion.Euler(-88f, 0f, 0f);
-            var viseChiselPivot = new GameObject("ViseChiselTipPivot").transform;
+
+            // Mount Bench_Vise right at the FRONT EDGE of Workbench_ZoneA so Vise_Handle overhangs in clear air and spins 360° with ZERO table clipping!
+            var benchViseHolder = new GameObject("Bench_Vise");
+            benchViseHolder.transform.SetParent(viseSt.transform, false);
+            benchViseHolder.transform.localPosition = new Vector3(-0.04f, 0.0f, -0.095f);
+            benchViseHolder.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            benchViseHolder.transform.localScale = Vector3.one * 0.34f;
+            var viseGlbAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Station1_BenchVise.glb");
+            if (viseGlbAsset != null)
+            {
+                var viseInst = (GameObject)PrefabUtility.InstantiatePrefab(viseGlbAsset, benchViseHolder.transform);
+                viseInst.name = "SM_Station1_BenchVise";
+                foreach (var c in viseInst.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+            }
+            var benchViseCtrl = benchViseHolder.AddComponent<BenchViseController>();
+            benchViseCtrl.HandleSpinAxis = Vector3.right;
+            benchViseCtrl.JawSlideAxis = Vector3.right;
+            benchViseCtrl.ThreadPitch = 0.045f;
+            benchViseCtrl.MinJawOffset = -0.15f;
+            benchViseCtrl.MaxJawOffset = 0.0f;
+            benchViseCtrl.AutoResolveHierarchy();
+            if (benchViseCtrl.HandleGripAnchor != null)
+            {
+                // Right knob of T-handle (+Z in Bench_Vise local space -> +X world = right side for Right Hand!)
+                benchViseCtrl.HandleGripAnchor.localPosition = new Vector3(0.06f, 0f, 0.36f);
+                benchViseCtrl.HandleGripAnchor.localRotation = Quaternion.Euler(0f, -90f, 0f);
+            }
+            // Left-hand steady anchor resting on the left side of the horizontal wood slat during vise clamping
+            var woodSteady = new GameObject("WoodSteadyAnchor").transform;
+            woodSteady.SetParent(viseSt.transform, false);
+            woodSteady.localPosition = new Vector3(-0.15f, 0.148f, -0.045f);
+            woodSteady.localRotation = Quaternion.Euler(22f, 28f, -12f);
+            benchViseCtrl.WoodSteadyAnchor = woodSteady;
+
+            viseSt.SecondaryAnimatedPart = benchViseCtrl.ViseMovingJaw != null ? benchViseCtrl.ViseMovingJaw : benchViseHolder.transform;
+            // Lay the wood slat FLAT HORIZONTALLY nestled inside the jaws, top face flush with the silver jaw plates!
+            viseSt.SlotAnchor.localPosition = new Vector3(-0.04f, 0.140f, -0.193f);
+            viseSt.SlotAnchor.localRotation = Quaternion.identity;
+
+            // New Woodcarving Gouge (SM_Tool_WoodcarvingGouge.glb wrapped so local +Z points directly out of Blade_Tip!)
+            var gougeRestAnchor = new GameObject("Gouge_RestAnchor").transform;
+            gougeRestAnchor.SetParent(viseSt.transform, false);
+            gougeRestAnchor.localPosition = new Vector3(0.28f, 0.020f, -0.14f);
+            gougeRestAnchor.localRotation = Quaternion.Euler(0f, -18f, 0f);
+
+            var viseChiselPivot = new GameObject("Woodcarving_Gouge").transform;
             viseChiselPivot.SetParent(viseSt.transform, false);
-            viseChiselPivot.localPosition = new Vector3(0.045f, 0.168f, -0.019f);
-            SpawnRawGlb("Assets/Art/Models/SM_Tool_GrooveKnife.glb", viseChiselPivot, Vector3.zero, 1.0f, Quaternion.identity);
-            var knifeGlove = SpawnRawGlb("Assets/Art/Models/SM_Tool_KnifeGloveHand.glb", viseChiselPivot, Vector3.zero, 1.0f, Quaternion.identity);
-            knifeGlove.SetActive(false);
-            viseSt.FocusGloveHand = knifeGlove;
-            var liveCurl = SpawnRawGlb("Assets/Art/Models/SM_Tool_LiveCurlCluster.glb", viseChiselPivot, new Vector3(0f, 0.002f, 0.002f), 1.0f, Quaternion.identity);
-            liveCurl.SetActive(false);
-            viseSt.LiveBladeCurl = liveCurl.transform;
+            viseChiselPivot.localPosition = gougeRestAnchor.localPosition;
+            viseChiselPivot.localRotation = gougeRestAnchor.localRotation;
+            // -90° Y puts the SHARP STEEL BLADE along local +Z (carving into wood) and wooden handle along -Z!
+            var gougeVis = SpawnGlb("Assets/Art/Models/SM_Tool_WoodcarvingGouge.glb", viseChiselPivot, Vector3.zero, 0.22f, Quaternion.Euler(0f, -90f, 0f));
+            gougeVis.name = "Gouge_Mesh";
+            var gougeTool = viseChiselPivot.gameObject.AddComponent<WoodGougeTool>();
+            gougeTool.RestAnchor = gougeRestAnchor;
+            gougeTool.EnsureBladeTip();
+            gougeTool.BladeTip.localPosition = new Vector3(0f, 0f, 0.11f);
+
+            // No legacy floating balloon glove or giant white cartoon wood curls — use fine cedar sawdust particles at Blade_Tip!
+            viseSt.FocusGloveHand = null;
+            viseSt.LiveBladeCurl = null;
             viseSt.AnimatedLeverOrHead = viseChiselPivot;
-            viseSt.WoodCurlPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Part_WoodCurl.glb");
+            viseSt.WoodCurlPrefab = null;
+            viseSt.DustParticles = CreateDustEmitter(viseSt.transform);
+
+            // Station 1 State Machine Manager (Empty -> WoodPlaced -> Clamped -> Carving -> Processed -> ReadyToCollect)
+            var st1Mgr = viseSt.gameObject.AddComponent<Station1_WoodworkingManager>();
+            st1Mgr.BenchVise = benchViseCtrl;
+            st1Mgr.GougeTool = gougeTool;
+            st1Mgr.LinkedWorkStation = viseSt;
+            st1Mgr.ShavingsParticles = CreateDustEmitter(viseSt.transform);
             // Station 1 Warm Amber Desk Lamp (Mixed for real-time shadows on moving hands/wood + baked bounce)
             var viseSpotGo = new GameObject("ViseWorkLight");
             viseSpotGo.transform.SetParent(viseSt.transform, false);
@@ -484,16 +557,8 @@ namespace ThePencilRoom.Editor
             UnityEngine.Object.DestroyImmediate(bulbBead.GetComponent<Collider>());
             bulbBead.GetComponent<Renderer>().sharedMaterial = bulbMat;
 
-            // Diegetic Torn Craft-Paper + Brass Analog Gauge Card hanging right under the suspended wood billet
-            var diegeticBoard = SpawnRawGlb("Assets/Art/Models/SM_Vise_DiegeticBoard.glb", viseSt.transform, new Vector3(0.052f, 0.111f, -0.015f), 1.08f, Quaternion.Euler(5f, 0f, 0f));
-            var angNeedle = SpawnRawGlb("Assets/Art/Models/SM_Vise_DialNeedle.glb", diegeticBoard.transform, new Vector3(-0.00612f, -0.00512f, 0f), 1.0f, Quaternion.identity);
-            var pressNeedle = SpawnRawGlb("Assets/Art/Models/SM_Vise_DialNeedle.glb", diegeticBoard.transform, new Vector3(0.02754f, 0f, 0f), 1.0f, Quaternion.identity);
-            var depthSlider = SpawnRawGlb("Assets/Art/Models/SM_Vise_DepthSlider.glb", diegeticBoard.transform, new Vector3(-0.03468f, -0.02176f, 0f), 1.0f, Quaternion.identity);
-            diegeticBoard.SetActive(false);
-            viseSt.DiegeticBoardRoot = diegeticBoard;
-            viseSt.DiegeticAngleNeedle = angNeedle.transform;
-            viseSt.DiegeticPressNeedle = pressNeedle.transform;
-            viseSt.DiegeticDepthSlider = depthSlider.transform;
+            // Legacy DiegeticBoard removed so it doesn't clip into the new cast-iron Bench Vise
+            viseSt.DiegeticBoardRoot = null;
 
             var cutSt = CreateBenchStation("Station_GraphiteCut", room.transform, new Vector3(-0.42f, 0.92f, 3.20f), StationKind.GraphiteCutter, "2. NHÀO & NẶN CHÌ");
             // Anti-slip rubber mat + contact graphite dust ring under Mortar Bowl
@@ -735,7 +800,8 @@ namespace ThePencilRoom.Editor
             wallDuct.transform.localScale = new Vector3(0.115f, 1.16f, 0.115f);
             wallDuct.GetComponent<Renderer>().sharedMaterial = pipeMat;
 
-            kilnSt.SlotAnchor.localPosition = new Vector3(-0.18f, 1.12f, -0.18f);
+            // Recessed deep inside the hollow furnace chamber so the 0.38m ceramic tray stays 100% behind the closed door while baking!
+            kilnSt.SlotAnchor.localPosition = new Vector3(-0.18f, 1.06f, 0.06f);
             // Warm red-orange interior chamber glow light INSIDE the hollow furnace cavity!
             var kilnGlowGo = new GameObject("KilnGlowLight");
             kilnGlowGo.transform.SetParent(kilnSt.transform, false);

@@ -25,6 +25,7 @@ namespace ThePencilRoom.Editor
         public const string DefaultRightArmAssetPath = "Assets/Art/Models/Right_Arm.fbx";
 
         [MenuItem("Tools/Setup FPS Arms")]
+        [MenuItem("Tools/Setup FPS Right Arm")]
         public static void SetupFpsArmsMenu()
         {
             Camera mainCam = Camera.main;

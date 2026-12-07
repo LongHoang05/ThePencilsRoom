@@ -22,6 +22,9 @@ namespace ThePencilRoom
         public HandPoseController RightArmPose;
         public HandPoseController LeftArmPose;
         public FPSHandSway ArmsSway;
+        [Header("FPS Arms Visibility")]
+        [Tooltip("Bật để hiện 2 cánh tay FPS; tắt để ẩn tay (cầm vật phẩm trực tiếp gọn mắt).")]
+        public bool ShowFpsArms = false;
         public float MoveSpeed = 4.4f;
         public float SprintSpeed = 6.6f;
         public float CrouchSpeed = 2.4f;
@@ -61,6 +64,7 @@ namespace ThePencilRoom
         private int _fpsArmsLayer = -1;
         private float _releaseOpenHandTimer;
         private float _pressPointTimer;
+        private bool _wasViseCrankingHands;
 
         private void Awake()
         {
@@ -233,6 +237,8 @@ namespace ThePencilRoom
             return st.Kind switch
             {
                 StationKind.ViseAndGroove when st.IsFittingLeadAnim => new Vector3(0.01f, 0.145f, -0.255f),
+                StationKind.ViseAndGroove when st.IsViseCrankingPhase => new Vector3(0.24f, 0.14f, -0.78f),
+                StationKind.ViseAndGroove => new Vector3(0.00f, 0.44f, -0.44f),
                 StationKind.GlueAndPress when st.IsFittingLeadAnim => new Vector3(0.00f, 0.165f, -0.235f),
                 StationKind.GlueAndPress when st.IsPressingPhase => new Vector3(0.00f, 0.86f, -0.94f),
                 StationKind.GraphiteCutter when st.IsStation2Extruding => new Vector3(0.86f, 0.44f, -0.92f),
@@ -322,7 +328,7 @@ namespace ThePencilRoom
                 bool isGluing = IsFocusMode && FocusedStation != null && FocusedStation.IsGluingPhase;
                 bool isPainting = IsFocusMode && FocusedStation != null && FocusedStation.IsPaintingPhase;
                 float pressPunch = isPressing ? FocusedStation.PressResistance01 * 4.5f : 0f;
-                bool isStation2 = IsFocusMode && FocusedStation != null && FocusedStation.Kind == StationKind.GraphiteCutter;
+                bool isStation2 = IsFocusMode && FocusedStation != null && (FocusedStation.Kind == StationKind.GraphiteCutter || FocusedStation.Kind == StationKind.ViseAndGroove);
                 float baseFocusFov = isPressing ? 56f : (isPainting ? 56f : (isStation2 ? 52f : (isGluing ? 50f : 44f)));
                 float targetFov = IsFocusMode ? (baseFocusFov - pressPunch) : ((IsInspecting || IsStationZooming) ? (_baseFov - 13f) : _baseFov);
                 _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, targetFov, Time.deltaTime * 10f);
@@ -335,6 +341,8 @@ namespace ThePencilRoom
                 Vector3 lookOffset = FocusedStation.Kind switch
                 {
                     StationKind.ViseAndGroove when FocusedStation.IsFittingLeadAnim => new Vector3(0f, 0.008f, 0f),
+                    StationKind.ViseAndGroove when FocusedStation.IsViseCrankingPhase => new Vector3(0.00f, -0.10f, -0.24f),
+                    StationKind.ViseAndGroove => new Vector3(0f, -0.02f, -0.04f),
                     StationKind.GlueAndPress when FocusedStation.IsFittingLeadAnim => new Vector3(0f, 0.006f, 0f),
                     StationKind.GlueAndPress when FocusedStation.IsPressingPhase => new Vector3(0f, 0.36f, 0f),
                     StationKind.GraphiteCutter when FocusedStation.IsStation2Extruding => new Vector3(0.84f, 0.04f, -0.08f),
@@ -362,9 +370,10 @@ namespace ThePencilRoom
                         transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
                     }
                     Vector3 dir = toSlot.normalized;
-                    float maxPitch = (FocusedStation.Kind == StationKind.GraphiteCutter
+                    float maxPitch = (FocusedStation.Kind == StationKind.ViseAndGroove
+                        || FocusedStation.Kind == StationKind.GraphiteCutter
                         || FocusedStation.Kind == StationKind.GlueAndPress
-                        || FocusedStation.Kind == StationKind.PaintAndFerrule) ? 52f : 42f;
+                        || FocusedStation.Kind == StationKind.PaintAndFerrule) ? 56f : 42f;
                     float targetPitch = Mathf.Clamp(-Mathf.Asin(Mathf.Clamp(dir.y, -0.95f, 0.95f)) * Mathf.Rad2Deg, 2f, maxPitch);
                     _pitch = Mathf.Lerp(_pitch, targetPitch, Time.deltaTime * 10f);
                     CameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
@@ -656,15 +665,15 @@ namespace ThePencilRoom
             if (col != null) col.enabled = false;
             _inspectRotOffset = Quaternion.identity;
 
-            // Render held item in the same FPS_Arms overlay depth buffer as the rigged hands so fingers wrap around it cleanly!
-            if (RightArmPose != null && _fpsArmsLayer >= 0)
+            // Render held item in the same FPS_Arms overlay depth buffer as the rigged hands ONLY when FPS arms are visible
+            if (ShowFpsArms && RightArmPose != null && _fpsArmsLayer >= 0)
                 SetLayerRecursive(item.gameObject, _fpsArmsLayer);
 
             bool twoHandTray = item.PartKind == RawPartKind.UnfiredLeadRod || item.PartKind == RawPartKind.GraphiteRod;
             if (LeftArmPose != null)
             {
-                LeftArmPose.gameObject.SetActive(twoHandTray && !IsFocusMode);
-                if (twoHandTray) LeftArmPose.SetPose(HandPoseType.CarryTray, 0.12f);
+                LeftArmPose.gameObject.SetActive(ShowFpsArms && twoHandTray && !IsFocusMode);
+                if (ShowFpsArms && twoHandTray) LeftArmPose.SetPose(HandPoseType.CarryTray, 0.12f);
             }
 
             TriggerHandAction(anim, GetHoldHandPose(item));
@@ -776,7 +785,17 @@ namespace ThePencilRoom
             if (_pressPointTimer > 0f) _pressPointTimer -= Time.deltaTime;
 
             if (ArmsHolderTransform != null)
-                ArmsHolderTransform.gameObject.SetActive(!IsFocusMode);
+                ArmsHolderTransform.gameObject.SetActive(ShowFpsArms && !IsFocusMode);
+
+            if (ArmsSway != null)
+                ArmsSway.enabled = true;
+
+            if (_wasViseCrankingHands)
+            {
+                _wasViseCrankingHands = false;
+                if (LeftArmPose != null) LeftArmPose.ReleaseFromWorldAnchor(HandPoseType.Relaxed);
+                if (RightArmPose != null) RightArmPose.ReleaseFromWorldAnchor(HandPoseType.Relaxed);
+            }
 
             bool nearButton = HeldItem == null && !IsFocusMode && IsButtonOrSwitchStation(HoveredStation);
             bool nearGrabbable = HeldItem == null && !IsFocusMode && ((HoveredItem != null && !HoveredItem.IsClamped) || IsSupplyOrPickupStation(HoveredStation));
@@ -813,7 +832,7 @@ namespace ThePencilRoom
 
             if (LeftArmPose != null)
             {
-                bool showLeftRigged = !IsFocusMode && twoHandTray;
+                bool showLeftRigged = ShowFpsArms && !IsFocusMode && twoHandTray;
                 if (LeftArmPose.gameObject.activeSelf != showLeftRigged)
                     LeftArmPose.gameObject.SetActive(showLeftRigged);
                 if (showLeftRigged && LeftArmPose.CurrentPose != HandPoseType.CarryTray)
@@ -822,8 +841,8 @@ namespace ThePencilRoom
 
             if (GloveHandTransform != null)
             {
-                GloveHandTransform.gameObject.SetActive(!IsFocusMode && !hasRiggedRightArm);
-                if (!hasRiggedRightArm)
+                GloveHandTransform.gameObject.SetActive(ShowFpsArms && !IsFocusMode && !hasRiggedRightArm);
+                if (ShowFpsArms && !hasRiggedRightArm)
                 {
                     Vector3 handTarget = twoHandTray
                         ? new Vector3(0.145f, -0.185f, 0.44f)
@@ -835,7 +854,7 @@ namespace ThePencilRoom
             }
             if (LeftGloveHandTransform != null)
             {
-                bool useLegacyLeftGlove = !IsFocusMode && twoHandTray && LeftArmPose == null && !hasRiggedRightArm;
+                bool useLegacyLeftGlove = ShowFpsArms && !IsFocusMode && twoHandTray && LeftArmPose == null && !hasRiggedRightArm;
                 LeftGloveHandTransform.gameObject.SetActive(useLegacyLeftGlove);
                 if (useLegacyLeftGlove)
                 {
@@ -844,8 +863,8 @@ namespace ThePencilRoom
                 }
             }
 
-            // Fallback positioning if no rigged arm is present (when rigged arm exists, SyncHeldItemToHandSocket locks directly to Hand Sockets in LateUpdate!)
-            if (ArmsSway == null)
+            // Fallback positioning if FPS arms are hidden or no rigged arm is present
+            if (!ShowFpsArms || ArmsSway == null)
                 SyncHeldItemToHandSocket(false);
         }
 
@@ -853,8 +872,8 @@ namespace ThePencilRoom
         {
             if (HeldItem == null || CameraTransform == null) return;
             bool twoHandTray = HeldItem.PartKind == RawPartKind.UnfiredLeadRod || HeldItem.PartKind == RawPartKind.GraphiteRod;
-            Transform rightSocket = RightArmPose != null ? RightArmPose.RightHandSocket : null;
-            Transform leftSocket = LeftArmPose != null ? LeftArmPose.RightHandSocket : null;
+            Transform rightSocket = ShowFpsArms && RightArmPose != null ? RightArmPose.RightHandSocket : null;
+            Transform leftSocket = ShowFpsArms && LeftArmPose != null ? LeftArmPose.RightHandSocket : null;
 
             // 1. Two-handed Ceramic Lead Tray locked squarely between BOTH rigged Left & Right Hands!
             if (twoHandTray && !IsFocusMode && rightSocket != null && leftSocket != null)

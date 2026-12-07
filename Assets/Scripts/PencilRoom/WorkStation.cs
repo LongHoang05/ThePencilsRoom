@@ -6072,7 +6072,14 @@ namespace ThePencilRoom
                         gm.NotifyToast("Hãy đặt thân bút đã tiện tròn lên Trạm 5 bằng [E] trước khi sơn!", new Color(0.95f, 0.72f, 0.28f));
                     break;
                 case StationKind.DeliveryHatch:
-                    gm.SubmitDeliveryCrate(TrayItems);
+                    var hatch = GetComponentInChildren<ServiceHatchController>(true);
+                    if (hatch != null)
+                    {
+                        hatch.RingBell();
+                        hatch.ToggleShutter();
+                    }
+                    if (TrayItems.Count > 0)
+                        gm.SubmitDeliveryCrate(TrayItems);
                     break;
                 case StationKind.GrooveMachine:
                     if (!gm.Profile.HasGrooveMachine) gm.NotifyToast("Chưa mua Máy Cắt Rãnh (800 Cr trong [Tab]).", new Color(0.95f, 0.72f, 0.25f));

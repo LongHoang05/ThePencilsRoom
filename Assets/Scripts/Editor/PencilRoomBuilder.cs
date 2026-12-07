@@ -1003,10 +1003,51 @@ namespace ThePencilRoom.Editor
             var scrapSt = SpawnStation("Station_ScrapBin", room.transform, new Vector3(-4.45f, 0f, -4.85f), StationKind.ScrapBin, "PHẾ LIỆU [E]", new Vector3(0.8f, 0.8f, 0.8f));
             SpawnGlb("Assets/Art/Models/SM_Scrap_Bin.glb", scrapSt.transform, Vector3.zero, 0.72f, Quaternion.Euler(0f, 155f, 0f));
 
-            // East Wall: Delivery Hatch + Quota Board
+            // East Wall: New Procedural Service Hatch (SM_Station7_ServiceHatch.glb) + Quota Board
             var delivSt = SpawnStation("Station_DeliveryHatch", room.transform, new Vector3(7.35f, 0f, -2.40f), StationKind.DeliveryHatch, "7. CỬA GIAO HÀNG [F]", new Vector3(1.4f, 1.8f, 1.8f));
-            SpawnGlb("Assets/Art/Models/SM_Delivery_Chute.glb", delivSt.transform, Vector3.zero, 1.65f, Quaternion.Euler(0f, 180f, 0f));
-            delivSt.SlotAnchor.localPosition = new Vector3(-0.1f, 0.96f, 0f);
+            var hatchAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Station7_ServiceHatch.glb");
+            var hatchRoot = new GameObject("Service_Hatch");
+            hatchRoot.transform.SetParent(delivSt.transform, false);
+            // Mounted flush into the East Wall (X=8.0) at chest height, rotated -90° Y so front bell & shutter face -X into the room!
+            hatchRoot.transform.localPosition = new Vector3(0.32f, 1.38f, 0f);
+            hatchRoot.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
+            hatchRoot.transform.localScale = Vector3.one * 1.25f;
+            if (hatchAsset != null)
+            {
+                var hatchInst = (GameObject)PrefabUtility.InstantiatePrefab(hatchAsset, hatchRoot.transform);
+                hatchInst.name = "SM_Station7_ServiceHatch";
+                foreach (var c in hatchInst.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+
+                var hatchCtrl = hatchRoot.AddComponent<ServiceHatchController>();
+                Transform bellRopeTr = null, shutterTr = null;
+                foreach (Transform t in hatchInst.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name.IndexOf("Hatch_BellRope", System.StringComparison.OrdinalIgnoreCase) >= 0) bellRopeTr = t;
+                    else if (t.name.IndexOf("Hatch_ShutterDoor", System.StringComparison.OrdinalIgnoreCase) >= 0) shutterTr = t;
+                }
+                if (bellRopeTr != null)
+                {
+                    var spring = bellRopeTr.gameObject.AddComponent<RopeSpringChain>();
+                    spring.CollectBoneChain();
+                    var ropeCol = bellRopeTr.gameObject.AddComponent<BoxCollider>();
+                    ropeCol.isTrigger = true;
+                    ropeCol.center = new Vector3(0f, -0.35f, 0f);
+                    ropeCol.size = new Vector3(0.14f, 0.45f, 0.14f);
+                    var ropeTrig = bellRopeTr.gameObject.AddComponent<HatchInteractTrigger>();
+                    ropeTrig.Configure(hatchCtrl, HatchTriggerPart.BellRope);
+                }
+                if (shutterTr != null)
+                {
+                    var shutterDoorCol = shutterTr.gameObject.AddComponent<BoxCollider>();
+                    shutterDoorCol.isTrigger = true;
+                    shutterDoorCol.center = new Vector3(0f, 0.25f, 0f);
+                    shutterDoorCol.size = new Vector3(0.62f, 0.54f, 0.14f);
+                    var doorTrig = shutterTr.gameObject.AddComponent<HatchInteractTrigger>();
+                    doorTrig.Configure(hatchCtrl, HatchTriggerPart.ShutterDoor);
+                }
+                hatchCtrl.AutoResolveHierarchy();
+            }
+            delivSt.SlotAnchor.localPosition = new Vector3(0.05f, 0.96f, 0f);
             SpawnGlb("Assets/Art/Models/SM_Quota_Board.glb", room.transform, new Vector3(7.92f, 1.35f, -0.60f), 1.42f, Quaternion.Euler(0f, 180f, 0f));
 
             // West Wall: Master Circuit Breaker (clear open bay between -0.9 pillar and +1.2 painting, facing +X into room!)

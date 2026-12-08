@@ -1,10 +1,12 @@
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace ThePencilRoom.Mansion
 {
     /// <summary>
     /// Standalone door controller for MansionMap.unity (Yellow = Unlocked, Red = Locked).
-    /// Supports key locks, power-gated Emergency Exit, and noise emission for Stealth AI.
+    /// Combines Chapter 7 key locks, power-gated Emergency Exit, double-door HingePivotRight,
+    /// MansionNoiseBus (DoorOpen / DoorSlam), AI auto-open (OpenByAI), and NavMeshObstacle carving when locked.
     /// Completely isolated from SampleScene.unity and PencilRoomGameManager.
     /// </summary>
     public class MansionDoor : MonoBehaviour, IMansionInteractable
@@ -20,12 +22,16 @@ namespace ThePencilRoom.Mansion
         public float OpenSpeed = 7f;
         public Transform HingePivot;
         public Transform HingePivotRight;
+        [Tooltip("Optional NavMeshObstacle(s) enabled only while this door is locked or unpowered so AI cannot path through it.")]
+        public NavMeshObstacle LockedNavObstacle;
 
         public bool IsOpen { get; private set; }
         private Quaternion _closedRot;
         private Quaternion _openRot;
         private Quaternion _closedRotRight;
         private Quaternion _openRotRight;
+        private float _activeSpeed;
+        private NavMeshObstacle[] _allNavObstacles;
 
         private void Awake()
         {
@@ -37,6 +43,12 @@ namespace ThePencilRoom.Mansion
                 _closedRotRight = HingePivotRight.localRotation;
                 _openRotRight = _closedRotRight * Quaternion.Euler(0f, -SwingAngleDeg, 0f);
             }
+            _activeSpeed = OpenSpeed;
+
+            _allNavObstacles = GetComponentsInChildren<NavMeshObstacle>(true);
+            if (LockedNavObstacle == null && _allNavObstacles.Length > 0)
+                LockedNavObstacle = _allNavObstacles[0];
+            SyncNavObstacles();
         }
 
         private void Update()
@@ -44,12 +56,12 @@ namespace ThePencilRoom.Mansion
             if (HingePivot != null)
             {
                 Quaternion target = IsOpen ? _openRot : _closedRot;
-                HingePivot.localRotation = Quaternion.Slerp(HingePivot.localRotation, target, Time.deltaTime * OpenSpeed);
+                HingePivot.localRotation = Quaternion.Slerp(HingePivot.localRotation, target, Time.deltaTime * _activeSpeed);
             }
             if (HingePivotRight != null)
             {
                 Quaternion targetR = IsOpen ? _openRotRight : _closedRotRight;
-                HingePivotRight.localRotation = Quaternion.Slerp(HingePivotRight.localRotation, targetR, Time.deltaTime * OpenSpeed);
+                HingePivotRight.localRotation = Quaternion.Slerp(HingePivotRight.localRotation, targetR, Time.deltaTime * _activeSpeed);
             }
         }
 
@@ -69,7 +81,8 @@ namespace ThePencilRoom.Mansion
 
         public void Interact(MansionTestPlayer player)
         {
-            string res = TryInteract(player);
+            bool slam = player != null && player.IsSlamModifierHeld;
+            string res = TryInteract(player, slam);
             if (player != null && !string.IsNullOrEmpty(res))
                 player.ShowToast(res, 2.6f);
         }
@@ -78,7 +91,9 @@ namespace ThePencilRoom.Mansion
         {
             bool powerOk = IsPowerSatisfied();
             if (!IsLocked && powerOk)
-                return IsOpen ? $"[E] Đóng: {DoorLabel}" : $"[E] Mở: {DoorLabel}";
+                return IsOpen
+                    ? $"[E] Đóng: {DoorLabel}  |  [Shift+E] Đóng mạnh"
+                    : $"[E] Mở: {DoorLabel}";
 
             if (RequiresPower && !powerOk)
             {
@@ -93,8 +108,10 @@ namespace ThePencilRoom.Mansion
             return $"[KHÓA ĐỎ] {DoorLabel} (Cần: {GetKeyLabel()})";
         }
 
-        public string TryInteract(MansionTestPlayer player)
+        public string TryInteract(MansionTestPlayer player, bool slam = false)
         {
+            GameObject src = player != null ? player.gameObject : gameObject;
+
             if (RequiresPower && !IsPowerSatisfied())
             {
                 return $"{DoorLabel} đang MẤT ĐIỆN! Hãy lên Phòng Thí Nghiệm (Tầng 2) khôi phục nguồn điện trước.";
@@ -106,7 +123,9 @@ namespace ThePencilRoom.Mansion
                 {
                     IsLocked = false;
                     IsOpen = true;
-                    EmitDoorNoise(player, 6f);
+                    _activeSpeed = OpenSpeed;
+                    SyncNavObstacles();
+                    EmitDoorNoise(src, isSlam: false, legacyRadius: 6f);
                     if (IsEmergencyExit && MansionGameState.Instance != null)
                     {
                         MansionGameState.Instance.TriggerEscape();
@@ -117,8 +136,11 @@ namespace ThePencilRoom.Mansion
                 return $"{DoorLabel} đang KHÓA! Cần tìm [{GetKeyLabel()}].";
             }
 
+            bool wasOpen = IsOpen;
             IsOpen = !IsOpen;
-            EmitDoorNoise(player, player != null && player.IsSprinting ? 9f : 3.5f);
+            bool isSlam = (slam || (player != null && player.IsSprinting)) && wasOpen && !IsOpen;
+            _activeSpeed = isSlam ? OpenSpeed * 2.4f : OpenSpeed;
+            EmitDoorNoise(src, isSlam, isSlam ? 14f : 5f);
 
             if (IsEmergencyExit && IsOpen && MansionGameState.Instance != null)
             {
@@ -126,13 +148,44 @@ namespace ThePencilRoom.Mansion
                 return "CỬA THOÁT HIỂM ĐÃ MỞ! Bạn đã thoát khỏi khu nhà Giáo sư!";
             }
 
+            if (isSlam) return $"Đóng sầm {DoorLabel}! (Gây tiếng động lớn)";
             return IsOpen ? $"Đã mở {DoorLabel}." : $"Đã đóng {DoorLabel}.";
         }
 
-        private void EmitDoorNoise(MansionTestPlayer player, float radius)
+        /// <summary>
+        /// Called by DoctorAIController when navigating through an unlocked closed door.
+        /// Passes aiActor as source so the Doctor does not alert its own hearing sensor.
+        /// </summary>
+        public void OpenByAI(GameObject aiActor)
         {
+            if (IsLocked || RequiresPower || IsOpen) return;
+            IsOpen = true;
+            _activeSpeed = OpenSpeed * 1.15f;
+            MansionNoiseBus.DoorSound(transform.position, isSlam: false, source: aiActor);
+        }
+
+        private void EmitDoorNoise(GameObject source, bool isSlam, float legacyRadius)
+        {
+            MansionNoiseBus.DoorSound(transform.position, isSlam, source);
             if (MansionGameState.Instance != null)
-                MansionGameState.Instance.EmitNoise(transform.position, radius);
+                MansionGameState.Instance.EmitNoise(transform.position, legacyRadius);
+        }
+
+        private void SyncNavObstacles()
+        {
+            bool shouldBlock = IsLocked || (RequiresPower && !IsPowerSatisfied());
+            if (_allNavObstacles != null && _allNavObstacles.Length > 0)
+            {
+                for (int i = 0; i < _allNavObstacles.Length; i++)
+                {
+                    if (_allNavObstacles[i] != null)
+                        _allNavObstacles[i].enabled = shouldBlock;
+                }
+            }
+            else if (LockedNavObstacle != null)
+            {
+                LockedNavObstacle.enabled = shouldBlock;
+            }
         }
     }
 }

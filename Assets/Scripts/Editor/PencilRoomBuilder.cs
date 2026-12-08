@@ -178,7 +178,7 @@ namespace ThePencilRoom.Editor
             }
             AddFloorZoneFrame("HazardZone_Station1", -3.85f, 2.25f, 4.40f, 3.60f);
             AddFloorZoneFrame("HazardZone_Station2", 1.75f, 2.80f, 4.90f, 2.80f);
-            AddFloorZoneFrame("HazardZone_Stations3to6", 1.55f, -4.65f, 6.00f, 2.25f);
+            AddFloorZoneFrame("HazardZone_Stations3to6", 0.25f, -4.65f, 5.90f, 2.25f);
 
             // (Floor space in front of East Red Doors kept clean for custom decoration!)
 
@@ -191,10 +191,10 @@ namespace ThePencilRoom.Editor
             Vector3[] lightSpots = {
                 new Vector3(-3.45f, 2.80f, 2.65f),  // Over Station 1
                 new Vector3(1.10f, 2.80f, 3.35f),   // Over Station 2
-                new Vector3(1.35f, 2.80f, -4.55f),  // Over Stations 3-6
+                new Vector3(0.25f, 2.80f, -4.55f),  // Over Stations 3-6
                 new Vector3(7.00f, 2.95f, 1.40f),   // Inside Archive
                 new Vector3(-8.40f, 2.95f, -1.20f), // Inside Dorm #07
-                new Vector3(-1.45f, 2.85f, -4.45f)  // Over Delivery Hatch
+                new Vector3(3.45f, 2.85f, -3.65f)   // Over Delivery Hatch (East wall)
             };
             for (int li = 0; li < lightSpots.Length; li++)
             {
@@ -237,7 +237,7 @@ namespace ThePencilRoom.Editor
             // Zone Accent & Fill Lights (Baked — keeps realtime light budget strictly for active desk lamps & dynamic objects!)
             CreatePointLight("DormWarmLight", room.transform, new Vector3(-8.4f, 2.30f, -1.2f), new Color(1.0f, 0.72f, 0.36f), 6.5f, 3.0f, LightmapBakeType.Baked);
             CreatePointLight("CorridorObsLight", room.transform, new Vector3(7.0f, 2.00f, 1.4f), new Color(0.45f, 0.72f, 0.76f), 7.5f, 3.0f, LightmapBakeType.Baked);
-            CreatePointLight("DeliveryAccentLight", room.transform, new Vector3(-1.8f, 2.25f, -4.6f), new Color(0.96f, 0.68f, 0.36f), 6.2f, 2.8f, LightmapBakeType.Baked);
+            CreatePointLight("DeliveryAccentLight", room.transform, new Vector3(3.65f, 2.25f, -3.65f), new Color(0.96f, 0.68f, 0.36f), 6.2f, 2.8f, LightmapBakeType.Baked);
             CreatePointLight("SouthAisleFill", room.transform, new Vector3(1.3f, 2.60f, -2.2f), new Color(0.55f, 0.68f, 0.66f), 9.0f, 1.8f, LightmapBakeType.Baked);
 
             // Locked Archive Door (East Wall at X=4.56, Z=+0.95 — swings into Archive on Day 6!)
@@ -489,7 +489,7 @@ namespace ThePencilRoom.Editor
             bHandle.GetComponent<Renderer>().sharedMaterial = matCrateWood;
             MakeBoxNoCol("BroomHead", broomGo.transform, new Vector3(0f, 0.14f, 0f), new Vector3(0.26f, 0.06f, 0.06f), matCrateTrim);
             MakeBoxNoCol("BroomBristles", broomGo.transform, new Vector3(0f, 0.05f, 0f), new Vector3(0.28f, 0.12f, 0.055f), matBroomStraw);
-            CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(3.85f, 0f, -2.95f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Art/Models/SM_Supply_FerruleBox.glb", Quaternion.Euler(0f, -90f, 0f));
+            CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(3.85f, 0f, -5.45f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Art/Models/SM_Supply_FerruleBox.glb", Quaternion.Euler(0f, 180f, 0f));
             CreateSupplyCrate("Supply_Box7_Sealed", room.transform, new Vector3(5.30f, 0f, 2.75f), StationKind.SealedBox7, "HỘP #07 [NIÊM PHONG]", "Assets/Art/Models/SM_Box07_Sealed.glb", Quaternion.Euler(0f, 180f, 0f));
 
             var drawerSt = SpawnStation("Archive_RedTapeDrawer", room.transform, new Vector3(5.35f, 0f, 0.15f), StationKind.RedTapeDrawer, "NGĂN KÉO TEM ĐỎ — NHẬT KÝ [E/F]", new Vector3(1.0f, 1.3f, 0.9f));
@@ -517,18 +517,18 @@ namespace ThePencilRoom.Editor
             float benchBD = 1.050f * (2.15f / 1.899f);
             benchBVis.transform.localScale = new Vector3(1.0f, 0.92f / benchBH, 1.32f / benchBD);
 
-            // Zone C+D Continuous Finishing Workbench Line FLUSH AGAINST SOUTH WALL & RIGHT/EAST WALL (X=+1.55, Z=-5.45), FACING NORTH (+Z)!
-            var benchColGo = MakeBox("MainWorkbench", room.transform, new Vector3(1.55f, 0.46f, -5.45f), new Vector3(5.80f, 0.92f, 1.20f), matOak);
+            // Zone C+D Continuous Finishing Workbench Line FLUSH AGAINST SOUTH WALL & WEST STEP WALL (X=+0.25, Z=-5.45), FACING NORTH (+Z)!
+            var benchColGo = MakeBox("MainWorkbench", room.transform, new Vector3(0.25f, 0.46f, -5.45f), new Vector3(5.80f, 0.92f, 1.20f), matOak);
             benchColGo.GetComponent<Renderer>().enabled = false;
             float segH = 0.814f * (1.45f / 1.899f);
-            foreach (float bx in new[] { -0.62f, 0.83f, 2.28f, 3.73f })
+            foreach (float bx in new[] { -1.92f, -0.47f, 0.98f, 2.43f })
             {
                 var segVis = SpawnGlb("Assets/Art/Models/SM_Env_WorkshopBench.glb", room.transform, new Vector3(bx, 0f, -5.45f), 1.45f, Quaternion.Euler(0f, 180f, 0f));
                 segVis.transform.localScale = new Vector3(1.0f, 0.92f / segH, 1.18f / (1.050f * (1.45f / 1.899f)));
             }
-            SpawnGlb("Assets/Art/Models/SM_Workbench_Lamp.glb", room.transform, new Vector3(0.10f, 0.92f, -5.96f), 0.62f, Quaternion.identity);
-            SpawnGlb("Assets/Art/Models/SM_Workbench_Lamp.glb", room.transform, new Vector3(3.00f, 0.92f, -5.96f), 0.62f, Quaternion.identity);
-            foreach (float lpx in new[] { 0.10f, 3.00f })
+            SpawnGlb("Assets/Art/Models/SM_Workbench_Lamp.glb", room.transform, new Vector3(-1.20f, 0.92f, -5.96f), 0.62f, Quaternion.identity);
+            SpawnGlb("Assets/Art/Models/SM_Workbench_Lamp.glb", room.transform, new Vector3(1.70f, 0.92f, -5.96f), 0.62f, Quaternion.identity);
+            foreach (float lpx in new[] { -1.20f, 1.70f })
             {
                 var spotGo = new GameObject($"BenchSpot_{lpx}");
                 spotGo.transform.SetParent(room.transform, false);
@@ -541,7 +541,7 @@ namespace ThePencilRoom.Editor
                 sp.shadows = LightShadows.Soft;
                 CreateLightCone($"BenchCone_{lpx}", room.transform, new Vector3(lpx, 1.48f, -5.72f), Quaternion.Euler(-14f, 0f, 0f), 0.08f, 0.56f, 0.62f, new Color(1.0f, 0.78f, 0.42f, 0.075f));
             }
-            CreateAmbientDustMotes("BenchDustMotes", room.transform, new Vector3(1.55f, 1.38f, -5.40f), new Vector3(5.2f, 0.65f, 0.95f), new Color(1.0f, 0.82f, 0.50f, 0.34f), 26);
+            CreateAmbientDustMotes("BenchDustMotes", room.transform, new Vector3(0.25f, 1.38f, -5.40f), new Vector3(5.2f, 0.65f, 0.95f), new Color(1.0f, 0.82f, 0.50f, 0.34f), 26);
 
             var viseSt = CreateBenchStation("Station_ViseGroove", room.transform, new Vector3(-3.25f, 0.92f, 3.55f), StationKind.ViseAndGroove, "1. KẸP & ĐỤC RÃNH");
             viseSt.transform.localScale = Vector3.one * 1.68f;
@@ -897,7 +897,7 @@ namespace ThePencilRoom.Editor
             // Angle the entire right-wing Furnace inward +16° Y so its front face (-Z) aims toward the player & workbench (U-shaped layout!)
             kilnSt.transform.localRotation = Quaternion.Euler(0f, 16f, 0f);
 
-            var glueSt = CreateBenchStation("Station_GluePress", room.transform, new Vector3(-0.62f, 0.92f, -5.45f), StationKind.GlueAndPress, "3. KEO & ÉP NẮP");
+            var glueSt = CreateBenchStation("Station_GluePress", room.transform, new Vector3(-1.92f, 0.92f, -5.45f), StationKind.GlueAndPress, "3. KEO & ÉP NẮP");
             glueSt.transform.localScale = Vector3.one * 1.72f;
             glueSt.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             var gluePressHolder = SpawnGlb("Assets/Art/Models/SM_Station3_GluePress.fbx", glueSt.transform, new Vector3(0f, 0.0f, 0.03f), 0.68f, Quaternion.identity);
@@ -990,7 +990,7 @@ namespace ThePencilRoom.Editor
             glueNozzlePivot.gameObject.SetActive(true);
             glueSt.SecondaryAnimatedPart = glueNozzlePivot;
 
-            var sandSt = CreateBenchStation("Station_TrimSand", room.transform, new Vector3(0.83f, 0.92f, -5.45f), StationKind.TrimAndSand, "4. TIỆN TRÒN BÚT");
+            var sandSt = CreateBenchStation("Station_TrimSand", room.transform, new Vector3(-0.47f, 0.92f, -5.45f), StationKind.TrimAndSand, "4. TIỆN TRÒN BÚT");
             sandSt.transform.localScale = Vector3.one * 1.72f;
             sandSt.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             // New Industrial Sanding Machine (SM_Station4_SandingMachine.glb: Sander_Base -> Sander_Drum, Sander_SideCover)
@@ -1010,7 +1010,7 @@ namespace ThePencilRoom.Editor
             sandSt.SlotAnchor.localPosition = new Vector3(0f, 0.155f, -0.095f);
             sandSt.DustParticles = CreateDustEmitter(sandSt.transform);
 
-            var paintSt = CreateBenchStation("Station_PaintFerrule", room.transform, new Vector3(2.28f, 0.92f, -5.45f), StationKind.PaintAndFerrule, "5. SƠN BÚT CHÌ");
+            var paintSt = CreateBenchStation("Station_PaintFerrule", room.transform, new Vector3(0.98f, 0.92f, -5.45f), StationKind.PaintAndFerrule, "5. SƠN BÚT CHÌ");
             paintSt.transform.localScale = Vector3.one * 1.70f;
             paintSt.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             // Metallic PaintTray (0.56m world) with all 6 equal-sized PaintCans fitted neatly inside the LEFT compartments (4 in upper-left bay + 2 in lower-left square wells)!
@@ -1056,8 +1056,8 @@ namespace ThePencilRoom.Editor
             SpawnGlb("Assets/Art/Models/SM_Tool_PaintBrush.glb", brushPivot, Vector3.zero, 0.165f, Quaternion.identity);
             paintSt.AnimatedLeverOrHead = brushPivot;
 
-            // Station 6 (Inspect & Sharpen) aligned on right end of South-Wall Finishing Workbench (X=+3.73, Z=-5.45), facing North (+Z)!
-            var inspSt = CreateBenchStation("Station_InspectTray", room.transform, new Vector3(3.73f, 0.92f, -5.45f), StationKind.InspectionTray, "6. GẮN TẨY, CHUỐT & SOI");
+            // Station 6 (Inspect & Sharpen) aligned right beside Supply_Ferrule (X=+2.43, Z=-5.45), facing North (+Z)!
+            var inspSt = CreateBenchStation("Station_InspectTray", room.transform, new Vector3(2.43f, 0.92f, -5.45f), StationKind.InspectionTray, "6. GẮN TẨY, CHUỐT & SOI");
             inspSt.transform.localScale = Vector3.one * 1.65f;
             inspSt.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             inspSt.SlotAnchor.localPosition = new Vector3(-0.08f, 0.025f, 0.02f);
@@ -1090,19 +1090,19 @@ namespace ThePencilRoom.Editor
             CreatePointLight("InspectSpillLight", inspSt.transform, new Vector3(0.15f, 0.55f, 0.1f), new Color(1f, 0.76f, 0.42f), 3.4f, 1.25f, LightmapBakeType.Baked);
             CreateAmbientDustMotes("InspectDustMotes", inspSt.transform, new Vector3(0.15f, 0.38f, 0.10f), new Vector3(0.85f, 0.50f, 0.85f), new Color(1.0f, 0.82f, 0.48f, 0.30f), 18);
 
-            // Unobstructed Trash Bin (clear of Delivery Hatch & Station 3 colliders so [E] works reliably!)
-            var scrapSt = SpawnStation("Station_ScrapBin", room.transform, new Vector3(-1.85f, 0f, -5.55f), StationKind.ScrapBin, "PHẾ LIỆU [E]", new Vector3(0.85f, 0.95f, 0.85f));
+            // Unobstructed Trash Bin placed out in the open near South-West corner (-3.35, -2.75) per user layout!
+            var scrapSt = SpawnStation("Station_ScrapBin", room.transform, new Vector3(-3.35f, 0f, -2.75f), StationKind.ScrapBin, "PHẾ LIỆU [E]", new Vector3(0.85f, 0.95f, 0.85f));
             SpawnGlb("Assets/Art/Models/SM_Scrap_Bin.glb", scrapSt.transform, Vector3.zero, 0.72f, Quaternion.Euler(0f, 155f, 0f));
 
-            // South-West Step Wall (X = -2.85, Z = -4.05): Service Hatch with tight collider so it never overlaps ScrapBin!
-            var delivSt = SpawnStation("Station_DeliveryHatch", room.transform, new Vector3(-2.35f, 0f, -4.05f), StationKind.DeliveryHatch, "7. CỬA GIAO HÀNG [F]", new Vector3(0.95f, 1.65f, 1.35f));
-            MakeBox("Delivery_CounterShelf", delivSt.transform, new Vector3(0.08f, 0.92f, 0f), new Vector3(0.56f, 0.06f, 1.32f), matSteel);
+            // East Wall (X = +4.45, Z = -3.65): Service Hatch mounted flush facing WEST (-X) right beside the red stairs door!
+            var delivSt = SpawnStation("Station_DeliveryHatch", room.transform, new Vector3(4.12f, 0f, -3.65f), StationKind.DeliveryHatch, "7. CỬA GIAO HÀNG [F]", new Vector3(0.95f, 1.65f, 1.35f));
+            MakeBox("Delivery_CounterShelf", delivSt.transform, new Vector3(-0.08f, 0.92f, 0f), new Vector3(0.56f, 0.06f, 1.32f), matSteel);
             var hatchAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Station7_ServiceHatch.glb");
             var hatchRoot = new GameObject("Service_Hatch");
             hatchRoot.transform.SetParent(delivSt.transform, false);
-            // Mounted flush into West step wall (X=-2.85) at chest height, rotated +90° Y so front bell & shutter face +X cleanly into the room!
-            hatchRoot.transform.localPosition = new Vector3(-0.32f, 1.38f, 0f);
-            hatchRoot.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            // Mounted flush into East wall (X=+4.45) at chest height, rotated -90° Y so front bell & shutter face -X cleanly into the room!
+            hatchRoot.transform.localPosition = new Vector3(0.32f, 1.38f, 0f);
+            hatchRoot.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
             hatchRoot.transform.localScale = Vector3.one * 1.25f;
             if (hatchAsset != null)
             {
@@ -1163,7 +1163,7 @@ namespace ThePencilRoom.Editor
 
                 hatchCtrl.AutoResolveHierarchy();
             }
-            delivSt.SlotAnchor.localPosition = new Vector3(0.05f, 0.96f, 0f);
+            delivSt.SlotAnchor.localPosition = new Vector3(-0.05f, 0.96f, 0f);
             SpawnGlb("Assets/Art/Models/SM_Quota_Board.glb", room.transform, new Vector3(-4.55f, 1.45f, -3.05f), 1.25f, Quaternion.Euler(0f, -90f, 0f));
 
             // West Wall: Master Circuit Breaker (X=-6.22, Z=0.45)
@@ -1189,7 +1189,7 @@ namespace ThePencilRoom.Editor
 
             // 6 Physical Lore Clues (Progressive 3-tier reveal across Days 1-7)
             var loreObjs = new GameObject[6];
-            loreObjs[0] = SpawnLoreProp("Lore_0_ChuteNote", room.transform, new Vector3(-2.15f, 0.96f, -4.60f), 0, "GIẤY CỬA GIAO HÀNG #1");
+            loreObjs[0] = SpawnLoreProp("Lore_0_ChuteNote", room.transform, new Vector3(3.92f, 0.96f, -3.65f), 0, "GIẤY CỬA GIAO HÀNG #1");
             loreObjs[1] = SpawnLoreProp("Lore_1_BenchLabel", room.transform, new Vector3(-3.85f, 0.96f, 3.55f), 1, "NHÃN HÀNG RÁCH #2");
             loreObjs[2] = SpawnLoreProp("Lore_2_OldPencil", room.transform, new Vector3(3.35f, 0.96f, -5.20f), 2, "BÚT #03 (37 LẦN)");
             loreObjs[3] = SpawnLoreProp("Lore_3_LockerCarve", room.transform, new Vector3(-7.45f, 0.58f, -2.40f), 3, "VẾT KHẮC HÒM ĐỒ #4");
@@ -2135,9 +2135,9 @@ namespace ThePencilRoom.Editor
 
             // Clean micro-props grounded accurately on Workbench_ZoneA (X=-3.25, Z=3.55) & South-Wall Finishing Workbench (X=1.35, Z=-5.45)!
             SpawnRawGlb("Assets/Art/Models/SM_Clutter_BenchTools.glb", clutter, new Vector3(-3.85f, 0.92f, 3.75f), 1.0f, Quaternion.Euler(0f, 18f, 0f));
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_BenchTools.glb", clutter, new Vector3(1.35f, 0.92f, -5.80f), 1.0f, Quaternion.Euler(0f, -14f, 0f));
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_OilCan.glb", clutter, new Vector3(-0.10f, 0.92f, -5.80f), 1.0f, Quaternion.Euler(0f, 128f, 0f));
-            SpawnRawGlb("Assets/Art/Models/SM_Clutter_ShopMug.glb", clutter, new Vector3(2.90f, 0.92f, -5.80f), 1.0f, Quaternion.Euler(0f, -22f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_BenchTools.glb", clutter, new Vector3(0.25f, 0.92f, -5.80f), 1.0f, Quaternion.Euler(0f, -14f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_OilCan.glb", clutter, new Vector3(-1.20f, 0.92f, -5.80f), 1.0f, Quaternion.Euler(0f, 128f, 0f));
+            SpawnRawGlb("Assets/Art/Models/SM_Clutter_ShopMug.glb", clutter, new Vector3(1.80f, 0.92f, -5.80f), 1.0f, Quaternion.Euler(0f, -22f, 0f));
 
             // 3D Wood Shavings Patches grounded cleanly on Station 1 bench & floor
             SpawnRawGlb("Assets/Art/Models/SM_Clutter_WoodShavingsPatch.glb", clutter, new Vector3(-2.75f, 0.92f, 3.35f), 1.0f, Quaternion.Euler(0f, 15f, 0f));

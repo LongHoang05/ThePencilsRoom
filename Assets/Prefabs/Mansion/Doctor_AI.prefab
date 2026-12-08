@@ -191,7 +191,11 @@ MonoBehaviour:
   FastRunSpeedThreshold: 4.1
   HeadTurnSmooth: 5.5
   MaxHeadYawDeg: 55
-  CatchAnimDuration: 0.85
+  StabWindupDuration: 0.28
+  StabPierceDuration: 0.16
+  StabImpaleHoldDuration: 0.68
+  StabPulloutDuration: 0.26
+  BodyLungeDistance: 0.44
 --- !u!114 &7901967838396711911
 MonoBehaviour:
   m_ObjectHideFlags: 0

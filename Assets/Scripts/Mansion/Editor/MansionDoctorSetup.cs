@@ -71,10 +71,15 @@ namespace ThePencilRoom.Mansion.Editor
             routesRoot.SetParent(aiRoot, false);
             var routes = BuildPatrolRoutes(routesRoot);
 
-            // 8. Build Hiding Spots across rooms for Search & CheckHiding
-            var hidingRoot = new GameObject("HidingSpots_Root").transform;
-            hidingRoot.SetParent(aiRoot, false);
-            BuildHidingSpots(hidingRoot);
+            // 8. Reuse existing Chapter 7 interactive MansionHidingSpots in MansionMap.unity if present;
+            // only create fallback hiding spots if none exist in the scene.
+            var existingHidingSpots = Object.FindObjectsByType<MansionHidingSpot>();
+            if (existingHidingSpots == null || existingHidingSpots.Length == 0)
+            {
+                var hidingRoot = new GameObject("HidingSpots_Root").transform;
+                hidingRoot.SetParent(aiRoot, false);
+                BuildHidingSpots(hidingRoot);
+            }
 
             // 9. Build Doctor AI with WPS1 sword in right hand & save prefab
             Vector3 spawnPos = new Vector3(-0.8f, 0f, -3.5f);
@@ -550,24 +555,32 @@ namespace ThePencilRoom.Mansion.Editor
             foreach (var door in doors)
             {
                 if (door == null) continue;
-                Transform leaf = FindDeepChild(door.transform, "DoorLeaf_PB");
-                if (leaf == null) continue;
+                var leafColliders = door.GetComponentsInChildren<Collider>(true);
+                NavMeshObstacle firstObs = null;
 
-                // Exclude DoorLeaf from static NavMesh bake so unlocked doorways stay traversable
-                var mod = leaf.GetComponent<NavMeshModifier>();
-                if (mod == null) mod = leaf.gameObject.AddComponent<NavMeshModifier>();
-                mod.ignoreFromBuild = true;
+                foreach (var col in leafColliders)
+                {
+                    if (col == null || col.isTrigger) continue;
+                    GameObject leafGo = col.gameObject;
 
-                // Add NavMeshObstacle that ONLY carves when the door is locked
-                var obs = leaf.GetComponent<NavMeshObstacle>();
-                if (obs == null) obs = leaf.gameObject.AddComponent<NavMeshObstacle>();
-                obs.shape = NavMeshObstacleShape.Box;
-                obs.carving = true;
-                obs.carveOnlyStationary = true;
-                obs.size = new Vector3(1.25f, 2.25f, 0.25f);
-                obs.enabled = door.IsLocked;
+                    // Exclude door leaf from static NavMesh bake so unlocked doorways stay traversable
+                    var mod = leafGo.GetComponent<NavMeshModifier>();
+                    if (mod == null) mod = leafGo.AddComponent<NavMeshModifier>();
+                    mod.ignoreFromBuild = true;
 
-                door.LockedNavObstacle = obs;
+                    // Add NavMeshObstacle that ONLY carves when the door is locked or unpowered
+                    var obs = leafGo.GetComponent<NavMeshObstacle>();
+                    if (obs == null) obs = leafGo.AddComponent<NavMeshObstacle>();
+                    obs.shape = NavMeshObstacleShape.Box;
+                    obs.carving = true;
+                    obs.carveOnlyStationary = true;
+                    obs.size = new Vector3(1.25f, 2.25f, 0.25f);
+                    obs.enabled = door.IsLocked || door.RequiresPower;
+
+                    if (firstObs == null) firstObs = obs;
+                }
+
+                door.LockedNavObstacle = firstObs;
                 EditorUtility.SetDirty(door);
             }
         }

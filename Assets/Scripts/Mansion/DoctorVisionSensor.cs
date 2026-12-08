@@ -145,6 +145,16 @@ namespace ThePencilRoom.Mansion
         private bool EvaluateLineOfSight(Transform target, out Vector3 visiblePoint, out float distance)
         {
             visiblePoint = target.position;
+
+            // Respect interactive hiding closets/wardrobes: Doctor cannot visually spot a hidden player
+            // and must physically inspect the MansionHidingSpot during CheckHiding!
+            var tp = target.GetComponent<MansionTestPlayer>();
+            if (tp != null && tp.IsHidden)
+            {
+                distance = Vector3.Distance(GetEyePosition(), target.position);
+                return false;
+            }
+
             Vector3 eyePos = GetEyePosition();
             Vector3 eyeFwd = GetEyeForward();
 

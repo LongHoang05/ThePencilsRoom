@@ -746,15 +746,17 @@ namespace ThePencilRoom.Mansion
                 AnimDriver.SetLookAtWorldPoint(lookPos);
 
                 // Check if player is actually hiding inside this inspected hiding spot!
-                if (Vision.TargetPlayer != null &&
-                    _activeHidingSpot.IsTargetInsideSpot(Vision.TargetPlayer) &&
-                    Vision.HasClearLineOfSightTo(Vision.TargetPlayer, _activeHidingSpot.RevealRadius + 2.2f))
+                // If spot.IsOccupied is true, the Doctor just opened/checked the closet directly in front of them.
+                bool playerInSpot = Vision.TargetPlayer != null && _activeHidingSpot.IsTargetInsideSpot(Vision.TargetPlayer);
+                bool discoveredInside = playerInSpot &&
+                    (_activeHidingSpot.IsOccupied || Vision.HasClearLineOfSightTo(Vision.TargetPlayer, _activeHidingSpot.RevealRadius + 2.2f));
+                if (discoveredInside)
                 {
                     Vision.ForceFullDetection(Vision.TargetPlayer.position);
                     _lastKnownPosition = Vision.TargetPlayer.position;
                     _hasLastKnownPosition = true;
 
-                    if (FlatDistance(transform.position, Vision.TargetPlayer.position) <= CaptureDistance)
+                    if (_activeHidingSpot.IsOccupied || FlatDistance(transform.position, Vision.TargetPlayer.position) <= CaptureDistance + 0.35f)
                         TriggerPlayerCapture(Vision.TargetPlayer.gameObject);
                     else
                         ChangeState(DoctorAIState.Chase);

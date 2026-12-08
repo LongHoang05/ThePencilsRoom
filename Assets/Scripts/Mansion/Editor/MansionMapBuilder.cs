@@ -31,6 +31,9 @@ namespace ThePencilRoom.Mansion.Editor
             public string Label;
             public bool Locked;
             public string KeyId;
+            public string KeyDisplayName;
+            public bool RequiresPower;
+            public bool IsEmergencyExit;
             public float SwingAngleDeg;
         }
 
@@ -54,14 +57,19 @@ namespace ThePencilRoom.Mansion.Editor
             Material matStair = GetOrCreateMat("Assets/Art/Mansion/M_Mansion_Stairs.mat", new Color(0.42f, 0.33f, 0.24f), 0.20f);
             Material matPropDark = GetOrCreateMat("Assets/Art/Mansion/M_Mansion_PropDark.mat", new Color(0.22f, 0.22f, 0.24f), 0.25f);
             Material matFrameGold = GetOrCreateMat("Assets/Art/Mansion/M_Mansion_FrameGold.mat", new Color(0.68f, 0.52f, 0.22f), 0.45f);
+            Material matPaperNote = GetOrCreateMat("Assets/Art/Mansion/M_Mansion_PaperNote.mat", new Color(0.92f, 0.88f, 0.74f), 0.10f);
+            Material matKeyGold = GetOrCreateMat("Assets/Art/Mansion/M_Mansion_KeyGold.mat", new Color(0.96f, 0.78f, 0.18f), 0.75f);
+            Material matClosetHide = GetOrCreateMat("Assets/Art/Mansion/M_Mansion_HidingCloset.mat", new Color(0.24f, 0.17f, 0.12f), 0.25f);
 
             var root = new GameObject("MansionMap_Root").transform;
+            root.gameObject.AddComponent<MansionGameState>();
             var f1Root = new GameObject("Floor1_Root").transform; f1Root.SetParent(root, false);
             var f1Walls = new GameObject("Walls_F1").transform; f1Walls.SetParent(f1Root, false);
             var f1Doors = new GameObject("Doors_F1").transform; f1Doors.SetParent(f1Root, false);
             var f1Zones = new GameObject("Zones_F1").transform; f1Zones.SetParent(f1Root, false);
             var f1Props = new GameObject("Props_F1").transform; f1Props.SetParent(f1Root, false);
             var f1Lights = new GameObject("Lights_F1").transform; f1Lights.SetParent(f1Root, false);
+            var gameplayRoot = new GameObject("Gameplay_Interactables").transform; gameplayRoot.SetParent(root, false);
 
             var f2Root = new GameObject("Floor2_Root").transform; f2Root.SetParent(root, false);
             var f2Walls = new GameObject("Walls_F2").transform; f2Walls.SetParent(f2Root, false);
@@ -98,7 +106,7 @@ namespace ThePencilRoom.Mansion.Editor
             // FLOOR 1 Walls & Doors
             BuildWallPB_X("F1_Wall_North", f1Walls, f1Doors, -9.0f, 9.0f, 7.0f, Floor1Y, matWall, matDoorYellow, matDoorRed);
             BuildWallPB_X("F1_Wall_South", f1Walls, f1Doors, -9.0f, 9.0f, -7.0f, Floor1Y, matWall, matDoorYellow, matDoorRed,
-                new DoorCut { CenterCoord = 0.0f, Width = 2.2f, Label = "MAIN EXIT GATE", Locked = true, KeyId = "MainGateKey", SwingAngleDeg = 92f });
+                new DoorCut { CenterCoord = 0.0f, Width = 2.2f, Label = "CỬA THOÁT HIỂM (MAIN EXIT)", Locked = true, KeyId = "MainGateKey", KeyDisplayName = "Chìa khóa Cửa Thoát Hiểm", RequiresPower = true, IsEmergencyExit = true, SwingAngleDeg = 92f });
             BuildWallPB_Z("F1_Wall_West", f1Walls, f1Doors, -7.0f, 7.0f, -9.0f, Floor1Y, matWall, matDoorYellow, matDoorRed);
             BuildWallPB_Z("F1_Wall_East", f1Walls, f1Doors, -7.0f, 7.0f, 9.0f, Floor1Y, matWall, matDoorYellow, matDoorRed);
 
@@ -121,7 +129,7 @@ namespace ThePencilRoom.Mansion.Editor
             BuildWallPB_Z("F1_Wall_RightDivider", f1Walls, f1Doors, -7.0f, 7.0f, 3.5f, Floor1Y, matWall, matDoorYellow, matDoorRed,
                 new DoorCut { CenterCoord = -5.2f, Width = DoorWidth, Label = "Control & Task Room", Locked = false, SwingAngleDeg = 92f },
                 new DoorCut { CenterCoord = 1.85f, Width = DoorWidth, Label = "North Hallway <-> Grand Library", Locked = false, SwingAngleDeg = 92f },
-                new DoorCut { CenterCoord = 5.0f, Width = DoorWidth, Label = "Storage <-> Grand Library", Locked = true, KeyId = "LibraryKey", SwingAngleDeg = 92f });
+                new DoorCut { CenterCoord = 5.0f, Width = DoorWidth, Label = "Kho <-> Thư Viện", Locked = true, KeyId = "LibraryKey", KeyDisplayName = "Chìa khóa Thư Viện", SwingAngleDeg = 92f });
 
             BuildWallPB_X("F1_Wall_Library_Control", f1Walls, f1Doors, 3.5f, 9.0f, -0.5f, Floor1Y, matWall, matDoorYellow, matDoorRed);
 
@@ -161,17 +169,17 @@ namespace ThePencilRoom.Mansion.Editor
             BuildWallPB_X("F2_Wall_Mother_Doctor", f2Walls, f2Doors, -9.0f, -3.5f, 0.5f, Floor2Y, matWall, matDoorYellow, matDoorRed);
 
             BuildWallPB_Z("F2_Wall_LeftDivider", f2Walls, f2Doors, -7.0f, 7.0f, -3.5f, Floor2Y, matWall, matDoorYellow, matDoorRed,
-                new DoorCut { CenterCoord = -0.8f, Width = DoorWidth, Label = "Doctor's Bedroom (Danger)", Locked = true, KeyId = "DoctorKey", SwingAngleDeg = -92f },
-                new DoorCut { CenterCoord = 1.8f, Width = DoorWidth, Label = "Mother's Old Room", Locked = true, KeyId = "MotherKey", SwingAngleDeg = -92f });
+                new DoorCut { CenterCoord = -0.8f, Width = DoorWidth, Label = "Phòng Giáo Sư (Nguy Hiểm)", Locked = true, KeyId = "DoctorKey", KeyDisplayName = "Chìa khóa Phòng Giáo Sư", SwingAngleDeg = -92f },
+                new DoorCut { CenterCoord = 1.8f, Width = DoorWidth, Label = "Phòng Cũ Người Mẹ", Locked = true, KeyId = "MotherKey", KeyDisplayName = "Chìa khóa Phòng Mẹ", SwingAngleDeg = -92f });
 
             BuildWallPB_X("F2_Wall_Gallery_Hallway", f2Walls, f2Doors, -3.5f, 3.5f, 0.5f, Floor2Y, matWall, matDoorYellow, matDoorRed,
-                new DoorCut { CenterCoord = 0.0f, Width = DoorWidth, Label = "Portrait Gallery", Locked = false, SwingAngleDeg = 92f });
+                new DoorCut { CenterCoord = 0.0f, Width = DoorWidth, Label = "Hành Lang Tranh", Locked = false, SwingAngleDeg = 92f });
 
             BuildWallPB_Z("F2_Wall_RightDivider", f2Walls, f2Doors, -7.0f, 7.0f, 3.5f, Floor2Y, matWall, matDoorYellow, matDoorRed,
-                new DoorCut { CenterCoord = -0.3f, Width = DoorWidth, Label = "Research Lab (Danger)", Locked = true, KeyId = "LabKey", SwingAngleDeg = 92f });
+                new DoorCut { CenterCoord = -0.3f, Width = DoorWidth, Label = "Phòng Thí Nghiệm (Nguy Hiểm)", Locked = true, KeyId = "LabKey", KeyDisplayName = "Chìa khóa Phòng Thí Nghiệm", SwingAngleDeg = 92f });
 
             BuildWallPB_X("F2_Wall_SonRoom_Lab", f2Walls, f2Doors, 3.5f, 9.0f, 0.5f, Floor2Y, matWall, matDoorYellow, matDoorRed,
-                new DoorCut { CenterCoord = 4.8f, Width = DoorWidth, Label = "Son's Locked Room", Locked = true, KeyId = "SonRoomKey", SwingAngleDeg = 92f });
+                new DoorCut { CenterCoord = 4.8f, Width = DoorWidth, Label = "Phòng Con Trai", Locked = true, KeyId = "SonRoomKey", KeyDisplayName = "Chìa khóa Phòng Con Trai", SwingAngleDeg = 92f });
 
             // =========================================================
             // ZONES, LIGHTS, FLOOR STENCIL LABELS & LANDMARK GREYBOXES
@@ -254,7 +262,7 @@ namespace ThePencilRoom.Mansion.Editor
             BuildBoxPB("Prop_Mother_Headboard", f2Props, new Vector3(-8.62f, Floor2Y + 0.72f, 3.65f), new Vector3(0.18f, 1.44f, 1.92f), matFloorWood, addCollider: true);
             BuildBoxPB("Prop_Mother_NightstandN", f2Props, new Vector3(-8.40f, Floor2Y + 0.32f, 5.05f), new Vector3(0.55f, 0.64f, 0.55f), matPropDark, addCollider: true);
             BuildBoxPB("Prop_Mother_NightstandS", f2Props, new Vector3(-8.40f, Floor2Y + 0.32f, 2.25f), new Vector3(0.55f, 0.64f, 0.55f), matPropDark, addCollider: true);
-            BuildBoxPB("Prop_Mother_Wardrobe", f2Props, new Vector3(-4.55f, Floor2Y + 1.15f, 6.45f), new Vector3(1.55f, 2.30f, 0.72f), matFloorWood, addCollider: true);
+            // (Mother's tall wardrobe is spawned as interactive Hide_F2_MotherWardrobe below)
 
             // 2. Professor's Office / Doctor's Bedroom (X: -9..-3.5, Z: -7.0..0.5): Executive desk + bookshelves + fireplace + corner safe!
             BuildBoxPB("Prop_Prof_Fireplace", f2Props, new Vector3(-6.25f, Floor2Y + 0.65f, 0.05f), new Vector3(1.45f, 1.30f, 0.62f), matPropDark, addCollider: true);
@@ -285,6 +293,69 @@ namespace ThePencilRoom.Mansion.Editor
             BuildBoxPB("Prop_Lab_BenchE", f2Props, new Vector3(8.45f, Floor2Y + 0.45f, -3.75f), new Vector3(0.85f, 0.90f, 4.40f), matPropDark, addCollider: true);
             BuildBoxPB("Prop_Lab_BenchS", f2Props, new Vector3(6.35f, Floor2Y + 0.45f, -6.45f), new Vector3(2.80f, 0.90f, 0.85f), matPropDark, addCollider: true);
             BuildBoxPB("Prop_Lab_Table", f2Props, new Vector3(6.25f, Floor2Y + 0.45f, -3.40f), new Vector3(1.50f, 0.90f, 2.10f), matPropDark, addCollider: true);
+
+            // =========================================================
+            // CHAPTER 7 STEP 1: KEYS, LORE DOCUMENTS, POWER BREAKER & HIDING SPOTS
+            // =========================================================
+            // --- 6 Key Items (Bible Progression) ---
+            SpawnKeyPickup(gameplayRoot, "Key_Library", "LibraryKey", "Chìa khóa Thư Viện",
+                new Vector3(5.85f, Floor1Y + 0.90f, -2.05f), matKeyGold,
+                "Đã nhặt [Chìa khóa Thư Viện] — Mở lối tắt giữa Kho Nhỏ và Thư Viện.");
+            SpawnKeyPickup(gameplayRoot, "Key_MotherRoom", "MotherKey", "Chìa khóa Phòng Mẹ",
+                new Vector3(-6.25f, Floor1Y + 0.94f, -2.55f), matKeyGold,
+                "Đã nhặt [Chìa khóa Phòng Mẹ] — Mở phòng phía Tây Bắc Tầng 2.");
+            SpawnKeyPickup(gameplayRoot, "Key_ResearchLab", "LabKey", "Chìa khóa Phòng Thí Nghiệm",
+                new Vector3(6.15f, Floor1Y + 0.90f, 3.25f), matKeyGold,
+                "Đã nhặt [Chìa khóa Phòng Thí Nghiệm] — Lên Tầng 2 để khôi phục nguồn điện!");
+            SpawnKeyPickup(gameplayRoot, "Key_DoctorOffice", "DoctorKey", "Chìa khóa Phòng Giáo Sư",
+                new Vector3(-8.40f, Floor2Y + 0.74f, 5.05f), matKeyGold,
+                "Đã nhặt [Chìa khóa Phòng Giáo Sư] — Tìm chìa khóa Cửa Thoát Hiểm bên trong!");
+            SpawnKeyPickup(gameplayRoot, "Key_SonRoom", "SonRoomKey", "Chìa khóa Phòng Con Trai",
+                new Vector3(7.10f, Floor2Y + 1.00f, -0.10f), matKeyGold,
+                "Đã nhặt [Chìa khóa Phòng Con Trai] — Mở căn phòng bí ẩn ở góc Đông Bắc Tầng 2.");
+            SpawnKeyPickup(gameplayRoot, "Key_MainExitGate", "MainGateKey", "Chìa khóa Cửa Thoát Hiểm",
+                new Vector3(-8.35f, Floor2Y + 1.20f, -6.30f), matKeyGold,
+                "ĐÃ TÌM THẤY [Chìa khóa Cửa Thoát Hiểm]! Đảm bảo đã bật điện ở Lab rồi chạy xuống Đại Sảnh Tầng 1!");
+
+            // --- Power Breaker in Research Lab (Floor 2) ---
+            SpawnPowerSwitch(gameplayRoot, new Vector3(3.66f, Floor2Y + 1.45f, -2.20f), 90f, matPropDark, matDoorRed);
+
+            // --- 6 Lore Documents & #06 Warnings (Game Bible) ---
+            SpawnDocument(gameplayRoot, "Doc_01_KitchenWarning", "Lời cảnh báo của #06 (Bếp)", "Đọc",
+                new Vector3(-8.15f, Floor1Y + 0.93f, 3.85f), matPaperNote,
+                "Gửi người đến sau (#07),\n\nNếu bạn đã lên được tới khu nhà này, nghĩa là bạn đã từ chối giao cây bút chì cuối cùng.\n\nCửa chính ở Đại Sảnh bị khóa bằng CẢ chìa khóa lẫn khóa điện.\n1. Tìm chìa khóa Phòng Thí Nghiệm trong Thư Viện.\n2. Lên Tầng 2 khôi phục cầu dao điện trong Phòng Thí Nghiệm.\n3. Lấy Chìa khóa Thoát Hiểm trong Phòng Giáo Sư.\n\nĐừng để ông ta nghe thấy tiếng chạy. Bấm [C] để cúi lén lút, [F] để bật/tắt đèn pin.\n— #06");
+
+            SpawnDocument(gameplayRoot, "Doc_02_WashroomNote", "Ghi chú ở Phòng Tắm (Safe Room)", "Đọc",
+                new Vector3(-0.62f, Floor1Y + 0.91f, 5.40f), matPaperNote,
+                "Phòng tắm này có chốt trong — Giáo sư không kiểm tra bên trong.\n\nNgoài hành lang có các tủ gỗ cao để ẩn nấp ([E]). Khi ẩn nấp nhớ tắt đèn pin.\n\nLên tầng trên, hãy tìm chiếc chìa khóa trong Phòng Cũ Người Mẹ trước khi vào văn phòng Giáo sư.\n— #06");
+
+            SpawnDocument(gameplayRoot, "Doc_03_DiningAudioLog", "Băng ghi âm trên Bàn Ăn", "Nghe",
+                new Vector3(-6.25f, Floor1Y + 0.87f, -3.95f), matFrameGold,
+                "[BĂNG GHI ÂM — NHẬT KÝ GIÁO SƯ]\n\n\"Hôm nay thằng bé lại nhìn vào bức tranh mà không có bất kỳ phản ứng nào. Sau tai nạn của mẹ nó, tôi không thể để nó sống vô cảm như vậy được...\n\nNếu sáu cảm xúc cơ bản là chưa đủ, tôi cần một cảm xúc sâu sắc hơn: SỰ HỐI HẬN THỰC SỰ.\nĐối tượng #07 — chàng họa sĩ từng vẽ bằng bút chì — sẽ là mảnh ghép cuối cùng.\"");
+
+            SpawnDocument(gameplayRoot, "Doc_04_OfficeDossier", "Hồ sơ Phân Công (#01 – #07)", "Đọc",
+                new Vector3(5.95f, Floor1Y + 0.83f, -5.05f), matPaperNote,
+                "DANH SÁCH ĐỐI TƯỢNG TRÍCH XUẤT LÕI GRAPHITE:\n\n• #01 — Joy (Niềm vui): Hoàn thành\n• #02 — Sadness (Nỗi buồn): Hoàn thành\n• #03 — Anger (Tức giận): Hoàn thành\n• #04 — Fear (Nỗi sợ): Hoàn thành\n• #05 — Disgust (Ghê tởm): Hoàn thành\n• #06 — Surprise (Ngạc nhiên): THẤT BẠI (Đột nhập Archive)\n• #07 — Remorse (Sự hối hận): ĐANG XỬ LÝ\n\nGhi chú: Tờ rơi 'XÓA KÝ ỨC – MIỄN PHÍ' đã mang lại nguồn đối tượng ổn định.");
+
+            SpawnDocument(gameplayRoot, "Doc_05_AccidentFile", "Hồ sơ Tai Nạn của #07", "Đọc",
+                new Vector3(-6.25f, Floor2Y + 0.87f, -3.55f), matPaperNote,
+                "HỒ SƠ ĐỐI TƯỢNG #07 (HỌA SĨ):\n\nVụ tai nạn giao thông trong đêm mưa khiến bạn gái đối tượng qua đời. Kết luận điều tra xác định đối tượng KHÔNG phải nguyên nhân duy nhất, nhưng mặc cảm tội lỗi khiến anh ta tự nguyện ký đơn 'Xóa Ký Ức Miễn Phí'.\n\n[Ký ức đang trở lại...] Bạn không muốn quên cô ấy nữa. Bạn chọn giữ lại ký ức và thoát khỏi nơi này.");
+
+            SpawnDocument(gameplayRoot, "Doc_06_SonSketchbook", "Hộp Bút Chì Cảm Xúc & Tranh Vẽ", "Xem",
+                new Vector3(8.25f, Floor2Y + 0.79f, 2.25f), matPaperNote,
+                "Trên bàn là sáu cây bút chì cảm xúc (#01 đến #06) xếp ngay ngắn bên cạnh một ô trống đề nhãn [#07 – REMORSE].\n\nXung quanh tường dán đầy những bức phác họa nguệch ngoạc về một người phụ nữ và một gia đình tan vỡ. Cậu bé cũng chỉ là nạn nhân của sự ám ảnh từ chính cha mình.\n\nBạn không thể cứu cậu ấy lúc này — hãy thoát ra và báo cảnh sát.");
+
+            // --- 5 Stealth Hiding Spots (Closets / Wardrobes) ---
+            SpawnHidingSpot(gameplayRoot, "Hide_F1_MainHall", "Tủ gỗ Đại Sảnh",
+                new Vector3(-2.85f, Floor1Y, -5.85f), 90f, matClosetHide);
+            SpawnHidingSpot(gameplayRoot, "Hide_F1_Library", "Tủ góc Thư Viện",
+                new Vector3(4.15f, Floor1Y, 5.85f), 90f, matClosetHide);
+            SpawnHidingSpot(gameplayRoot, "Hide_F2_MotherWardrobe", "Tủ quần áo Phòng Mẹ",
+                new Vector3(-4.55f, Floor2Y, 6.42f), 180f, matClosetHide);
+            SpawnHidingSpot(gameplayRoot, "Hide_F2_ProfCloset", "Tủ ẩn nấp Phòng Giáo Sư",
+                new Vector3(-8.40f, Floor2Y, -1.65f), 90f, matClosetHide);
+            SpawnHidingSpot(gameplayRoot, "Hide_F2_GalleryCabinet", "Tủ Hành Lang Tranh",
+                new Vector3(-2.75f, Floor2Y, 1.35f), 0f, matClosetHide);
 
             // =========================================================
             // ISOLATED TEST PLAYER (Starts at Kitchen Workshop Hatch)
@@ -457,8 +528,154 @@ namespace ThePencilRoom.Mansion.Editor
             comp.DoorLabel = d.Label;
             comp.IsLocked = d.Locked;
             comp.RequiredKeyId = d.KeyId ?? "";
+            comp.RequiredKeyDisplayName = d.KeyDisplayName ?? "";
+            comp.RequiresPower = d.RequiresPower;
+            comp.IsEmergencyExit = d.IsEmergencyExit;
             comp.SwingAngleDeg = d.SwingAngleDeg;
             comp.HingePivot = hinge;
+        }
+
+        private static void SpawnKeyPickup(Transform parent, string goName, string keyId, string displayName, Vector3 worldPos, Material matKey, string toast)
+        {
+            var go = new GameObject(goName);
+            go.transform.SetParent(parent, false);
+            go.transform.position = worldPos;
+
+            // Key bow + shaft silhouette
+            var bow = BuildBoxPB("KeyBow", go.transform, worldPos + new Vector3(-0.06f, 0f, 0f), new Vector3(0.08f, 0.03f, 0.08f), matKey, addCollider: false);
+            bow.transform.localPosition = new Vector3(-0.06f, 0f, 0f);
+            var shaft = BuildBoxPB("KeyShaft", go.transform, worldPos + new Vector3(0.04f, 0f, 0f), new Vector3(0.14f, 0.025f, 0.03f), matKey, addCollider: false);
+            shaft.transform.localPosition = new Vector3(0.04f, 0f, 0f);
+
+            var col = go.AddComponent<BoxCollider>();
+            col.size = new Vector3(0.36f, 0.28f, 0.36f);
+            col.isTrigger = true;
+
+            var glow = go.AddComponent<Light>();
+            glow.type = LightType.Point;
+            glow.color = new Color(1f, 0.84f, 0.32f);
+            glow.range = 1.6f;
+            glow.intensity = 0.85f;
+
+            var pickup = go.AddComponent<MansionPickupItem>();
+            pickup.ItemId = keyId;
+            pickup.DisplayName = displayName;
+            pickup.PickupToast = toast;
+        }
+
+        private static void SpawnDocument(Transform parent, string goName, string title, string verb, Vector3 worldPos, Material matPaper, string bodyText)
+        {
+            var go = new GameObject(goName);
+            go.transform.SetParent(parent, false);
+            go.transform.position = worldPos;
+
+            var sheet = BuildBoxPB("PaperSheet", go.transform, worldPos, new Vector3(0.28f, 0.02f, 0.36f), matPaper, addCollider: false);
+            sheet.transform.localPosition = Vector3.zero;
+            sheet.transform.localRotation = Quaternion.Euler(0f, 14f, 0f);
+
+            var col = go.AddComponent<BoxCollider>();
+            col.size = new Vector3(0.42f, 0.22f, 0.46f);
+            col.isTrigger = true;
+
+            var doc = go.AddComponent<MansionDocument>();
+            doc.DocumentTitle = title;
+            doc.InteractVerb = verb;
+            doc.BodyText = bodyText;
+        }
+
+        private static void SpawnPowerSwitch(Transform parent, Vector3 wallPos, float yawDeg, Material matBox, Material matIndicatorRed)
+        {
+            var go = new GameObject("PowerSwitch_ResearchLab");
+            go.transform.SetParent(parent, false);
+            go.transform.position = wallPos;
+            go.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
+
+            var panel = BuildBoxPB("BreakerBox", go.transform, wallPos, new Vector3(0.42f, 0.56f, 0.14f), matBox, addCollider: true);
+            panel.transform.localPosition = Vector3.zero;
+            panel.transform.localRotation = Quaternion.identity;
+
+            var leverPivot = new GameObject("LeverPivot").transform;
+            leverPivot.SetParent(go.transform, false);
+            leverPivot.localPosition = new Vector3(0f, -0.02f, 0.08f);
+            var lever = BuildBoxPB("LeverHandle", leverPivot, wallPos, new Vector3(0.06f, 0.22f, 0.06f), matIndicatorRed, addCollider: false);
+            lever.transform.localPosition = new Vector3(0f, 0.10f, 0.05f);
+            lever.transform.localRotation = Quaternion.identity;
+
+            var lamp = BuildBoxPB("StatusLamp", go.transform, wallPos, new Vector3(0.10f, 0.10f, 0.08f), matIndicatorRed, addCollider: false);
+            lamp.transform.localPosition = new Vector3(0f, 0.18f, 0.07f);
+            lamp.transform.localRotation = Quaternion.identity;
+
+            var lightGo = new GameObject("StatusLight");
+            lightGo.transform.SetParent(go.transform, false);
+            lightGo.transform.localPosition = new Vector3(0f, 0.18f, 0.20f);
+            var pt = lightGo.AddComponent<Light>();
+            pt.type = LightType.Point;
+            pt.color = new Color(0.98f, 0.22f, 0.20f);
+            pt.range = 2.4f;
+            pt.intensity = 1.4f;
+
+            var col = go.AddComponent<BoxCollider>();
+            col.size = new Vector3(0.65f, 0.75f, 0.45f);
+            col.isTrigger = true;
+
+            var sw = go.AddComponent<MansionPowerSwitch>();
+            sw.LeverPivot = leverPivot;
+            sw.IndicatorLight = pt;
+            sw.IndicatorRenderer = lamp.GetComponent<MeshRenderer>();
+        }
+
+        private static void SpawnHidingSpot(Transform parent, string goName, string label, Vector3 floorPos, float yawDeg, Material matCloset)
+        {
+            var go = new GameObject(goName);
+            go.transform.SetParent(parent, false);
+            go.transform.position = floorPos;
+            go.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
+
+            // Hollow-feel wardrobe shell (back, left, right, top) with front peek slit
+            var back = BuildBoxPB("Back", go.transform, floorPos, new Vector3(0.95f, 2.15f, 0.08f), matCloset, addCollider: true);
+            back.transform.localPosition = new Vector3(0f, 1.075f, -0.38f);
+            back.transform.localRotation = Quaternion.identity;
+
+            var left = BuildBoxPB("SideL", go.transform, floorPos, new Vector3(0.08f, 2.15f, 0.80f), matCloset, addCollider: true);
+            left.transform.localPosition = new Vector3(-0.44f, 1.075f, 0f);
+            left.transform.localRotation = Quaternion.identity;
+
+            var right = BuildBoxPB("SideR", go.transform, floorPos, new Vector3(0.08f, 2.15f, 0.80f), matCloset, addCollider: true);
+            right.transform.localPosition = new Vector3(0.44f, 1.075f, 0f);
+            right.transform.localRotation = Quaternion.identity;
+
+            var top = BuildBoxPB("Top", go.transform, floorPos, new Vector3(0.95f, 0.08f, 0.80f), matCloset, addCollider: false);
+            top.transform.localPosition = new Vector3(0f, 2.15f, 0f);
+            top.transform.localRotation = Quaternion.identity;
+
+            // Front slatted doors leaving narrow center slit to peek out
+            var doorL = BuildBoxPB("DoorL", go.transform, floorPos, new Vector3(0.36f, 2.10f, 0.06f), matCloset, addCollider: true);
+            doorL.transform.localPosition = new Vector3(-0.24f, 1.05f, 0.38f);
+            doorL.transform.localRotation = Quaternion.identity;
+
+            var doorR = BuildBoxPB("DoorR", go.transform, floorPos, new Vector3(0.36f, 2.10f, 0.06f), matCloset, addCollider: true);
+            doorR.transform.localPosition = new Vector3(0.24f, 1.05f, 0.38f);
+            doorR.transform.localRotation = Quaternion.identity;
+
+            var hidePt = new GameObject("HidePoint").transform;
+            hidePt.SetParent(go.transform, false);
+            hidePt.localPosition = new Vector3(0f, 0.95f, 0.02f);
+            hidePt.localRotation = Quaternion.identity;
+
+            var exitPt = new GameObject("ExitPoint").transform;
+            exitPt.SetParent(go.transform, false);
+            exitPt.localPosition = new Vector3(0f, 0.95f, 1.05f);
+            exitPt.localRotation = Quaternion.identity;
+
+            var col = go.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 1.05f, 0.42f);
+            col.size = new Vector3(0.95f, 2.10f, 0.35f);
+            col.isTrigger = true;
+
+            var spot = go.AddComponent<MansionHidingSpot>();
+            spot.SpotLabel = label;
+            spot.HidePoint = hidePt;
+            spot.ExitPoint = exitPt;
         }
 
         private static void AddZoneAndLabel(
@@ -530,8 +747,24 @@ namespace ThePencilRoom.Mansion.Editor
             cam.backgroundColor = new Color(0.04f, 0.05f, 0.06f);
             camGo.AddComponent<AudioListener>();
 
+            // Flashlight SpotLight attached to Main Camera ([F] to toggle)
+            var flashGo = new GameObject("PlayerFlashlight");
+            flashGo.transform.SetParent(camGo.transform, false);
+            flashGo.transform.localPosition = new Vector3(0.14f, -0.10f, 0.12f);
+            flashGo.transform.localRotation = Quaternion.identity;
+            var flash = flashGo.AddComponent<Light>();
+            flash.type = LightType.Spot;
+            flash.spotAngle = 54f;
+            flash.innerSpotAngle = 24f;
+            flash.range = 16f;
+            flash.intensity = 4.2f;
+            flash.color = new Color(1.0f, 0.95f, 0.84f);
+            flash.shadows = LightShadows.Soft;
+            flash.enabled = false;
+
             var tp = pGo.AddComponent<MansionTestPlayer>();
             tp.CameraTransform = camGo.transform;
+            tp.Flashlight = flash;
         }
 
         private static void EnsureDir(string assetDir)

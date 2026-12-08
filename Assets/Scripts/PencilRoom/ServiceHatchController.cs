@@ -23,13 +23,11 @@ namespace ThePencilRoom
         [SerializeField] private Transform deliveryHandRoot;
         [SerializeField] private HandPoseController deliveryHandPose;
 
-        [Header("Shutter Door Motion (Cửa sập thép cuốn vào khung)")]
+        [Header("Shutter Door Motion (Cửa sập thép trượt thẳng vào khe tường)")]
         [Tooltip("Trục trượt cục bộ của Hatch_ShutterDoor (mặc định +Y trượt lên).")]
         [SerializeField] private Vector3 slideAxis = Vector3.up;
-        [Tooltip("Khoảng cách trượt mở tối đa (m).")]
-        [SerializeField] private float openDistance = 0.42f;
-        [Tooltip("Thu gọn chiều cao cửa khi kéo lên để cửa cuộn gọn trong khung, không trồi lên sau lưng chuông.")]
-        [SerializeField, Range(0.08f, 1f)] private float openShutterScaleY = 0.14f;
+        [Tooltip("Khoảng cách trượt mở tối đa (m) — trượt thẳng cứng không co giãn méo hình.")]
+        [SerializeField] private float openDistance = 0.56f;
         [Tooltip("Thời gian tăng/giảm tốc SmoothDamp tạo cảm giác cửa sắt nặng.")]
         [SerializeField] private float shutterSmoothTime = 0.24f;
         [Tooltip("Vận tốc trượt tối đa (m/s).")]
@@ -64,9 +62,9 @@ namespace ThePencilRoom
         [SerializeField] private AudioClip shutterSlideClip;
         [SerializeField] private AudioClip shutterThudClip;
 
-        [Header("Delivery Hand Sequence (Tay thò ra lấy bút)")]
-        [SerializeField] private Vector3 handRetractedLocalPos = new Vector3(0.0f, -0.22f, -0.44f);
-        [SerializeField] private Vector3 handExtendedLocalPos = new Vector3(0.0f, -0.20f, 0.24f);
+        [Header("Delivery Hand Sequence (Tay thò từ bóng tối ra lấy bút)")]
+        [SerializeField] private Vector3 handRetractedLocalPos = new Vector3(0.0f, -0.20f, -0.58f);
+        [SerializeField] private Vector3 handExtendedLocalPos = new Vector3(0.0f, -0.18f, 0.22f);
 
         [Header("Gameplay Events")]
         public UnityEvent OnBellRung;
@@ -337,24 +335,16 @@ namespace ThePencilRoom
                 dt);
 
             Vector3 dir = slideAxis.sqrMagnitude > 0.0001f ? slideAxis.normalized : Vector3.up;
-            float openFrac = openDistance > 0.001f ? Mathf.Clamp01(_shutterCurrentOffset / openDistance) : 0f;
+            // Pure rigid translation up/down into the concrete wall pocket — ZERO scale squashing or distortion!
             hatchShutterDoor.localPosition = _shutterRestLocalPos + dir * _shutterCurrentOffset;
-            // Roll/retract shutter height smoothly into upper steel header so it NEVER pokes out behind the brass bell!
-            hatchShutterDoor.localScale = new Vector3(
-                _shutterRestLocalScale.x,
-                _shutterRestLocalScale.y * Mathf.Lerp(1f, openShutterScaleY, openFrac),
-                _shutterRestLocalScale.z);
+            hatchShutterDoor.localScale = _shutterRestLocalScale;
 
             if (Mathf.Abs(_shutterCurrentOffset - _shutterTargetOffset) <= 0.0025f)
             {
                 _shutterCurrentOffset = _shutterTargetOffset;
                 _shutterVelocity = 0f;
-                float finalFrac = openDistance > 0.001f ? Mathf.Clamp01(_shutterCurrentOffset / openDistance) : 0f;
                 hatchShutterDoor.localPosition = _shutterRestLocalPos + dir * _shutterCurrentOffset;
-                hatchShutterDoor.localScale = new Vector3(
-                    _shutterRestLocalScale.x,
-                    _shutterRestLocalScale.y * Mathf.Lerp(1f, openShutterScaleY, finalFrac),
-                    _shutterRestLocalScale.z);
+                hatchShutterDoor.localScale = _shutterRestLocalScale;
                 IsMoving = false;
 
                 bool nowOpen = _shutterTargetOffset > openDistance * 0.5f;

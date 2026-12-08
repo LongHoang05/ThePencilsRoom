@@ -119,10 +119,14 @@ namespace ThePencilRoom.Editor
             MakeBox("Wall_Delivery_West", room.transform, new Vector3(-2.85f, 1.8f, -4.75f), new Vector3(0.32f, 3.8f, 3.2f), matConcreteWall);
             MakeBox("Wall_Main_SouthFinish", room.transform, new Vector3(0.90f, 1.8f, -6.25f), new Vector3(7.8f, 3.8f, 0.32f), matConcreteWall);
 
-            // --- Main Hall East Wall at X = +4.60 with Archive Red Door at Z = +0.95 (Solid wall below for Delivery Hatch at Z = -1.55!) ---
+            // --- Main Hall East Wall at X = +4.60 with Archive Red Door (Z=+0.95) & REAL Pass-Through Opening for Delivery Hatch (Z=-1.55)! ---
             MakeBox("Wall_East_NorthSeg", room.transform, new Vector3(4.60f, 1.8f, 3.05f), new Vector3(0.30f, 3.8f, 2.80f), matConcreteWall);
-            MakeBox("Wall_East_SouthSeg", room.transform, new Vector3(4.60f, 1.8f, -3.00f), new Vector3(0.30f, 3.8f, 6.50f), matConcreteWall);
             MakeBox("Wall_East_ArchiveHeader", room.transform, new Vector3(4.60f, 3.05f, 0.95f), new Vector3(0.30f, 1.3f, 1.44f), matConcreteWall);
+            // Split East wall around Delivery Hatch opening (Z: -1.92..-1.18, Y: 0.98..1.68) so you see pitch-black chute & hand reaches out cleanly!
+            MakeBox("Wall_East_NorthOfHatch", room.transform, new Vector3(4.60f, 1.8f, -0.465f), new Vector3(0.30f, 3.8f, 1.43f), matConcreteWall);
+            MakeBox("Wall_East_SouthOfHatch", room.transform, new Vector3(4.60f, 1.8f, -4.085f), new Vector3(0.30f, 3.8f, 4.33f), matConcreteWall);
+            MakeBox("Wall_East_BelowHatch", room.transform, new Vector3(4.60f, 0.49f, -1.55f), new Vector3(0.30f, 0.98f, 0.76f), matConcreteWall);
+            MakeBox("Wall_East_AboveHatch", room.transform, new Vector3(4.60f, 2.74f, -1.55f), new Vector3(0.30f, 2.12f, 0.76f), matConcreteWall);
 
             // --- Archive Room Outer Walls (East-North: X +4.6..+9.4, Z -0.6..+3.4) with Staircase Doorway on South Wall (X=+5.55, Z=-0.60)! ---
             MakeBox("Wall_Archive_North", room.transform, new Vector3(7.00f, 1.8f, 3.45f), new Vector3(5.0f, 3.8f, 0.32f), matConcreteWall);
@@ -1128,6 +1132,8 @@ namespace ThePencilRoom.Editor
                 }
                 if (shutterTr != null)
                 {
+                    // Seat shutter 5cm deeper into wall pocket so rigid upward slide disappears cleanly inside Wall_East_AboveHatch (never poking behind bell!)
+                    shutterTr.localPosition += new Vector3(0f, 0f, -0.055f);
                     var shutterDoorCol = shutterTr.gameObject.AddComponent<BoxCollider>();
                     shutterDoorCol.isTrigger = true;
                     shutterDoorCol.center = new Vector3(0f, 0.25f, 0f);
@@ -1135,13 +1141,20 @@ namespace ThePencilRoom.Editor
                     var doorTrig = shutterTr.gameObject.AddComponent<HatchInteractTrigger>();
                     doorTrig.Configure(hatchCtrl, HatchTriggerPart.ShutterDoor);
                 }
-                // Dark chute interior shadow backing so opening the shutter reveals a pitch-dark service shaft
-                MakeBoxNoCol("Hatch_DarkShaftBacking", hatchRoot.transform, new Vector3(0f, -0.08f, -0.36f), new Vector3(0.72f, 0.72f, 0.04f), MakeMat(new Color(0.02f, 0.02f, 0.025f), 0.04f, 0f));
+                // TRUE Pitch-Black Unlit Interior Chute Box recessed deep inside the wall cutout (pure black void for creepy hand!)
+                var unlitBlack = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color"));
+                if (unlitBlack.HasProperty("_BaseColor")) unlitBlack.SetColor("_BaseColor", Color.black);
+                if (unlitBlack.HasProperty("_Color")) unlitBlack.SetColor("_Color", Color.black);
+                MakeBoxNoCol("Hatch_DarkShaft_Back", hatchRoot.transform, new Vector3(0f, -0.02f, -0.64f), new Vector3(0.76f, 0.78f, 0.04f), unlitBlack);
+                MakeBoxNoCol("Hatch_DarkShaft_Left", hatchRoot.transform, new Vector3(-0.36f, -0.02f, -0.34f), new Vector3(0.04f, 0.78f, 0.64f), unlitBlack);
+                MakeBoxNoCol("Hatch_DarkShaft_Right", hatchRoot.transform, new Vector3(0.36f, -0.02f, -0.34f), new Vector3(0.04f, 0.78f, 0.64f), unlitBlack);
+                MakeBoxNoCol("Hatch_DarkShaft_Top", hatchRoot.transform, new Vector3(0f, 0.35f, -0.34f), new Vector3(0.76f, 0.04f, 0.64f), unlitBlack);
+                MakeBoxNoCol("Hatch_DarkShaft_Bottom", hatchRoot.transform, new Vector3(0f, -0.36f, -0.34f), new Vector3(0.76f, 0.04f, 0.64f), unlitBlack);
 
-                // Creepy dark-sleeved delivery hand hidden inside the chute behind the shutter (reaches out along +Z when bell rings!)
+                // Creepy dark-sleeved delivery hand hidden deep inside the pitch-black chute (reaches cleanly OUT along +Z when bell rings!)
                 var deliveryHandPivot = new GameObject("DeliveryHandPivot").transform;
                 deliveryHandPivot.SetParent(hatchRoot.transform, false);
-                deliveryHandPivot.localPosition = new Vector3(0f, -0.22f, -0.44f);
+                deliveryHandPivot.localPosition = new Vector3(0f, -0.20f, -0.58f);
                 deliveryHandPivot.localRotation = Quaternion.identity;
                 var handPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/Right_Arm_Rigged.prefab");
                 if (handPrefab != null)

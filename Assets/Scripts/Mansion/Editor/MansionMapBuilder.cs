@@ -34,6 +34,7 @@ namespace ThePencilRoom.Mansion.Editor
             public string KeyDisplayName;
             public bool RequiresPower;
             public bool IsEmergencyExit;
+            public bool DoubleDoor;
             public float SwingAngleDeg;
         }
 
@@ -103,33 +104,31 @@ namespace ThePencilRoom.Mansion.Editor
             BuildSlabPB("F1_Floor_GrandLibrary", f1Walls, 3.5f, 9.0f, -0.5f, 7.0f, Floor1Y - SlabThick, SlabThick, matFloorWood);
             BuildSlabPB("F1_Floor_ControlTask", f1Walls, 3.5f, 9.0f, -7.0f, -0.5f, Floor1Y - SlabThick, SlabThick, matFloorNeutral);
 
-            // FLOOR 1 Walls & Doors
+            // FLOOR 1 Walls & Doors (Matched cleanly to Floor 1 Blueprint!)
             BuildWallPB_X("F1_Wall_North", f1Walls, f1Doors, -9.0f, 9.0f, 7.0f, Floor1Y, matWall, matDoorYellow, matDoorRed);
             BuildWallPB_X("F1_Wall_South", f1Walls, f1Doors, -9.0f, 9.0f, -7.0f, Floor1Y, matWall, matDoorYellow, matDoorRed,
-                new DoorCut { CenterCoord = 0.0f, Width = 2.2f, Label = "CỬA THOÁT HIỂM (MAIN EXIT)", Locked = true, KeyId = "MainGateKey", KeyDisplayName = "Chìa khóa Cửa Thoát Hiểm", RequiresPower = true, IsEmergencyExit = true, SwingAngleDeg = 92f });
+                new DoorCut { CenterCoord = 0.0f, Width = 2.2f, Label = "CỬA THOÁT HIỂM (MAIN EXIT)", Locked = true, KeyId = "MainGateKey", KeyDisplayName = "Chìa khóa Cửa Thoát Hiểm", RequiresPower = true, IsEmergencyExit = true, DoubleDoor = true, SwingAngleDeg = -92f });
             BuildWallPB_Z("F1_Wall_West", f1Walls, f1Doors, -7.0f, 7.0f, -9.0f, Floor1Y, matWall, matDoorYellow, matDoorRed);
             BuildWallPB_Z("F1_Wall_East", f1Walls, f1Doors, -7.0f, 7.0f, 9.0f, Floor1Y, matWall, matDoorYellow, matDoorRed);
 
             BuildWallPB_X("F1_Wall_Kitchen_Dining", f1Walls, f1Doors, -9.0f, -3.5f, 0.5f, Floor1Y, matWall, matDoorYellow, matDoorRed,
-                new DoorCut { CenterCoord = -6.25f, Width = DoorWidth, Label = "Kitchen <-> Dining", Locked = false, SwingAngleDeg = 92f });
+                new DoorCut { CenterCoord = -6.25f, Width = DoorWidth, Label = "Bếp <-> Phòng Ăn", Locked = false, SwingAngleDeg = -92f });
 
             BuildWallPB_Z("F1_Wall_LeftDivider", f1Walls, f1Doors, -7.0f, 7.0f, -3.5f, Floor1Y, matWall, matDoorYellow, matDoorRed,
-                new DoorCut { CenterCoord = -3.2f, Width = DoorWidth, Label = "Dining <-> Main Hall", Locked = false, SwingAngleDeg = 92f },
-                new DoorCut { CenterCoord = 1.85f, Width = DoorWidth, Label = "Kitchen <-> North Hallway", Locked = false, SwingAngleDeg = -92f });
+                new DoorCut { CenterCoord = -3.2f, Width = DoorWidth, Label = "Phòng Ăn <-> Đại Sảnh", Locked = false, SwingAngleDeg = 92f },
+                new DoorCut { CenterCoord = 1.85f, Width = DoorWidth, Label = "Bếp <-> Hành Lang Bắc", Locked = false, SwingAngleDeg = 92f });
 
             BuildWallPB_Z("F1_Wall_Washroom_Storage", f1Walls, f1Doors, 3.2f, 7.0f, 0.0f, Floor1Y, matWall, matDoorYellow, matDoorRed);
 
             BuildWallPB_X("F1_Wall_WashStorage_South", f1Walls, f1Doors, -3.5f, 3.5f, 3.2f, Floor1Y, matWall, matDoorYellow, matDoorRed,
-                new DoorCut { CenterCoord = -1.75f, Width = DoorWidth, Label = "Washroom (Safe Room)", Locked = false, SwingAngleDeg = 92f },
-                new DoorCut { CenterCoord = 1.75f, Width = DoorWidth, Label = "Storage Closet", Locked = false, SwingAngleDeg = 92f });
+                new DoorCut { CenterCoord = -1.75f, Width = DoorWidth, Label = "Nhà Vệ Sinh (An Toàn)", Locked = false, SwingAngleDeg = -92f },
+                new DoorCut { CenterCoord = 1.75f, Width = DoorWidth, Label = "Kho Nhỏ", Locked = false, SwingAngleDeg = -92f });
 
-            BuildWallPB_X("F1_Wall_NorthHall_MainHall", f1Walls, f1Doors, -3.5f, 3.5f, 0.5f, Floor1Y, matWall, matDoorYellow, matDoorRed,
-                new DoorCut { CenterCoord = -0.8f, Width = DoorWidth, Label = "North Hallway <-> Main Hall", Locked = false, SwingAngleDeg = -92f });
+            // Main Hall & North Hallway are open to each other per blueprint (no partition wall/door cutting the lobby!)
 
             BuildWallPB_Z("F1_Wall_RightDivider", f1Walls, f1Doors, -7.0f, 7.0f, 3.5f, Floor1Y, matWall, matDoorYellow, matDoorRed,
-                new DoorCut { CenterCoord = -5.2f, Width = DoorWidth, Label = "Control & Task Room", Locked = false, SwingAngleDeg = 92f },
-                new DoorCut { CenterCoord = 1.85f, Width = DoorWidth, Label = "North Hallway <-> Grand Library", Locked = false, SwingAngleDeg = 92f },
-                new DoorCut { CenterCoord = 5.0f, Width = DoorWidth, Label = "Kho <-> Thư Viện", Locked = true, KeyId = "LibraryKey", KeyDisplayName = "Chìa khóa Thư Viện", SwingAngleDeg = 92f });
+                new DoorCut { CenterCoord = -5.55f, Width = DoorWidth, Label = "Phòng Giao Việc", Locked = false, SwingAngleDeg = -92f },
+                new DoorCut { CenterCoord = 1.85f, Width = DoorWidth, Label = "Thư Viện", Locked = true, KeyId = "LibraryKey", KeyDisplayName = "Chìa khóa Thư Viện", SwingAngleDeg = -92f });
 
             BuildWallPB_X("F1_Wall_Library_Control", f1Walls, f1Doors, 3.5f, 9.0f, -0.5f, Floor1Y, matWall, matDoorYellow, matDoorRed);
 
@@ -300,7 +299,7 @@ namespace ThePencilRoom.Mansion.Editor
             // --- 6 Key Items (Bible Progression) ---
             SpawnKeyPickup(gameplayRoot, "Key_Library", "LibraryKey", "Chìa khóa Thư Viện",
                 new Vector3(5.85f, Floor1Y + 0.90f, -2.05f), matKeyGold,
-                "Đã nhặt [Chìa khóa Thư Viện] — Mở lối tắt giữa Kho Nhỏ và Thư Viện.");
+                "Đã nhặt [Chìa khóa Thư Viện] — Mở cửa Thư Viện ở phía Đông Hành Lang Tầng 1.");
             SpawnKeyPickup(gameplayRoot, "Key_MotherRoom", "MotherKey", "Chìa khóa Phòng Mẹ",
                 new Vector3(-6.25f, Floor1Y + 0.94f, -2.55f), matKeyGold,
                 "Đã nhặt [Chìa khóa Phòng Mẹ] — Mở phòng phía Tây Bắc Tầng 2.");
@@ -514,15 +513,37 @@ namespace ThePencilRoom.Mansion.Editor
             doorGo.transform.position = centerFloor;
             if (!alongX) doorGo.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
 
-            var hinge = new GameObject("HingePivot").transform;
-            hinge.SetParent(doorGo.transform, false);
-            hinge.localPosition = new Vector3(-d.Width * 0.5f, 0f, 0f);
-
-            float leafW = d.Width - 0.04f;
             float leafH = DoorHeight - 0.04f;
-            var leaf = BuildBoxPB("DoorLeaf_PB", hinge, hinge.TransformPoint(new Vector3(d.Width * 0.5f, leafH * 0.5f, 0f)),
-                new Vector3(leafW, leafH, 0.08f), d.Locked ? matRed : matYellow, addCollider: true);
-            leaf.transform.rotation = doorGo.transform.rotation;
+            Material leafMat = d.Locked ? matRed : matYellow;
+
+            var hingeLeft = new GameObject("HingePivot").transform;
+            hingeLeft.SetParent(doorGo.transform, false);
+            hingeLeft.localPosition = new Vector3(-d.Width * 0.5f, 0f, 0f);
+
+            Transform hingeRight = null;
+
+            if (d.DoubleDoor)
+            {
+                float halfW = d.Width * 0.5f - 0.03f;
+                var leafL = BuildBoxPB("DoorLeaf_Left_PB", hingeLeft, hingeLeft.TransformPoint(new Vector3(d.Width * 0.25f, leafH * 0.5f, 0f)),
+                    new Vector3(halfW, leafH, 0.08f), leafMat, addCollider: true);
+                leafL.transform.rotation = doorGo.transform.rotation;
+
+                hingeRight = new GameObject("HingePivotRight").transform;
+                hingeRight.SetParent(doorGo.transform, false);
+                hingeRight.localPosition = new Vector3(d.Width * 0.5f, 0f, 0f);
+
+                var leafR = BuildBoxPB("DoorLeaf_Right_PB", hingeRight, hingeRight.TransformPoint(new Vector3(-d.Width * 0.25f, leafH * 0.5f, 0f)),
+                    new Vector3(halfW, leafH, 0.08f), leafMat, addCollider: true);
+                leafR.transform.rotation = doorGo.transform.rotation;
+            }
+            else
+            {
+                float leafW = d.Width - 0.04f;
+                var leaf = BuildBoxPB("DoorLeaf_PB", hingeLeft, hingeLeft.TransformPoint(new Vector3(d.Width * 0.5f, leafH * 0.5f, 0f)),
+                    new Vector3(leafW, leafH, 0.08f), leafMat, addCollider: true);
+                leaf.transform.rotation = doorGo.transform.rotation;
+            }
 
             var comp = doorGo.AddComponent<MansionDoor>();
             comp.DoorLabel = d.Label;
@@ -532,7 +553,8 @@ namespace ThePencilRoom.Mansion.Editor
             comp.RequiresPower = d.RequiresPower;
             comp.IsEmergencyExit = d.IsEmergencyExit;
             comp.SwingAngleDeg = d.SwingAngleDeg;
-            comp.HingePivot = hinge;
+            comp.HingePivot = hingeLeft;
+            comp.HingePivotRight = hingeRight;
         }
 
         private static void SpawnKeyPickup(Transform parent, string goName, string keyId, string displayName, Vector3 worldPos, Material matKey, string toast)

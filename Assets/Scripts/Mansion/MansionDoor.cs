@@ -19,23 +19,38 @@ namespace ThePencilRoom.Mansion
         public float SwingAngleDeg = 92f;
         public float OpenSpeed = 7f;
         public Transform HingePivot;
+        public Transform HingePivotRight;
 
         public bool IsOpen { get; private set; }
         private Quaternion _closedRot;
         private Quaternion _openRot;
+        private Quaternion _closedRotRight;
+        private Quaternion _openRotRight;
 
         private void Awake()
         {
             if (HingePivot == null) HingePivot = transform;
             _closedRot = HingePivot.localRotation;
             _openRot = _closedRot * Quaternion.Euler(0f, SwingAngleDeg, 0f);
+            if (HingePivotRight != null)
+            {
+                _closedRotRight = HingePivotRight.localRotation;
+                _openRotRight = _closedRotRight * Quaternion.Euler(0f, -SwingAngleDeg, 0f);
+            }
         }
 
         private void Update()
         {
-            if (HingePivot == null) return;
-            Quaternion target = IsOpen ? _openRot : _closedRot;
-            HingePivot.localRotation = Quaternion.Slerp(HingePivot.localRotation, target, Time.deltaTime * OpenSpeed);
+            if (HingePivot != null)
+            {
+                Quaternion target = IsOpen ? _openRot : _closedRot;
+                HingePivot.localRotation = Quaternion.Slerp(HingePivot.localRotation, target, Time.deltaTime * OpenSpeed);
+            }
+            if (HingePivotRight != null)
+            {
+                Quaternion targetR = IsOpen ? _openRotRight : _closedRotRight;
+                HingePivotRight.localRotation = Quaternion.Slerp(HingePivotRight.localRotation, targetR, Time.deltaTime * OpenSpeed);
+            }
         }
 
         private string GetKeyLabel()

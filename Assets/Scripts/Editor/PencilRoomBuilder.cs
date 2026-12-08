@@ -119,34 +119,33 @@ namespace ThePencilRoom.Editor
             MakeBox("Wall_Delivery_West", room.transform, new Vector3(-2.85f, 1.8f, -4.75f), new Vector3(0.32f, 3.8f, 3.2f), matConcreteWall);
             MakeBox("Wall_Main_SouthFinish", room.transform, new Vector3(0.90f, 1.8f, -6.25f), new Vector3(7.8f, 3.8f, 0.32f), matConcreteWall);
 
-            // --- Main Hall East Wall at X = +4.60 with TWO RED LOCKED DOORS side-by-side! ---
-            // Door 1 (Archive): Z = +0.95 (opening Z +0.25..+1.65)
-            // Door 2 (Staircase Up): Z = -1.55 (opening Z -2.25..-0.85)
+            // --- Main Hall East Wall at X = +4.60 with Archive Red Door at Z = +0.95 (Solid wall below for Delivery Hatch at Z = -1.55!) ---
             MakeBox("Wall_East_NorthSeg", room.transform, new Vector3(4.60f, 1.8f, 3.05f), new Vector3(0.30f, 3.8f, 2.80f), matConcreteWall);
-            MakeBox("Wall_East_MidPier", room.transform, new Vector3(4.60f, 1.8f, -0.30f), new Vector3(0.30f, 3.8f, 1.10f), matConcreteWall);
-            MakeBox("Wall_East_SouthSeg", room.transform, new Vector3(4.60f, 1.8f, -4.25f), new Vector3(0.30f, 3.8f, 4.00f), matConcreteWall);
+            MakeBox("Wall_East_SouthSeg", room.transform, new Vector3(4.60f, 1.8f, -3.00f), new Vector3(0.30f, 3.8f, 6.50f), matConcreteWall);
             MakeBox("Wall_East_ArchiveHeader", room.transform, new Vector3(4.60f, 3.05f, 0.95f), new Vector3(0.30f, 1.3f, 1.44f), matConcreteWall);
-            MakeBox("Wall_East_StairsHeader", room.transform, new Vector3(4.60f, 3.05f, -1.55f), new Vector3(0.30f, 1.3f, 1.44f), matConcreteWall);
 
-            // --- Archive Room Outer Walls (East-North: X +4.6..+9.4, Z -0.6..+3.4) ---
+            // --- Archive Room Outer Walls (East-North: X +4.6..+9.4, Z -0.6..+3.4) with Staircase Doorway on South Wall (X=+5.55, Z=-0.60)! ---
             MakeBox("Wall_Archive_North", room.transform, new Vector3(7.00f, 1.8f, 3.45f), new Vector3(5.0f, 3.8f, 0.32f), matConcreteWall);
             MakeBox("Wall_Archive_East", room.transform, new Vector3(9.45f, 1.8f, 1.40f), new Vector3(0.32f, 3.8f, 4.3f), matConcreteWall);
-            MakeBox("Wall_Archive_South", room.transform, new Vector3(7.00f, 1.8f, -0.60f), new Vector3(5.0f, 3.8f, 0.28f), matConcreteWall);
+            // South wall of Archive split for Staircase Doorway at X=+5.55 (opening X +4.83..+6.27 = 1.44m!)
+            MakeBox("Wall_Archive_SouthL", room.transform, new Vector3(4.72f, 1.8f, -0.60f), new Vector3(0.24f, 3.8f, 0.28f), matConcreteWall);
+            MakeBox("Wall_Archive_SouthR", room.transform, new Vector3(7.86f, 1.8f, -0.60f), new Vector3(3.18f, 3.8f, 0.28f), matConcreteWall);
+            MakeBox("Wall_Archive_StairsHeader", room.transform, new Vector3(5.55f, 3.05f, -0.60f), new Vector3(1.48f, 1.3f, 0.28f), matConcreteWall);
 
-            // --- Staircase Up to Mansion (East-South: X +4.6..+10.6, Z -2.6..-0.6, 12 steps climbing STRAIGHT EAST +X!) ---
+            // --- Staircase Up to Mansion (East-South: X +4.6..+10.6, Z -2.6..-0.6, landing at X 4.7..6.2 then 12 steps climbing EAST +X!) ---
             var stairsUpRoot = new GameObject("Stairwell_UpToMansion").transform;
             stairsUpRoot.SetParent(room.transform, false);
             MakeBox("Stairwell_WallS", stairsUpRoot, new Vector3(7.60f, 1.8f, -2.60f), new Vector3(6.2f, 3.8f, 0.32f), matConcreteWall);
             MakeBox("Stairwell_WallE", stairsUpRoot, new Vector3(10.65f, 2.2f, -1.60f), new Vector3(0.32f, 4.6f, 2.3f), matConcreteWall);
-            MakeBoxNoCol("Stairwell_Handrail", stairsUpRoot, new Vector3(7.50f, 2.15f, -0.82f), new Vector3(4.6f, 0.06f, 0.06f), matSteel);
+            MakeBoxNoCol("Stairwell_Handrail", stairsUpRoot, new Vector3(8.15f, 2.15f, -0.82f), new Vector3(4.0f, 0.06f, 0.06f), matSteel);
             for (int si = 0; si < 12; si++)
             {
-                float sx = 5.45f + si * 0.36f;
+                float sx = 6.35f + si * 0.34f;
                 float sy = 0.14f + si * 0.25f;
-                MakeBox($"StairStep_{si}", stairsUpRoot, new Vector3(sx, sy, -1.60f), new Vector3(0.38f, 0.25f, 1.72f), matConcreteDark);
+                MakeBox($"StairStep_{si}", stairsUpRoot, new Vector3(sx, sy, -1.60f), new Vector3(0.36f, 0.25f, 1.72f), matConcreteDark);
             }
 
-            // Red Security Glow on BOTH East-Wall Doors (Archive Z=+0.95 & Stairs Z=-1.55)
+            // Red Security Glow on Archive Door (Main Hall East Wall Z=+0.95) & Staircase Door (INSIDE Archive South Wall X=+5.55, Z=-0.60!)
             var matRedGlow = MakeMat(new Color(0.95f, 0.18f, 0.14f), 0.8f, 0f, new Color(0.96f, 0.16f, 0.12f) * 2.5f);
             MakeBoxNoCol("Archive_DoorRedGlowL", room.transform, new Vector3(4.42f, 1.32f, 0.25f), new Vector3(0.05f, 2.64f, 0.05f), matRedGlow);
             MakeBoxNoCol("Archive_DoorRedGlowR", room.transform, new Vector3(4.42f, 1.32f, 1.65f), new Vector3(0.05f, 2.64f, 0.05f), matRedGlow);
@@ -155,15 +154,15 @@ namespace ThePencilRoom.Editor
 
             var stairsDoorHolder = new GameObject("Door_StairsToMansion").transform;
             stairsDoorHolder.SetParent(room.transform, false);
-            stairsDoorHolder.position = new Vector3(4.56f, 0f, -1.55f);
-            stairsDoorHolder.rotation = Quaternion.Euler(0f, -90f, 0f);
+            stairsDoorHolder.position = new Vector3(5.55f, 0f, -0.58f);
+            stairsDoorHolder.rotation = Quaternion.identity; // Faces North (+Z) cleanly inside Archive!
             SpawnGlb("Assets/Art/Models/SM_Door_Corridor.glb", stairsDoorHolder, Vector3.zero, 2.58f, Quaternion.identity);
             MakeBoxNoCol("StairsDoorRedGlowL", stairsDoorHolder, new Vector3(-0.70f, 1.32f, 0.16f), new Vector3(0.05f, 2.64f, 0.05f), matRedGlow);
             MakeBoxNoCol("StairsDoorRedGlowR", stairsDoorHolder, new Vector3(0.70f, 1.32f, 0.16f), new Vector3(0.05f, 2.64f, 0.05f), matRedGlow);
             MakeBoxNoCol("StairsDoorRedGlowTop", stairsDoorHolder, new Vector3(0f, 2.64f, 0.16f), new Vector3(1.44f, 0.05f, 0.05f), matRedGlow);
-            CreatePointLight("StairsDoorRedLight", room.transform, new Vector3(3.95f, 2.15f, -1.55f), new Color(0.96f, 0.18f, 0.14f), 3.4f, 1.8f, LightmapBakeType.Baked);
-            var stairsSign = CreateSign(room.transform, new Vector3(4.40f, 2.82f, -1.55f), "CẦU THANG LÊN NHÀ (KHÓA)", 0.011f);
-            stairsSign.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            CreatePointLight("StairsDoorRedLight", room.transform, new Vector3(5.55f, 2.15f, -0.05f), new Color(0.96f, 0.18f, 0.14f), 3.4f, 1.8f, LightmapBakeType.Baked);
+            var stairsSign = CreateSign(room.transform, new Vector3(5.55f, 2.82f, -0.42f), "CẦU THANG LÊN NHÀ (KHÓA)", 0.011f);
+            stairsSign.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             stairsSign.color = new Color(0.96f, 0.34f, 0.28f);
 
             // 3. Diagonal Yellow-Black Hazard Floor Stripes (Exact Top-Down Blueprint Zones!)
@@ -194,7 +193,7 @@ namespace ThePencilRoom.Editor
                 new Vector3(0.25f, 2.80f, -4.55f),  // Over Stations 3-6
                 new Vector3(7.00f, 2.95f, 1.40f),   // Inside Archive
                 new Vector3(-8.40f, 2.95f, -1.20f), // Inside Dorm #07
-                new Vector3(3.45f, 2.85f, -3.65f)   // Over Delivery Hatch (East wall)
+                new Vector3(3.45f, 2.85f, -1.55f)   // Over Delivery Hatch (East wall Z=-1.55)
             };
             for (int li = 0; li < lightSpots.Length; li++)
             {
@@ -237,7 +236,7 @@ namespace ThePencilRoom.Editor
             // Zone Accent & Fill Lights (Baked — keeps realtime light budget strictly for active desk lamps & dynamic objects!)
             CreatePointLight("DormWarmLight", room.transform, new Vector3(-8.4f, 2.30f, -1.2f), new Color(1.0f, 0.72f, 0.36f), 6.5f, 3.0f, LightmapBakeType.Baked);
             CreatePointLight("CorridorObsLight", room.transform, new Vector3(7.0f, 2.00f, 1.4f), new Color(0.45f, 0.72f, 0.76f), 7.5f, 3.0f, LightmapBakeType.Baked);
-            CreatePointLight("DeliveryAccentLight", room.transform, new Vector3(3.65f, 2.25f, -3.65f), new Color(0.96f, 0.68f, 0.36f), 6.2f, 2.8f, LightmapBakeType.Baked);
+            CreatePointLight("DeliveryAccentLight", room.transform, new Vector3(3.65f, 2.25f, -1.55f), new Color(0.96f, 0.68f, 0.36f), 6.2f, 2.8f, LightmapBakeType.Baked);
             CreatePointLight("SouthAisleFill", room.transform, new Vector3(1.3f, 2.60f, -2.2f), new Color(0.55f, 0.68f, 0.66f), 9.0f, 1.8f, LightmapBakeType.Baked);
 
             // Locked Archive Door (East Wall at X=4.56, Z=+0.95 — swings into Archive on Day 6!)
@@ -492,7 +491,7 @@ namespace ThePencilRoom.Editor
             CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(3.85f, 0f, -5.45f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Art/Models/SM_Supply_FerruleBox.glb", Quaternion.Euler(0f, 180f, 0f));
             CreateSupplyCrate("Supply_Box7_Sealed", room.transform, new Vector3(5.30f, 0f, 2.75f), StationKind.SealedBox7, "HỘP #07 [NIÊM PHONG]", "Assets/Art/Models/SM_Box07_Sealed.glb", Quaternion.Euler(0f, 180f, 0f));
 
-            var drawerSt = SpawnStation("Archive_RedTapeDrawer", room.transform, new Vector3(5.35f, 0f, 0.15f), StationKind.RedTapeDrawer, "NGĂN KÉO TEM ĐỎ — NHẬT KÝ [E/F]", new Vector3(1.0f, 1.3f, 0.9f));
+            var drawerSt = SpawnStation("Archive_RedTapeDrawer", room.transform, new Vector3(5.25f, 0f, 2.15f), StationKind.RedTapeDrawer, "NGĂN KÉO TEM ĐỎ — NHẬT KÝ [E/F]", new Vector3(1.0f, 1.3f, 0.9f));
             SpawnGlb("Assets/Art/Models/SM_Archive_Drawer.glb", drawerSt.transform, Vector3.zero, 1.15f, Quaternion.Euler(0f, 90f, 0f));
 
             // Day 6 Archive Interior (East-North Room X: 4.6..9.4, Z: -0.6..+3.4 — Rack on North Wall, Desk on South!)
@@ -1094,8 +1093,8 @@ namespace ThePencilRoom.Editor
             var scrapSt = SpawnStation("Station_ScrapBin", room.transform, new Vector3(-3.35f, 0f, -2.75f), StationKind.ScrapBin, "PHẾ LIỆU [E]", new Vector3(0.85f, 0.95f, 0.85f));
             SpawnGlb("Assets/Art/Models/SM_Scrap_Bin.glb", scrapSt.transform, Vector3.zero, 0.72f, Quaternion.Euler(0f, 155f, 0f));
 
-            // East Wall (X = +4.45, Z = -3.65): Service Hatch mounted flush facing WEST (-X) right beside the red stairs door!
-            var delivSt = SpawnStation("Station_DeliveryHatch", room.transform, new Vector3(4.12f, 0f, -3.65f), StationKind.DeliveryHatch, "7. CỬA GIAO HÀNG [F]", new Vector3(0.95f, 1.65f, 1.35f));
+            // East Wall (X = +4.45, Z = -1.55): Service Hatch moved right into the former staircase door spot, facing WEST (-X)!
+            var delivSt = SpawnStation("Station_DeliveryHatch", room.transform, new Vector3(4.12f, 0f, -1.55f), StationKind.DeliveryHatch, "7. CỬA GIAO HÀNG [F]", new Vector3(0.95f, 1.65f, 1.35f));
             var hatchAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Station7_ServiceHatch.glb");
             var hatchRoot = new GameObject("Service_Hatch");
             hatchRoot.transform.SetParent(delivSt.transform, false);
@@ -1189,12 +1188,12 @@ namespace ThePencilRoom.Editor
 
             // 6 Physical Lore Clues (Progressive 3-tier reveal across Days 1-7)
             var loreObjs = new GameObject[6];
-            loreObjs[0] = SpawnLoreProp("Lore_0_ChuteNote", room.transform, new Vector3(4.24f, 0.965f, -3.55f), 0, "GIẤY CỬA GIAO HÀNG #1");
+            loreObjs[0] = SpawnLoreProp("Lore_0_ChuteNote", room.transform, new Vector3(4.24f, 0.965f, -1.45f), 0, "GIẤY CỬA GIAO HÀNG #1");
             loreObjs[1] = SpawnLoreProp("Lore_1_BenchLabel", room.transform, new Vector3(-3.85f, 0.96f, 3.55f), 1, "NHÃN HÀNG RÁCH #2");
             loreObjs[2] = SpawnLoreProp("Lore_2_OldPencil", room.transform, new Vector3(3.35f, 0.96f, -5.20f), 2, "BÚT #03 (37 LẦN)");
             loreObjs[3] = SpawnLoreProp("Lore_3_LockerCarve", room.transform, new Vector3(-7.45f, 0.58f, -2.40f), 3, "VẾT KHẮC HÒM ĐỒ #4");
             loreObjs[4] = SpawnLoreProp("Lore_4_Radio", room.transform, new Vector3(7.10f, 0.85f, 0.20f), 4, "BĂNG RADIO #5");
-            loreObjs[5] = SpawnLoreProp("Lore_5_CorridorFile", room.transform, new Vector3(5.35f, 0.85f, 0.15f), 5, "HỒ SƠ #04 (GRAPHITE)");
+            loreObjs[5] = SpawnLoreProp("Lore_5_CorridorFile", room.transform, new Vector3(5.25f, 0.85f, 2.15f), 5, "HỒ SƠ #04 (GRAPHITE)");
 
             // Player + Camera + Systems (Spawns inside Phòng Nghỉ #07 facing East toward the glowing yellow doorway!)
             var playerGo = new GameObject("Player");

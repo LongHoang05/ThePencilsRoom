@@ -492,7 +492,9 @@ namespace ThePencilRoom.Editor
             bHandle.GetComponent<Renderer>().sharedMaterial = matCrateWood;
             MakeBoxNoCol("BroomHead", broomGo.transform, new Vector3(0f, 0.14f, 0f), new Vector3(0.26f, 0.06f, 0.06f), matCrateTrim);
             MakeBoxNoCol("BroomBristles", broomGo.transform, new Vector3(0f, 0.05f, 0f), new Vector3(0.28f, 0.12f, 0.055f), matBroomStraw);
-            CreateSupplyCrate("Supply_Ferrule", room.transform, new Vector3(3.85f, 0f, -5.45f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", "Assets/Art/Models/SM_Supply_FerruleBox.glb", Quaternion.Euler(0f, 180f, 0f));
+            var ferruleSt = SpawnStation("Supply_Ferrule", room.transform, new Vector3(3.85f, 0f, -5.45f), StationKind.SupplyFerrule, "TẨY & VÒNG [E]", new Vector3(1.2f, 1.15f, 1.2f));
+            SpawnGlb("Assets/Art/Models/SM_Wood_Pallet.glb", ferruleSt.transform, Vector3.zero, 1.18f, Quaternion.identity);
+            FerruleCrateMeshBuilder.PopulateSupplyFerruleVisuals(ferruleSt.transform);
             CreateSupplyCrate("Supply_Box7_Sealed", room.transform, new Vector3(5.30f, 0f, 2.75f), StationKind.SealedBox7, "HỘP #07 [NIÊM PHONG]", "Assets/Art/Models/SM_Box07_Sealed.glb", Quaternion.Euler(0f, 180f, 0f));
 
             var drawerSt = SpawnStation("Archive_RedTapeDrawer", room.transform, new Vector3(5.25f, 0f, 2.15f), StationKind.RedTapeDrawer, "NGĂN KÉO TEM ĐỎ — NHẬT KÝ [E/F]", new Vector3(1.0f, 1.3f, 0.9f));

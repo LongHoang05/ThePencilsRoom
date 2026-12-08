@@ -117,19 +117,19 @@ namespace ThePencilRoom.Editor
 
             // South Stepped Outer Wall (Dorm South -> Stepped-In Delivery Pier -> Stations 3-6 South)
             MakeBox("Wall_South_Dorm", room.transform, new Vector3(-6.85f, 1.8f, -5.25f), new Vector3(3.9f, 3.8f, 0.32f), matConcreteWall);
-            MakeBox("Wall_South_StepW", room.transform, new Vector3(-4.95f, 1.8f, -4.15f), new Vector3(0.32f, 3.8f, 2.4f), matConcreteWall);
+            MakeBox("Wall_South_StepW", room.transform, new Vector3(-4.95f, 1.8f, -4.25f), new Vector3(0.32f, 3.8f, 2.1f), matConcreteWall);
             MakeBox("Wall_South_MidWalk", room.transform, new Vector3(-3.75f, 1.8f, -3.05f), new Vector3(2.5f, 3.8f, 0.32f), matConcreteWall);
             MakeBox("Wall_Delivery_PierW", room.transform, new Vector3(-2.55f, 1.8f, -3.70f), new Vector3(0.32f, 3.8f, 1.5f), matConcreteWall);
-            MakeBox("Wall_Delivery_Back", room.transform, new Vector3(-1.45f, 1.8f, -4.35f), new Vector3(2.4f, 3.8f, 0.32f), matConcreteWall);
+            MakeBox("Wall_Delivery_Back", room.transform, new Vector3(-1.45f, 1.8f, -4.55f), new Vector3(2.4f, 3.8f, 0.32f), matConcreteWall);
             MakeBox("Wall_Delivery_PierE", room.transform, new Vector3(-0.35f, 1.8f, -4.80f), new Vector3(0.32f, 3.8f, 1.1f), matConcreteWall);
             MakeBox("Wall_South_Finish", room.transform, new Vector3(3.65f, 1.8f, -5.25f), new Vector3(8.2f, 3.8f, 0.32f), matConcreteWall);
 
-            // 3. Dorm #07 Partition Walls (X: -8.6..-5.0, Z: -5.2..-1.0) with Open Wooden Door & Warm Yellow Glow at Z=-2.45
+            // 3. Dorm #07 Partition Walls (X: -8.6..-5.0, Z: -5.2..-1.0) with Wide-Open Wooden Door & Warm Yellow Glow at Z=-2.45
             MakeBox("Wall_Dorm_North", room.transform, new Vector3(-6.80f, 1.8f, -1.00f), new Vector3(3.7f, 3.8f, 0.24f), matConcreteWall);
-            MakeBox("Wall_Dorm_EastN", room.transform, new Vector3(-5.00f, 1.8f, -1.42f), new Vector3(0.24f, 3.8f, 0.85f), matConcreteWall);
-            MakeBox("Wall_Dorm_DoorLintel", room.transform, new Vector3(-5.00f, 3.05f, -2.45f), new Vector3(0.24f, 1.3f, 1.30f), matConcreteWall);
-            var dormDoorLeaf = MakeBox("Dorm_OpenDoorLeaf", room.transform, new Vector3(-5.48f, 1.15f, -2.98f), new Vector3(1.10f, 2.28f, 0.07f), matOak);
-            dormDoorLeaf.transform.localRotation = Quaternion.Euler(0f, 32f, 0f);
+            MakeBox("Wall_Dorm_EastN", room.transform, new Vector3(-5.00f, 1.8f, -1.38f), new Vector3(0.24f, 3.8f, 0.76f), matConcreteWall);
+            MakeBox("Wall_Dorm_DoorLintel", room.transform, new Vector3(-5.00f, 3.05f, -2.45f), new Vector3(0.24f, 1.3f, 1.44f), matConcreteWall);
+            var dormDoorLeaf = MakeBoxNoCol("Dorm_OpenDoorLeaf", room.transform, new Vector3(-5.24f, 1.15f, -3.62f), new Vector3(1.06f, 2.28f, 0.07f), matOak);
+            dormDoorLeaf.transform.localRotation = Quaternion.Euler(0f, 78f, 0f);
             var matYellowGlow = MakeMat(new Color(0.98f, 0.78f, 0.24f), 0.8f, 0f, new Color(0.98f, 0.72f, 0.16f) * 2.4f);
             MakeBoxNoCol("Dorm_DoorGlowL", room.transform, new Vector3(-4.87f, 1.18f, -3.05f), new Vector3(0.04f, 2.36f, 0.05f), matYellowGlow);
             MakeBoxNoCol("Dorm_DoorGlowR", room.transform, new Vector3(-4.87f, 1.18f, -1.85f), new Vector3(0.04f, 2.36f, 0.05f), matYellowGlow);
@@ -276,10 +276,10 @@ namespace ThePencilRoom.Editor
             // PHÒNG NGHỈ #07 (South-West Enclosed Room X: -8.6..-5.0, Z: -5.2..-1.0): 2-Tier Bunk Bed, Wooden Stool, Olive-Green Military Trunk!
             var bunkSt = SpawnStation("Station_SleepBunk", room.transform, new Vector3(-7.45f, 0f, -2.55f), StationKind.SleepBunk, "GIƯỜNG TẦNG #07 [F]", new Vector3(1.6f, 2.1f, 2.3f));
             BuildBunkBed2Tier(bunkSt.transform, matSteel, matBed, matPaper);
-            // Wooden stool beside bunk bed (per Blueprint!)
+            // Wooden stool tucked neatly beside head of bunk bed (completely clear of doorway & player spawn!)
             var stool = new GameObject("Dorm_WoodenStool").transform;
             stool.SetParent(room.transform, false);
-            stool.position = new Vector3(-6.20f, 0f, -2.25f);
+            stool.position = new Vector3(-6.35f, 0f, -1.42f);
             MakeBox("StoolTop", stool, new Vector3(0f, 0.48f, 0f), new Vector3(0.42f, 0.06f, 0.42f), matOak);
             foreach (var lx in new[] { -0.15f, 0.15f })
                 foreach (var lz in new[] { -0.15f, 0.15f })
@@ -295,7 +295,7 @@ namespace ThePencilRoom.Editor
             dormWallSign.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
             dormWallSign.color = new Color(0.847f, 0.804f, 0.706f);
             SpawnGlb("Assets/Art/Models/SM_Uniform_Folded.glb", room.transform, new Vector3(-6.05f, 0.58f, -4.70f), 0.34f, Quaternion.Euler(0f, 90f, 0f));
-            SpawnGlb("Assets/Art/Models/SM_IDCard_04.glb", room.transform, new Vector3(-6.20f, 0.52f, -2.25f), 0.11f, Quaternion.Euler(0f, 22f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_IDCard_04.glb", room.transform, new Vector3(-6.35f, 0.52f, -1.42f), 0.11f, Quaternion.Euler(0f, 22f, 0f));
 
             // Archive Plaque above Red Door (Z=1.62) & Observation Window
             var archivePlaque = CreateSign(room.transform, new Vector3(3.8f, 2.82f, 1.62f), "KHO LƯU TRỮ (ARCHIVE)", 0.013f);

@@ -1096,7 +1096,6 @@ namespace ThePencilRoom.Editor
 
             // East Wall (X = +4.45, Z = -3.65): Service Hatch mounted flush facing WEST (-X) right beside the red stairs door!
             var delivSt = SpawnStation("Station_DeliveryHatch", room.transform, new Vector3(4.12f, 0f, -3.65f), StationKind.DeliveryHatch, "7. CỬA GIAO HÀNG [F]", new Vector3(0.95f, 1.65f, 1.35f));
-            MakeBox("Delivery_CounterShelf", delivSt.transform, new Vector3(-0.08f, 0.92f, 0f), new Vector3(0.56f, 0.06f, 1.32f), matSteel);
             var hatchAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Station7_ServiceHatch.glb");
             var hatchRoot = new GameObject("Service_Hatch");
             hatchRoot.transform.SetParent(delivSt.transform, false);
@@ -1163,7 +1162,8 @@ namespace ThePencilRoom.Editor
 
                 hatchCtrl.AutoResolveHierarchy();
             }
-            delivSt.SlotAnchor.localPosition = new Vector3(-0.05f, 0.96f, 0f);
+            // Rest delivered pencils & lore note directly on the built-in wooden sill of SM_Station7_ServiceHatch.glb!
+            delivSt.SlotAnchor.localPosition = new Vector3(0.14f, 0.965f, 0f);
             SpawnGlb("Assets/Art/Models/SM_Quota_Board.glb", room.transform, new Vector3(-4.55f, 1.45f, -3.05f), 1.25f, Quaternion.Euler(0f, -90f, 0f));
 
             // West Wall: Master Circuit Breaker (X=-6.22, Z=0.45)
@@ -1189,7 +1189,7 @@ namespace ThePencilRoom.Editor
 
             // 6 Physical Lore Clues (Progressive 3-tier reveal across Days 1-7)
             var loreObjs = new GameObject[6];
-            loreObjs[0] = SpawnLoreProp("Lore_0_ChuteNote", room.transform, new Vector3(3.92f, 0.96f, -3.65f), 0, "GIẤY CỬA GIAO HÀNG #1");
+            loreObjs[0] = SpawnLoreProp("Lore_0_ChuteNote", room.transform, new Vector3(4.24f, 0.965f, -3.55f), 0, "GIẤY CỬA GIAO HÀNG #1");
             loreObjs[1] = SpawnLoreProp("Lore_1_BenchLabel", room.transform, new Vector3(-3.85f, 0.96f, 3.55f), 1, "NHÃN HÀNG RÁCH #2");
             loreObjs[2] = SpawnLoreProp("Lore_2_OldPencil", room.transform, new Vector3(3.35f, 0.96f, -5.20f), 2, "BÚT #03 (37 LẦN)");
             loreObjs[3] = SpawnLoreProp("Lore_3_LockerCarve", room.transform, new Vector3(-7.45f, 0.58f, -2.40f), 3, "VẾT KHẮC HÒM ĐỒ #4");

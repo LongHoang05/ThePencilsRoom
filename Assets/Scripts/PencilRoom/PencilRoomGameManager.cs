@@ -188,7 +188,7 @@ namespace ThePencilRoom
             "Nhật ký Giáo sư và Hồ sơ #06: \"PHÁT HIỆN SỰ THẬT — ĐÃ XỬ LÝ\". Sáu hộp cảm xúc #01–#06 đã niêm phong; ô #07 ghi: ÂN HẬN (ĐANG XỬ LÝ)."
         };
 
-        private readonly Vector3 _spawnPos = new Vector3(-5.2f, 0.9f, -3.4f);
+        private readonly Vector3 _spawnPos = new Vector3(-6.2f, 0.9f, -2.5f);
 
         private void Awake()
         {

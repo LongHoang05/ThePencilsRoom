@@ -79,6 +79,8 @@ namespace ThePencilRoom.Mansion
         private DoctorAIController _trackedDoctor;
         private Vector3 _spawnPosition;
         private Quaternion _spawnRotation;
+        private Vector3 _preHidePosition;
+        private bool _hasPreHidePosition;
 
         private GUIStyle _centeredBold;
         private GUIStyle _docTitleStyle;
@@ -170,9 +172,13 @@ namespace ThePencilRoom.Mansion
         public void EnterHiding(MansionHidingSpot spot)
         {
             if (spot == null) return;
+            _preHidePosition = transform.position;
+            _hasPreHidePosition = true;
+
             CurrentHidingSpot = spot;
             IsCrouching = false;
             IsSprinting = false;
+            _verticalVel = 0f;
 
             // Turn off flashlight automatically while hiding for stealth immersion
             if (Flashlight != null && IsFlashlightOn)
@@ -182,13 +188,22 @@ namespace ThePencilRoom.Mansion
             }
 
             _cc.enabled = false;
-            transform.position = spot.GetHidePosition();
+            _cc.height = StandHeight;
+
+            Vector3 hidePos = spot.GetHidePosition();
+            // Spot origin / HidePoint is placed on the floor surface; lift to CharacterController center height
+            float footToCenter = (StandHeight * 0.5f) - _cc.center.y;
+            if (spot.HidePoint == null || Mathf.Abs(hidePos.y - spot.transform.position.y) < 0.25f)
+                hidePos.y = spot.transform.position.y + footToCenter + 0.04f;
+
+            transform.position = hidePos;
             _hideBaseYaw = spot.GetHideRotation().eulerAngles.y;
             _yaw = _hideBaseYaw;
             _pitch = 0f;
             transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
             if (CameraTransform != null)
                 CameraTransform.localPosition = new Vector3(0f, StandCamY - 0.12f, 0f);
+            Physics.SyncTransforms();
 
             ShowToast($"Đang ẩn nấp trong {spot.SpotLabel}. Bấm [E] để bước ra.", 2.6f);
         }
@@ -196,26 +211,100 @@ namespace ThePencilRoom.Mansion
         public void ExitHiding()
         {
             if (CurrentHidingSpot == null) return;
-            Vector3 exitPos = CurrentHidingSpot.GetExitPosition();
-            string label = CurrentHidingSpot.SpotLabel;
-            CurrentHidingSpot.ForceReleaseOccupant();
+            MansionHidingSpot spot = CurrentHidingSpot;
+            string label = spot.SpotLabel;
+            spot.ForceReleaseOccupant();
             CurrentHidingSpot = null;
 
-            transform.position = exitPos;
-            _cc.enabled = true;
+            PlacePlayerSafelyOutsideSpot(spot);
             ShowToast($"Đã bước ra khỏi {label}.", 2.0f);
+        }
+
+        private void PlacePlayerSafelyOutsideSpot(MansionHidingSpot spot)
+        {
+            _cc.enabled = false;
+            _cc.height = StandHeight;
+            _verticalVel = 0f;
+
+            Vector3 safePos = ResolveSafeExitPosition(spot);
+            transform.position = safePos;
+            if (CameraTransform != null)
+                CameraTransform.localPosition = new Vector3(0f, StandCamY, 0f);
+            Physics.SyncTransforms();
+            _cc.enabled = true;
+        }
+
+        private Vector3 ResolveSafeExitPosition(MansionHidingSpot spot)
+        {
+            float footToCenter = (StandHeight * 0.5f) - _cc.center.y;
+            float baseFloorY = spot != null ? spot.transform.position.y : transform.position.y - footToCenter;
+
+            // 1) Try the spot's explicit ExitPoint (or forward offset), lifted safely onto the floor surface
+            if (spot != null)
+            {
+                Vector3 candidate = spot.GetExitPosition();
+                if (TrySnapStandingPositionToFloor(candidate, baseFloorY, footToCenter, spot.transform, out Vector3 snapped))
+                    return snapped;
+            }
+
+            // 2) Fallback: the exact spot where the player was safely standing right before pressing [E] to hide
+            if (_hasPreHidePosition)
+            {
+                if (TrySnapStandingPositionToFloor(_preHidePosition, baseFloorY, footToCenter, spot != null ? spot.transform : null, out Vector3 preSnapped))
+                    return preSnapped;
+                return new Vector3(_preHidePosition.x, Mathf.Max(_preHidePosition.y, baseFloorY + footToCenter + 0.08f), _preHidePosition.z);
+            }
+
+            return new Vector3(transform.position.x, baseFloorY + footToCenter + 0.08f, transform.position.z);
+        }
+
+        private bool TrySnapStandingPositionToFloor(Vector3 xzPos, float expectedFloorY, float footToCenter, Transform ignoreRoot, out Vector3 result)
+        {
+            result = new Vector3(xzPos.x, expectedFloorY + footToCenter + 0.08f, xzPos.z);
+
+            // Raycast downward from waist/head height to verify there is solid floor underneath
+            Vector3 rayStart = new Vector3(xzPos.x, expectedFloorY + 1.5f, xzPos.z);
+            var hits = Physics.RaycastAll(rayStart, Vector3.down, 2.5f, ~0, QueryTriggerInteraction.Ignore);
+            float bestFloorY = float.NegativeInfinity;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Transform h = hits[i].transform;
+                if (h == null || h == transform || h.IsChildOf(transform)) continue;
+                if (ignoreRoot != null && (h == ignoreRoot || h.IsChildOf(ignoreRoot))) continue;
+                if (hits[i].point.y <= expectedFloorY + 0.45f && hits[i].point.y > bestFloorY)
+                    bestFloorY = hits[i].point.y;
+            }
+
+            if (float.IsNegativeInfinity(bestFloorY))
+                return false;
+
+            Vector3 standCenter = new Vector3(xzPos.x, bestFloorY + footToCenter + 0.08f, xzPos.z);
+
+            // Check that the standing capsule does not overlap a wall or closet collider
+            float capRadius = Mathf.Max(0.22f, _cc.radius - 0.04f);
+            Vector3 pBottom = standCenter - Vector3.up * (StandHeight * 0.5f - capRadius - 0.04f);
+            Vector3 pTop = standCenter + Vector3.up * (StandHeight * 0.5f - capRadius - 0.04f);
+            var overlaps = Physics.OverlapCapsule(pBottom, pTop, capRadius, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < overlaps.Length; i++)
+            {
+                Transform o = overlaps[i].transform;
+                if (o == null || o == transform || o.IsChildOf(transform)) continue;
+                return false;
+            }
+
+            result = standCenter;
+            return true;
         }
 
         public void OnCaughtByDoctor(DoctorAIController doctor)
         {
-            // If player was caught inside a hiding spot, pull them out to face the Doctor's stab!
+            // If player was caught inside a hiding spot, pull them safely onto the floor facing the Doctor's stab!
             if (CurrentHidingSpot != null)
             {
-                Vector3 exitPos = CurrentHidingSpot.GetExitPosition();
-                CurrentHidingSpot.ForceReleaseOccupant();
+                MansionHidingSpot spot = CurrentHidingSpot;
+                spot.ForceReleaseOccupant();
                 CurrentHidingSpot = null;
-                transform.position = exitPos;
-                _cc.enabled = true;
+                PlacePlayerSafelyOutsideSpot(spot);
             }
 
             IsReadingDocument = false;

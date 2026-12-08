@@ -192,20 +192,99 @@ namespace ThePencilRoom.Mansion.Editor
             AddZoneAndLabel(f2Zones, f2Lights, "Son's Locked Room", 2, MansionZoneKind.Room, 3.5f, 9.0f, 0.5f, 7.0f, Floor2Y, new Color(0.76f, 0.84f, 0.96f), 2.0f);
             AddZoneAndLabel(f2Zones, f2Lights, "Research Lab", 2, MansionZoneKind.DangerZone, 3.5f, 9.0f, -7.0f, 0.5f, Floor2Y, new Color(0.95f, 0.32f, 0.28f), 2.4f);
 
-            // Blueprint Landmark Props (ProBuilder greyboxes grouped cleanly by Floor!)
-            BuildBoxPB("Prop_Start_WorkshopHatch", f1Props, new Vector3(-6.25f, Floor1Y + 0.06f, 6.2f), new Vector3(1.2f, 0.12f, 1.2f), matSafeGreen, addCollider: true);
-            BuildBoxPB("Prop_Library_Shelf_N", f1Props, new Vector3(6.25f, Floor1Y + 1.1f, 6.55f), new Vector3(4.6f, 2.2f, 0.5f), matFloorWood, addCollider: true);
-            BuildBoxPB("Prop_Library_Shelf_E", f1Props, new Vector3(8.55f, Floor1Y + 1.1f, 3.25f), new Vector3(0.5f, 2.2f, 6.2f), matFloorWood, addCollider: true);
-            BuildBoxPB("Prop_Library_Shelf_S", f1Props, new Vector3(6.25f, Floor1Y + 1.1f, -0.05f), new Vector3(4.6f, 2.2f, 0.5f), matFloorWood, addCollider: true);
-            BuildBoxPB("Prop_Dining_Table", f1Props, new Vector3(-6.25f, Floor1Y + 0.42f, -3.2f), new Vector3(1.8f, 0.84f, 2.8f), matFloorWood, addCollider: true);
+            // =========================================================
+            // FLOOR 1 PROBUILDER FURNITURE BLOCKOUTS (Matching Floor 1 Clay Blueprint!)
+            // =========================================================
+            // 1. Kitchen & Pantry (X: -9..-3.5, Z: 0.5..7.0)
+            BuildBoxPB("Prop_Start_WorkshopHatch", f1Props, new Vector3(-6.25f, Floor1Y + 0.06f, 5.15f), new Vector3(1.2f, 0.12f, 1.2f), matSafeGreen, addCollider: true);
+            BuildBoxPB("Prop_Kitchen_Counter_W", f1Props, new Vector3(-8.45f, Floor1Y + 0.45f, 3.85f), new Vector3(0.85f, 0.90f, 5.4f), matPropDark, addCollider: true);
+            BuildBoxPB("Prop_Kitchen_Counter_N", f1Props, new Vector3(-6.60f, Floor1Y + 0.45f, 6.45f), new Vector3(3.4f, 0.90f, 0.85f), matPropDark, addCollider: true);
+            BuildBoxPB("Prop_Kitchen_Stove", f1Props, new Vector3(-6.25f, Floor1Y + 0.48f, 6.40f), new Vector3(1.05f, 0.96f, 0.90f), matWall, addCollider: true);
+            BuildBoxPB("Prop_Kitchen_RangeHood", f1Props, new Vector3(-6.25f, Floor1Y + 2.35f, 6.45f), new Vector3(1.15f, 0.65f, 0.72f), matPropDark, addCollider: false);
+            BuildBoxPB("Prop_Kitchen_Fridge", f1Props, new Vector3(-4.25f, Floor1Y + 1.05f, 6.35f), new Vector3(0.95f, 2.10f, 0.90f), matWall, addCollider: true);
 
+            // 2. Dining Room (X: -9..-3.5, Z: -7.0..0.5): Long table + 8 chairs + sideboard
+            BuildBoxPB("Prop_Dining_Table", f1Props, new Vector3(-6.25f, Floor1Y + 0.42f, -3.2f), new Vector3(1.55f, 0.84f, 3.0f), matFloorWood, addCollider: true);
+            BuildBoxPB("Prop_Dining_Sideboard_W", f1Props, new Vector3(-8.52f, Floor1Y + 0.50f, -3.2f), new Vector3(0.65f, 1.0f, 2.2f), matFloorWood, addCollider: true);
+            for (int ci = -1; ci <= 1; ci++)
+            {
+                float cz = -3.2f + ci * 0.95f;
+                BuildChairPB($"Prop_Dining_ChairL_{ci + 2}", f1Props, new Vector3(-7.35f, Floor1Y, cz), 90f, matPropDark);
+                BuildChairPB($"Prop_Dining_ChairR_{ci + 2}", f1Props, new Vector3(-5.15f, Floor1Y, cz), -90f, matPropDark);
+            }
+            BuildChairPB("Prop_Dining_ChairN", f1Props, new Vector3(-6.25f, Floor1Y, -1.30f), 180f, matPropDark);
+            BuildChairPB("Prop_Dining_ChairS", f1Props, new Vector3(-6.25f, Floor1Y, -5.10f), 0f, matPropDark);
+
+            // 3. Washroom / Safe Room (X: -3.5..0.0, Z: 3.2..7.0): Toilet + Sink Vanity
+            BuildBoxPB("Prop_Bath_ToiletTank", f1Props, new Vector3(-2.75f, Floor1Y + 0.55f, 6.60f), new Vector3(0.46f, 0.82f, 0.24f), matWall, addCollider: true);
+            BuildBoxPB("Prop_Bath_ToiletBowl", f1Props, new Vector3(-2.75f, Floor1Y + 0.24f, 6.22f), new Vector3(0.42f, 0.44f, 0.52f), matWall, addCollider: true);
+            BuildBoxPB("Prop_Bath_SinkVanity", f1Props, new Vector3(-0.52f, Floor1Y + 0.44f, 5.40f), new Vector3(0.68f, 0.88f, 1.15f), matWall, addCollider: true);
+
+            // 4. Storage Closet (X: 0.0..3.5, Z: 3.2..7.0): Shelving racks + stacked crates
+            BuildBoxPB("Prop_Storage_Rack_N", f1Props, new Vector3(1.75f, Floor1Y + 1.05f, 6.55f), new Vector3(2.8f, 2.10f, 0.55f), matPropDark, addCollider: true);
+            BuildBoxPB("Prop_Storage_Rack_E", f1Props, new Vector3(3.05f, Floor1Y + 1.05f, 4.95f), new Vector3(0.55f, 2.10f, 2.2f), matPropDark, addCollider: true);
+            BuildBoxPB("Prop_Storage_Crate1", f1Props, new Vector3(0.85f, Floor1Y + 0.35f, 4.85f), new Vector3(0.75f, 0.70f, 0.75f), matFloorWood, addCollider: true);
+            BuildBoxPB("Prop_Storage_Crate2", f1Props, new Vector3(0.95f, Floor1Y + 0.95f, 4.90f), new Vector3(0.55f, 0.50f, 0.55f), matFloorWood, addCollider: true);
+
+            // 5. Grand Library (X: 3.5..9.0, Z: -0.5..7.0): Tall shelves + central reading table + 4 chairs + corner armchair
+            BuildBoxPB("Prop_Library_Shelf_N", f1Props, new Vector3(6.25f, Floor1Y + 1.15f, 6.55f), new Vector3(4.6f, 2.3f, 0.55f), matFloorWood, addCollider: true);
+            BuildBoxPB("Prop_Library_Shelf_E", f1Props, new Vector3(8.55f, Floor1Y + 1.15f, 3.25f), new Vector3(0.55f, 2.3f, 6.2f), matFloorWood, addCollider: true);
+            BuildBoxPB("Prop_Library_Shelf_S", f1Props, new Vector3(6.25f, Floor1Y + 1.15f, -0.05f), new Vector3(4.6f, 2.3f, 0.55f), matFloorWood, addCollider: true);
+            BuildBoxPB("Prop_Library_ReadingTable", f1Props, new Vector3(6.15f, Floor1Y + 0.40f, 3.25f), new Vector3(1.45f, 0.80f, 2.20f), matFloorWood, addCollider: true);
+            BuildChairPB("Prop_Library_ChairL1", f1Props, new Vector3(5.10f, Floor1Y, 2.70f), 90f, matPropDark);
+            BuildChairPB("Prop_Library_ChairL2", f1Props, new Vector3(5.10f, Floor1Y, 3.80f), 90f, matPropDark);
+            BuildChairPB("Prop_Library_ChairR1", f1Props, new Vector3(7.20f, Floor1Y, 2.70f), -90f, matPropDark);
+            BuildChairPB("Prop_Library_ChairR2", f1Props, new Vector3(7.20f, Floor1Y, 3.80f), -90f, matPropDark);
+            BuildBoxPB("Prop_Library_ArmchairNE", f1Props, new Vector3(7.60f, Floor1Y + 0.45f, 5.55f), new Vector3(0.95f, 0.90f, 0.95f), matPropDark, addCollider: true);
+
+            // 6. Control & Task Office (X: 3.5..9.0, Z: -7.0..-0.5): 2 office desks + chairs + 2 tall filing cabinets
+            BuildBoxPB("Prop_Office_DeskN", f1Props, new Vector3(5.85f, Floor1Y + 0.40f, -2.05f), new Vector3(1.85f, 0.80f, 0.95f), matFloorWood, addCollider: true);
+            BuildChairPB("Prop_Office_ChairN", f1Props, new Vector3(5.85f, Floor1Y, -2.90f), 0f, matPropDark);
+            BuildBoxPB("Prop_Office_DeskS", f1Props, new Vector3(5.95f, Floor1Y + 0.40f, -5.05f), new Vector3(1.85f, 0.80f, 0.95f), matFloorWood, addCollider: true);
+            BuildChairPB("Prop_Office_ChairS", f1Props, new Vector3(5.95f, Floor1Y, -5.90f), 0f, matPropDark);
+            BuildBoxPB("Prop_Office_FilingCab1", f1Props, new Vector3(7.85f, Floor1Y + 0.80f, -1.15f), new Vector3(0.65f, 1.60f, 0.72f), matPropDark, addCollider: true);
+            BuildBoxPB("Prop_Office_FilingCab2", f1Props, new Vector3(8.55f, Floor1Y + 0.80f, -1.15f), new Vector3(0.65f, 1.60f, 0.72f), matPropDark, addCollider: true);
+            BuildBoxPB("Prop_Office_CredenzaE", f1Props, new Vector3(8.52f, Floor1Y + 0.45f, -4.40f), new Vector3(0.62f, 0.90f, 2.20f), matFloorWood, addCollider: true);
+
+            // =========================================================
+            // FLOOR 2 PROBUILDER FURNITURE BLOCKOUTS (Matching Floor 2 Clay Blueprint!)
+            // =========================================================
+            // 1. Mother's Old Bedroom (X: -9..-3.5, Z: 0.5..7.0): Double bed + nightstands + tall wardrobe
+            BuildBoxPB("Prop_Mother_BedFrame", f2Props, new Vector3(-7.45f, Floor2Y + 0.30f, 3.65f), new Vector3(2.25f, 0.60f, 1.85f), matFloorWood, addCollider: true);
+            BuildBoxPB("Prop_Mother_Headboard", f2Props, new Vector3(-8.62f, Floor2Y + 0.72f, 3.65f), new Vector3(0.18f, 1.44f, 1.92f), matFloorWood, addCollider: true);
+            BuildBoxPB("Prop_Mother_NightstandN", f2Props, new Vector3(-8.40f, Floor2Y + 0.32f, 5.05f), new Vector3(0.55f, 0.64f, 0.55f), matPropDark, addCollider: true);
+            BuildBoxPB("Prop_Mother_NightstandS", f2Props, new Vector3(-8.40f, Floor2Y + 0.32f, 2.25f), new Vector3(0.55f, 0.64f, 0.55f), matPropDark, addCollider: true);
+            BuildBoxPB("Prop_Mother_Wardrobe", f2Props, new Vector3(-4.55f, Floor2Y + 1.15f, 6.45f), new Vector3(1.55f, 2.30f, 0.72f), matFloorWood, addCollider: true);
+
+            // 2. Professor's Office / Doctor's Bedroom (X: -9..-3.5, Z: -7.0..0.5): Executive desk + bookshelves + fireplace + corner safe!
+            BuildBoxPB("Prop_Prof_Fireplace", f2Props, new Vector3(-6.25f, Floor2Y + 0.65f, 0.05f), new Vector3(1.45f, 1.30f, 0.62f), matPropDark, addCollider: true);
+            BuildBoxPB("Prop_Prof_BookshelfNW", f2Props, new Vector3(-8.00f, Floor2Y + 1.15f, 0.08f), new Vector3(1.65f, 2.30f, 0.52f), matFloorWood, addCollider: true);
+            BuildBoxPB("Prop_Prof_BookshelfNE", f2Props, new Vector3(-4.50f, Floor2Y + 1.15f, 0.08f), new Vector3(1.65f, 2.30f, 0.52f), matFloorWood, addCollider: true);
+            BuildBoxPB("Prop_Prof_ExecutiveDesk", f2Props, new Vector3(-6.25f, Floor2Y + 0.42f, -3.55f), new Vector3(1.15f, 0.84f, 2.15f), matFloorWood, addCollider: true);
+            BuildChairPB("Prop_Prof_DeskChair", f2Props, new Vector3(-7.20f, Floor2Y, -3.55f), 90f, matPropDark);
+            BuildBoxPB("Prop_Prof_CornerSafe", f2Props, new Vector3(-8.35f, Floor2Y + 0.55f, -6.30f), new Vector3(0.90f, 1.10f, 0.85f), matPropDark, addCollider: true);
+            BuildBoxPB("Prop_Prof_ArmchairSE", f2Props, new Vector3(-4.55f, Floor2Y + 0.45f, -5.85f), new Vector3(0.95f, 0.90f, 0.95f), matPropDark, addCollider: true);
+
+            // 3. Portrait Gallery (X: -3.5..3.5, Z: 0.5..7.0): Gold frames
             BuildBoxPB("Prop_Gallery_Frame_N1", f2Props, new Vector3(-1.8f, Floor2Y + 1.65f, 6.84f), new Vector3(1.0f, 0.85f, 0.08f), matFrameGold, addCollider: false);
             BuildBoxPB("Prop_Gallery_Frame_N2", f2Props, new Vector3(0.0f, Floor2Y + 1.75f, 6.84f), new Vector3(1.4f, 1.05f, 0.08f), matFrameGold, addCollider: false);
             BuildBoxPB("Prop_Gallery_Frame_N3", f2Props, new Vector3(1.8f, Floor2Y + 1.65f, 6.84f), new Vector3(1.0f, 0.85f, 0.08f), matFrameGold, addCollider: false);
             BuildBoxPB("Prop_Gallery_Frame_W", f2Props, new Vector3(-3.34f, Floor2Y + 1.65f, 4.5f), new Vector3(0.08f, 0.95f, 1.1f), matFrameGold, addCollider: false);
             BuildBoxPB("Prop_Gallery_Frame_E", f2Props, new Vector3(3.34f, Floor2Y + 1.65f, 4.5f), new Vector3(0.08f, 0.95f, 1.1f), matFrameGold, addCollider: false);
-            BuildBoxPB("Prop_SonRoom_Bed", f2Props, new Vector3(7.4f, Floor2Y + 0.35f, 5.7f), new Vector3(2.1f, 0.7f, 1.1f), matPropDark, addCollider: true);
-            BuildBoxPB("Prop_Lab_Table", f2Props, new Vector3(6.6f, Floor2Y + 0.45f, -3.4f), new Vector3(2.2f, 0.9f, 1.2f), matPropDark, addCollider: true);
+
+            // 4. Son's Locked Room (X: 3.5..9.0, Z: 0.5..7.0): Single bed + desk + chair + stool
+            BuildBoxPB("Prop_SonRoom_Bed", f2Props, new Vector3(7.65f, Floor2Y + 0.30f, 5.25f), new Vector3(1.25f, 0.60f, 2.25f), matPropDark, addCollider: true);
+            BuildBoxPB("Prop_SonRoom_Headboard", f2Props, new Vector3(7.65f, Floor2Y + 0.65f, 6.45f), new Vector3(1.30f, 1.30f, 0.14f), matFloorWood, addCollider: true);
+            BuildBoxPB("Prop_SonRoom_Desk", f2Props, new Vector3(8.25f, Floor2Y + 0.38f, 2.25f), new Vector3(0.95f, 0.76f, 1.45f), matFloorWood, addCollider: true);
+            BuildChairPB("Prop_SonRoom_Chair", f2Props, new Vector3(7.35f, Floor2Y, 2.25f), 90f, matPropDark);
+            BuildBoxPB("Prop_SonRoom_StoolW", f2Props, new Vector3(4.35f, Floor2Y + 0.28f, 5.65f), new Vector3(0.48f, 0.56f, 0.48f), matFloorWood, addCollider: true);
+
+            // 5. Research Lab (X: 3.5..9.0, Z: -7.0..0.5): Equipment rack + perimeter lab benches + central work table
+            BuildBoxPB("Prop_Lab_EquipmentRackNW", f2Props, new Vector3(4.45f, Floor2Y + 1.05f, -0.05f), new Vector3(1.25f, 2.10f, 0.60f), matPropDark, addCollider: true);
+            BuildBoxPB("Prop_Lab_BenchN", f2Props, new Vector3(7.10f, Floor2Y + 0.45f, -0.10f), new Vector3(3.10f, 0.90f, 0.85f), matPropDark, addCollider: true);
+            BuildBoxPB("Prop_Lab_BenchE", f2Props, new Vector3(8.45f, Floor2Y + 0.45f, -3.75f), new Vector3(0.85f, 0.90f, 4.40f), matPropDark, addCollider: true);
+            BuildBoxPB("Prop_Lab_BenchS", f2Props, new Vector3(6.35f, Floor2Y + 0.45f, -6.45f), new Vector3(2.80f, 0.90f, 0.85f), matPropDark, addCollider: true);
+            BuildBoxPB("Prop_Lab_Table", f2Props, new Vector3(6.25f, Floor2Y + 0.45f, -3.40f), new Vector3(1.50f, 0.90f, 2.10f), matPropDark, addCollider: true);
 
             // =========================================================
             // ISOLATED TEST PLAYER (Starts at Kitchen Workshop Hatch)
@@ -215,6 +294,22 @@ namespace ThePencilRoom.Mansion.Editor
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             Debug.Log($"[MansionMapBuilder] Built 2-floor ProBuilder map cleanly at {ScenePath} without touching SampleScene!");
+        }
+
+        private static void BuildChairPB(string name, Transform parent, Vector3 floorPos, float yawDeg, Material mat)
+        {
+            var root = new GameObject(name).transform;
+            root.SetParent(parent, false);
+            root.position = floorPos;
+            root.rotation = Quaternion.Euler(0f, yawDeg, 0f);
+
+            var seat = BuildBoxPB("Seat", root, floorPos + Vector3.up * 0.24f, new Vector3(0.48f, 0.48f, 0.48f), mat, addCollider: true);
+            seat.transform.localPosition = new Vector3(0f, 0.24f, 0f);
+            seat.transform.localRotation = Quaternion.identity;
+
+            var back = BuildBoxPB("Back", root, floorPos + Vector3.up * 0.70f, new Vector3(0.48f, 0.50f, 0.08f), mat, addCollider: false);
+            back.transform.localPosition = new Vector3(0f, 0.70f, -0.20f);
+            back.transform.localRotation = Quaternion.identity;
         }
 
         private static ProBuilderMesh BuildBoxPB(string name, Transform parent, Vector3 center, Vector3 size, Material mat, bool addCollider)

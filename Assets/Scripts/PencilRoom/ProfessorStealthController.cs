@@ -43,18 +43,18 @@ namespace ThePencilRoom
         private float _day3CameoTimer;
         private bool _day3CameoDone;
 
-        // Waypoints: outside Archive door & central workshop aisle (matched to Blueprint!)
+        // Waypoints: outside East Archive Door (X = 4.6, Z = 0.95) matching top-down blueprint!
         private static readonly Vector3[] OutsidePatrolPoints =
         {
-            new Vector3(5.4f, 0f, 0.75f),
-            new Vector3(3.8f, 0f, 0.90f),
-            new Vector3(1.6f, 0f, 0.80f),
-            new Vector3(3.8f, 0f, 0.90f)
+            new Vector3(3.4f, 0f, 2.2f),
+            new Vector3(3.4f, 0f, 0.95f),
+            new Vector3(3.4f, 0f, -1.2f),
+            new Vector3(3.4f, 0f, 0.95f)
         };
 
-        private static readonly Vector3 ArchiveDoorPoint = new Vector3(3.8f, 0f, 1.50f);
-        private static readonly Vector3 ArchiveInspectPoint = new Vector3(3.8f, 0f, 3.60f);
-        private static readonly Vector3 Day3ObsWindowPos = new Vector3(7.10f, 0f, 4.20f);
+        private static readonly Vector3 ArchiveDoorPoint = new Vector3(4.25f, 0f, 0.95f);
+        private static readonly Vector3 ArchiveInspectPoint = new Vector3(6.20f, 0f, 1.35f);
+        private static readonly Vector3 Day3ObsWindowPos = new Vector3(6.80f, 0f, 2.20f);
 
         private void Start()
         {

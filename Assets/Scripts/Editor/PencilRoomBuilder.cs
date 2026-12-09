@@ -322,12 +322,17 @@ namespace ThePencilRoom.Editor
             SpawnGlb("Assets/Art/Models/SM_Wall_PosterBoard.glb", room.transform, new Vector3(9.26f, 1.50f, 1.65f), 1.15f, Quaternion.Euler(0f, -90f, 0f));
             SpawnGlb("Assets/Art/Models/SM_Wall_Clock.glb", room.transform, new Vector3(1.10f, 2.25f, 4.24f), 0.48f, Quaternion.Euler(0f, 180f, 0f));
 
-            // Timber Planks along South-West wall + 3 COMPACT Matte-Grey Stacked Crates in NW corner (2 side-by-side + 1 on top!)
+            // Timber Planks along South-West wall + 3 Real Wooden Stacked Crates in NW corner (2 side-by-side + 1 on top!)
             SpawnGlb("Assets/Art/Models/SM_Timber_Stack.glb", room.transform, new Vector3(-4.65f, 0f, -2.75f), 1.25f, Quaternion.identity);
-            var matCrateGrey = MakeMat(new Color(0.28f, 0.28f, 0.28f), 0.14f, 0f);
-            MakeBox("Prop_St1_CrateStackA", room.transform, new Vector3(-5.68f, 0.20f, 3.82f), new Vector3(0.46f, 0.40f, 0.44f), matCrateGrey);
-            MakeBox("Prop_St1_CrateStackC", room.transform, new Vector3(-5.14f, 0.20f, 3.82f), new Vector3(0.46f, 0.40f, 0.44f), matCrateGrey);
-            MakeBox("Prop_St1_CrateStackB", room.transform, new Vector3(-5.42f, 0.60f, 3.82f), new Vector3(0.46f, 0.40f, 0.42f), matCrateGrey);
+            var crateA = SpawnGlb("Assets/Art/Models/SM_St1_CornerCrate.fbx", room.transform, new Vector3(-5.68f, 0f, 3.82f), 0.56f, Quaternion.Euler(0f, 6f, 0f));
+            crateA.name = "Prop_St1_CrateStackA";
+            float crateATopY = GetVisualTopY(crateA, 0.40f);
+            var crateC = SpawnGlb("Assets/Art/Models/SM_St1_CornerCrate.fbx", room.transform, new Vector3(-5.08f, 0f, 3.80f), 0.56f, Quaternion.Euler(0f, -5f, 0f));
+            crateC.name = "Prop_St1_CrateStackC";
+            var crateB = SpawnGlb("Assets/Art/Models/SM_St1_CornerCrate.fbx", room.transform, new Vector3(-5.38f, crateATopY, 3.82f), 0.56f, Quaternion.Euler(0f, 2f, 0f));
+            crateB.name = "Prop_St1_CrateStackB";
+            var cornerCrateCol = MakeBox("Prop_St1_CrateStackCollider", room.transform, new Vector3(-5.38f, 0.40f, 3.82f), new Vector3(1.18f, 0.80f, 0.44f), matConcreteDark);
+            cornerCrateCol.GetComponent<Renderer>().enabled = false;
 
             var supplyLightGo = new GameObject("SupplyBayLight");
             supplyLightGo.transform.SetParent(room.transform, false);
@@ -335,46 +340,29 @@ namespace ThePencilRoom.Editor
             var slt = supplyLightGo.AddComponent<Light>();
             slt.type = LightType.Point; slt.lightmapBakeType = LightmapBakeType.Baked; slt.color = new Color(0.78f, 0.88f, 0.80f); slt.range = 8.5f; slt.intensity = 2.4f;
 
-            // Zone A Supply_Wood: Balanced Rustic Open Wooden Crate on Pallet matching Station 1 concept scale!
+            // Zone A Supply_Wood: New Wooden Pallet (SM_St1_WoodPallet) + Open Slatted Crate (SM_St1_SlattedCrate) + Upright Cedar Planks (SM_St1_WoodPlank)!
             var woodSt = SpawnStation("Supply_Wood", room.transform, new Vector3(-5.55f, 0f, 2.75f), StationKind.SupplyWood, "GỖ CEDAR [E]", new Vector3(1.05f, 0.80f, 0.90f));
-            SpawnGlb("Assets/Art/Models/SM_Wood_Pallet.glb", woodSt.transform, Vector3.zero, 0.96f, Quaternion.identity);
-            SpawnGlb("Assets/Art/Models/SM_Supply_WoodCrate.glb", woodSt.transform, new Vector3(0f, 0.11f, 0f), 0.90f, Quaternion.Euler(0f, 180f, 0f));
-            // Fill the interior of the rustic wooden crate with 3 staggered layers of raw Cedar Wood slats!
-            var texCedarBilletBase = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Base.png");
-            var texCedarN = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Normal.png");
-            var texCedarM = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_CedarWood_Mask.png");
-            var matCedarBillet = MakeMat(new Color(0.84f, 0.65f, 0.45f), 0.16f, 0f, null, texCedarBilletBase, new Vector2(1.4f, 0.8f), texCedarN, 0.65f, texCedarM);
+            var st1Pallet = SpawnGlb("Assets/Art/Models/SM_St1_WoodPallet.fbx", woodSt.transform, Vector3.zero, 0.98f, Quaternion.Euler(0f, 90f, 0f));
+            float palletTopY = GetVisualTopY(st1Pallet, 0.12f);
+            SpawnGlb("Assets/Art/Models/SM_St1_SlattedCrate.fbx", woodSt.transform, new Vector3(0f, palletTopY, 0f), 0.76f, Quaternion.identity);
             var woodStackRoot = new GameObject("CedarBilletStack").transform;
             woodStackRoot.SetParent(woodSt.transform, false);
-            woodStackRoot.localPosition = new Vector3(0f, 0.21f, 0f);
-            float[] rowXs = { -0.21f, 0.21f };
-            float[] colZs = { -0.19f, -0.065f, 0.065f, 0.19f };
-            int billetIdx = 0;
-            for (int layer = 0; layer < 3; layer++)
+            woodStackRoot.localPosition = new Vector3(0f, palletTopY + 0.04f, 0f);
+            // Organic bundle of upright leaning cedar planks sticking out of the slatted crate (matching Station 1 concept art!)
+            Vector3[] plankOffsets = {
+                new Vector3(-0.22f, 0f, -0.08f), new Vector3(-0.14f, 0f,  0.02f), new Vector3(-0.06f, 0f, -0.06f),
+                new Vector3( 0.02f, 0f,  0.04f), new Vector3( 0.10f, 0f, -0.05f), new Vector3( 0.18f, 0f,  0.03f),
+                new Vector3(-0.18f, 0f,  0.10f), new Vector3(-0.02f, 0f,  0.11f), new Vector3( 0.14f, 0f,  0.10f),
+                new Vector3(-0.10f, 0f, -0.12f), new Vector3( 0.08f, 0f, -0.11f), new Vector3( 0.22f, 0f, -0.04f)
+            };
+            for (int pi = 0; pi < plankOffsets.Length; pi++)
             {
-                float ly = layer * 0.052f;
-                for (int r = 0; r < rowXs.Length; r++)
-                {
-                    for (int c = 0; c < colZs.Length; c++)
-                    {
-                        // Leave 2 slight gaps on top layer so the stack looks organically hand-used!
-                        if (layer == 2 && ((r == 1 && c == 0) || (r == 0 && c == 3))) continue;
-                        billetIdx++;
-                        float jx = Mathf.Sin(billetIdx * 2.7f) * 0.012f;
-                        float jz = Mathf.Cos(billetIdx * 3.1f) * 0.008f;
-                        float jyRot = Mathf.Sin(billetIdx * 4.3f) * 4.2f;
-                        var slat = MakeBoxNoCol($"CedarSlat_{billetIdx}", woodStackRoot,
-                            new Vector3(rowXs[r] + jx, ly, colZs[c] + jz),
-                            new Vector3(0.36f, 0.044f, 0.095f), matCedarBillet);
-                        slat.transform.localRotation = Quaternion.Euler(0f, jyRot, 0f);
-                    }
-                }
+                float leanX = -10f + Mathf.Sin(pi * 2.3f) * 8f;
+                float leanZ = 14f + Mathf.Cos(pi * 1.9f) * 10f;
+                float yaw = Mathf.Sin(pi * 3.7f) * 28f;
+                var pl = SpawnGlb("Assets/Art/Models/SM_St1_WoodPlank.fbx", woodStackRoot, plankOffsets[pi], 0.56f, Quaternion.Euler(leanX, yaw, leanZ));
+                pl.name = $"CedarPlank_{pi}";
             }
-            // Add 2 angled top slats resting across the pile for authentic workshop silhouette
-            var topSlatA = MakeBoxNoCol("CedarSlat_TopA", woodStackRoot, new Vector3(-0.08f, 0.165f, -0.04f), new Vector3(0.38f, 0.044f, 0.095f), matCedarBillet);
-            topSlatA.transform.localRotation = Quaternion.Euler(4f, 14f, -3f);
-            var topSlatB = MakeBoxNoCol("CedarSlat_TopB", woodStackRoot, new Vector3(0.16f, 0.162f, 0.06f), new Vector3(0.38f, 0.044f, 0.095f), matCedarBillet);
-            topSlatB.transform.localRotation = Quaternion.Euler(-3f, -18f, 4f);
 
             // === ZONE B LEFT WING: Tall Graphite Barrel IN BACK against North wall, 2 Lower Crates (Clay & Water) IN FRONT! ===
             var supplyWing = new GameObject("ZoneB_SupplyCluster").transform;
@@ -637,8 +625,8 @@ namespace ThePencilRoom.Editor
             CreatePointLight("ViseLeftFillLight", viseSt.transform, new Vector3(-0.24f, 0.28f, -0.32f), new Color(0.74f, 0.88f, 0.80f), 2.8f, 1.2f, LightmapBakeType.Baked);
             CreateAmbientDustMotes("ViseDustMotes", viseSt.transform, new Vector3(0.10f, 0.35f, 0.05f), new Vector3(0.95f, 0.55f, 0.70f), new Color(1.0f, 0.82f, 0.48f, 0.32f), 20);
 
-            // Sleek Desk Lamp mounted on the BACK-LEFT behind the Bench Vise at exact benchATopY (balanced 0.76m height!)
-            var focusLamp = SpawnGlb("Assets/Art/Models/SM_Workbench_Lamp.glb", room.transform, new Vector3(-3.82f, benchATopY, 3.82f), 0.76f, Quaternion.Euler(0f, -155f, 0f));
+            // New Articulated Desk Lamp (SM_St1_DeskLamp.glb) mounted on back-left behind the Bench Vise at exact benchATopY!
+            var focusLamp = SpawnGlb("Assets/Art/Models/SM_St1_DeskLamp.glb", room.transform, new Vector3(-3.78f, benchATopY, 3.84f), 0.68f, Quaternion.Euler(0f, 148f, 0f));
             focusLamp.name = "Station1_LeftDeskLamp";
 
             // Legacy DiegeticBoard removed so it doesn't clip into the new cast-iron Bench Vise
@@ -2316,41 +2304,35 @@ namespace ThePencilRoom.Editor
             MakeBoxNoCol("HandSawBlade", peg, new Vector3(0.45f, -0.02f, -0.04f), new Vector3(0.11f, 0.42f, 0.015f), matGreyLight);
             MakeBoxNoCol("HandSawHandle", peg, new Vector3(0.45f, 0.22f, -0.04f), new Vector3(0.14f, 0.10f, 0.035f), matGreyDark);
 
-            // 7. Lower Shelf Clutter on Workbench_ZoneA (seated cleanly ON TOP of lower shelf slats at Y=0.25!)
+            // 7. Lower Shelf Clutter on Workbench_ZoneA (Real Wood Planks + Lidded Wooden Toolbox Chest seated cleanly at Y=0.25!)
             var shelfWood = new GameObject("Blockout_St1_LowerShelfProps").transform;
             shelfWood.SetParent(root, false);
             shelfWood.position = new Vector3(-3.35f, 0.25f, 3.55f);
             for (int row = 0; row < 3; row++)
                 for (int col = 0; col < 5; col++)
-                    MakeBoxNoCol($"ShelfBillet_{row}_{col}", shelfWood, new Vector3(-0.62f + col * 0.080f, 0.024f + row * 0.052f, 0f), new Vector3(0.066f, 0.046f, 0.48f), matGrey);
-            MakeBoxNoCol("LowerShelfToolbox", shelfWood, new Vector3(0.42f, 0.13f, 0f), new Vector3(0.42f, 0.26f, 0.30f), matGreyDark);
+                {
+                    var sp = SpawnGlb("Assets/Art/Models/SM_St1_WoodPlank.fbx", shelfWood,
+                        new Vector3(-0.62f + col * 0.082f, row * 0.056f, 0f),
+                        0.48f, Quaternion.Euler(90f, 0f, 0f));
+                    sp.name = $"ShelfPlank_{row}_{col}";
+                }
+            var toolbox = SpawnGlb("Assets/Art/Models/SM_St1_ToolboxChest.fbx", shelfWood, new Vector3(0.42f, 0f, 0f), 0.46f, Quaternion.Euler(0f, 180f, 0f));
+            toolbox.name = "LowerShelfToolbox";
 
-            // 8. Full Tabletop Grey Blockout Props seated cleanly ON TOP of measured benchTopY (+0.014f clearance over rustic plank grain!)
+            // 8. Tabletop Props seated cleanly ON TOP of measured benchTopY (+0.006f clearance over rustic plank grain!)
             var topProps = new GameObject("Blockout_St1_TabletopProps").transform;
             topProps.SetParent(root, false);
-            topProps.position = new Vector3(-3.35f, benchTopY + 0.014f, 3.55f);
+            topProps.position = new Vector3(-3.35f, benchTopY + 0.006f, 3.55f);
 
-            // 4 Scattered Hand Chisels & Gouges across center tabletop (cleanly resting on tabletop!)
-            Vector3[] chiselPos = {
-                new Vector3(-0.24f, 0.020f, -0.06f),
-                new Vector3(-0.04f, 0.020f, -0.14f),
-                new Vector3( 0.16f, 0.020f, -0.04f),
-                new Vector3( 0.32f, 0.020f, -0.15f)
-            };
-            float[] chiselYaw = { 18f, -14f, 34f, -26f };
-            for (int ci = 0; ci < chiselPos.Length; ci++)
-            {
-                var ch = new GameObject($"TableChisel_{ci}").transform;
-                ch.SetParent(topProps, false);
-                ch.localPosition = chiselPos[ci];
-                ch.localRotation = Quaternion.Euler(0f, chiselYaw[ci], 0f);
-                MakeBoxNoCol("Handle", ch, new Vector3(-0.075f, 0f, 0f), new Vector3(0.14f, 0.036f, 0.036f), matGreyDark);
-                MakeBoxNoCol("Blade", ch, new Vector3(0.075f, 0f, 0f), new Vector3(0.16f, 0.018f, 0.026f), matGreyLight);
-            }
+            // Real Chisel Set (SM_St1_ChiselSet.glb) laid neatly across center tabletop!
+            var chiselSet = SpawnGlb("Assets/Art/Models/SM_St1_ChiselSet.glb", topProps, new Vector3(0.06f, 0f, -0.06f), 0.44f, Quaternion.Euler(0f, 78f, 0f));
+            chiselSet.name = "TableChiselSet";
 
-            // 2 Spare Cedar Slats near back-center
-            MakeBoxNoCol("BackWoodSlat_A", topProps, new Vector3(-0.04f, 0.026f, 0.24f), new Vector3(0.48f, 0.050f, 0.090f), matGrey);
-            MakeBoxNoCol("BackWoodSlat_B", topProps, new Vector3(0.18f, 0.024f, 0.12f), new Vector3(0.38f, 0.044f, 0.076f), matGrey);
+            // 2 Spare Cedar Planks near back-center (real SM_St1_WoodPlank.fbx laid flat!)
+            var backPlankA = SpawnGlb("Assets/Art/Models/SM_St1_WoodPlank.fbx", topProps, new Vector3(-0.04f, 0f, 0.24f), 0.46f, Quaternion.Euler(0f, 4f, 90f));
+            backPlankA.name = "BackWoodPlank_A";
+            var backPlankB = SpawnGlb("Assets/Art/Models/SM_St1_WoodPlank.fbx", topProps, new Vector3(0.18f, 0f, 0.14f), 0.38f, Quaternion.Euler(0f, -10f, 90f));
+            backPlankB.name = "BackWoodPlank_B";
 
             // Wooden Mallet on right-center (resting cleanly on top of wood!)
             var mallet = new GameObject("Blockout_St1_WoodenMallet").transform;
@@ -2360,10 +2342,11 @@ namespace ThePencilRoom.Editor
             MakeBoxNoCol("MalletHead", mallet, new Vector3(0f, 0.005f, 0f), new Vector3(0.14f, 0.100f, 0.100f), matGreyDark);
             MakeBoxNoCol("MalletHandle", mallet, new Vector3(-0.16f, -0.015f, 0f), new Vector3(0.30f, 0.038f, 0.038f), matGreyLight);
 
-            // 2 Stacked Wood Blocks on far-right + Paper Note Sheet on front-right
-            MakeBoxNoCol("RightWoodBlock_A", topProps, new Vector3(0.78f, 0.026f, 0.14f), new Vector3(0.42f, 0.050f, 0.096f), matGrey);
-            var rBlockB = MakeBoxNoCol("RightWoodBlock_B", topProps, new Vector3(0.80f, 0.074f, 0.12f), new Vector3(0.38f, 0.046f, 0.088f), matGrey);
-            rBlockB.transform.localRotation = Quaternion.Euler(0f, -8f, 0f);
+            // 2 Stacked Wood Planks on far-right + Paper Note Sheet on front-right
+            var rightPlankA = SpawnGlb("Assets/Art/Models/SM_St1_WoodPlank.fbx", topProps, new Vector3(0.76f, 0f, 0.14f), 0.44f, Quaternion.Euler(0f, 3f, 90f));
+            rightPlankA.name = "RightWoodPlank_A";
+            var rightPlankB = SpawnGlb("Assets/Art/Models/SM_St1_WoodPlank.fbx", topProps, new Vector3(0.78f, 0.054f, 0.12f), 0.40f, Quaternion.Euler(0f, -8f, 90f));
+            rightPlankB.name = "RightWoodPlank_B";
             var noteSheet = MakeBoxNoCol("TableNoteSheet", topProps, new Vector3(0.70f, 0.008f, -0.18f), new Vector3(0.24f, 0.012f, 0.30f), matGreyLight);
             noteSheet.transform.localRotation = Quaternion.Euler(0f, 16f, 0f);
 

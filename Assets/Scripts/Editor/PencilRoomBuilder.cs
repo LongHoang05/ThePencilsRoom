@@ -322,16 +322,16 @@ namespace ThePencilRoom.Editor
             SpawnGlb("Assets/Art/Models/SM_Wall_PosterBoard.glb", room.transform, new Vector3(9.26f, 1.50f, 1.65f), 1.15f, Quaternion.Euler(0f, -90f, 0f));
             SpawnGlb("Assets/Art/Models/SM_Wall_Clock.glb", room.transform, new Vector3(1.10f, 2.25f, 4.24f), 0.48f, Quaternion.Euler(0f, 180f, 0f));
 
-            // Timber Planks along South-West wall + 3 Real Wooden Stacked Crates in NW corner (2 side-by-side + 1 on top!)
+            // Timber Planks along South-West wall + 3 Real Wooden Stacked Crates in NW corner (matching Station 1 concept photo!)
             SpawnGlb("Assets/Art/Models/SM_Timber_Stack.glb", room.transform, new Vector3(-4.65f, 0f, -2.75f), 1.25f, Quaternion.identity);
-            var crateA = SpawnGlb("Assets/Art/Models/SM_St1_CornerCrate.fbx", room.transform, new Vector3(-5.68f, 0f, 3.82f), 0.56f, Quaternion.Euler(0f, 6f, 0f));
+            var crateA = SpawnGlb("Assets/Art/Models/SM_St1_CornerCrate.fbx", room.transform, new Vector3(-5.68f, 0f, 3.84f), 0.62f, Quaternion.Euler(0f, 4f, 0f));
             crateA.name = "Prop_St1_CrateStackA";
-            float crateATopY = GetVisualTopY(crateA, 0.40f);
-            var crateC = SpawnGlb("Assets/Art/Models/SM_St1_CornerCrate.fbx", room.transform, new Vector3(-5.08f, 0f, 3.80f), 0.56f, Quaternion.Euler(0f, -5f, 0f));
+            float crateATopY = GetVisualTopY(crateA, 0.44f);
+            var crateC = SpawnGlb("Assets/Art/Models/SM_St1_CornerCrate.fbx", room.transform, new Vector3(-5.04f, 0f, 3.62f), 0.62f, Quaternion.Euler(0f, -6f, 0f));
             crateC.name = "Prop_St1_CrateStackC";
-            var crateB = SpawnGlb("Assets/Art/Models/SM_St1_CornerCrate.fbx", room.transform, new Vector3(-5.38f, crateATopY, 3.82f), 0.56f, Quaternion.Euler(0f, 2f, 0f));
+            var crateB = SpawnGlb("Assets/Art/Models/SM_St1_CornerCrate.fbx", room.transform, new Vector3(-5.58f, crateATopY, 3.82f), 0.60f, Quaternion.Euler(0f, 8f, 0f));
             crateB.name = "Prop_St1_CrateStackB";
-            var cornerCrateCol = MakeBox("Prop_St1_CrateStackCollider", room.transform, new Vector3(-5.38f, 0.40f, 3.82f), new Vector3(1.18f, 0.80f, 0.44f), matConcreteDark);
+            var cornerCrateCol = MakeBox("Prop_St1_CrateStackCollider", room.transform, new Vector3(-5.36f, 0.44f, 3.74f), new Vector3(1.26f, 0.88f, 0.62f), matConcreteDark);
             cornerCrateCol.GetComponent<Renderer>().enabled = false;
 
             var supplyLightGo = new GameObject("SupplyBayLight");
@@ -342,24 +342,24 @@ namespace ThePencilRoom.Editor
 
             // Zone A Supply_Wood: New Wooden Pallet (SM_St1_WoodPallet) + Open Slatted Crate (SM_St1_SlattedCrate) + Upright Cedar Planks (SM_St1_WoodPlank)!
             var woodSt = SpawnStation("Supply_Wood", room.transform, new Vector3(-5.55f, 0f, 2.75f), StationKind.SupplyWood, "GỖ CEDAR [E]", new Vector3(1.05f, 0.80f, 0.90f));
-            var st1Pallet = SpawnGlb("Assets/Art/Models/SM_St1_WoodPallet.fbx", woodSt.transform, Vector3.zero, 0.98f, Quaternion.Euler(0f, 90f, 0f));
-            float palletTopY = GetVisualTopY(st1Pallet, 0.12f);
-            SpawnGlb("Assets/Art/Models/SM_St1_SlattedCrate.fbx", woodSt.transform, new Vector3(0f, palletTopY, 0f), 0.76f, Quaternion.identity);
+            var st1Pallet = SpawnGlb("Assets/Art/Models/SM_St1_WoodPallet.fbx", woodSt.transform, Vector3.zero, 1.02f, Quaternion.Euler(0f, 90f, 0f));
+            float palletTopY = GetVisualTopY(st1Pallet, 0.13f);
+            SpawnGlb("Assets/Art/Models/SM_St1_SlattedCrate.fbx", woodSt.transform, new Vector3(0f, palletTopY, 0f), 0.72f, Quaternion.identity);
             var woodStackRoot = new GameObject("CedarBilletStack").transform;
             woodStackRoot.SetParent(woodSt.transform, false);
             woodStackRoot.localPosition = new Vector3(0f, palletTopY + 0.04f, 0f);
             // Organic bundle of upright leaning cedar planks sticking out of the slatted crate (matching Station 1 concept art!)
             Vector3[] plankOffsets = {
-                new Vector3(-0.22f, 0f, -0.08f), new Vector3(-0.14f, 0f,  0.02f), new Vector3(-0.06f, 0f, -0.06f),
-                new Vector3( 0.02f, 0f,  0.04f), new Vector3( 0.10f, 0f, -0.05f), new Vector3( 0.18f, 0f,  0.03f),
-                new Vector3(-0.18f, 0f,  0.10f), new Vector3(-0.02f, 0f,  0.11f), new Vector3( 0.14f, 0f,  0.10f),
-                new Vector3(-0.10f, 0f, -0.12f), new Vector3( 0.08f, 0f, -0.11f), new Vector3( 0.22f, 0f, -0.04f)
+                new Vector3(-0.20f, 0f, -0.07f), new Vector3(-0.13f, 0f,  0.02f), new Vector3(-0.05f, 0f, -0.05f),
+                new Vector3( 0.02f, 0f,  0.03f), new Vector3( 0.09f, 0f, -0.04f), new Vector3( 0.16f, 0f,  0.02f),
+                new Vector3(-0.16f, 0f,  0.08f), new Vector3(-0.02f, 0f,  0.09f), new Vector3( 0.12f, 0f,  0.08f),
+                new Vector3(-0.09f, 0f, -0.10f), new Vector3( 0.07f, 0f, -0.09f), new Vector3( 0.19f, 0f, -0.03f)
             };
             for (int pi = 0; pi < plankOffsets.Length; pi++)
             {
-                float leanX = -10f + Mathf.Sin(pi * 2.3f) * 8f;
-                float leanZ = 14f + Mathf.Cos(pi * 1.9f) * 10f;
-                float yaw = Mathf.Sin(pi * 3.7f) * 28f;
+                float leanX = -8f + Mathf.Sin(pi * 2.3f) * 7f;
+                float leanZ = 15f + Mathf.Cos(pi * 1.9f) * 9f;
+                float yaw = Mathf.Sin(pi * 3.7f) * 24f;
                 var pl = SpawnGlb("Assets/Art/Models/SM_St1_WoodPlank.fbx", woodStackRoot, plankOffsets[pi], 0.56f, Quaternion.Euler(leanX, yaw, leanZ));
                 pl.name = $"CedarPlank_{pi}";
             }
@@ -626,8 +626,21 @@ namespace ThePencilRoom.Editor
             CreateAmbientDustMotes("ViseDustMotes", viseSt.transform, new Vector3(0.10f, 0.35f, 0.05f), new Vector3(0.95f, 0.55f, 0.70f), new Color(1.0f, 0.82f, 0.48f, 0.32f), 20);
 
             // New Articulated Desk Lamp (SM_St1_DeskLamp.glb) mounted on back-left behind the Bench Vise at exact benchATopY!
-            var focusLamp = SpawnGlb("Assets/Art/Models/SM_St1_DeskLamp.glb", room.transform, new Vector3(-3.78f, benchATopY, 3.84f), 0.68f, Quaternion.Euler(0f, 148f, 0f));
+            var focusLamp = SpawnGlb("Assets/Art/Models/SM_St1_DeskLamp.glb", room.transform, new Vector3(-3.82f, benchATopY, 3.84f), 0.58f, Quaternion.Euler(0f, 145f, 0f));
             focusLamp.name = "Station1_LeftDeskLamp";
+            // Remove misplaced floating LightBulb sub-mesh from Blender export so it never floats in mid-air!
+            foreach (Transform t in focusLamp.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.IndexOf("LightBulb", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    t.gameObject.SetActive(false);
+            }
+            var deskLampGlow = new GameObject("DeskLampWarmSpot");
+            deskLampGlow.transform.SetParent(focusLamp.transform, false);
+            deskLampGlow.transform.localPosition = new Vector3(0.08f, 0.44f, 0.12f);
+            deskLampGlow.transform.LookAt(new Vector3(-3.35f, benchATopY, 3.45f));
+            var dlSpot = deskLampGlow.AddComponent<Light>();
+            dlSpot.type = LightType.Spot; dlSpot.lightmapBakeType = LightmapBakeType.Mixed;
+            dlSpot.color = new Color(1.0f, 0.84f, 0.56f); dlSpot.range = 2.6f; dlSpot.spotAngle = 72f; dlSpot.intensity = 2.8f;
 
             // Legacy DiegeticBoard removed so it doesn't clip into the new cast-iron Bench Vise
             viseSt.DiegeticBoardRoot = null;
@@ -1630,12 +1643,13 @@ namespace ThePencilRoom.Editor
                 for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
                 float maxDim = Mathf.Max(0.001f, b.size.x, b.size.y, b.size.z);
                 float sc = targetHeight / maxDim;
-                inst.transform.localScale = Vector3.one * sc;
+                inst.transform.localScale *= sc;
                 Bounds sb = rs[0].bounds;
                 for (int i = 1; i < rs.Length; i++) sb.Encapsulate(rs[i].bounds);
-                Vector3 lc = holder.transform.InverseTransformPoint(sb.center);
-                float by = holder.transform.InverseTransformPoint(new Vector3(sb.center.x, sb.min.y, sb.center.z)).y;
-                inst.transform.localPosition += new Vector3(-lc.x, -by, -lc.z);
+                inst.transform.position += new Vector3(
+                    holder.transform.position.x - sb.center.x,
+                    holder.transform.position.y - sb.min.y,
+                    holder.transform.position.z - sb.center.z);
             }
             return holder;
         }
@@ -2206,113 +2220,141 @@ namespace ThePencilRoom.Editor
             var root = new GameObject("Station1_GreyBlockout").transform;
             root.SetParent(room, false);
 
-            // True mid-dark matte clay grey tones (never blown-out white under ACES post-exposure!)
-            var matGrey = MakeMat(new Color(0.32f, 0.32f, 0.32f), 0.12f, 0f);
-            var matGreyDark = MakeMat(new Color(0.20f, 0.20f, 0.20f), 0.15f, 0f);
-            var matGreyLight = MakeMat(new Color(0.44f, 0.44f, 0.44f), 0.10f, 0f);
+            // Authentic weathered industrial workshop materials matching Station 1 reference photo!
+            var texConcreteW = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_ConcreteWall_Warm.png");
+            var texWarmWood  = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/St1_Extracted/Untitled2.png");
+            var texCrateWood = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/St1_Extracted/Te_Thunggo.png");
+            var matPilaster  = MakeMat(new Color(0.54f, 0.52f, 0.49f), 0.12f, 0f, null, texConcreteW, new Vector2(0.4f, 1.0f));
+            var matDuctSteel = MakeMat(new Color(0.42f, 0.44f, 0.45f), 0.36f, 0.55f);
+            var matDarkIron  = MakeMat(new Color(0.20f, 0.21f, 0.22f), 0.34f, 0.65f);
+            var matGreenEnam = MakeMat(new Color(0.10f, 0.25f, 0.16f), 0.55f, 0.12f);
+            var matPegWood   = MakeMat(new Color(0.76f, 0.62f, 0.46f), 0.18f, 0f, null, texWarmWood, new Vector2(1.4f, 1.0f));
+            var matPegFrame  = MakeMat(new Color(0.46f, 0.35f, 0.24f), 0.20f, 0f, null, texCrateWood, new Vector2(1.0f, 1.0f));
+            var matToolWood  = MakeMat(new Color(0.68f, 0.52f, 0.36f), 0.26f, 0f, null, texWarmWood, new Vector2(1.0f, 1.0f));
+            var matToolSteel = MakeMat(new Color(0.62f, 0.64f, 0.66f), 0.58f, 0.82f);
+            var matPaperNote = MakeMat(new Color(0.84f, 0.78f, 0.64f), 0.10f, 0f);
+            var matRubberMat = MakeMat(new Color(0.11f, 0.11f, 0.12f), 0.22f, 0.05f);
+            var matStripPvc  = MakeMat(new Color(0.55f, 0.58f, 0.58f), 0.65f, 0.05f);
 
             // 1. Dorm Doorway PVC Strip Curtain (X = -6.30, Z = -1.55)
             var curtainRoot = new GameObject("Blockout_Dorm_StripCurtain").transform;
             curtainRoot.SetParent(root, false);
             curtainRoot.position = new Vector3(-6.30f, 0f, -1.55f);
-            MakeBoxNoCol("CurtainRail", curtainRoot, new Vector3(0f, 2.34f, 0f), new Vector3(0.08f, 0.08f, 1.38f), matGreyDark);
+            MakeBoxNoCol("CurtainRail", curtainRoot, new Vector3(0f, 2.34f, 0f), new Vector3(0.08f, 0.08f, 1.38f), matDarkIron);
             for (int i = 0; i < 6; i++)
             {
                 float sz = -0.55f + i * 0.22f;
-                MakeBoxNoCol($"PVCStrip_{i}", curtainRoot, new Vector3(0f, 1.16f, sz), new Vector3(0.015f, 2.28f, 0.19f), matGreyLight);
+                MakeBoxNoCol($"PVCStrip_{i}", curtainRoot, new Vector3(0f, 1.16f, sz), new Vector3(0.015f, 2.28f, 0.19f), matStripPvc);
             }
 
             // 2. Structural Concrete Pilasters & Upper West I-Beam framing Station 1
-            MakeBox("Blockout_St1_PilasterNW", root, new Vector3(-6.12f, 1.70f, 4.16f), new Vector3(0.36f, 3.40f, 0.34f), matGreyDark);
-            MakeBox("Blockout_St1_PilasterNE", root, new Vector3(-1.82f, 1.70f, 4.16f), new Vector3(0.38f, 3.40f, 0.36f), matGreyDark);
-            MakeBoxNoCol("Blockout_St1_WestIBeam", root, new Vector3(-6.14f, 3.12f, 1.20f), new Vector3(0.24f, 0.30f, 5.80f), matGreyDark);
+            MakeBox("Blockout_St1_PilasterNW", root, new Vector3(-6.12f, 1.70f, 4.16f), new Vector3(0.36f, 3.40f, 0.34f), matPilaster);
+            MakeBox("Blockout_St1_PilasterNE", root, new Vector3(-1.82f, 1.70f, 4.16f), new Vector3(0.38f, 3.40f, 0.36f), matPilaster);
+            MakeBoxNoCol("Blockout_St1_WestIBeam", root, new Vector3(-6.14f, 3.12f, 1.20f), new Vector3(0.24f, 0.30f, 5.80f), matDarkIron);
 
-            // 3. Large Rectangular Overhead HVAC Duct with Flange Collars & Vent Grille (North wall ceiling)
+            // 3. Large Rectangular Overhead Galvanized HVAC Duct with Flange Collars & Vent Grille (North wall ceiling)
             var ductRoot = new GameObject("Blockout_St1_OverheadHVACDuct").transform;
             ductRoot.SetParent(root, false);
-            MakeBoxNoCol("DuctMainRun", ductRoot, new Vector3(-3.35f, 3.04f, 4.02f), new Vector3(3.60f, 0.42f, 0.48f), matGrey);
-            MakeBoxNoCol("DuctElbowW", ductRoot, new Vector3(-5.05f, 3.04f, 4.15f), new Vector3(0.45f, 0.42f, 0.42f), matGreyDark);
+            MakeBoxNoCol("DuctMainRun", ductRoot, new Vector3(-3.35f, 3.04f, 4.02f), new Vector3(3.60f, 0.42f, 0.48f), matDuctSteel);
+            MakeBoxNoCol("DuctElbowW", ductRoot, new Vector3(-5.05f, 3.04f, 4.15f), new Vector3(0.45f, 0.42f, 0.42f), matDarkIron);
             foreach (float fx in new[] { -4.45f, -3.55f, -2.65f, -1.75f })
-                MakeBoxNoCol("DuctFlange", ductRoot, new Vector3(fx, 3.04f, 4.02f), new Vector3(0.05f, 0.46f, 0.52f), matGreyDark);
-            MakeBoxNoCol("DuctVentGrille", ductRoot, new Vector3(-4.20f, 3.02f, 3.77f), new Vector3(0.44f, 0.22f, 0.03f), matGreyDark);
+                MakeBoxNoCol("DuctFlange", ductRoot, new Vector3(fx, 3.04f, 4.02f), new Vector3(0.05f, 0.46f, 0.52f), matDarkIron);
+            MakeBoxNoCol("DuctVentGrille", ductRoot, new Vector3(-4.20f, 3.02f, 3.77f), new Vector3(0.44f, 0.22f, 0.03f), matDarkIron);
 
             // 4. Dual Conduits on West Wall (from Breaker up & over Dorm door) + Twin Vertical Pipes on Right Pilaster
             var pipeRoot = new GameObject("Blockout_St1_WallPipes").transform;
             pipeRoot.SetParent(root, false);
-            MakeBoxNoCol("BreakerConduitTop", pipeRoot, new Vector3(-6.22f, 2.75f, -0.60f), new Vector3(0.05f, 0.05f, 2.20f), matGreyDark);
-            MakeBoxNoCol("BreakerConduitDropA", pipeRoot, new Vector3(-6.22f, 0.60f, 0.42f), new Vector3(0.04f, 1.15f, 0.04f), matGreyDark);
-            MakeBoxNoCol("BreakerConduitDropB", pipeRoot, new Vector3(-6.22f, 0.60f, 0.50f), new Vector3(0.04f, 1.15f, 0.04f), matGreyDark);
+            MakeBoxNoCol("BreakerConduitTop", pipeRoot, new Vector3(-6.22f, 2.75f, -0.60f), new Vector3(0.05f, 0.05f, 2.20f), matDarkIron);
+            MakeBoxNoCol("BreakerConduitDropA", pipeRoot, new Vector3(-6.22f, 0.60f, 0.42f), new Vector3(0.04f, 1.15f, 0.04f), matDarkIron);
+            MakeBoxNoCol("BreakerConduitDropB", pipeRoot, new Vector3(-6.22f, 0.60f, 0.50f), new Vector3(0.04f, 1.15f, 0.04f), matDarkIron);
             // Twin vertical pipes on right pilaster + floor cables
-            MakeBoxNoCol("RightPilasterPipeA", pipeRoot, new Vector3(-1.88f, 1.65f, 3.96f), new Vector3(0.05f, 3.20f, 0.05f), matGreyDark);
-            MakeBoxNoCol("RightPilasterPipeB", pipeRoot, new Vector3(-1.76f, 1.65f, 3.96f), new Vector3(0.05f, 3.20f, 0.05f), matGreyDark);
-            MakeBoxNoCol("FloorCableA", pipeRoot, new Vector3(-2.35f, 0.02f, 3.55f), new Vector3(1.15f, 0.03f, 0.04f), matGreyDark);
+            MakeBoxNoCol("RightPilasterPipeA", pipeRoot, new Vector3(-1.88f, 1.65f, 3.96f), new Vector3(0.05f, 3.20f, 0.05f), matDarkIron);
+            MakeBoxNoCol("RightPilasterPipeB", pipeRoot, new Vector3(-1.76f, 1.65f, 3.96f), new Vector3(0.05f, 3.20f, 0.05f), matDarkIron);
+            MakeBoxNoCol("FloorCableA", pipeRoot, new Vector3(-2.35f, 0.02f, 3.55f), new Vector3(1.15f, 0.03f, 0.04f), matDarkIron);
 
-            // 5. Hanging Industrial Dome Pendant Lamp (proper flared dome silhouette + warm bulb, centered over Station 1!)
+            // 5. Hanging Industrial Forest-Green Enamel Dome Pendant Lamp (centered over Station 1!)
             var pendant = new GameObject("Blockout_St1_DomePendant").transform;
             pendant.SetParent(root, false);
             pendant.position = new Vector3(-3.35f, 2.52f, 3.45f);
-            MakeBoxNoCol("PendantCord", pendant, new Vector3(0f, 0.48f, 0f), new Vector3(0.022f, 0.92f, 0.022f), matGreyDark);
+            MakeBoxNoCol("PendantCord", pendant, new Vector3(0f, 0.48f, 0f), new Vector3(0.022f, 0.92f, 0.022f), matDarkIron);
             var capCyl = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             capCyl.name = "PendantNeck";
             Object.DestroyImmediate(capCyl.GetComponent<Collider>());
             capCyl.transform.SetParent(pendant, false);
-            capCyl.transform.localPosition = new Vector3(0f, 0.08f, 0f);
-            capCyl.transform.localScale = new Vector3(0.14f, 0.06f, 0.14f);
-            capCyl.GetComponent<Renderer>().sharedMaterial = matGreyDark;
+            capCyl.transform.localPosition = new Vector3(0f, 0.11f, 0f);
+            capCyl.transform.localScale = new Vector3(0.12f, 0.06f, 0.12f);
+            capCyl.GetComponent<Renderer>().sharedMaterial = matGreenEnam;
+            var domeUpper = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            domeUpper.name = "PendantDomeUpper";
+            Object.DestroyImmediate(domeUpper.GetComponent<Collider>());
+            domeUpper.transform.SetParent(pendant, false);
+            domeUpper.transform.localPosition = new Vector3(0f, 0.045f, 0f);
+            domeUpper.transform.localScale = new Vector3(0.30f, 0.038f, 0.30f);
+            domeUpper.GetComponent<Renderer>().sharedMaterial = matGreenEnam;
             var dome = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             dome.name = "PendantShade";
             Object.DestroyImmediate(dome.GetComponent<Collider>());
             dome.transform.SetParent(pendant, false);
             dome.transform.localPosition = Vector3.zero;
-            dome.transform.localScale = new Vector3(0.44f, 0.035f, 0.44f);
-            dome.GetComponent<Renderer>().sharedMaterial = matGreyDark;
+            dome.transform.localScale = new Vector3(0.46f, 0.028f, 0.46f);
+            dome.GetComponent<Renderer>().sharedMaterial = matGreenEnam;
             var bulb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             bulb.name = "PendantBulb";
             Object.DestroyImmediate(bulb.GetComponent<Collider>());
             bulb.transform.SetParent(pendant, false);
             bulb.transform.localPosition = new Vector3(0f, -0.04f, 0f);
-            bulb.transform.localScale = Vector3.one * 0.08f;
-            bulb.GetComponent<Renderer>().sharedMaterial = MakeMat(new Color(1f, 0.95f, 0.80f), 0.9f, 0f, new Color(1f, 0.88f, 0.62f) * 3.5f);
+            bulb.transform.localScale = Vector3.one * 0.085f;
+            bulb.GetComponent<Renderer>().sharedMaterial = MakeMat(new Color(1f, 0.95f, 0.80f), 0.9f, 0f, new Color(1f, 0.88f, 0.62f) * 3.8f);
             var pSpotGo = new GameObject("PendantWarmSpot");
             pSpotGo.transform.SetParent(pendant, false);
             pSpotGo.transform.localPosition = new Vector3(0f, -0.08f, 0f);
             pSpotGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             var pSpot = pSpotGo.AddComponent<Light>();
             pSpot.type = LightType.Spot; pSpot.lightmapBakeType = LightmapBakeType.Baked;
-            pSpot.color = new Color(1.0f, 0.88f, 0.68f);
-            pSpot.range = 4.2f; pSpot.spotAngle = 74f; pSpot.intensity = 3.4f;
+            pSpot.color = new Color(1.0f, 0.86f, 0.64f);
+            pSpot.range = 4.4f; pSpot.spotAngle = 76f; pSpot.intensity = 3.6f;
 
-            // 6. Wall Tool Pegboard with Grey Blockout Tool Silhouettes (Chisels, Files, Hammer, Square, Hand Saw)
+            // 6. Warm Wooden Wall Tool Pegboard with Wooden-Handled Steel Tools (Chisels, Files, Square, Hammer, Hand Saw)
             var peg = new GameObject("Blockout_St1_ToolPegboard").transform;
             peg.SetParent(root, false);
             peg.position = new Vector3(-2.68f, 1.72f, 4.24f);
-            MakeBoxNoCol("PegboardPanel", peg, Vector3.zero, new Vector3(1.18f, 0.72f, 0.04f), matGrey);
-            MakeBoxNoCol("PegFrameTop", peg, new Vector3(0f, 0.37f, -0.01f), new Vector3(1.24f, 0.04f, 0.06f), matGreyDark);
-            MakeBoxNoCol("PegFrameBot", peg, new Vector3(0f, -0.37f, -0.01f), new Vector3(1.24f, 0.04f, 0.06f), matGreyDark);
-            MakeBoxNoCol("PegFrameL", peg, new Vector3(-0.60f, 0f, -0.01f), new Vector3(0.04f, 0.78f, 0.06f), matGreyDark);
-            MakeBoxNoCol("PegFrameR", peg, new Vector3(0.60f, 0f, -0.01f), new Vector3(0.04f, 0.78f, 0.06f), matGreyDark);
-            // 2 rows of chisels on left half
+            MakeBoxNoCol("PegboardPanel", peg, Vector3.zero, new Vector3(1.18f, 0.72f, 0.04f), matPegWood);
+            MakeBoxNoCol("PegFrameTop", peg, new Vector3(0f, 0.37f, -0.01f), new Vector3(1.24f, 0.045f, 0.06f), matPegFrame);
+            MakeBoxNoCol("PegFrameBot", peg, new Vector3(0f, -0.37f, -0.01f), new Vector3(1.24f, 0.045f, 0.06f), matPegFrame);
+            MakeBoxNoCol("PegFrameL", peg, new Vector3(-0.60f, 0f, -0.01f), new Vector3(0.045f, 0.78f, 0.06f), matPegFrame);
+            MakeBoxNoCol("PegFrameR", peg, new Vector3(0.60f, 0f, -0.01f), new Vector3(0.045f, 0.78f, 0.06f), matPegFrame);
+            // 2 rows of wooden-handled chisels on left half
             for (int r = 0; r < 2; r++)
                 for (int c = 0; c < 4; c++)
-                    MakeBoxNoCol($"Chisel_{r}_{c}", peg, new Vector3(-0.46f + c * 0.09f, 0.16f - r * 0.30f, -0.04f), new Vector3(0.032f, 0.22f, 0.025f), matGreyLight);
+                {
+                    float cx = -0.46f + c * 0.09f;
+                    float cy = 0.16f - r * 0.30f;
+                    MakeBoxNoCol($"ChiselHandle_{r}_{c}", peg, new Vector3(cx, cy + 0.055f, -0.04f), new Vector3(0.030f, 0.11f, 0.026f), matToolWood);
+                    MakeBoxNoCol($"ChiselBlade_{r}_{c}", peg, new Vector3(cx, cy - 0.055f, -0.038f), new Vector3(0.020f, 0.11f, 0.014f), matToolSteel);
+                }
             // Files & hammer in center
             for (int f = 0; f < 3; f++)
-                MakeBoxNoCol($"File_{f}", peg, new Vector3(-0.02f + f * 0.09f, 0.14f, -0.04f), new Vector3(0.028f, 0.26f, 0.022f), matGreyLight);
-            MakeBoxNoCol("HammerHandle", peg, new Vector3(0.24f, 0.10f, -0.04f), new Vector3(0.03f, 0.28f, 0.025f), matGreyLight);
-            MakeBoxNoCol("HammerHead", peg, new Vector3(0.24f, -0.04f, -0.04f), new Vector3(0.11f, 0.04f, 0.035f), matGreyDark);
+            {
+                float fx = -0.02f + f * 0.09f;
+                MakeBoxNoCol($"FileHandle_{f}", peg, new Vector3(fx, 0.22f, -0.04f), new Vector3(0.028f, 0.09f, 0.024f), matToolWood);
+                MakeBoxNoCol($"FileBlade_{f}", peg, new Vector3(fx, 0.09f, -0.038f), new Vector3(0.022f, 0.17f, 0.012f), matToolSteel);
+            }
+            MakeBoxNoCol("HammerHandle", peg, new Vector3(0.24f, 0.10f, -0.04f), new Vector3(0.03f, 0.28f, 0.025f), matToolWood);
+            MakeBoxNoCol("HammerHead", peg, new Vector3(0.24f, -0.04f, -0.04f), new Vector3(0.11f, 0.045f, 0.035f), matDarkIron);
             // Hand saw on right
-            MakeBoxNoCol("HandSawBlade", peg, new Vector3(0.45f, -0.02f, -0.04f), new Vector3(0.11f, 0.42f, 0.015f), matGreyLight);
-            MakeBoxNoCol("HandSawHandle", peg, new Vector3(0.45f, 0.22f, -0.04f), new Vector3(0.14f, 0.10f, 0.035f), matGreyDark);
+            MakeBoxNoCol("HandSawBlade", peg, new Vector3(0.45f, -0.02f, -0.038f), new Vector3(0.11f, 0.42f, 0.012f), matToolSteel);
+            MakeBoxNoCol("HandSawHandle", peg, new Vector3(0.45f, 0.22f, -0.042f), new Vector3(0.14f, 0.10f, 0.032f), matToolWood);
 
-            // 7. Lower Shelf Clutter on Workbench_ZoneA (Real Wood Planks + Lidded Wooden Toolbox Chest seated cleanly at Y=0.25!)
+            // 7. Lower Shelf Clutter on Workbench_ZoneA (Real Wood Planks + Lidded Wooden Toolbox Chest seated cleanly ON TOP of lower shelf slats at Y=0.28!)
             var shelfWood = new GameObject("Blockout_St1_LowerShelfProps").transform;
             shelfWood.SetParent(root, false);
-            shelfWood.position = new Vector3(-3.35f, 0.25f, 3.55f);
+            shelfWood.position = new Vector3(-3.35f, 0.28f, 3.55f);
             for (int row = 0; row < 3; row++)
                 for (int col = 0; col < 5; col++)
                 {
+                    if (row == 2 && (col == 0 || col == 4)) continue; // Organic pyramid stack like reference photo!
                     var sp = SpawnGlb("Assets/Art/Models/SM_St1_WoodPlank.fbx", shelfWood,
-                        new Vector3(-0.62f + col * 0.082f, row * 0.056f, 0f),
+                        new Vector3(-0.62f + col * 0.085f, row * 0.068f, 0f),
                         0.48f, Quaternion.Euler(90f, 0f, 0f));
                     sp.name = $"ShelfPlank_{row}_{col}";
                 }
@@ -2325,7 +2367,7 @@ namespace ThePencilRoom.Editor
             topProps.position = new Vector3(-3.35f, benchTopY + 0.006f, 3.55f);
 
             // Real Chisel Set (SM_St1_ChiselSet.glb) laid neatly across center tabletop!
-            var chiselSet = SpawnGlb("Assets/Art/Models/SM_St1_ChiselSet.glb", topProps, new Vector3(0.06f, 0f, -0.06f), 0.44f, Quaternion.Euler(0f, 78f, 0f));
+            var chiselSet = SpawnGlb("Assets/Art/Models/SM_St1_ChiselSet.glb", topProps, new Vector3(0.06f, 0f, -0.08f), 0.44f, Quaternion.Euler(0f, 78f, 0f));
             chiselSet.name = "TableChiselSet";
 
             // 2 Spare Cedar Planks near back-center (real SM_St1_WoodPlank.fbx laid flat!)
@@ -2334,24 +2376,38 @@ namespace ThePencilRoom.Editor
             var backPlankB = SpawnGlb("Assets/Art/Models/SM_St1_WoodPlank.fbx", topProps, new Vector3(0.18f, 0f, 0.14f), 0.38f, Quaternion.Euler(0f, -10f, 90f));
             backPlankB.name = "BackWoodPlank_B";
 
-            // Wooden Mallet on right-center (resting cleanly on top of wood!)
+            // Textured Cylindrical Wooden Mallet on right-center (matching reference photo!)
             var mallet = new GameObject("Blockout_St1_WoodenMallet").transform;
             mallet.SetParent(topProps, false);
-            mallet.localPosition = new Vector3(0.50f, 0.052f, 0.04f);
-            mallet.localRotation = Quaternion.Euler(0f, 26f, 0f);
-            MakeBoxNoCol("MalletHead", mallet, new Vector3(0f, 0.005f, 0f), new Vector3(0.14f, 0.100f, 0.100f), matGreyDark);
-            MakeBoxNoCol("MalletHandle", mallet, new Vector3(-0.16f, -0.015f, 0f), new Vector3(0.30f, 0.038f, 0.038f), matGreyLight);
+            mallet.localPosition = new Vector3(0.46f, 0.044f, 0.02f);
+            mallet.localRotation = Quaternion.Euler(0f, 24f, 0f);
+            var mHead = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            mHead.name = "MalletHead";
+            Object.DestroyImmediate(mHead.GetComponent<Collider>());
+            mHead.transform.SetParent(mallet, false);
+            mHead.transform.localPosition = new Vector3(0f, 0.006f, 0f);
+            mHead.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            mHead.transform.localScale = new Vector3(0.088f, 0.068f, 0.088f);
+            mHead.GetComponent<Renderer>().sharedMaterial = matToolWood;
+            var mHandle = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            mHandle.name = "MalletHandle";
+            Object.DestroyImmediate(mHandle.GetComponent<Collider>());
+            mHandle.transform.SetParent(mallet, false);
+            mHandle.transform.localPosition = new Vector3(-0.15f, -0.012f, 0f);
+            mHandle.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            mHandle.transform.localScale = new Vector3(0.026f, 0.145f, 0.026f);
+            mHandle.GetComponent<Renderer>().sharedMaterial = matPegWood;
 
-            // 2 Stacked Wood Planks on far-right + Paper Note Sheet on front-right
+            // 2 Stacked Wood Planks on far-right + Warm Aged Paper Note Sheet on front-right
             var rightPlankA = SpawnGlb("Assets/Art/Models/SM_St1_WoodPlank.fbx", topProps, new Vector3(0.76f, 0f, 0.14f), 0.44f, Quaternion.Euler(0f, 3f, 90f));
             rightPlankA.name = "RightWoodPlank_A";
-            var rightPlankB = SpawnGlb("Assets/Art/Models/SM_St1_WoodPlank.fbx", topProps, new Vector3(0.78f, 0.054f, 0.12f), 0.40f, Quaternion.Euler(0f, -8f, 90f));
+            var rightPlankB = SpawnGlb("Assets/Art/Models/SM_St1_WoodPlank.fbx", topProps, new Vector3(0.78f, 0.062f, 0.12f), 0.40f, Quaternion.Euler(0f, -8f, 90f));
             rightPlankB.name = "RightWoodPlank_B";
-            var noteSheet = MakeBoxNoCol("TableNoteSheet", topProps, new Vector3(0.70f, 0.008f, -0.18f), new Vector3(0.24f, 0.012f, 0.30f), matGreyLight);
+            var noteSheet = MakeBoxNoCol("TableNoteSheet", topProps, new Vector3(0.70f, 0.004f, -0.18f), new Vector3(0.24f, 0.004f, 0.30f), matPaperNote);
             noteSheet.transform.localRotation = Quaternion.Euler(0f, 16f, 0f);
 
-            // 9. Perforated Anti-Fatigue Rubber Floor Mat snugly positioned right in front of Station 1 Workbench
-            MakeBoxNoCol("Blockout_St1_RubberFloorMat", root, new Vector3(-3.35f, 0.010f, 2.62f), new Vector3(1.22f, 0.020f, 0.66f), matGreyDark);
+            // 9. Dark Charcoal Anti-Fatigue Rubber Floor Mat snugly positioned right in front of Station 1 Workbench
+            MakeBoxNoCol("Blockout_St1_RubberFloorMat", root, new Vector3(-3.35f, 0.008f, 2.62f), new Vector3(1.26f, 0.016f, 0.68f), matRubberMat);
         }
 
         private static Texture2D GetOrCreateWarmConcreteTex(string srcPath, string dstPath, Color warmTint)

@@ -572,8 +572,8 @@ namespace ThePencilRoom.Editor
             var benchViseCtrl = benchViseHolder.AddComponent<BenchViseController>();
             benchViseCtrl.HandleSpinAxis = Vector3.right;
             benchViseCtrl.JawSlideAxis = Vector3.right;
-            benchViseCtrl.ThreadPitch = 0.045f;
-            benchViseCtrl.MinJawOffset = -0.15f;
+            benchViseCtrl.ThreadPitch = 0.058f;
+            benchViseCtrl.MinJawOffset = -0.22f;
             benchViseCtrl.MaxJawOffset = 0.0f;
             benchViseCtrl.AutoResolveHierarchy();
             if (benchViseCtrl.HandleGripAnchor != null)
@@ -590,8 +590,8 @@ namespace ThePencilRoom.Editor
             benchViseCtrl.WoodSteadyAnchor = woodSteady;
 
             viseSt.SecondaryAnimatedPart = benchViseCtrl.ViseMovingJaw != null ? benchViseCtrl.ViseMovingJaw : benchViseHolder.transform;
-            // Lay the wood slat FLAT HORIZONTALLY nestled inside the jaws, top face flush with the silver jaw plates!
-            viseSt.SlotAnchor.localPosition = new Vector3(-0.04f, 0.140f, -0.138f);
+            // Lay the wood slat FLAT HORIZONTALLY dead-center between both silver jaw plates!
+            viseSt.SlotAnchor.localPosition = new Vector3(-0.058f, 0.145f, -0.150f);
             viseSt.SlotAnchor.localRotation = Quaternion.identity;
 
             // New Woodcarving Gouge (SM_Tool_WoodcarvingGouge.glb wrapped so local +Z points directly out of Blade_Tip!)

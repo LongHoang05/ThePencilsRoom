@@ -32,13 +32,14 @@ namespace ThePencilRoom.Editor
                 Object.DestroyImmediate(root);
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.24f, 0.30f, 0.33f);     // Readable industrial teal-slate fill
-            RenderSettings.ambientEquatorColor = new Color(0.18f, 0.22f, 0.24f);
-            RenderSettings.ambientGroundColor = new Color(0.12f, 0.13f, 0.14f);
+            // Warm weathered olive-taupe concrete bunker atmosphere matching Station 1 concept art!
+            RenderSettings.ambientSkyColor = new Color(0.30f, 0.29f, 0.25f);
+            RenderSettings.ambientEquatorColor = new Color(0.22f, 0.21f, 0.18f);
+            RenderSettings.ambientGroundColor = new Color(0.14f, 0.135f, 0.12f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.12f, 0.16f, 0.18f);            // Subtle industrial haze
-            RenderSettings.fogDensity = 0.012f;
+            RenderSettings.fogColor = new Color(0.15f, 0.145f, 0.128f);         // Warm dusty concrete haze
+            RenderSettings.fogDensity = 0.011f;
 
             // Load 1024px PBR Texture Suites (Albedo + Normal + Metallic/Smoothness Mask)
             var texFloorBase = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_ConcreteFloor_Base.png");
@@ -61,10 +62,11 @@ namespace ThePencilRoom.Editor
             var texSteelNrm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_BrushedSteel_Normal.png");
             var texSteelMask = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_BrushedSteel_Mask.png");
 
-            var matConcreteFloor = MakeMat(new Color(1.08f, 1.10f, 1.12f), 0.15f, 0f, null, texFloorBase, new Vector2(3.4f, 2.5f), texFloorNrm, 1.25f, texFloorMask);
-            var matConcreteDark = MakeMat(new Color(0.55f, 0.59f, 0.63f), 0.16f, 0f, null, texWallBase, new Vector2(3.2f, 1.4f), texWallNrm, 1.1f, texWallMask);
-            var matConcreteWall = MakeMat(new Color(0.88f, 0.92f, 0.96f), 0.14f, 0f, null, texWallBase, new Vector2(3.2f, 1.4f), texWallNrm, 1.35f, texWallMask);
-            var matCeiling = MakeMat(new Color(0.76f, 0.80f, 0.84f), 0.12f, 0f, null, texWallBase, new Vector2(3.0f, 2.2f), texWallNrm, 1.0f, texWallMask);
+            // Weathered warm grey-beige industrial bunker concrete palette (matching Station 1 concept!)
+            var matConcreteFloor = MakeMat(new Color(0.86f, 0.84f, 0.76f), 0.18f, 0f, null, texFloorBase, new Vector2(3.4f, 2.5f), texFloorNrm, 1.25f, texFloorMask);
+            var matConcreteDark = MakeMat(new Color(0.56f, 0.54f, 0.48f), 0.16f, 0f, null, texWallBase, new Vector2(3.2f, 1.4f), texWallNrm, 1.1f, texWallMask);
+            var matConcreteWall = MakeMat(new Color(0.92f, 0.89f, 0.80f), 0.14f, 0f, null, texWallBase, new Vector2(3.2f, 1.4f), texWallNrm, 1.35f, texWallMask);
+            var matCeiling = MakeMat(new Color(0.72f, 0.70f, 0.63f), 0.12f, 0f, null, texWallBase, new Vector2(3.0f, 2.2f), texWallNrm, 1.0f, texWallMask);
             var matOak = MakeMat(new Color(0.95f, 0.90f, 0.85f), 0.42f, 0f, null, texBenchBase != null ? texBenchBase : texCedarBase, new Vector2(1.8f, 1.2f), texBenchNrm != null ? texBenchNrm : texCedarNrm, 0.95f, texBenchMask != null ? texBenchMask : texCedarMask);
             var matSteel = MakeMat(new Color(0.85f, 0.88f, 0.90f), 0.78f, 0.72f, null, texSteelBase, null, texSteelNrm, 0.85f, texSteelMask);
             var matGraphite = MakeMat(new Color(0.165f, 0.165f, 0.173f), 0.22f, 0.1f);// #2A2A2C Graphite Dust
@@ -208,7 +210,7 @@ namespace ThePencilRoom.Editor
                 var lt = lGo.AddComponent<Light>();
                 lt.type = LightType.Point;
                 lt.lightmapBakeType = LightmapBakeType.Mixed;
-                lt.color = new Color(0.86f, 0.94f, 0.88f);
+                lt.color = new Color(0.94f, 0.92f, 0.84f); // Warm-neutral industrial light matching weathered concrete concept
                 lt.range = 12.5f;
                 lt.intensity = 8.5f;
                 lt.shadows = LightShadows.Soft;
@@ -1184,13 +1186,16 @@ namespace ThePencilRoom.Editor
             var bLamp = CreateLampBead("BreakerLed", breakerSt.transform, new Vector3(0.18f, 1.65f, 0f));
             breakerSt.StatusLampRenderer = bLamp;
 
-            // North Wall Industrial Exhaust Fan + Spinning Blades
-            SpawnGlb("Assets/Art/Models/SM_Wall_ExhaustFan.glb", room.transform, new Vector3(-2.6f, 2.05f, 4.24f), 0.96f, Quaternion.Euler(0f, 180f, 0f));
+            // North Wall Industrial Exhaust Fan + Spinning Blades (positioned top-left above crates matching Station 1 concept!)
+            SpawnGlb("Assets/Art/Models/SM_Wall_ExhaustFan.glb", room.transform, new Vector3(-5.15f, 2.15f, 4.24f), 0.88f, Quaternion.Euler(0f, 180f, 0f));
             var fanSpinPivot = new GameObject("FanSpinPivot").transform;
             fanSpinPivot.SetParent(room.transform, false);
-            fanSpinPivot.position = new Vector3(-2.6f, 2.53f, 4.175f);
+            fanSpinPivot.position = new Vector3(-5.15f, 2.59f, 4.175f);
             fanSpinPivot.rotation = Quaternion.Euler(0f, 180f, 0f);
-            SpawnGlb("Assets/Art/Models/SM_Wall_FanBlades.glb", fanSpinPivot, new Vector3(0f, -0.335f, 0f), 0.67f, Quaternion.identity);
+            SpawnGlb("Assets/Art/Models/SM_Wall_FanBlades.glb", fanSpinPivot, new Vector3(0f, -0.31f, 0f), 0.62f, Quaternion.identity);
+
+            // Station 1 Grey Clay Blockout Props matching user's Station 1 concept art 1:1 (easy to swap with final Blender assets!)
+            BuildStation1GreyBlockout(room.transform);
 
             // Persistent Loop Carving on MainWorkbench (visible after Ending A cycle!)
             var carveTm = CreateSign(room.transform, new Vector3(0.6f, 0.935f, -5.05f), "Lần thứ 5. Đừng quên cô ấy.", 0.009f);
@@ -1258,8 +1263,8 @@ namespace ThePencilRoom.Editor
             tonemap.mode.value = TonemappingMode.ACES;
             AssetDatabase.AddObjectToAsset(tonemap, profile);
             var split = profile.Add<SplitToning>(true);
-            split.shadows.value = new Color(0.16f, 0.26f, 0.30f);    // Subtle cool teal shadows (not crushed)
-            split.highlights.value = new Color(0.98f, 0.82f, 0.58f); // Warm amber highlights
+            split.shadows.value = new Color(0.24f, 0.23f, 0.19f);    // Warm weathered concrete olive-grey shadows
+            split.highlights.value = new Color(0.98f, 0.86f, 0.66f); // Warm tungsten highlights
             split.balance.value = 0f;
             AssetDatabase.AddObjectToAsset(split, profile);
             var bloom = profile.Add<Bloom>(true);
@@ -2187,6 +2192,121 @@ namespace ThePencilRoom.Editor
                 foreach (var t in child.GetComponentsInChildren<Transform>(true))
                     GameObjectUtility.SetStaticEditorFlags(t.gameObject, giFlags);
             }
+        }
+
+        /// <summary>
+        /// Builds matte-grey clay blockout placeholder props around Station 1 matching the user's
+        /// Station 1 concept art 1:1 (PVC strip curtain, conduits, concrete pilasters, overhead HVAC duct,
+        /// dome pendant lamp, wall tool pegboard with tools, lower-shelf wood & toolbox, mallet, and rubber floor mat).
+        /// Grouped under Station1_GreyBlockout so each piece can be swapped cleanly with final models later.
+        /// </summary>
+        private static void BuildStation1GreyBlockout(Transform room)
+        {
+            var root = new GameObject("Station1_GreyBlockout").transform;
+            root.SetParent(room, false);
+
+            var matGrey = MakeMat(new Color(0.56f, 0.56f, 0.56f), 0.14f, 0f);
+            var matGreyDark = MakeMat(new Color(0.42f, 0.42f, 0.42f), 0.18f, 0f);
+            var matGreyLight = MakeMat(new Color(0.68f, 0.68f, 0.68f), 0.12f, 0f);
+
+            // 1. Dorm Doorway PVC Strip Curtain (X = -6.30, Z = -1.55)
+            var curtainRoot = new GameObject("Blockout_Dorm_StripCurtain").transform;
+            curtainRoot.SetParent(root, false);
+            curtainRoot.position = new Vector3(-6.30f, 0f, -1.55f);
+            MakeBoxNoCol("CurtainRail", curtainRoot, new Vector3(0f, 2.34f, 0f), new Vector3(0.08f, 0.08f, 1.38f), matGreyDark);
+            for (int i = 0; i < 6; i++)
+            {
+                float sz = -0.55f + i * 0.22f;
+                MakeBoxNoCol($"PVCStrip_{i}", curtainRoot, new Vector3(0f, 1.16f, sz), new Vector3(0.015f, 2.28f, 0.19f), matGreyLight);
+            }
+
+            // 2. Structural Concrete Pilasters & Upper West I-Beam framing Station 1
+            MakeBox("Blockout_St1_PilasterNW", root, new Vector3(-6.12f, 1.70f, 4.16f), new Vector3(0.36f, 3.40f, 0.34f), matGreyDark);
+            MakeBox("Blockout_St1_PilasterNE", root, new Vector3(-1.82f, 1.70f, 4.16f), new Vector3(0.38f, 3.40f, 0.36f), matGreyDark);
+            MakeBoxNoCol("Blockout_St1_WestIBeam", root, new Vector3(-6.14f, 3.12f, 1.20f), new Vector3(0.24f, 0.30f, 5.80f), matGreyDark);
+
+            // 3. Large Rectangular Overhead HVAC Duct with Flange Collars & Vent Grille (North wall ceiling)
+            var ductRoot = new GameObject("Blockout_St1_OverheadHVACDuct").transform;
+            ductRoot.SetParent(root, false);
+            MakeBoxNoCol("DuctMainRun", ductRoot, new Vector3(-3.35f, 3.04f, 4.02f), new Vector3(3.60f, 0.42f, 0.48f), matGrey);
+            MakeBoxNoCol("DuctElbowW", ductRoot, new Vector3(-5.05f, 3.04f, 4.15f), new Vector3(0.45f, 0.42f, 0.42f), matGreyDark);
+            foreach (float fx in new[] { -4.45f, -3.55f, -2.65f, -1.75f })
+                MakeBoxNoCol("DuctFlange", ductRoot, new Vector3(fx, 3.04f, 4.02f), new Vector3(0.05f, 0.46f, 0.52f), matGreyDark);
+            MakeBoxNoCol("DuctVentGrille", ductRoot, new Vector3(-4.20f, 3.02f, 3.77f), new Vector3(0.44f, 0.22f, 0.03f), matGreyDark);
+
+            // 4. Dual Conduits on West Wall (from Breaker up & over Dorm door) + Twin Vertical Pipes on Right Pilaster
+            var pipeRoot = new GameObject("Blockout_St1_WallPipes").transform;
+            pipeRoot.SetParent(root, false);
+            MakeBoxNoCol("BreakerConduitTop", pipeRoot, new Vector3(-6.22f, 2.75f, -0.60f), new Vector3(0.05f, 0.05f, 2.20f), matGreyDark);
+            MakeBoxNoCol("BreakerConduitDropA", pipeRoot, new Vector3(-6.22f, 0.60f, 0.42f), new Vector3(0.04f, 1.15f, 0.04f), matGreyDark);
+            MakeBoxNoCol("BreakerConduitDropB", pipeRoot, new Vector3(-6.22f, 0.60f, 0.50f), new Vector3(0.04f, 1.15f, 0.04f), matGreyDark);
+            // Twin vertical pipes on right pilaster + floor cables
+            MakeBoxNoCol("RightPilasterPipeA", pipeRoot, new Vector3(-1.88f, 1.65f, 3.96f), new Vector3(0.05f, 3.20f, 0.05f), matGreyDark);
+            MakeBoxNoCol("RightPilasterPipeB", pipeRoot, new Vector3(-1.76f, 1.65f, 3.96f), new Vector3(0.05f, 3.20f, 0.05f), matGreyDark);
+            MakeBoxNoCol("FloorCableA", pipeRoot, new Vector3(-2.35f, 0.02f, 3.55f), new Vector3(1.15f, 0.03f, 0.04f), matGreyDark);
+
+            // 5. Hanging Industrial Dome Pendant Lamp centered directly above Station 1 Workbench
+            var pendant = new GameObject("Blockout_St1_DomePendant").transform;
+            pendant.SetParent(root, false);
+            pendant.position = new Vector3(-3.25f, 2.48f, 3.45f);
+            MakeBoxNoCol("PendantCord", pendant, new Vector3(0f, 0.52f, 0f), new Vector3(0.025f, 0.98f, 0.025f), matGreyDark);
+            var dome = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            dome.name = "PendantShade";
+            Object.DestroyImmediate(dome.GetComponent<Collider>());
+            dome.transform.SetParent(pendant, false);
+            dome.transform.localPosition = Vector3.zero;
+            dome.transform.localScale = new Vector3(0.46f, 0.11f, 0.46f);
+            dome.GetComponent<Renderer>().sharedMaterial = matGreyDark;
+            var pSpotGo = new GameObject("PendantWarmSpot");
+            pSpotGo.transform.SetParent(pendant, false);
+            pSpotGo.transform.localPosition = new Vector3(0f, -0.08f, 0f);
+            pSpotGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            var pSpot = pSpotGo.AddComponent<Light>();
+            pSpot.type = LightType.Spot; pSpot.lightmapBakeType = LightmapBakeType.Baked;
+            pSpot.color = new Color(1.0f, 0.88f, 0.68f);
+            pSpot.range = 4.6f; pSpot.spotAngle = 82f; pSpot.intensity = 5.5f;
+
+            // 6. Wall Tool Pegboard with Grey Blockout Tool Silhouettes (Chisels, Files, Hammer, Square, Hand Saw)
+            var peg = new GameObject("Blockout_St1_ToolPegboard").transform;
+            peg.SetParent(root, false);
+            peg.position = new Vector3(-2.68f, 1.72f, 4.24f);
+            MakeBoxNoCol("PegboardPanel", peg, Vector3.zero, new Vector3(1.18f, 0.72f, 0.04f), matGrey);
+            MakeBoxNoCol("PegFrameTop", peg, new Vector3(0f, 0.37f, -0.01f), new Vector3(1.24f, 0.04f, 0.06f), matGreyDark);
+            MakeBoxNoCol("PegFrameBot", peg, new Vector3(0f, -0.37f, -0.01f), new Vector3(1.24f, 0.04f, 0.06f), matGreyDark);
+            MakeBoxNoCol("PegFrameL", peg, new Vector3(-0.60f, 0f, -0.01f), new Vector3(0.04f, 0.78f, 0.06f), matGreyDark);
+            MakeBoxNoCol("PegFrameR", peg, new Vector3(0.60f, 0f, -0.01f), new Vector3(0.04f, 0.78f, 0.06f), matGreyDark);
+            // 2 rows of chisels on left half
+            for (int r = 0; r < 2; r++)
+                for (int c = 0; c < 4; c++)
+                    MakeBoxNoCol($"Chisel_{r}_{c}", peg, new Vector3(-0.46f + c * 0.09f, 0.16f - r * 0.30f, -0.04f), new Vector3(0.032f, 0.22f, 0.025f), matGreyLight);
+            // Files & hammer in center
+            for (int f = 0; f < 3; f++)
+                MakeBoxNoCol($"File_{f}", peg, new Vector3(-0.02f + f * 0.09f, 0.14f, -0.04f), new Vector3(0.028f, 0.26f, 0.022f), matGreyLight);
+            MakeBoxNoCol("HammerHandle", peg, new Vector3(0.24f, 0.10f, -0.04f), new Vector3(0.03f, 0.28f, 0.025f), matGreyLight);
+            MakeBoxNoCol("HammerHead", peg, new Vector3(0.24f, -0.04f, -0.04f), new Vector3(0.11f, 0.04f, 0.035f), matGreyDark);
+            // Hand saw on right
+            MakeBoxNoCol("HandSawBlade", peg, new Vector3(0.45f, -0.02f, -0.04f), new Vector3(0.11f, 0.42f, 0.015f), matGreyLight);
+            MakeBoxNoCol("HandSawHandle", peg, new Vector3(0.45f, 0.22f, -0.04f), new Vector3(0.14f, 0.10f, 0.035f), matGreyDark);
+
+            // 7. Lower Shelf Clutter on Workbench_ZoneA (Stacked Cedar Billets + Wooden Toolbox)
+            var shelfWood = new GameObject("Blockout_St1_LowerShelfProps").transform;
+            shelfWood.SetParent(root, false);
+            shelfWood.position = new Vector3(-3.25f, 0.22f, 3.55f);
+            for (int row = 0; row < 3; row++)
+                for (int col = 0; col < 5; col++)
+                    MakeBoxNoCol($"ShelfBillet_{row}_{col}", shelfWood, new Vector3(-0.56f + col * 0.08f, row * 0.055f, 0f), new Vector3(0.068f, 0.048f, 0.48f), matGrey);
+            MakeBoxNoCol("LowerShelfToolbox", shelfWood, new Vector3(0.36f, 0.14f, 0f), new Vector3(0.44f, 0.28f, 0.34f), matGreyDark);
+
+            // 8. Tabletop Wooden Mallet & Spare Wood Blocks on right half of Station 1 Workbench
+            var mallet = new GameObject("Blockout_St1_WoodenMallet").transform;
+            mallet.SetParent(root, false);
+            mallet.position = new Vector3(-2.62f, 0.96f, 3.48f);
+            mallet.rotation = Quaternion.Euler(0f, 24f, 0f);
+            MakeBoxNoCol("MalletHead", mallet, new Vector3(0f, 0.03f, 0f), new Vector3(0.12f, 0.09f, 0.09f), matGreyDark);
+            MakeBoxNoCol("MalletHandle", mallet, new Vector3(-0.14f, 0.02f, 0f), new Vector3(0.24f, 0.032f, 0.032f), matGreyLight);
+
+            // 9. Perforated Anti-Fatigue Rubber Floor Mat right in front of Station 1 Workbench
+            MakeBoxNoCol("Blockout_St1_RubberFloorMat", root, new Vector3(-3.25f, 0.010f, 2.48f), new Vector3(1.38f, 0.020f, 0.74f), matGreyDark);
         }
 
         private static void SpawnWorkshopClutter(Transform room)

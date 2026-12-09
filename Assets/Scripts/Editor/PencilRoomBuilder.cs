@@ -31,15 +31,14 @@ namespace ThePencilRoom.Editor
             foreach (var root in scene.GetRootGameObjects())
                 Object.DestroyImmediate(root);
 
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            // Warm weathered olive-taupe concrete bunker atmosphere matching Station 1 concept art!
-            RenderSettings.ambientSkyColor = new Color(0.30f, 0.29f, 0.25f);
-            RenderSettings.ambientEquatorColor = new Color(0.22f, 0.21f, 0.18f);
-            RenderSettings.ambientGroundColor = new Color(0.14f, 0.135f, 0.12f);
+            // Low moody enclosed bunker ambient (zero sky bleed, deep shadowed corners matching concept art!)
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.11f, 0.105f, 0.095f);
+            RenderSettings.ambientIntensity = 0.25f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.15f, 0.145f, 0.128f);         // Warm dusty concrete haze
-            RenderSettings.fogDensity = 0.011f;
+            RenderSettings.fogColor = new Color(0.08f, 0.078f, 0.070f);         // Deep moody concrete haze
+            RenderSettings.fogDensity = 0.012f;
 
             // Load 1024px PBR Texture Suites (Albedo + Normal + Metallic/Smoothness Mask)
             var texFloorBase = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_ConcreteFloor_Base.png");
@@ -66,10 +65,11 @@ namespace ThePencilRoom.Editor
             var texFloorWarm = GetOrCreateWarmConcreteTex("Assets/Art/Textures/T_ConcreteFloor_Base.png", "Assets/Art/Textures/T_ConcreteFloor_Warm.png", new Color(0.76f, 0.74f, 0.66f));
             var texWallWarm  = GetOrCreateWarmConcreteTex("Assets/Art/Textures/T_ConcreteWall_Base.png",  "Assets/Art/Textures/T_ConcreteWall_Warm.png",  new Color(0.84f, 0.81f, 0.72f));
 
-            var matConcreteFloor = MakeMat(new Color(0.95f, 0.93f, 0.88f), 0.16f, 0f, null, texFloorWarm, new Vector2(3.4f, 2.5f), texFloorNrm, 1.25f, texFloorMask);
-            var matConcreteDark  = MakeMat(new Color(0.62f, 0.60f, 0.55f), 0.16f, 0f, null, texWallWarm,  new Vector2(3.2f, 1.4f), texWallNrm,  1.1f,  texWallMask);
-            var matConcreteWall  = MakeMat(new Color(0.98f, 0.96f, 0.90f), 0.14f, 0f, null, texWallWarm,  new Vector2(3.2f, 1.4f), texWallNrm,  1.35f, texWallMask);
-            var matCeiling       = MakeMat(new Color(0.76f, 0.74f, 0.68f), 0.12f, 0f, null, texWallWarm,  new Vector2(3.0f, 2.2f), texWallNrm,  1.0f,  texWallMask);
+            // Matte weathered concrete materials: lower #8E8C86 tint, low smoothness (0.12 wall / 0.28 floor), reduced tiling (1.4, 1.0) so water streaks never repeat artificially!
+            var matConcreteFloor = MakeMat(new Color(0.56f, 0.55f, 0.52f), 0.28f, 0f, null, texFloorWarm, new Vector2(2.2f, 1.8f), texFloorNrm, 1.15f, texFloorMask);
+            var matConcreteDark  = MakeMat(new Color(0.40f, 0.39f, 0.37f), 0.14f, 0f, null, texWallWarm,  new Vector2(1.5f, 1.0f), texWallNrm,  1.05f, texWallMask);
+            var matConcreteWall  = MakeMat(new Color(0.58f, 0.57f, 0.53f), 0.12f, 0f, null, texWallWarm,  new Vector2(1.4f, 1.0f), texWallNrm,  1.20f, texWallMask);
+            var matCeiling       = MakeMat(new Color(0.44f, 0.43f, 0.40f), 0.10f, 0f, null, texWallWarm,  new Vector2(1.6f, 1.4f), texWallNrm,  0.95f, texWallMask);
             var matOak = MakeMat(new Color(0.95f, 0.90f, 0.85f), 0.42f, 0f, null, texBenchBase != null ? texBenchBase : texCedarBase, new Vector2(1.8f, 1.2f), texBenchNrm != null ? texBenchNrm : texCedarNrm, 0.95f, texBenchMask != null ? texBenchMask : texCedarMask);
             var matSteel = MakeMat(new Color(0.85f, 0.88f, 0.90f), 0.78f, 0.72f, null, texSteelBase, null, texSteelNrm, 0.85f, texSteelMask);
             var matGraphite = MakeMat(new Color(0.165f, 0.165f, 0.173f), 0.22f, 0.1f);// #2A2A2C Graphite Dust
@@ -214,8 +214,8 @@ namespace ThePencilRoom.Editor
                 lt.type = LightType.Point;
                 lt.lightmapBakeType = LightmapBakeType.Mixed;
                 lt.color = new Color(0.94f, 0.92f, 0.84f); // Warm-neutral industrial light matching weathered concrete concept
-                lt.range = 12.5f;
-                lt.intensity = 8.5f;
+                lt.range = 9.5f;
+                lt.intensity = 4.2f;
                 lt.shadows = LightShadows.Soft;
                 lt.shadowStrength = 0.55f;
                 lightsList.Add(lt);
@@ -542,7 +542,7 @@ namespace ThePencilRoom.Editor
                 var sp = spotGo.AddComponent<Light>();
                 sp.type = LightType.Spot; sp.lightmapBakeType = LightmapBakeType.Mixed;
                 sp.color = new Color(1.0f, 0.714f, 0.345f);
-                sp.range = 4.8f; sp.spotAngle = 76f; sp.innerSpotAngle = 36f; sp.intensity = 7.4f;
+                sp.range = 4.6f; sp.spotAngle = 72f; sp.innerSpotAngle = 34f; sp.intensity = 4.2f;
                 sp.shadows = LightShadows.Soft;
                 CreateLightCone($"BenchCone_{lpx}", room.transform, new Vector3(lpx, 1.48f, -5.72f), Quaternion.Euler(-14f, 0f, 0f), 0.08f, 0.56f, 0.62f, new Color(1.0f, 0.78f, 0.42f, 0.075f));
             }
@@ -629,7 +629,7 @@ namespace ThePencilRoom.Editor
             var vsp = viseSpotGo.AddComponent<Light>();
             vsp.type = LightType.Spot; vsp.lightmapBakeType = LightmapBakeType.Mixed;
             vsp.color = new Color(1.0f, 0.714f, 0.345f); vsp.range = 3.8f; vsp.spotAngle = 72f; vsp.innerSpotAngle = 34f;
-            vsp.intensity = 7.8f; vsp.shadows = LightShadows.Soft;
+            vsp.intensity = 4.2f; vsp.shadows = LightShadows.Soft;
             CreatePointLight("ViseLeftFillLight", viseSt.transform, new Vector3(-0.24f, 0.28f, -0.32f), new Color(0.74f, 0.88f, 0.80f), 2.8f, 1.2f, LightmapBakeType.Baked);
             CreateAmbientDustMotes("ViseDustMotes", viseSt.transform, new Vector3(0.10f, 0.35f, 0.05f), new Vector3(0.95f, 0.55f, 0.70f), new Color(1.0f, 0.82f, 0.48f, 0.32f), 20);
 
@@ -660,7 +660,7 @@ namespace ThePencilRoom.Editor
             var st2Sp = st2SpotGo.AddComponent<Light>();
             st2Sp.type = LightType.Spot; st2Sp.lightmapBakeType = LightmapBakeType.Mixed;
             st2Sp.color = new Color(1.0f, 0.894f, 0.710f); // #FFE4B5 warm pale gold
-            st2Sp.range = 4.6f; st2Sp.spotAngle = 74f; st2Sp.innerSpotAngle = 36f; st2Sp.intensity = 8.4f;
+            st2Sp.range = 4.4f; st2Sp.spotAngle = 70f; st2Sp.innerSpotAngle = 34f; st2Sp.intensity = 4.6f;
             st2Sp.shadows = LightShadows.Soft;
             CreateLightCone("Station2_LightCone", cutSt.transform, new Vector3(-0.10f, 0.88f, 0.10f), Quaternion.Euler(6f, 0f, 0f), 0.10f, 0.68f, 0.95f, new Color(1.0f, 0.89f, 0.71f, 0.055f));
             CreateAmbientDustMotes("Station2_DustMotes", cutSt.transform, new Vector3(-0.08f, 0.48f, 0.08f), new Vector3(1.85f, 0.65f, 1.05f), new Color(1.0f, 0.90f, 0.72f, 0.28f), 22);
@@ -1274,7 +1274,7 @@ namespace ThePencilRoom.Editor
             grain.intensity.value = 0.05f; grain.type.value = FilmGrainLookup.Thin1;
             AssetDatabase.AddObjectToAsset(grain, profile);
             var colAdj = profile.Add<ColorAdjustments>(true);
-            colAdj.postExposure.value = 0.95f; colAdj.contrast.value = 6f; colAdj.saturation.value = -8f;
+            colAdj.postExposure.value = 0.55f; colAdj.contrast.value = 10f; colAdj.saturation.value = -8f;
             AssetDatabase.AddObjectToAsset(colAdj, profile);
             var chrom = profile.Add<ChromaticAberration>(true);
             chrom.intensity.value = 0.01f;
@@ -2287,7 +2287,7 @@ namespace ThePencilRoom.Editor
             var pSpot = pSpotGo.AddComponent<Light>();
             pSpot.type = LightType.Spot; pSpot.lightmapBakeType = LightmapBakeType.Baked;
             pSpot.color = new Color(1.0f, 0.88f, 0.68f);
-            pSpot.range = 4.6f; pSpot.spotAngle = 82f; pSpot.intensity = 5.5f;
+            pSpot.range = 4.2f; pSpot.spotAngle = 74f; pSpot.intensity = 3.4f;
 
             // 6. Wall Tool Pegboard with Grey Blockout Tool Silhouettes (Chisels, Files, Hammer, Square, Hand Saw)
             var peg = new GameObject("Blockout_St1_ToolPegboard").transform;

@@ -2070,7 +2070,7 @@ namespace ThePencilRoom
         {
             if (Kind == StationKind.ViseAndGroove)
             {
-                if (SecondaryAnimatedPart != null && _capturedSecondaryOrigin)
+                if (SecondaryAnimatedPart != null && _capturedSecondaryOrigin && GetComponentInChildren<BenchViseController>() == null)
                 {
                     float targetJawDeg = (_viseClamped && SlottedItem != null) ? -2f : 16f;
                     SecondaryAnimatedPart.localRotation = Quaternion.Slerp(

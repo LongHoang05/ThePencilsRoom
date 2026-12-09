@@ -551,15 +551,15 @@ namespace ThePencilRoom.Editor
             }
             CreateAmbientDustMotes("BenchDustMotes", room.transform, new Vector3(-0.42f, 1.38f, -5.40f), new Vector3(4.2f, 0.65f, 0.95f), new Color(1.0f, 0.82f, 0.50f, 0.34f), 24);
 
-            // Station 1 Vise mounted SIDEWAYS (+90° Y so T-handle sticks out LEFT -X!) at front-left of 2.20m Workbench, seated flush at benchATopY!
-            var viseSt = CreateBenchStation("Station_ViseGroove", room.transform, new Vector3(-4.18f, benchATopY + 0.005f, 3.38f), StationKind.ViseAndGroove, "1. KẸP & ĐỤC RÃNH");
+            // Station 1 Vise mounted SIDEWAYS (+90° Y so T-handle sticks out LEFT -X!) squarely on the left edge of the 2.20m Workbench!
+            var viseSt = CreateBenchStation("Station_ViseGroove", room.transform, new Vector3(-4.08f, benchATopY + 0.005f, 3.38f), StationKind.ViseAndGroove, "1. KẸP & ĐỤC RÃNH");
             viseSt.transform.localScale = Vector3.one * 1.68f;
             viseSt.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
 
-            // Mount Bench_Vise right at the FRONT EDGE of Workbench_ZoneA so Vise_Handle overhangs in clear air and spins 360° with ZERO table clipping!
+            // Mount Bench_Vise squarely on the left edge of Workbench_ZoneA so the full cast-iron base rests on wood and ONLY Vise_Handle overhangs left!
             var benchViseHolder = new GameObject("Bench_Vise");
             benchViseHolder.transform.SetParent(viseSt.transform, false);
-            benchViseHolder.transform.localPosition = new Vector3(-0.04f, 0.0f, -0.095f);
+            benchViseHolder.transform.localPosition = new Vector3(-0.04f, 0.0f, -0.04f);
             benchViseHolder.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
             benchViseHolder.transform.localScale = Vector3.one * 0.40f;
             var viseGlbAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Station1_BenchVise.glb");
@@ -585,13 +585,13 @@ namespace ThePencilRoom.Editor
             // Left-hand steady anchor resting on the left side of the horizontal wood slat during vise clamping
             var woodSteady = new GameObject("WoodSteadyAnchor").transform;
             woodSteady.SetParent(viseSt.transform, false);
-            woodSteady.localPosition = new Vector3(-0.15f, 0.148f, -0.045f);
+            woodSteady.localPosition = new Vector3(-0.15f, 0.148f, 0.010f);
             woodSteady.localRotation = Quaternion.Euler(22f, 28f, -12f);
             benchViseCtrl.WoodSteadyAnchor = woodSteady;
 
             viseSt.SecondaryAnimatedPart = benchViseCtrl.ViseMovingJaw != null ? benchViseCtrl.ViseMovingJaw : benchViseHolder.transform;
             // Lay the wood slat FLAT HORIZONTALLY nestled inside the jaws, top face flush with the silver jaw plates!
-            viseSt.SlotAnchor.localPosition = new Vector3(-0.04f, 0.140f, -0.193f);
+            viseSt.SlotAnchor.localPosition = new Vector3(-0.04f, 0.140f, -0.138f);
             viseSt.SlotAnchor.localRotation = Quaternion.identity;
 
             // New Woodcarving Gouge (SM_Tool_WoodcarvingGouge.glb wrapped so local +Z points directly out of Blade_Tip!)

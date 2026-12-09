@@ -1591,7 +1591,8 @@ namespace ThePencilRoom.Editor
                 float by = holder.transform.InverseTransformPoint(new Vector3(sb.center.x, sb.min.y, sb.center.z)).y;
                 inst.transform.localPosition += new Vector3(-lc.x, -by, -lc.z);
             }
-            holder.transform.localRotation = rot;
+            // Rotate 180Y so Workbench_Drawer faces OUTWARD toward the player on every bench!
+            holder.transform.localRotation = rot * Quaternion.Euler(0f, 180f, 0f);
 
             // Wire interactive wooden drawer animation (WorkshopDrawerController) + trigger collider on Workbench_Drawer!
             Transform drawerTr = null;

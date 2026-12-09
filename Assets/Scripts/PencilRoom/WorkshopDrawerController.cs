@@ -58,10 +58,8 @@ namespace ThePencilRoom
 
             _closedLocalPos = drawerTransform.localPosition;
 
-            // The table holder faces -forward toward the player (-Z at 0 deg Y, +Z at 180 deg Y).
-            // Convert the exact world-space outward vector into the drawer parent's local space
-            // so Blender's +90X rotation and non-uniform bench scale never skew the slide!
-            Vector3 worldOutward = -transform.forward;
+            // After 180Y alignment in SpawnFittedBench, +transform.forward points straight OUTWARD toward the player!
+            Vector3 worldOutward = transform.forward;
             worldOutward.y = 0f;
             if (worldOutward.sqrMagnitude < 0.0001f) worldOutward = Vector3.back;
             worldOutward.Normalize();

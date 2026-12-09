@@ -322,16 +322,16 @@ namespace ThePencilRoom.Editor
             SpawnGlb("Assets/Art/Models/SM_Wall_PosterBoard.glb", room.transform, new Vector3(9.26f, 1.50f, 1.65f), 1.15f, Quaternion.Euler(0f, -90f, 0f));
             SpawnGlb("Assets/Art/Models/SM_Wall_Clock.glb", room.transform, new Vector3(1.10f, 2.25f, 4.24f), 0.48f, Quaternion.Euler(0f, 180f, 0f));
 
-            // Timber Planks along South-West wall + 3 Real Wooden Stacked Crates in NW corner (balanced 0.68m crates matching Station 1 photo!)
+            // Timber Planks along South-West wall + 3 LARGE Chunky Wooden Stacked Crates in NW corner (0.86m wide matching photo!)
             SpawnGlb("Assets/Art/Models/SM_Timber_Stack.glb", room.transform, new Vector3(-4.65f, 0f, -2.75f), 1.25f, Quaternion.identity);
-            var crateA = SpawnGlb("Assets/Art/Models/SM_St1_CornerCrate.fbx", room.transform, new Vector3(-5.66f, 0f, 3.82f), 0.68f, Quaternion.Euler(0f, 4f, 0f));
+            var crateA = SpawnGlb("Assets/Art/Models/SM_St1_CornerCrate.fbx", room.transform, new Vector3(-5.50f, 0f, 3.88f), 0.86f, Quaternion.Euler(0f, 3f, 0f));
             crateA.name = "Prop_St1_CrateStackA";
-            float crateATopY = GetVisualTopY(crateA, 0.48f);
-            var crateC = SpawnGlb("Assets/Art/Models/SM_St1_CornerCrate.fbx", room.transform, new Vector3(-4.98f, 0f, 3.58f), 0.68f, Quaternion.Euler(0f, -6f, 0f));
+            float crateATopY = GetVisualTopY(crateA, 0.61f);
+            var crateC = SpawnGlb("Assets/Art/Models/SM_St1_CornerCrate.fbx", room.transform, new Vector3(-4.84f, 0f, 3.44f), 0.86f, Quaternion.Euler(0f, -5f, 0f));
             crateC.name = "Prop_St1_CrateStackC";
-            var crateB = SpawnGlb("Assets/Art/Models/SM_St1_CornerCrate.fbx", room.transform, new Vector3(-5.54f, crateATopY, 3.80f), 0.66f, Quaternion.Euler(0f, 7f, 0f));
+            var crateB = SpawnGlb("Assets/Art/Models/SM_St1_CornerCrate.fbx", room.transform, new Vector3(-5.42f, crateATopY, 3.84f), 0.84f, Quaternion.Euler(0f, 6f, 0f));
             crateB.name = "Prop_St1_CrateStackB";
-            var cornerCrateCol = MakeBox("Prop_St1_CrateStackCollider", room.transform, new Vector3(-5.32f, 0.48f, 3.72f), new Vector3(1.36f, 0.96f, 0.68f), matConcreteDark);
+            var cornerCrateCol = MakeBox("Prop_St1_CrateStackCollider", room.transform, new Vector3(-5.22f, 0.60f, 3.68f), new Vector3(1.48f, 1.22f, 0.88f), matConcreteDark);
             cornerCrateCol.GetComponent<Renderer>().enabled = false;
 
             var supplyLightGo = new GameObject("SupplyBayLight");
@@ -2304,16 +2304,24 @@ namespace ThePencilRoom.Editor
             bulb.transform.SetParent(pendant, false);
             bulb.transform.localPosition = new Vector3(0f, -0.045f, 0f);
             bulb.transform.localScale = Vector3.one * 0.095f;
-            bulb.GetComponent<Renderer>().sharedMaterial = MakeMat(new Color(1f, 0.95f, 0.80f), 0.9f, 0f, new Color(1f, 0.88f, 0.62f) * 3.8f);
+            bulb.GetComponent<Renderer>().sharedMaterial = MakeMat(new Color(1f, 0.97f, 0.86f), 0.9f, 0f, new Color(1f, 0.90f, 0.66f) * 6.5f);
             var pSpotGo = new GameObject("PendantWarmSpot");
             pSpotGo.transform.SetParent(pendant, false);
             pSpotGo.transform.localPosition = new Vector3(0f, -0.08f, 0f);
             pSpotGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             var pSpot = pSpotGo.AddComponent<Light>();
-            pSpot.type = LightType.Spot; pSpot.lightmapBakeType = LightmapBakeType.Mixed;
-            pSpot.color = new Color(1.0f, 0.86f, 0.64f);
-            pSpot.range = 5.4f; pSpot.spotAngle = 82f; pSpot.innerSpotAngle = 38f; pSpot.intensity = 6.2f;
+            pSpot.type = LightType.Spot; pSpot.lightmapBakeType = LightmapBakeType.Realtime;
+            pSpot.color = new Color(1.0f, 0.89f, 0.68f);
+            pSpot.range = 6.8f; pSpot.spotAngle = 92f; pSpot.innerSpotAngle = 48f; pSpot.intensity = 11.5f;
             pSpot.shadows = LightShadows.Soft;
+            var pFillGo = new GameObject("PendantWarmFill");
+            pFillGo.transform.SetParent(pendant, false);
+            pFillGo.transform.localPosition = new Vector3(0f, -0.14f, 0f);
+            var pFill = pFillGo.AddComponent<Light>();
+            pFill.type = LightType.Point; pFill.lightmapBakeType = LightmapBakeType.Realtime;
+            pFill.color = new Color(1.0f, 0.87f, 0.65f);
+            pFill.range = 5.6f; pFill.intensity = 2.6f;
+            pFill.shadows = LightShadows.None;
 
             // 6. Real Meshy AI Woodworker's Tool Pegboard (SM_St1_ToolPegboard.glb) mounted flush on North wall!
             var peg = SpawnGlb("Assets/Art/Models/SM_St1_ToolPegboard.glb", root, new Vector3(-2.66f, 1.38f, 4.24f), 1.24f, Quaternion.Euler(0f, 180f, 0f));

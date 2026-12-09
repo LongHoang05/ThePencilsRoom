@@ -240,8 +240,8 @@ namespace ThePencilRoom
             return st.Kind switch
             {
                 StationKind.ViseAndGroove when st.IsFittingLeadAnim => new Vector3(0.01f, 0.145f, -0.255f),
-                StationKind.ViseAndGroove when st.IsViseCrankingPhase => new Vector3(0.24f, 0.14f, -0.78f),
-                StationKind.ViseAndGroove => new Vector3(0.00f, 0.44f, -0.44f),
+                StationKind.ViseAndGroove when st.IsViseCrankingPhase => new Vector3(-0.42f, 0.22f, -0.66f),
+                StationKind.ViseAndGroove => new Vector3(0.00f, 0.44f, -0.46f),
                 StationKind.GlueAndPress when st.IsFittingLeadAnim => st.transform.TransformDirection(new Vector3(0.00f, 0.165f, -0.235f)),
                 StationKind.GlueAndPress when st.IsPressingPhase => st.transform.TransformDirection(new Vector3(0.00f, 0.86f, -0.94f)),
                 StationKind.GraphiteCutter when st.IsStation2Extruding => new Vector3(0.86f, 0.44f, -0.92f),
@@ -344,8 +344,8 @@ namespace ThePencilRoom
                 Vector3 lookOffset = FocusedStation.Kind switch
                 {
                     StationKind.ViseAndGroove when FocusedStation.IsFittingLeadAnim => new Vector3(0f, 0.008f, 0f),
-                    StationKind.ViseAndGroove when FocusedStation.IsViseCrankingPhase => new Vector3(0.00f, -0.10f, -0.24f),
-                    StationKind.ViseAndGroove => new Vector3(0f, -0.02f, -0.04f),
+                    StationKind.ViseAndGroove when FocusedStation.IsViseCrankingPhase => new Vector3(-0.18f, -0.08f, 0.00f),
+                    StationKind.ViseAndGroove => new Vector3(0f, -0.02f, 0.00f),
                     StationKind.GlueAndPress when FocusedStation.IsFittingLeadAnim => FocusedStation.transform.TransformDirection(new Vector3(0f, 0.006f, 0f)),
                     StationKind.GlueAndPress when FocusedStation.IsPressingPhase => FocusedStation.transform.TransformDirection(new Vector3(0f, 0.36f, 0f)),
                     StationKind.GraphiteCutter when FocusedStation.IsStation2Extruding => new Vector3(0.84f, 0.04f, -0.08f),

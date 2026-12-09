@@ -33,6 +33,7 @@ namespace ThePencilRoom
         public PencilItem HeldItem { get; private set; }
         public PencilItem HoveredItem { get; private set; }
         public WorkStation HoveredStation { get; private set; }
+        public WorkshopDrawerController HoveredDrawer { get; private set; }
         public Vector3 HoveredHitPoint { get; private set; }
         public bool IsInspecting { get; private set; }
         public bool IsWorkingStation { get; private set; }
@@ -408,6 +409,7 @@ namespace ThePencilRoom
         {
             HoveredItem = null;
             HoveredStation = null;
+            HoveredDrawer = null;
             if (CameraTransform == null) return;
 
             Ray ray = new Ray(CameraTransform.position, CameraTransform.forward);
@@ -422,6 +424,12 @@ namespace ThePencilRoom
                 {
                     if (item == HeldItem) continue;
                     if (HoveredItem == null) HoveredItem = item;
+                }
+
+                var drawer = hit.collider.GetComponentInParent<WorkshopDrawerController>();
+                if (drawer != null && HoveredDrawer == null)
+                {
+                    HoveredDrawer = drawer;
                 }
 
                 var st = hit.collider.GetComponentInParent<WorkStation>();
@@ -486,6 +494,14 @@ namespace ThePencilRoom
                 }
                 else
                 {
+                    // Open/close wooden workbench drawer when looking directly at it
+                    if (HoveredDrawer != null && HoveredItem == null)
+                    {
+                        HoveredDrawer.ToggleDrawer();
+                        TriggerHandAction(HandActionAnimType.PressInteract, HandPoseType.OpenReach);
+                        return;
+                    }
+
                     // Pick up loose physical item OR ask WorkStation.TryTakeItem (enforces clamp/kiln locks!)
                     if (HoveredItem != null && !HoveredItem.IsClamped)
                     {
@@ -981,6 +997,9 @@ namespace ThePencilRoom
                 if (HeldItem.PartKind == RawPartKind.FerruleKit && HoveredItem.Stage == PencilStage.Painted)
                     return "[E] Gắn vòng kim loại & tẩy hoàn thiện bút";
             }
+
+            if (HeldItem == null && HoveredDrawer != null && HoveredItem == null)
+                return HoveredDrawer.GetPromptText();
 
             if (HoveredStation != null)
                 return HoveredStation.GetPromptText(this, PencilRoomGameManager.Instance);

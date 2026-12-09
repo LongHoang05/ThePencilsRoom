@@ -315,6 +315,7 @@ namespace ThePencilRoom
         private float _basePressure = 0.55f;
         private float _knifePosX = 0.13f;
         private float _knifeDir = -1f;
+        private float _carvePauseTimer;
         private float _bladeAngleDeg;
         private float _bladeSpeed;
         private float _bladeVibration;
@@ -3382,6 +3383,7 @@ namespace ThePencilRoom
             _knifePosX = 0.13f;
             _knifePosZ = 0f;
             _knifeDir = -1f;
+            _carvePauseTimer = 0f;
             _bladeAngleDeg = 0f;
             _bladeSpeed = 0f;
             _bladeVibration = 0f;
@@ -3927,19 +3929,45 @@ namespace ThePencilRoom
                 gm.Player?.AddCameraImpulse(0.006f);
             }
 
-            // Simple satisfying hold-LMB auto-carve: blade sweeps cleanly back & forth along entire wood billet
+            // One-direction carving pass (+0.135 -> -0.135), then rest ~1.0s while lifting & resetting to start, then carve the same direction again!
+            _knifeDir = -1f;
+            if (_carvePauseTimer > 0f)
+            {
+                _carvePauseTimer = Mathf.Max(0f, _carvePauseTimer - dt);
+                _activelyCuttingWood = false;
+                _bladeSpeed = 0f;
+                _bladeVibration = 0f;
+
+                if (AnimatedLeverOrHead != null && SlotAnchor != null)
+                {
+                    float pauseProgress = 1f - (_carvePauseTimer / 1.0f); // 0 -> 1 over 1.0s
+                    // Smooth arc back above the wood billet without flipping the gouge orientation
+                    float returnT = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((pauseProgress - 0.15f) / 0.65f));
+                    float liftArc = Mathf.Sin(Mathf.Clamp01(pauseProgress / 0.90f) * Mathf.PI) * 0.055f;
+                    float visualX = Mathf.Lerp(-0.135f, 0.135f, returnT);
+                    Vector3 slotPos = SlotAnchor.localPosition;
+                    float handleTrailX = 0.095f;
+                    Vector3 restHoverPos = new Vector3(
+                        slotPos.x + visualX + handleTrailX,
+                        slotPos.y + 0.058f + liftArc,
+                        slotPos.z);
+                    Quaternion restRot = Quaternion.Euler(18f, -90f, 0f);
+                    AnimatedLeverOrHead.localPosition = Vector3.Lerp(AnimatedLeverOrHead.localPosition, restHoverPos, dt * 16f);
+                    AnimatedLeverOrHead.localRotation = Quaternion.Slerp(AnimatedLeverOrHead.localRotation, restRot, dt * 14f);
+                }
+
+                if (_carvePauseTimer <= 0f)
+                    _knifePosX = 0.135f;
+                return;
+            }
+
             float sweepSpeed = 0.21f;
             float prevKnifeX = _knifePosX;
             _knifePosX += _knifeDir * sweepSpeed * dt;
             if (_knifePosX <= -0.135f)
             {
                 _knifePosX = -0.135f;
-                _knifeDir = 1f;
-            }
-            else if (_knifePosX >= 0.135f)
-            {
-                _knifePosX = 0.135f;
-                _knifeDir = -1f;
+                _carvePauseTimer = 1.0f;
             }
             float stepDist = Mathf.Abs(_knifePosX - prevKnifeX);
             _knifePosZ = 0f;

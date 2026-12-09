@@ -521,11 +521,11 @@ namespace ThePencilRoom.Editor
             var benchAVis = SpawnFittedBench(workshopTablePath, room.transform, new Vector3(-3.35f, 0f, 3.55f), 2.20f, 0.92f, 1.15f, Quaternion.identity);
             float benchATopY = GetVisualTopY(benchAVis, 0.92f);
 
-            // Zone B Workbench FLUSH AGAINST NORTH WALL (X=+1.05, Z=+3.55) using new SM_Env_WorkshopTable.glb!
-            var benchBCol = MakeBox("Workbench_ZoneB", room.transform, new Vector3(1.05f, 0.46f, 3.55f), new Vector3(2.15f, 0.92f, 1.32f), matOak);
+            // Zone B Workbench FLUSH AGAINST NORTH WALL (X=+1.05, Z=+3.55) lowered slightly to 0.78m for comfortable Station 2 kneading & extruding!
+            var benchBCol = MakeBox("Workbench_ZoneB", room.transform, new Vector3(1.05f, 0.39f, 3.55f), new Vector3(2.15f, 0.78f, 1.32f), matOak);
             benchBCol.GetComponent<Renderer>().enabled = false;
-            var benchBVis = SpawnFittedBench(workshopTablePath, room.transform, new Vector3(1.05f, 0f, 3.55f), 2.15f, 0.92f, 1.32f, Quaternion.identity);
-            float benchBTopY = GetVisualTopY(benchBVis, 0.92f);
+            var benchBVis = SpawnFittedBench(workshopTablePath, room.transform, new Vector3(1.05f, 0f, 3.55f), 2.15f, 0.78f, 1.32f, Quaternion.identity);
+            float benchBTopY = GetVisualTopY(benchBVis, 0.78f);
 
             // Zone C+D Compact 2-Table Finishing Line FLUSH AGAINST SOUTH WALL (Table 1: Glue+Sand, Table 2: Paint+Sharpener), FACING NORTH (+Z)!
             var benchColGo = MakeBox("MainWorkbench", room.transform, new Vector3(-0.42f, 0.46f, -5.45f), new Vector3(4.45f, 0.92f, 1.20f), matOak);

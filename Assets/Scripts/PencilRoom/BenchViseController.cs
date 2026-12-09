@@ -63,6 +63,7 @@ namespace ThePencilRoom
         private bool _initialized;
         private HandPoseController _grippingHand;
         private float _lastAudioAngle;
+        private Coroutine _autoOpenRoutine;
 
         private void Awake()
         {
@@ -207,6 +208,41 @@ namespace ThePencilRoom
             CurrentHandleAngle -= (deltaOffset / Mathf.Max(0.0001f, ThreadPitch)) * 360f;
             ApplyJawAndHandleTransform();
             EvaluateClampState(forceEvent: false);
+        }
+
+        /// <summary>
+        /// Tự động xoay tay quay ngược chiều và lùi ngàm kẹp mở ra mượt mà sau khi đục rãnh xong.
+        /// </summary>
+        public void AnimateOpen(float duration = 0.85f)
+        {
+            if (!_initialized) InitializeMechanicalState();
+            if (_autoOpenRoutine != null) StopCoroutine(_autoOpenRoutine);
+            if (!isActiveAndEnabled)
+            {
+                SetClampProgress01(0f);
+                return;
+            }
+            _autoOpenRoutine = StartCoroutine(CoAnimateOpen(Mathf.Max(0.15f, duration)));
+        }
+
+        private System.Collections.IEnumerator CoAnimateOpen(float duration)
+        {
+            float startP = ClampProgress01;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
+                SetClampProgress01(Mathf.Lerp(startP, 0f, t));
+                if (Mathf.Abs(CurrentHandleAngle - _lastAudioAngle) >= 55f)
+                {
+                    _lastAudioAngle = CurrentHandleAngle;
+                    PencilRoomAudio.Instance?.PlayScrollTick(0.38f);
+                }
+                yield return null;
+            }
+            SetClampProgress01(0f);
+            _autoOpenRoutine = null;
         }
 
         /// <summary>

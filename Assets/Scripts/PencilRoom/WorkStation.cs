@@ -4080,6 +4080,8 @@ namespace ThePencilRoom
             }
             _workProgress = 1f;
             _viseClamped = false;
+            SlottedItem.IsClamped = false;
+            GetBenchVise()?.AnimateOpen(0.85f);
             float absOff = 0f;
             int carvedCount = 0;
             int splinters = 0;

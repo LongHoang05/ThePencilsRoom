@@ -508,28 +508,23 @@ namespace ThePencilRoom.Editor
 
             SpawnWorkshopClutter(room.transform);
 
-            // Zone A Workbench (Station 1: Vise & Groove) FLUSH AGAINST NORTH WALL (X=-3.25, Z=+3.55)!
+            // Zone A Workbench (Station 1: Vise & Groove) FLUSH AGAINST NORTH WALL (X=-3.25, Z=+3.55) using new SM_Env_WorkshopTable.glb!
+            const string workshopTablePath = "Assets/Art/Models/SM_Env_WorkshopTable.glb";
             var benchACol = MakeBox("Workbench_ZoneA", room.transform, new Vector3(-3.25f, 0.46f, 3.55f), new Vector3(1.90f, 0.92f, 1.15f), matOak);
             benchACol.GetComponent<Renderer>().enabled = false;
-            var benchAVis = SpawnGlb("Assets/Art/Models/SM_Env_WorkshopBench.glb", room.transform, new Vector3(-3.25f, 0f, 3.55f), 1.90f, Quaternion.identity);
-            benchAVis.transform.localScale = new Vector3(1.0f, 0.92f / 0.814f, 1.0f);
+            SpawnFittedBench(workshopTablePath, room.transform, new Vector3(-3.25f, 0f, 3.55f), 1.90f, 0.92f, 1.15f, Quaternion.identity);
 
-            // Zone B Workbench FLUSH AGAINST NORTH WALL (X=+1.05, Z=+3.55)!
+            // Zone B Workbench FLUSH AGAINST NORTH WALL (X=+1.05, Z=+3.55) using new SM_Env_WorkshopTable.glb!
             var benchBCol = MakeBox("Workbench_ZoneB", room.transform, new Vector3(1.05f, 0.46f, 3.55f), new Vector3(2.15f, 0.92f, 1.32f), matOak);
             benchBCol.GetComponent<Renderer>().enabled = false;
-            var benchBVis = SpawnGlb("Assets/Art/Models/SM_Env_WorkshopBench.glb", room.transform, new Vector3(1.05f, 0f, 3.55f), 2.15f, Quaternion.identity);
-            float benchBH = 0.814f * (2.15f / 1.899f);
-            float benchBD = 1.050f * (2.15f / 1.899f);
-            benchBVis.transform.localScale = new Vector3(1.0f, 0.92f / benchBH, 1.32f / benchBD);
+            SpawnFittedBench(workshopTablePath, room.transform, new Vector3(1.05f, 0f, 3.55f), 2.15f, 0.92f, 1.32f, Quaternion.identity);
 
             // Zone C+D Continuous Finishing Workbench Line FLUSH AGAINST SOUTH WALL & WEST STEP WALL (X=+0.25, Z=-5.45), FACING NORTH (+Z)!
             var benchColGo = MakeBox("MainWorkbench", room.transform, new Vector3(0.25f, 0.46f, -5.45f), new Vector3(5.80f, 0.92f, 1.20f), matOak);
             benchColGo.GetComponent<Renderer>().enabled = false;
-            float segH = 0.814f * (1.45f / 1.899f);
             foreach (float bx in new[] { -1.92f, -0.47f, 0.98f, 2.43f })
             {
-                var segVis = SpawnGlb("Assets/Art/Models/SM_Env_WorkshopBench.glb", room.transform, new Vector3(bx, 0f, -5.45f), 1.45f, Quaternion.Euler(0f, 180f, 0f));
-                segVis.transform.localScale = new Vector3(1.0f, 0.92f / segH, 1.18f / (1.050f * (1.45f / 1.899f)));
+                SpawnFittedBench(workshopTablePath, room.transform, new Vector3(bx, 0f, -5.45f), 1.45f, 0.92f, 1.18f, Quaternion.Euler(0f, 180f, 0f));
             }
             SpawnGlb("Assets/Art/Models/SM_Workbench_Lamp.glb", room.transform, new Vector3(-1.20f, 0.92f, -5.96f), 0.62f, Quaternion.identity);
             SpawnGlb("Assets/Art/Models/SM_Workbench_Lamp.glb", room.transform, new Vector3(1.70f, 0.92f, -5.96f), 0.62f, Quaternion.identity);
@@ -763,11 +758,8 @@ namespace ThePencilRoom.Editor
             var kilnSt = SpawnStation("Station_LeadKiln", room.transform, new Vector3(3.15f, 0f, 3.55f), StationKind.LeadKiln, "LÒ NUNG CHÌ [E]", new Vector3(1.36f, 1.58f, 0.94f));
             kilnSt.transform.localRotation = Quaternion.identity; // Build axis-aligned first for exact door/knob bounds, then rotate -16° Y!
 
-            // Replace black blockout plinth with scaled SM_Env_WorkshopBench.glb + 2 spare ceramic trays on lower shelf!
-            var furnaceBench = SpawnGlb("Assets/Art/Models/SM_Env_WorkshopBench.glb", kilnSt.transform, Vector3.zero, 1.34f, Quaternion.identity);
-            float fBenchH = 0.814f * (1.34f / 1.899f);
-            float fBenchD = 1.050f * (1.34f / 1.899f);
-            furnaceBench.transform.localScale = new Vector3(1.0f, 0.80f / fBenchH, 0.88f / fBenchD);
+            // Replace furnace bench with new SM_Env_WorkshopTable.glb fitted cleanly to 1.34 x 0.80 x 0.88 + 2 spare ceramic trays!
+            SpawnFittedBench(workshopTablePath, kilnSt.transform, Vector3.zero, 1.34f, 0.80f, 0.88f, Quaternion.identity);
             SpawnGlb("Assets/Art/Models/SM_Material_LeadBakingTray.glb", kilnSt.transform, new Vector3(-0.22f, 0.22f, -0.04f), 0.34f, Quaternion.Euler(0f, 6f, 0f));
             SpawnGlb("Assets/Art/Models/SM_Material_LeadBakingTray.glb", kilnSt.transform, new Vector3(0.22f, 0.22f, 0.02f), 0.34f, Quaternion.Euler(0f, -8f, 0f));
 
@@ -1561,6 +1553,37 @@ namespace ThePencilRoom.Editor
             return tm;
         }
 
+        private static GameObject SpawnFittedBench(string path, Transform parent, Vector3 localPos, float targetW, float targetH, float targetD, Quaternion rot)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (prefab == null) return MakeBoxNoCol("FallbackBench", parent, localPos + Vector3.up * (targetH * 0.5f), new Vector3(targetW, targetH, targetD), MakeMat(Color.gray));
+            var holder = new GameObject(System.IO.Path.GetFileNameWithoutExtension(path));
+            holder.transform.SetParent(parent, false);
+            holder.transform.localPosition = localPos;
+            holder.transform.localRotation = Quaternion.identity;
+            var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, holder.transform);
+            foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+
+            var rs = inst.GetComponentsInChildren<Renderer>(true);
+            if (rs.Length > 0)
+            {
+                Bounds b = rs[0].bounds;
+                for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+                float sx = b.size.x > 0.001f ? targetW / b.size.x : 1f;
+                float sy = b.size.y > 0.001f ? targetH / b.size.y : 1f;
+                float sz = b.size.z > 0.001f ? targetD / b.size.z : 1f;
+                inst.transform.localScale = new Vector3(sx, sy, sz);
+
+                Bounds sb = rs[0].bounds;
+                for (int i = 1; i < rs.Length; i++) sb.Encapsulate(rs[i].bounds);
+                Vector3 lc = holder.transform.InverseTransformPoint(sb.center);
+                float by = holder.transform.InverseTransformPoint(new Vector3(sb.center.x, sb.min.y, sb.center.z)).y;
+                inst.transform.localPosition += new Vector3(-lc.x, -by, -lc.z);
+            }
+            holder.transform.localRotation = rot;
+            return holder;
+        }
+
         private static GameObject SpawnGlb(string path, Transform parent, Vector3 localPos, float targetHeight, Quaternion rot)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -2300,8 +2323,10 @@ namespace ThePencilRoom.Editor
                 slot7Led.sharedMaterial = lm;
             }
 
-            // 2. South Study Desk + Swivel Chair + Mandatory Breaker Key + File #06 (exact top-down!)
-            MakeBox("Archive_NorthDesk", archRoot, new Vector3(7.10f, 0.41f, -0.02f), new Vector3(1.45f, 0.82f, 0.85f), matOak);
+            // 2. South Study Desk (using new SM_Env_WorkshopTable.glb!) + Swivel Chair + Mandatory Breaker Key + File #06
+            var archDeskCol = MakeBox("Archive_NorthDesk", archRoot, new Vector3(7.10f, 0.41f, -0.02f), new Vector3(1.45f, 0.82f, 0.85f), matOak);
+            archDeskCol.GetComponent<Renderer>().enabled = false;
+            SpawnFittedBench("Assets/Art/Models/SM_Env_WorkshopTable.glb", archRoot, new Vector3(7.10f, 0f, -0.02f), 1.45f, 0.82f, 0.85f, Quaternion.Euler(0f, 180f, 0f));
             SpawnGlb("Assets/Art/Models/SM_Chair_Industrial.glb", archRoot, new Vector3(7.10f, 0f, 0.85f), 0.86f, Quaternion.Euler(0f, 180f, 0f));
             var keySt = SpawnStation("Archive_BreakerKey", archRoot, new Vector3(7.45f, 0.82f, -0.02f), StationKind.ArchiveBreakerKey,
                 "CHÌA KHÓA CẦU DAO [E/F]", new Vector3(0.45f, 0.35f, 0.45f));

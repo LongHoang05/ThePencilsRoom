@@ -65,11 +65,11 @@ namespace ThePencilRoom.Editor
             var texFloorWarm = GetOrCreateWarmConcreteTex("Assets/Art/Textures/T_ConcreteFloor_Base.png", "Assets/Art/Textures/T_ConcreteFloor_Warm.png", new Color(0.76f, 0.74f, 0.66f));
             var texWallWarm  = GetOrCreateWarmConcreteTex("Assets/Art/Textures/T_ConcreteWall_Base.png",  "Assets/Art/Textures/T_ConcreteWall_Warm.png",  new Color(0.84f, 0.81f, 0.72f));
 
-            // Matte weathered concrete materials: lower #8E8C86 tint, low smoothness (0.12 wall / 0.28 floor), reduced tiling (1.4, 1.0) so water streaks never repeat artificially!
-            var matConcreteFloor = MakeMat(new Color(0.56f, 0.55f, 0.52f), 0.28f, 0f, null, texFloorWarm, new Vector2(2.2f, 1.8f), texFloorNrm, 1.15f, texFloorMask);
-            var matConcreteDark  = MakeMat(new Color(0.40f, 0.39f, 0.37f), 0.14f, 0f, null, texWallWarm,  new Vector2(1.5f, 1.0f), texWallNrm,  1.05f, texWallMask);
-            var matConcreteWall  = MakeMat(new Color(0.58f, 0.57f, 0.53f), 0.12f, 0f, null, texWallWarm,  new Vector2(1.4f, 1.0f), texWallNrm,  1.20f, texWallMask);
-            var matCeiling       = MakeMat(new Color(0.44f, 0.43f, 0.40f), 0.10f, 0f, null, texWallWarm,  new Vector2(1.6f, 1.4f), texWallNrm,  0.95f, texWallMask);
+            // Seamless matte poured concrete (remove legacy tiled panel normal maps so zero fake grid lines appear!)
+            var matConcreteFloor = MakeMat(new Color(0.50f, 0.50f, 0.48f), 0.26f, 0f, null, texFloorWarm, new Vector2(2.0f, 1.6f));
+            var matConcreteDark  = MakeMat(new Color(0.36f, 0.36f, 0.35f), 0.14f, 0f, null, texWallWarm,  new Vector2(1.4f, 1.0f));
+            var matConcreteWall  = MakeMat(new Color(0.54f, 0.54f, 0.51f), 0.12f, 0f, null, texWallWarm,  new Vector2(1.4f, 1.0f));
+            var matCeiling       = MakeMat(new Color(0.38f, 0.38f, 0.36f), 0.10f, 0f, null, texWallWarm,  new Vector2(1.6f, 1.4f));
             var matOak = MakeMat(new Color(0.95f, 0.90f, 0.85f), 0.42f, 0f, null, texBenchBase != null ? texBenchBase : texCedarBase, new Vector2(1.8f, 1.2f), texBenchNrm != null ? texBenchNrm : texCedarNrm, 0.95f, texBenchMask != null ? texBenchMask : texCedarMask);
             var matSteel = MakeMat(new Color(0.85f, 0.88f, 0.90f), 0.78f, 0.72f, null, texSteelBase, null, texSteelNrm, 0.85f, texSteelMask);
             var matGraphite = MakeMat(new Color(0.165f, 0.165f, 0.173f), 0.22f, 0.1f);// #2A2A2C Graphite Dust
@@ -111,11 +111,12 @@ namespace ThePencilRoom.Editor
             MakeBox("Wall_Dorm_DoorLintel", room.transform, new Vector3(-6.40f, 3.05f, -1.55f), new Vector3(0.28f, 1.3f, 1.44f), matConcreteWall);
             var dormDoorLeaf = MakeBoxNoCol("Dorm_OpenDoorLeaf", room.transform, new Vector3(-6.62f, 1.15f, -2.55f), new Vector3(1.00f, 2.28f, 0.07f), matOak);
             dormDoorLeaf.transform.localRotation = Quaternion.Euler(0f, 82f, 0f);
-            var matYellowGlow = MakeMat(new Color(0.98f, 0.78f, 0.24f), 0.8f, 0f, new Color(0.98f, 0.72f, 0.16f) * 2.4f);
-            MakeBoxNoCol("Dorm_DoorGlowL", room.transform, new Vector3(-6.24f, 1.18f, -2.23f), new Vector3(0.04f, 2.36f, 0.05f), matYellowGlow);
-            MakeBoxNoCol("Dorm_DoorGlowR", room.transform, new Vector3(-6.24f, 1.18f, -0.87f), new Vector3(0.04f, 2.36f, 0.05f), matYellowGlow);
-            MakeBoxNoCol("Dorm_DoorGlowTop", room.transform, new Vector3(-6.24f, 2.38f, -1.55f), new Vector3(0.04f, 0.05f, 1.40f), matYellowGlow);
-            CreatePointLight("DormDoorWarmGlow", room.transform, new Vector3(-5.95f, 1.85f, -1.55f), new Color(1.0f, 0.76f, 0.30f), 4.6f, 2.5f, LightmapBakeType.Baked);
+            // Industrial dark steel Dorm doorway frame (matching reference photo — no neon yellow glow!)
+            var matDormFrame = MakeMat(new Color(0.24f, 0.25f, 0.26f), 0.32f, 0.55f);
+            MakeBoxNoCol("Dorm_DoorGlowL", room.transform, new Vector3(-6.24f, 1.18f, -2.23f), new Vector3(0.06f, 2.36f, 0.08f), matDormFrame);
+            MakeBoxNoCol("Dorm_DoorGlowR", room.transform, new Vector3(-6.24f, 1.18f, -0.87f), new Vector3(0.06f, 2.36f, 0.08f), matDormFrame);
+            MakeBoxNoCol("Dorm_DoorGlowTop", room.transform, new Vector3(-6.24f, 2.38f, -1.55f), new Vector3(0.06f, 0.08f, 1.44f), matDormFrame);
+            CreatePointLight("DormDoorWarmGlow", room.transform, new Vector3(-6.85f, 1.85f, -1.55f), new Color(0.84f, 0.88f, 0.90f), 3.6f, 1.1f, LightmapBakeType.Baked);
 
             // --- Main Hall North & South Stepped Walls ---
             MakeBox("Wall_Main_North", room.transform, new Vector3(-0.90f, 1.8f, 4.45f), new Vector3(11.3f, 3.8f, 0.32f), matConcreteWall);
@@ -184,20 +185,19 @@ namespace ThePencilRoom.Editor
                 MakeBoxNoCol(fname + "_W", room.transform, new Vector3(cx - w * 0.5f, 0.005f, cz), new Vector3(t, 0.006f, d), matHazardStripe);
                 MakeBoxNoCol(fname + "_E", room.transform, new Vector3(cx + w * 0.5f, 0.005f, cz), new Vector3(t, 0.006f, d), matHazardStripe);
             }
-            AddFloorZoneFrame("HazardZone_Station1", -3.85f, 2.25f, 4.40f, 3.60f);
+            AddFloorZoneFrame("HazardZone_Station1", -3.35f, 3.30f, 2.55f, 1.65f);
             AddFloorZoneFrame("HazardZone_Station2", 1.75f, 2.80f, 4.90f, 2.80f);
             AddFloorZoneFrame("HazardZone_Stations3to6", -0.42f, -4.65f, 4.65f, 2.25f);
 
             // (Floor space in front of East Red Doors kept clean for custom decoration!)
 
-            // 5. Exposed Overhead Wall Pipe running across North wall & down East wall (exact top-down detail!)
-            MakeBoxNoCol("WallPipe_North_Full", room.transform, new Vector3(-0.90f, 2.75f, 4.18f), new Vector3(10.6f, 0.15f, 0.15f), matSteel);
+            // 5. Exposed Overhead Wall Pipe running across Zone B North wall & down East wall (keeps Station 1 HVAC duct clean!)
+            MakeBoxNoCol("WallPipe_North_Full", room.transform, new Vector3(1.40f, 2.75f, 4.18f), new Vector3(6.2f, 0.15f, 0.15f), matSteel);
             MakeBoxNoCol("WallPipe_East_Run", room.transform, new Vector3(4.32f, 2.75f, 2.60f), new Vector3(0.15f, 0.15f, 3.20f), matSteel);
 
-            // 6. Hanging Linear Fluorescents directly over Station 1, Station 2, Stations 3-6, Archive & Dorm!
+            // 6. Hanging Linear Fluorescents over Station 2, Stations 3-6, Archive, Dorm & Hatch (Station 1 uses ONLY its green dome pendant + desk lamp for dramatic mood!)
             var lightsList = new List<Light>();
             Vector3[] lightSpots = {
-                new Vector3(-3.45f, 2.80f, 2.65f),  // Over Station 1
                 new Vector3(1.10f, 2.80f, 3.35f),   // Over Station 2
                 new Vector3(-0.42f, 2.80f, -4.55f), // Over 2 merged Finishing Tables (St 3-4 & St 5-6)
                 new Vector3(7.00f, 2.95f, 1.40f),   // Inside Archive
@@ -2310,9 +2310,10 @@ namespace ThePencilRoom.Editor
             pSpotGo.transform.localPosition = new Vector3(0f, -0.08f, 0f);
             pSpotGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             var pSpot = pSpotGo.AddComponent<Light>();
-            pSpot.type = LightType.Spot; pSpot.lightmapBakeType = LightmapBakeType.Baked;
+            pSpot.type = LightType.Spot; pSpot.lightmapBakeType = LightmapBakeType.Mixed;
             pSpot.color = new Color(1.0f, 0.86f, 0.64f);
-            pSpot.range = 4.4f; pSpot.spotAngle = 76f; pSpot.intensity = 3.6f;
+            pSpot.range = 5.4f; pSpot.spotAngle = 82f; pSpot.innerSpotAngle = 38f; pSpot.intensity = 6.2f;
+            pSpot.shadows = LightShadows.Soft;
 
             // 6. Real Meshy AI Woodworker's Tool Pegboard (SM_St1_ToolPegboard.glb) mounted flush on North wall!
             var peg = SpawnGlb("Assets/Art/Models/SM_St1_ToolPegboard.glb", root, new Vector3(-2.66f, 1.38f, 4.24f), 1.24f, Quaternion.Euler(0f, 180f, 0f));
@@ -2398,8 +2399,8 @@ namespace ThePencilRoom.Editor
             var noteSheet = MakeBoxNoCol("TableNoteSheet", topProps, new Vector3(0.70f, 0.004f, -0.18f), new Vector3(0.24f, 0.004f, 0.30f), matPaperNote);
             noteSheet.transform.localRotation = Quaternion.Euler(0f, 16f, 0f);
 
-            // 9. Dark Charcoal Anti-Fatigue Rubber Floor Mat snugly positioned right in front of Station 1 Workbench
-            MakeBoxNoCol("Blockout_St1_RubberFloorMat", root, new Vector3(-3.35f, 0.008f, 2.52f), new Vector3(1.46f, 0.016f, 0.78f), matRubberMat);
+            // 9. Dark Charcoal Anti-Fatigue Rubber Floor Mat snugly tucked right against Station 1 Workbench front legs!
+            MakeBoxNoCol("Blockout_St1_RubberFloorMat", root, new Vector3(-3.35f, 0.008f, 2.74f), new Vector3(1.38f, 0.016f, 0.72f), matRubberMat);
         }
 
         private static Texture2D GetOrCreateWarmConcreteTex(string srcPath, string dstPath, Color warmTint)

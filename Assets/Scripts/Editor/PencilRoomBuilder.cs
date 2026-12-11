@@ -322,8 +322,12 @@ namespace ThePencilRoom.Editor
             SpawnGlb("Assets/Art/Models/SM_Wall_PosterBoard.glb", room.transform, new Vector3(9.26f, 1.50f, 1.65f), 1.15f, Quaternion.Euler(0f, -90f, 0f));
             SpawnGlb("Assets/Art/Models/SM_Wall_Clock.glb", room.transform, new Vector3(1.10f, 2.25f, 4.24f), 0.48f, Quaternion.Euler(0f, 180f, 0f));
 
-            // Timber Planks along South-West wall + 3 LARGE Chunky Wooden Stacked Crates in NW corner (0.86m wide matching photo!)
-            SpawnGlb("Assets/Art/Models/SM_Timber_Stack.glb", room.transform, new Vector3(-4.65f, 0f, -2.75f), 1.25f, Quaternion.identity);
+            // Firewood Log Stack + Cast-Iron Heating Stove in South-West corner + 3 LARGE Chunky Wooden Stacked Crates in NW corner!
+            SpawnGlb("Assets/Art/Models/SM_Env_WoodLogStack.glb", room.transform, new Vector3(-4.65f, 0f, -2.75f), 1.15f, Quaternion.identity);
+            var castStove = SpawnGlb("Assets/Art/Models/SM_Env_CastIronStove.glb", room.transform, new Vector3(-5.68f, 0f, -2.62f), 1.18f, Quaternion.Euler(0f, 32f, 0f));
+            castStove.name = "Prop_Workshop_CastIronStove";
+            var brickStove = SpawnGlb("Assets/Art/Models/SM_Env_BrickStove.glb", room.transform, new Vector3(4.02f, 0f, 3.62f), 1.15f, Quaternion.Euler(0f, -155f, 0f));
+            brickStove.name = "Prop_ZoneB_BrickStove";
             var crateA = SpawnGlb("Assets/Art/Models/SM_St1_CornerCrate.fbx", room.transform, new Vector3(-5.50f, 0f, 3.88f), 0.86f, Quaternion.Euler(0f, 3f, 0f));
             crateA.name = "Prop_St1_CrateStackA";
             float crateATopY = GetVisualTopY(crateA, 0.61f);
@@ -409,6 +413,9 @@ namespace ThePencilRoom.Editor
             MakeBoxNoCol("Water_CrateTopLip", waterSt.transform, new Vector3(0f, 0.33f, 0f), new Vector3(0.72f, 0.04f, 0.72f), matCrateTrim);
             MakeBoxNoCol("Water_CrateBotLip", waterSt.transform, new Vector3(0f, 0.02f, 0f), new Vector3(0.72f, 0.04f, 0.72f), matCrateTrim);
             SpawnGlb("Assets/Art/Models/SM_Supply_WaterBucket.glb", waterSt.transform, new Vector3(0f, 0.34f, 0f), 0.76f, Quaternion.Euler(0f, -20f, 0f));
+            // Weathered Blue Water Jerrycan resting right beside the Water Supply Crate!
+            var jerrycan = SpawnGlb("Assets/Art/Models/SM_Supply_WaterJerrycan.glb", waterSt.transform, new Vector3(0.50f, 0f, -0.14f), 0.52f, Quaternion.Euler(0f, -35f, 0f));
+            jerrycan.name = "Prop_Supply_WaterJerrycan";
             // Circular still-water shader surface centered dead-on the wooden bucket staves (-0.039, 0.625, -0.014, diameter 0.456m)!
             var waterSurf = GameObject.CreatePrimitive(PrimitiveType.Quad);
             waterSurf.name = "Water_Surface";
@@ -492,7 +499,7 @@ namespace ThePencilRoom.Editor
             CreateSupplyCrate("Supply_Box7_Sealed", room.transform, new Vector3(5.30f, 0f, 2.75f), StationKind.SealedBox7, "HỘP #07 [NIÊM PHONG]", "Assets/Art/Models/SM_Box07_Sealed.glb", Quaternion.Euler(0f, 180f, 0f));
 
             var drawerSt = SpawnStation("Archive_RedTapeDrawer", room.transform, new Vector3(5.25f, 0f, 2.15f), StationKind.RedTapeDrawer, "NGĂN KÉO TEM ĐỎ — NHẬT KÝ [E/F]", new Vector3(1.0f, 1.3f, 0.9f));
-            SpawnGlb("Assets/Art/Models/SM_Archive_Drawer.glb", drawerSt.transform, Vector3.zero, 1.15f, Quaternion.Euler(0f, 90f, 0f));
+            SpawnGlb("Assets/Art/Models/SM_Archive_RustDrawer.glb", drawerSt.transform, Vector3.zero, 1.15f, Quaternion.Euler(0f, 90f, 0f));
 
             // Day 6 Archive Interior (East-North Room X: 4.6..9.4, Z: -0.6..+3.4 — Rack on North Wall, Desk on South!)
             BuildArchiveInterior(room.transform, matSteel, matOak, matPaper, matRed, matYellow);
@@ -2252,14 +2259,9 @@ namespace ThePencilRoom.Editor
             MakeBox("Blockout_St1_PilasterNE", root, new Vector3(-1.82f, 1.70f, 4.16f), new Vector3(0.38f, 3.40f, 0.36f), matPilaster);
             MakeBoxNoCol("Blockout_St1_WestIBeam", root, new Vector3(-6.14f, 3.12f, 1.20f), new Vector3(0.24f, 0.30f, 5.80f), matDarkIron);
 
-            // 3. Large Rectangular Overhead Galvanized HVAC Duct with Flange Collars & Vent Grille (North wall ceiling)
-            var ductRoot = new GameObject("Blockout_St1_OverheadHVACDuct").transform;
-            ductRoot.SetParent(root, false);
-            MakeBoxNoCol("DuctMainRun", ductRoot, new Vector3(-3.35f, 3.04f, 4.02f), new Vector3(3.60f, 0.42f, 0.48f), matDuctSteel);
-            MakeBoxNoCol("DuctElbowW", ductRoot, new Vector3(-5.05f, 3.04f, 4.15f), new Vector3(0.45f, 0.42f, 0.42f), matDarkIron);
-            foreach (float fx in new[] { -4.45f, -3.55f, -2.65f, -1.75f })
-                MakeBoxNoCol("DuctFlange", ductRoot, new Vector3(fx, 3.04f, 4.02f), new Vector3(0.05f, 0.46f, 0.52f), matDarkIron);
-            MakeBoxNoCol("DuctVentGrille", ductRoot, new Vector3(-4.20f, 3.02f, 3.77f), new Vector3(0.44f, 0.22f, 0.03f), matDarkIron);
+            // 3. Real Weathered Metal Overhead HVAC Air Duct (SM_St1_AirDuct.glb) along Station 1 North wall ceiling!
+            var ductRoot = SpawnGlb("Assets/Art/Models/SM_St1_AirDuct.glb", root, new Vector3(-3.35f, 2.82f, 4.02f), 3.65f, Quaternion.identity);
+            ductRoot.name = "Blockout_St1_OverheadHVACDuct";
 
             // 4. Dual Conduits on West Wall (from Breaker up & over Dorm door) + Twin Vertical Pipes on Right Pilaster
             var pipeRoot = new GameObject("Blockout_St1_WallPipes").transform;
@@ -2407,8 +2409,14 @@ namespace ThePencilRoom.Editor
             var noteSheet = MakeBoxNoCol("TableNoteSheet", topProps, new Vector3(0.70f, 0.004f, -0.18f), new Vector3(0.24f, 0.004f, 0.30f), matPaperNote);
             noteSheet.transform.localRotation = Quaternion.Euler(0f, 16f, 0f);
 
-            // 9. Dark Charcoal Anti-Fatigue Rubber Floor Mat snugly tucked right against Station 1 Workbench front legs!
-            MakeBoxNoCol("Blockout_St1_RubberFloorMat", root, new Vector3(-3.35f, 0.008f, 2.74f), new Vector3(1.38f, 0.016f, 0.72f), matRubberMat);
+            // 9. Real Perforated Anti-Fatigue Rubber Floor Mat (SM_St1_RubberMat.fbx) snugly tucked right against Station 1 Workbench front legs!
+            var rubberMatGo = SpawnGlb("Assets/Art/Models/SM_St1_RubberMat.fbx", root, new Vector3(-3.35f, 0.004f, 2.74f), 1.38f, Quaternion.identity);
+            rubberMatGo.name = "Blockout_St1_RubberFloorMat";
+            foreach (var r in rubberMatGo.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.sharedMaterial == null || r.sharedMaterial.mainTexture == null)
+                    r.sharedMaterial = matRubberMat;
+            }
         }
 
         private static Texture2D GetOrCreateWarmConcreteTex(string srcPath, string dstPath, Color warmTint)

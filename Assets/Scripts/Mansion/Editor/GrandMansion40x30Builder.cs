@@ -426,7 +426,10 @@ namespace ThePencilRoom.Mansion.Editor
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
 
-            Debug.Log($"[GrandMansion40x30Builder] Built monumental 40m x 30m 2-floor Horror Mansion with loop corridors, twin stairs, 10 hiding closets, Chapter 7 gameplay, Doctor AI & baked NavMesh at {ScenePath}!");
+            // Automatically apply the 1950s Horror Mansion textures, lighting, chandelier, windows, props & URP post-processing!
+            Mansion1950sStyleBuilder.Apply1950sStyleToMansionMap();
+
+            Debug.Log($"[GrandMansion40x30Builder] Built monumental 40m x 30m 2-floor 1950s Horror Mansion at {ScenePath}!");
         }
 
         private static List<MansionPatrolRoute> BuildGrand40x30PatrolRoutes(Transform routesParent)

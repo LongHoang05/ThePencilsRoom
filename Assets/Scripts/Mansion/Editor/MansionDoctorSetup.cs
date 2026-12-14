@@ -31,6 +31,19 @@ namespace ThePencilRoom.Mansion.Editor
             if (activeScene.path != ScenePath)
                 activeScene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
 
+            SetupDoctorInActiveScene(
+                desiredSpawnPos: new Vector3(-0.8f, 0f, -3.5f),
+                customRouteFactory: null,
+                saveScene: true);
+        }
+
+        public static void SetupDoctorInActiveScene(
+            Vector3 desiredSpawnPos,
+            System.Func<Transform, List<MansionPatrolRoute>> customRouteFactory,
+            bool saveScene)
+        {
+            var activeScene = EditorSceneManager.GetActiveScene();
+
             EnsureDir("Assets/Art/Mansion");
             EnsureDir("Assets/Prefabs/Mansion");
 
@@ -43,7 +56,7 @@ namespace ThePencilRoom.Mansion.Editor
             // 3. Configure MansionDoors (ignore DoorLeaf during NavMesh bake, carve only when locked)
             ConfigureMansionDoorsForNavMesh();
 
-            // 4. Configure default Humanoid NavMesh agent settings for smooth 1.25m doorways & 43-deg stairs
+            // 4. Configure default Humanoid NavMesh agent settings for smooth doorways & stairs
             ConfigureNavMeshAgentSettings(radius: 0.34f, height: 1.95f, maxSlope: 50f, stepHeight: 0.45f);
 
             // 5. Create/replace clean DoctorAI_Root without touching user decorations or existing map geometry
@@ -66,13 +79,13 @@ namespace ThePencilRoom.Mansion.Editor
             surface.tileSize = 64;
             surface.BuildNavMesh();
 
-            // 7. Build multiple Patrol Routes (Floor 1 Loop, Multi-Floor F1+F2, Kitchen Wing Ping-Pong)
+            // 7. Build multiple Patrol Routes
             var routesRoot = new GameObject("PatrolRoutes_Root").transform;
             routesRoot.SetParent(aiRoot, false);
-            var routes = BuildPatrolRoutes(routesRoot);
+            var routes = customRouteFactory != null ? customRouteFactory(routesRoot) : BuildPatrolRoutes(routesRoot);
 
-            // 8. Reuse existing Chapter 7 interactive MansionHidingSpots in MansionMap.unity if present;
-            // only create fallback hiding spots if none exist in the scene.
+            // 8. Reuse existing interactive MansionHidingSpots in scene if present;
+            // only create fallback hiding spots if none exist.
             var existingHidingSpots = Object.FindObjectsByType<MansionHidingSpot>();
             if (existingHidingSpots == null || existingHidingSpots.Length == 0)
             {
@@ -82,8 +95,8 @@ namespace ThePencilRoom.Mansion.Editor
             }
 
             // 9. Build Doctor AI with WPS1 sword in right hand & save prefab
-            Vector3 spawnPos = new Vector3(-0.8f, 0f, -3.5f);
-            if (NavMesh.SamplePosition(spawnPos, out NavMeshHit navHit, 2.5f, NavMesh.AllAreas))
+            Vector3 spawnPos = desiredSpawnPos;
+            if (NavMesh.SamplePosition(spawnPos, out NavMeshHit navHit, 3.0f, NavMesh.AllAreas))
                 spawnPos = navHit.position;
 
             var doctorGo = BuildDoctorGameObject(controller, swordMat, spawnPos, routes);
@@ -97,11 +110,14 @@ namespace ThePencilRoom.Mansion.Editor
             // 10. Example droppable physics prop with MansionSoundEmitter (ObjectDrop on collision)
             BuildSampleNoiseProp(aiRoot);
 
-            EditorSceneManager.MarkSceneDirty(activeScene);
-            EditorSceneManager.SaveScene(activeScene, ScenePath);
-            AssetDatabase.SaveAssets();
+            if (saveScene)
+            {
+                EditorSceneManager.MarkSceneDirty(activeScene);
+                EditorSceneManager.SaveScene(activeScene, ScenePath);
+                AssetDatabase.SaveAssets();
+            }
 
-            Debug.Log($"[MansionDoctorSetup] Doctor AI (5 systems + 8-state FSM + WPS1 sword + {routes.Count} patrol routes + baked NavMesh) configured cleanly in {ScenePath}!");
+            Debug.Log($"[MansionDoctorSetup] Doctor AI (5 systems + 8-state FSM + WPS1 sword + {routes.Count} patrol routes + baked NavMesh) configured cleanly!");
         }
 
         private static AnimatorController BuildDoctorAnimatorController()

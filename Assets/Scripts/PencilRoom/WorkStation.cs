@@ -2905,6 +2905,8 @@ namespace ThePencilRoom
             if (Kind == StationKind.SupplyWater)
             {
                 PlaySupplyScoopFeedback(gm, new Color(0.72f, 0.92f, 0.98f), 0.92f);
+                var capAnim = GetComponentInChildren<WaterCanCapAnimator>(true);
+                if (capAnim != null) capAnim.PlayOpenCapAnimation();
                 var wsTr = transform.Find("Water_Surface");
                 var wsMr = wsTr != null ? wsTr.GetComponent<Renderer>() : null;
                 if (wsMr != null && wsMr.material != null && wsMr.material.HasProperty("_DipTime"))
@@ -6567,7 +6569,9 @@ namespace ThePencilRoom
                     gm.NotifyToast("Bấm [E] múc 1 muỗng Bột Đất Sét Trắng đổ vào Cối Trạm 2! Xem bảng công thức trên tường.", new Color(0.95f, 0.92f, 0.82f));
                     break;
                 case StationKind.SupplyWater:
-                    gm.NotifyToast("Bấm [E] múc 1 Gáo Nước từ Thùng Gỗ đổ vào Cối Trạm 2 để trộn ẩm bột!", new Color(0.45f, 0.88f, 0.98f));
+                    var waterCap = GetComponentInChildren<WaterCanCapAnimator>(true);
+                    if (waterCap != null) waterCap.PlayOpenCapAnimation();
+                    UIManager.GetOrCreate().ShowNotification("Đã bật nắp can nước! Bấm [E] lấy nước đổ vào Cối Trạm 2.", ToastType.Info);
                     break;
                 case StationKind.TrimAndSand:
                     _sanderMotorOn = !_sanderMotorOn;
@@ -6760,7 +6764,7 @@ namespace ThePencilRoom
                 StationKind.SupplyWood => "[E] Lấy Thanh Gỗ Cedar thô",
                 StationKind.SupplyGraphite => "[E] Múc 1 muỗng Bột Than Chì (Thùng đen)",
                 StationKind.SupplyClay => "[E] Múc 1 muỗng Bột Đất Sét Trắng (Hũ trắng)",
-                StationKind.SupplyWater => "[E] Múc 1 Gáo Nước (Thùng nước gỗ)",
+                StationKind.SupplyWater => "[E] Lấy Nước (Can nước) | [F] Bật nắp",
                 StationKind.SupplyFerrule => "[E] Lấy Bộ Vòng Kim Loại & Tẩy",
                 StationKind.SealedBox7 => gm.Profile.Day >= 7
                     ? "[E] Mở HỘP #07 lấy lõi Graphite Đen 4B đặc biệt"

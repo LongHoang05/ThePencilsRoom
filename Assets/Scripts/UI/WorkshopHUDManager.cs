@@ -83,6 +83,16 @@ namespace ThePencilRoom.UI
             }
             Instance = this;
 
+            // Đồng bộ 1 font chung từ UIManager cho toàn bộ chữ trên HUD
+            var sharedFont = UIManager.SharedFont;
+            if (sharedFont != null)
+            {
+                if (keyBadgeText != null) keyBadgeText.font = sharedFont;
+                if (actionLabelText != null) actionLabelText.font = sharedFont;
+                if (progressLeftLabel != null) progressLeftLabel.font = sharedFont;
+                if (progressRightLabel != null) progressRightLabel.font = sharedFont;
+            }
+
             // Khởi tạo ẩn sạch cả 3 cụm UI ngay khung hình đầu tiên
             SetCanvasGroupImmediate(promptCanvasGroup, 0f);
             SetCanvasGroupImmediate(progressCanvasGroup, 0f);
@@ -131,6 +141,15 @@ namespace ThePencilRoom.UI
         /// </summary>
         public void ShowPrompt(string keyText, string actionText, bool showCallout = true)
         {
+            // Nếu UIManager tập trung đang hoạt động, định tuyến qua Kênh 1 để tránh hiện 2 prompt chồng nhau
+            if (UIManager.Instance != null)
+            {
+                SetCanvasGroupImmediate(promptCanvasGroup, 0f);
+                _promptTargetAlpha = 0f;
+                UIManager.Instance.ShowInteractPrompt(keyText, actionText);
+                return;
+            }
+
             if (keyBadgeText != null)
                 keyBadgeText.text = string.IsNullOrEmpty(keyText) ? "E" : keyText;
 
@@ -155,6 +174,13 @@ namespace ThePencilRoom.UI
         /// </summary>
         public void HidePrompt()
         {
+            if (UIManager.Instance != null)
+            {
+                _promptTargetAlpha = 0f;
+                UIManager.Instance.HideInteractPrompt();
+                return;
+            }
+
             bool wasVisible = _promptTargetAlpha > 0.5f;
             _promptTargetAlpha = 0f;
             if (wasVisible)

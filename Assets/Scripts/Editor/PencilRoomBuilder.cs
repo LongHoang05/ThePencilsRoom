@@ -6,6 +6,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
 
 namespace ThePencilRoom.Editor
 {
@@ -1290,7 +1291,16 @@ namespace ThePencilRoom.Editor
             var sysGo = new GameObject("PencilRoomSystem");
             sysGo.AddComponent<PencilRoomAudio>();
 
-            var uiGo = new GameObject("UI_Canvas");
+            var uiGo = new GameObject("UI_Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            var uiCanvas = uiGo.GetComponent<Canvas>();
+            uiCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            uiCanvas.sortingOrder = 20;
+            var uiScaler = uiGo.GetComponent<CanvasScaler>();
+            uiScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            uiScaler.referenceResolution = new Vector2(1920f, 1080f);
+            uiScaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            uiScaler.matchWidthOrHeight = 0.5f;
+            uiGo.AddComponent<UIManager>();
             var hud = uiGo.AddComponent<PencilRoomHud>();
 
             var esGo = new GameObject("EventSystem");

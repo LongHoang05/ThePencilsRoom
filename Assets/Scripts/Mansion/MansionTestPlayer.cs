@@ -76,8 +76,6 @@ namespace ThePencilRoom.Mansion
 
         private MansionZoneTrigger _currentZone;
         private IMansionInteractable _hoveredInteractable;
-        private string _toastText = "";
-        private float _toastTimer;
 
         private string _docTitle = "";
         private string _docBody = "";
@@ -216,8 +214,19 @@ namespace ThePencilRoom.Mansion
 
         public void ShowToast(string msg, float sec = 2.6f)
         {
-            _toastText = msg;
-            _toastTimer = sec;
+            if (string.IsNullOrWhiteSpace(msg)) return;
+            string up = msg.ToUpperInvariant();
+            ToastType type = (up.Contains("KHÓA!") || up.Contains("MẤT ĐIỆN") || up.Contains("NGUY HIỂM"))
+                ? ToastType.Error
+                : ((up.Contains("ĐÃ NHẶT") || up.Contains("ĐÃ MỞ") || up.Contains("ĐÃ KHÔI PHỤC") || up.Contains("THOÁT"))
+                    ? ToastType.Success
+                    : ToastType.Info);
+            UIManager.GetOrCreate().ShowNotification(msg, type, Mathf.Clamp(sec, 2.2f, 4.0f));
+        }
+
+        public void ShowSubtitle(string text, float sec = -1f, string speaker = "#07")
+        {
+            UIManager.GetOrCreate().ShowSubtitle(text, sec, speaker);
         }
 
         public void OpenDocument(string title, string body)
@@ -503,13 +512,12 @@ namespace ThePencilRoom.Mansion
             if (_trackedDoctor == null)
                 _trackedDoctor = FindAnyObjectByType<DoctorAIController>();
 
-            if (_toastTimer > 0f) _toastTimer -= Time.deltaTime;
-
             if (kb != null && kb.hKey.wasPressedThisFrame)
                 _showAiDebugHud = !_showAiDebugHud;
 
             if (_isCaught)
             {
+                UIManager.Instance?.HideInteractPrompt();
                 UpdateCaughtStabSequence(Time.unscaledDeltaTime);
                 if (_canRespawnAfterDeath && kb != null && kb.rKey.wasPressedThisFrame)
                     RespawnPlayerAndDoctor();
@@ -525,6 +533,7 @@ namespace ThePencilRoom.Mansion
             // Reading document modal takes priority
             if (IsReadingDocument)
             {
+                UIManager.Instance?.HideInteractPrompt();
                 if (kb != null && (kb.eKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
                     CloseDocument();
                 return;
@@ -596,6 +605,7 @@ namespace ThePencilRoom.Mansion
             if (IsHidden)
             {
                 _hoveredInteractable = CurrentHidingSpot;
+                UIManager.GetOrCreate().ShowInteractPrompt(CurrentHidingSpot.GetInteractPrompt(this));
                 if (kb != null && kb.eKey.wasPressedThisFrame)
                     CurrentHidingSpot.Interact(this);
                 return;
@@ -664,6 +674,11 @@ namespace ThePencilRoom.Mansion
                 if (Physics.Raycast(ray, out RaycastHit hit, InteractRange, ~0, QueryTriggerInteraction.Collide))
                     _hoveredInteractable = hit.collider.GetComponentInParent<IMansionInteractable>();
             }
+
+            if (_hoveredInteractable != null)
+                UIManager.GetOrCreate().ShowInteractPrompt(_hoveredInteractable.GetInteractPrompt(this));
+            else
+                UIManager.Instance?.HideInteractPrompt();
 
             if (_hoveredInteractable != null && kb != null && kb.eKey.wasPressedThisFrame)
                 _hoveredInteractable.Interact(this);
@@ -1181,29 +1196,9 @@ namespace ThePencilRoom.Mansion
                     "TRUE ENDING PREVIEW — BẠN ĐÃ THOÁT KHỎI KHU NHÀ GIÁO SƯ!\n(#08 – PENDING)", _centeredBold);
             }
 
-            // 5. Contextual Interaction Prompt
-            if (_hoveredInteractable != null)
-            {
-                string prompt = _hoveredInteractable.GetInteractPrompt(this);
-                float w = 520f;
-                GUI.color = new Color(0.07f, 0.08f, 0.10f, 0.90f);
-                GUI.Box(new Rect((Screen.width - w) * 0.5f, Screen.height - 76f, w, 36f), "");
-                GUI.color = Color.white;
-                GUI.Label(new Rect((Screen.width - w) * 0.5f, Screen.height - 76f, w, 36f), prompt, _centeredBold);
-            }
+            // Channels 1 (Interact Prompt) and 2 (Toast) are rendered centrally via UIManager (1920x1080 Canvas) — no OnGUI duplicates!
 
-            // 6. Toast Banner
-            if (_toastTimer > 0f && !string.IsNullOrEmpty(_toastText))
-            {
-                float w = 680f;
-                GUI.color = new Color(0.09f, 0.11f, 0.14f, 0.90f);
-                GUI.Box(new Rect((Screen.width - w) * 0.5f, 106f, w, 32f), "");
-                GUI.color = new Color(0.98f, 0.88f, 0.46f);
-                GUI.Label(new Rect((Screen.width - w) * 0.5f, 106f, w, 32f), _toastText, _centeredBold);
-                GUI.color = Color.white;
-            }
-
-            // 7. Subtle Center Crosshair Dot
+            // 5. Subtle Center Crosshair Dot
             if (!IsHidden)
             {
                 GUI.color = _hoveredInteractable != null ? new Color(0.98f, 0.86f, 0.42f, 0.95f) : new Color(1f, 1f, 1f, 0.7f);

@@ -60,6 +60,8 @@ namespace ThePencilRoom
             var scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0.5f;
 
             // Full-screen black backdrop + Video RawImage
             var vidGo = new GameObject("CutsceneVideoSurface");
@@ -73,6 +75,7 @@ namespace ThePencilRoom
             var skipGo = new GameObject("SkipHint");
             skipGo.transform.SetParent(vidGo.transform, false);
             _skipHintText = skipGo.AddComponent<TextMeshProUGUI>();
+            if (UIManager.SharedFont != null) _skipHintText.font = UIManager.SharedFont;
             _skipHintText.text = "Giữ [Space] để bỏ qua";
             _skipHintText.fontSize = 20f;
             _skipHintText.alignment = TextAlignmentOptions.BottomRight;

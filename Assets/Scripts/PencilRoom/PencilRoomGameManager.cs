@@ -93,14 +93,6 @@ namespace ThePencilRoom
 
         public string ActivePopupTitle { get; private set; }
         public string ActivePopupBody { get; private set; }
-        public string ForemanSpeech { get; private set; }
-        public float ForemanSpeechTimer { get; private set; }
-        public string ToastMessage { get; private set; }
-        public Color ToastColor { get; private set; }
-        public float ToastTimer { get; private set; }
-        public string ImpactStampText { get; private set; }
-        public Color ImpactStampColor { get; private set; }
-        public float ImpactStampTimer { get; private set; }
         public int CraftPerfectStreak { get; private set; }
 
         public string LastInspectSummary { get; private set; } = "";
@@ -284,9 +276,6 @@ namespace ThePencilRoom
                 }
             }
 
-            if (ToastTimer > 0f) ToastTimer -= Time.deltaTime;
-            if (ImpactStampTimer > 0f) ImpactStampTimer -= Time.deltaTime;
-            if (ForemanSpeechTimer > 0f) ForemanSpeechTimer -= Time.deltaTime;
             if (MachinesPausedTimer > 0f) MachinesPausedTimer -= Time.deltaTime;
             if (_graphiteCloudTimer > 0f)
             {
@@ -302,7 +291,7 @@ namespace ThePencilRoom
             {
                 _wallKnockPlayedToday = true;
                 PencilRoomAudio.Instance?.PlayCreepyKnock();
-                NotifyToast("Có tiếng xích sắt kéo lê rất khẽ từ bên dưới sàn bê tông...", new Color(0.95f, 0.55f, 0.45f));
+                UIManager.GetOrCreate().ShowSubtitle("Có tiếng xích sắt kéo lê rất khẽ từ bên dưới sàn bê tông...", 4.5f, "#07");
             }
 
             StepLightingAtmosphere();
@@ -737,7 +726,7 @@ namespace ThePencilRoom
             if (cracked || Profile.Day >= 3 || col == PencilColor.Red)
             {
                 string whisper = BuildMemoryWhisper(col, cracked);
-                NotifyToast($"[Ký ức Graphite] {whisper}", new Color(0.88f, 0.72f, 0.96f));
+                UIManager.GetOrCreate().ShowSubtitle(whisper, 4.5f, "KÝ ỨC GRAPHITE");
             }
         }
 
@@ -868,7 +857,7 @@ namespace ThePencilRoom
             Profile.CollectedCluesMask |= (1 << 0);
             PencilRoomAudio.Instance?.PlayCreepyKnock();
             Player?.AddCameraImpulse(0.012f);
-            NotifyToast("[Dưới sàn bê tông]: Tiếng xích sắt va đập dội ngược rõ mồn một ngay khi mũi dao khựng vào mắt gỗ!", new Color(0.95f, 0.65f, 0.38f));
+            UIManager.GetOrCreate().ShowSubtitle("Tiếng xích sắt va đập dội ngược rõ mồn một từ bên dưới sàn bê tông ngay khi mũi dao khựng vào mắt gỗ!", 4.8f, "#07");
             PencilRoomSave.Save(Profile);
         }
 
@@ -879,7 +868,7 @@ namespace ThePencilRoom
             Profile.CollectedCluesMask |= (1 << 2);
             ProfessorStealth?.TriggerDay3ObservationCameo();
             PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Black, false);
-            NotifyToast("[Khắc trong khay Lò Nung]: \"Đừng giao cây cuối. Coi chừng lão. #06\" — Thoáng bóng Giáo sư ngoài ô kính!", new Color(0.98f, 0.52f, 0.32f));
+            UIManager.GetOrCreate().ShowSubtitle("\"Đừng giao cây cuối. Coi chừng lão. #06\" — Thoáng thấy bóng Giáo sư ngoài ô kính quan sát!", 5.0f, "KHẮC TRONG LÒ NUNG");
             PencilRoomSave.Save(Profile);
         }
 
@@ -892,8 +881,8 @@ namespace ThePencilRoom
             PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Teal, false);
             PencilRoomAudio.Instance?.PlayCreepyKnock();
             Player?.AddCameraImpulse(0.010f);
-            NotifyToast("[Phản xạ họa sĩ]: Tay bạn tự vẽ nét nghiêng gương mặt cô ấy! Dưới nắp hầm vang tiếng cào cấu & xích sắt...", new Color(0.45f, 0.90f, 0.96f));
-            BroadcastForeman("Chỉ là đường ống áp suất cũ dưới hầm thôi, #07. Đừng để ý — tiếp tục làm việc đi.", 8.5f);
+            UIManager.GetOrCreate().ShowNotification("Phản xạ họa sĩ: Tay bạn vừa vô thức phác nét khuôn mặt cô ấy...", UIManager.ColorInfo, 3.0f);
+            BroadcastForeman("Chỉ là đường ống áp suất cũ dưới hầm thôi, #07. Đừng để ý — tiếp tục làm việc đi.", 5.0f);
             PencilRoomSave.Save(Profile);
         }
 
@@ -1066,8 +1055,9 @@ namespace ThePencilRoom
             Player?.SetCursorLocked(true);
             SyncRoomEnvironment();
             PencilRoomSave.Save(Profile);
-            BroadcastForeman(GetCurrentOrder().ForemanInstruction, 9.5f);
-            NotifyToast($"NGÀY {Profile.Day}/7 BẮT ĐẦU", new Color(0.40f, 0.88f, 0.98f));
+            UIManager.GetOrCreate().ClearNotifications();
+            UIManager.GetOrCreate().ShowNotification($"NGÀY {Profile.Day}/7 BẮT ĐẦU", UIManager.ColorInfo, 2.8f);
+            BroadcastForeman(GetCurrentOrder().ForemanInstruction, 6.0f);
             Hud?.RefreshAll();
         }
 
@@ -1581,18 +1571,15 @@ namespace ThePencilRoom
             Hud?.RefreshAll();
         }
 
-        public void BroadcastForeman(string line, float dur = 7.5f)
+        public void BroadcastForeman(string line, float dur = 5.0f)
         {
-            ForemanSpeech = $"[LOA GIÁO SƯ]: {line}";
-            ForemanSpeechTimer = dur;
+            UIManager.GetOrCreate().ShowSubtitle(line, Mathf.Clamp(dur, 3.5f, 8.5f), "LOA GIÁO SƯ");
             PencilRoomAudio.Instance?.PlayIntercomStatic();
         }
 
         public void NotifyToast(string msg, Color col)
         {
-            ToastMessage = msg;
-            ToastColor = col;
-            ToastTimer = 2.6f;
+            UIManager.GetOrCreate().ShowNotification(msg, col, 2.8f);
         }
 
         public void TriggerImpactStamp(string text, Color col, bool perfectStep = false, bool resetStreak = false)
@@ -1611,9 +1598,7 @@ namespace ThePencilRoom
                     text = $"{text}  [CHUỖI x{CraftPerfectStreak} +{bonus} Cr]";
                 }
             }
-            ImpactStampText = text;
-            ImpactStampColor = col;
-            ImpactStampTimer = 1.85f;
+            UIManager.GetOrCreate().ShowNotification(text, col, 2.5f, replaceImmediate: true);
         }
 
         private void TriggerEnding(string title, string body)

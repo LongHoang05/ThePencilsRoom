@@ -269,6 +269,7 @@ namespace ThePencilRoom.Editor
         {
             var rt = CreateUIObject(name, parent);
             var tmp = rt.gameObject.AddComponent<TextMeshProUGUI>();
+            if (UIManager.SharedFont != null) tmp.font = UIManager.SharedFont;
             tmp.text = text;
             tmp.fontSize = fontSize;
             tmp.fontStyle = style;

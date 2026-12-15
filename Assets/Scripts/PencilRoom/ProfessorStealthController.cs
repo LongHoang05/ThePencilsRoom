@@ -135,8 +135,8 @@ namespace ThePencilRoom
         {
             if (State != ProfessorStealthState.Day7Chase) return;
             SlowTimer = Mathf.Max(SlowTimer, duration);
-            PencilRoomGameManager.Instance?.NotifyToast("GIÁO SƯ DÍNH KEO CÔNG NGHIỆP! Tốc độ giảm mạnh trong 5.5 giây!", new Color(0.98f, 0.78f, 0.25f));
-            PencilRoomGameManager.Instance?.BroadcastForeman("Chết tiệt — keo dính đầy đế giày! #07, đứng lại đó!", 4.5f);
+            UIManager.GetOrCreate().ShowNotification("GIÁO SƯ DÍNH KEO CÔNG NGHIỆP! Tốc độ giảm mạnh trong 5.5 giây!", ToastType.Warning, 3.0f);
+            UIManager.GetOrCreate().ShowSubtitle("Chết tiệt — keo dính đầy đế giày! #07, đứng lại đó!", 4.5f, "GIÁO SƯ");
         }
 
         public bool TryApplyGraphiteBlind(Vector3 cloudPos, float radius = 5.2f, float duration = 4.5f)
@@ -145,8 +145,8 @@ namespace ThePencilRoom
             float dist = Vector3.Distance(new Vector3(transform.position.x, 0f, transform.position.z), new Vector3(cloudPos.x, 0f, cloudPos.z));
             if (dist > radius) return false;
             BlindTimer = Mathf.Max(BlindTimer, duration);
-            PencilRoomGameManager.Instance?.NotifyToast("BỘT THAN CHÌ BẮN VÀO MẮT GIÁO SƯ! Lão bị mù 4.5 giây — chạy xuống Hầm ngay!", new Color(0.42f, 0.92f, 0.98f));
-            PencilRoomGameManager.Instance?.BroadcastForeman("Khụ... khụ! Bột than chì vào mắt tôi! Đừng hòng mở nắp hầm!", 4.5f);
+            UIManager.GetOrCreate().ShowNotification("BỘT THAN CHÌ BẮN VÀO MẮT GIÁO SƯ! Lão bị mù 4.5 giây — chạy xuống Hầm ngay!", ToastType.Info, 3.0f);
+            UIManager.GetOrCreate().ShowSubtitle("Khụ... khụ! Bột than chì vào mắt tôi! Đừng hòng mở nắp hầm!", 4.5f, "GIÁO SƯ");
             return true;
         }
 
@@ -176,9 +176,9 @@ namespace ThePencilRoom
                 HudAlertText = "GIÁO SƯ NGHE THẤY TIẾNG ĐỘNG — NẤP NGAY [F / Ctrl]!";
                 PencilRoomAudio.Instance?.PlayCreepyKnock();
                 if (!string.IsNullOrEmpty(reason))
-                    gm.NotifyToast($"Tiếng động ({reason})! Giáo sư đang bước xuống Kho Lưu Trữ — tìm chỗ nấp ngay!", new Color(0.98f, 0.34f, 0.26f));
+                    UIManager.GetOrCreate().ShowNotification($"Tiếng động ({reason})! Giáo sư đang bước xuống Kho Lưu Trữ — tìm chỗ nấp ngay!", ToastType.Error, 3.0f, replaceImmediate: true);
                 else
-                    gm.NotifyToast("Giáo sư nghe thấy tiếng động! Nấp sau tủ hoặc bàn ngay!", new Color(0.98f, 0.34f, 0.26f));
+                    UIManager.GetOrCreate().ShowNotification("Giáo sư nghe thấy tiếng động! Nấp sau tủ hoặc bàn ngay!", ToastType.Error, 3.0f, replaceImmediate: true);
             }
         }
 
@@ -294,7 +294,7 @@ namespace ThePencilRoom
                         State = ProfessorStealthState.ReturningOutside;
                         _stateTimer = 0f;
                         NoiseMeter01 = 0f;
-                        gm.NotifyToast("Giáo sư lẩm bẩm: \"Lại đường ống cũ...\" rồi quay gót rời khỏi Kho Lưu Trữ.", new Color(0.55f, 0.88f, 0.65f));
+                        UIManager.GetOrCreate().ShowSubtitle("\"Lại đường ống cũ...\" — Giáo sư quay gót rời khỏi Kho Lưu Trữ.", 4.2f, "GIÁO SƯ");
                     }
                     break;
 

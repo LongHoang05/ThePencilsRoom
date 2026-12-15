@@ -31,12 +31,6 @@ namespace ThePencilRoom
 
         private TextMeshProUGUI _dayQuotaText;
         private TextMeshProUGUI _creditsRepText;
-        private TextMeshProUGUI _promptText;
-        private GameObject _promptPanel;
-        private TextMeshProUGUI _foremanText;
-        private GameObject _foremanBar;
-        private TextMeshProUGUI _toastText;
-        private TextMeshProUGUI _impactStampText;
         private TextMeshProUGUI _inspectBoxText;
         private RectTransform _inspectPanelRt;
         private TextMeshProUGUI _machineStatusText;
@@ -127,28 +121,13 @@ namespace ThePencilRoom
         private TextMeshProUGUI _endingTitleText;
         private TextMeshProUGUI _endingBodyText;
 
-        private static TMP_FontAsset _vnFont;
+        private static TMP_FontAsset _vnFont => UIManager.SharedFont;
 
         private void Awake()
         {
-            EnsureFont();
+            var ui = UIManager.GetOrCreate();
             BuildUi();
-        }
-
-        private static void EnsureFont()
-        {
-            if (_vnFont != null) return;
-            var ttf = Resources.Load<Font>("Fonts/BeVietnamPro-SemiBold");
-            if (ttf != null)
-            {
-                _vnFont = TMP_FontAsset.CreateFontAsset(ttf, 64, 6, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, 1024, 1024);
-                if (_vnFont != null)
-                {
-                    _vnFont.atlasPopulationMode = AtlasPopulationMode.Dynamic;
-                    _vnFont.isMultiAtlasTexturesEnabled = true;
-                    _vnFont.hideFlags = HideFlags.DontUnloadUnusedAsset;
-                }
-            }
+            ui.BringChannelsToFront();
         }
 
         private void Update()
@@ -172,6 +151,8 @@ namespace ThePencilRoom
             _basementChoiceRoot?.SetActive(gm.ScreenState == RoomScreenState.BasementChoice);
             _endingRoot?.SetActive(gm.ScreenState == RoomScreenState.EndingReached);
             _dreamRoot?.SetActive(gm.ScreenState == RoomScreenState.NightDream);
+
+            UIManager.GetOrCreate().SetGameplayChannelsVisible(gm.ScreenState == RoomScreenState.Playing);
 
             if (gm.ScreenState == RoomScreenState.Playing) UpdatePlayingHud(gm);
             else if (gm.ScreenState == RoomScreenState.ClipboardOpen) UpdateClipboardUi(gm);
@@ -258,46 +239,19 @@ namespace ThePencilRoom
             bool inSharpener = gm.Player != null && gm.Player.IsFocusMode && gm.Player.FocusedStation != null && gm.Player.FocusedStation.IsSharpenerPhase;
             if (_crosshairObj != null)
                 _crosshairObj.SetActive(!(gm.Player != null && gm.Player.UsesFreeCursor));
-            string prompt = gm.Player != null ? gm.Player.GetInteractionPrompt() : "";
-            bool activePrompt = !inSharpener && !string.IsNullOrEmpty(prompt) && !prompt.StartsWith("Tìm nguyên liệu");
-            if (_promptPanel != null) _promptPanel.SetActive(activePrompt);
-            if (activePrompt) _promptText.text = prompt;
 
-            bool showForeman = gm.ForemanSpeechTimer > 0f && !string.IsNullOrEmpty(gm.ForemanSpeech);
-            _foremanBar.SetActive(showForeman);
-            if (showForeman) _foremanText.text = gm.ForemanSpeech;
-
-            bool showToast = gm.ToastTimer > 0f && !string.IsNullOrEmpty(gm.ToastMessage);
-            _toastText.gameObject.SetActive(showToast);
-            if (showToast)
-            {
-                _toastText.text = gm.ToastMessage;
-                _toastText.color = gm.ToastColor;
-                _toastText.rectTransform.anchoredPosition = new Vector2(0f, showForeman ? -118f : -98f);
-            }
-
-            if (_impactStampText != null)
-            {
-                bool showStamp = gm.ImpactStampTimer > 0f && !string.IsNullOrEmpty(gm.ImpactStampText);
-                _impactStampText.gameObject.SetActive(showStamp);
-                if (showStamp)
-                {
-                    _impactStampText.text = gm.ImpactStampText;
-                    _impactStampText.color = gm.ImpactStampColor;
-                    float pop = Mathf.Lerp(1.0f, 1.24f, Mathf.Clamp01(gm.ImpactStampTimer / 1.85f));
-                    _impactStampText.transform.localScale = Vector3.one * pop;
-                }
-            }
+            // Channel 1 (Interaction Prompt), Channel 2 (Toast), and Channel 3 (Subtitle/Monologue)
+            // are managed centrally by UIManager — zero duplicate TMP elements or overwrites here.
 
             bool hasInspect = !string.IsNullOrEmpty(gm.LastInspectSummary);
             if (_inspectPanelRt != null)
             {
                 _inspectPanelRt.gameObject.SetActive(!inSharpener);
-                _inspectPanelRt.sizeDelta = hasInspect ? new Vector2(332f, 126f) : new Vector2(150f, 34f);
+                _inspectPanelRt.sizeDelta = hasInspect ? new Vector2(450f, 174f) : new Vector2(210f, 46f);
             }
             if (_inspectBoxText != null)
             {
-                _inspectBoxText.fontSize = hasInspect ? 10.6f : 11.5f;
+                _inspectBoxText.fontSize = hasInspect ? 15f : 16.5f;
                 _inspectBoxText.text = hasInspect
                     ? $"KÝ ỨC: {p.MemoryLevel}% | {gm.LastInspectSummary}"
                     : $"KÝ ỨC: {p.MemoryLevel}%";
@@ -310,6 +264,12 @@ namespace ThePencilRoom
             UpdatePaintControlsHud(gm);
             UpdateSharpenerDockHud(gm);
             UpdateDay1TutorialHud(gm);
+
+            // Lift Channel 3 Subtitle cleanly above any active focus-mode bottom dock to guarantee zero overlap
+            bool hasBottomDock = (_sharpenerDockPanel != null && _sharpenerDockPanel.activeSelf)
+                              || (_paintControlsBar != null && _paintControlsBar.activeSelf)
+                              || (_miniPanel != null && _miniPanel.activeSelf);
+            UIManager.Instance?.SetSubtitleBottomOffset(hasBottomDock ? 176f : 80f);
         }
 
         private void UpdateSharpenerDockHud(PencilRoomGameManager gm)
@@ -1041,17 +1001,22 @@ namespace ThePencilRoom
             var canvas = GetComponent<Canvas>();
             if (canvas == null) canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 10;
+            canvas.sortingOrder = 20;
 
             var scaler = GetComponent<CanvasScaler>();
             if (scaler == null) scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1280f, 720f);
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             if (GetComponent<GraphicRaycaster>() == null) gameObject.AddComponent<GraphicRaycaster>();
 
             for (int i = transform.childCount - 1; i >= 0; i--)
-                Destroy(transform.GetChild(i).gameObject);
+            {
+                var child = transform.GetChild(i);
+                if (child.name == "UIManager_Channels") continue;
+                Destroy(child.gameObject);
+            }
 
             BuildHudLayer();
             BuildTitleLayer();
@@ -1067,62 +1032,52 @@ namespace ThePencilRoom
         {
             _hudRoot = CreateRect("HUD", transform);
 
-            // Art Bible v2.0 UI: Old Ivory Paper (#D8CDB4), Thin Ink Border (#262B30), Graphite Ink (#2A2A2C), Rust Stamp (#B23A2E)
+            // Art Bible v2.0 UI (1920x1080 Reference): Old Ivory Paper (#D8CDB4), Thin Ink Border (#262B30), Graphite Ink (#2A2A2C), Rust Stamp (#B23A2E)
             Color paperBg = new Color(0.847f, 0.804f, 0.706f, 0.94f); // #D8CDB4
             Color inkFg = new Color(0.165f, 0.165f, 0.173f, 1f);      // #2A2A2C
             Color rustCol = new Color(0.698f, 0.227f, 0.180f, 1f);    // #B23A2E
             Color darkSlate = new Color(0.149f, 0.169f, 0.188f, 0.90f); // #262B30
 
-            var tl = CreatePaperPanel("TopLeft", _hudRoot.transform, new Vector2(0f, 1f), new Vector2(16f, -16f), new Vector2(420f, 84f), paperBg);
-            _dayQuotaText = CreateText("DayQuota", tl.transform, "", 13f, FontStyles.Bold, inkFg, TextAlignmentOptions.Left, new Vector2(12f, -8f), new Vector2(396f, 70f), new Vector2(0f, 1f));
+            // Top-Left: Day & Quota Card (y: -24..-138, leaves y: -162.. cleanly free for UIManager Channel 2 Toast)
+            var tl = CreatePaperPanel("TopLeft", _hudRoot.transform, new Vector2(0f, 1f), new Vector2(28f, -24f), new Vector2(520f, 114f), paperBg);
+            _dayQuotaText = CreateText("DayQuota", tl.transform, "", 18f, FontStyles.Bold, inkFg, TextAlignmentOptions.Left, new Vector2(18f, -12f), new Vector2(484f, 90f), new Vector2(0f, 1f));
 
-            var tr = CreatePaperPanel("TopRight", _hudRoot.transform, new Vector2(1f, 1f), new Vector2(-16f, -16f), new Vector2(340f, 60f), paperBg);
-            _creditsRepText = CreateText("Credits", tr.transform, "", 13.5f, FontStyles.Bold, inkFg, TextAlignmentOptions.Right, new Vector2(-12f, -9f), new Vector2(316f, 44f), new Vector2(1f, 1f));
+            // Top-Right: Worker #07 & Power Card (y: -24..-108)
+            var tr = CreatePaperPanel("TopRight", _hudRoot.transform, new Vector2(1f, 1f), new Vector2(-28f, -24f), new Vector2(470f, 84f), paperBg);
+            _creditsRepText = CreateText("Credits", tr.transform, "", 18f, FontStyles.Bold, inkFg, TextAlignmentOptions.Right, new Vector2(-18f, -12f), new Vector2(434f, 62f), new Vector2(1f, 1f));
 
-            _foremanBar = CreatePaperPanel("ForemanBar", _hudRoot.transform, new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(640f, 42f), new Color(0.22f, 0.11f, 0.10f, 0.94f));
-            _foremanText = CreateText("ForemanTxt", _foremanBar.transform, "", 13f, FontStyles.Bold, new Color(0.937f, 0.902f, 0.824f), TextAlignmentOptions.Center, Vector2.zero, new Vector2(620f, 36f), new Vector2(0.5f, 0.5f));
-            _foremanBar.SetActive(false);
-
-            // Crosshair
-            var ch = CreatePanel("Crosshair", _hudRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(5f, 5f), new Color(0.937f, 0.902f, 0.824f, 0.85f));
+            // Center Crosshair (UIManager Channel 1 Prompt attaches cleanly at y = -28px directly below this dot)
+            var ch = CreatePanel("Crosshair", _hudRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(6f, 6f), new Color(0.937f, 0.902f, 0.824f, 0.88f));
             ch.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
+            ch.GetComponent<Image>().raycastTarget = false;
             _crosshairObj = ch;
 
-            _toastText = CreateText("Toast", _hudRoot.transform, "", 15.5f, FontStyles.Bold, rustCol, TextAlignmentOptions.Center, new Vector2(0f, -104f), new Vector2(780f, 34f), new Vector2(0.5f, 1f));
-            _toastText.gameObject.SetActive(false);
-
-            _stealthBanner = CreatePaperPanel("StealthBanner", _hudRoot.transform, new Vector2(0.5f, 1f), new Vector2(0f, -138f), new Vector2(680f, 34f), new Color(0.16f, 0.20f, 0.24f, 0.90f));
+            // Top-Center: Stealth / Boss Climax Banner (strictly top-center y: -24..-72, zero collision with corners or toast)
+            _stealthBanner = CreatePaperPanel("StealthBanner", _hudRoot.transform, new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(780f, 48f), new Color(0.16f, 0.20f, 0.24f, 0.92f));
             _stealthBanner.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
             _stealthBannerImg = _stealthBanner.GetComponent<Image>();
-            _stealthText = CreateText("StealthTxt", _stealthBanner.transform, "", 13.5f, FontStyles.Bold, new Color(0.96f, 0.94f, 0.88f), TextAlignmentOptions.Center, Vector2.zero, new Vector2(660f, 28f), new Vector2(0.5f, 0.5f));
+            _stealthText = CreateText("StealthTxt", _stealthBanner.transform, "", 18f, FontStyles.Bold, new Color(0.96f, 0.94f, 0.88f), TextAlignmentOptions.Center, Vector2.zero, new Vector2(752f, 40f), new Vector2(0.5f, 0.5f));
             _stealthBanner.SetActive(false);
 
-            _impactStampText = CreateText("ImpactStamp", _hudRoot.transform, "", 22f, FontStyles.Bold, rustCol, TextAlignmentOptions.Center, new Vector2(0f, 92f), new Vector2(680f, 38f), new Vector2(0.5f, 0.5f));
-            _impactStampText.gameObject.SetActive(false);
-
-            _promptPanel = CreatePaperPanel("PromptBg", _hudRoot.transform, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(720f, 34f), darkSlate);
-            _promptPanel.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f);
-            _promptText = CreateText("PromptTxt", _promptPanel.transform, "", 13.5f, FontStyles.Bold, new Color(0.847f, 0.804f, 0.706f), TextAlignmentOptions.Center, Vector2.zero, new Vector2(700f, 28f), new Vector2(0.5f, 0.5f));
-            _promptPanel.SetActive(false);
-
-            var bl = CreatePaperPanel("InspectCard", _hudRoot.transform, new Vector2(0f, 0f), new Vector2(16f, 16f), new Vector2(150f, 34f), paperBg);
+            // Bottom-Left: Memory % & Inspect Card
+            var bl = CreatePaperPanel("InspectCard", _hudRoot.transform, new Vector2(0f, 0f), new Vector2(28f, 24f), new Vector2(210f, 46f), paperBg);
             _inspectPanelRt = bl.GetComponent<RectTransform>();
             _inspectPanelRt.pivot = new Vector2(0f, 0f);
-            _inspectBoxText = CreateText("InspectTxt", bl.transform, "", 11.5f, FontStyles.Bold, inkFg, TextAlignmentOptions.Left, Vector2.zero, Vector2.zero, Vector2.zero);
+            _inspectBoxText = CreateText("InspectTxt", bl.transform, "", 16.5f, FontStyles.Bold, inkFg, TextAlignmentOptions.Left, Vector2.zero, Vector2.zero, Vector2.zero);
             var ibRt = _inspectBoxText.rectTransform;
             ibRt.anchorMin = Vector2.zero; ibRt.anchorMax = Vector2.one; ibRt.pivot = new Vector2(0.5f, 0.5f);
-            ibRt.offsetMin = new Vector2(10f, 4f); ibRt.offsetMax = new Vector2(-10f, -4f);
+            ibRt.offsetMin = new Vector2(14f, 6f); ibRt.offsetMax = new Vector2(-14f, -6f);
 
-            var br = CreatePaperPanel("MachCard", _hudRoot.transform, new Vector2(1f, 0f), new Vector2(-16f, 16f), new Vector2(226f, 44f), darkSlate);
+            var br = CreatePaperPanel("MachCard", _hudRoot.transform, new Vector2(1f, 0f), new Vector2(-28f, 24f), new Vector2(280f, 54f), darkSlate);
             br.GetComponent<RectTransform>().pivot = new Vector2(1f, 0f);
-            _machineStatusText = CreateText("MachTxt", br.transform, "", 11.5f, FontStyles.Bold, new Color(0.949f, 0.851f, 0.553f), TextAlignmentOptions.Right, new Vector2(-10f, -6f), new Vector2(206f, 34f), new Vector2(1f, 1f));
+            _machineStatusText = CreateText("MachTxt", br.transform, "", 15.5f, FontStyles.Bold, new Color(0.949f, 0.851f, 0.553f), TextAlignmentOptions.Right, new Vector2(-14f, -8f), new Vector2(252f, 40f), new Vector2(1f, 1f));
             br.SetActive(false);
 
-            // Tactile Mini-Mechanic HUD Panel (center-bottom above prompt)
-            _miniPanel = CreatePaperPanel("MiniMechPanel", _hudRoot.transform, new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(510f, 114f), paperBg);
+            // Tactile Mini-Mechanic HUD Panel (Focus-mode bottom dock, y: 20..156)
+            _miniPanel = CreatePaperPanel("MiniMechPanel", _hudRoot.transform, new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(560f, 128f), paperBg);
             _miniPanel.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f);
-            _miniTitleText = CreateText("MiniTitle", _miniPanel.transform, "", 13f, FontStyles.Bold, rustCol, TextAlignmentOptions.Center, new Vector2(0f, -8f), new Vector2(486f, 20f), new Vector2(0.5f, 1f));
-            _miniVerbText = CreateText("MiniVerb", _miniPanel.transform, "", 11f, FontStyles.Normal, inkFg, TextAlignmentOptions.Center, new Vector2(0f, -26f), new Vector2(486f, 18f), new Vector2(0.5f, 1f));
+            _miniTitleText = CreateText("MiniTitle", _miniPanel.transform, "", 16.5f, FontStyles.Bold, rustCol, TextAlignmentOptions.Center, new Vector2(0f, -10f), new Vector2(530f, 24f), new Vector2(0.5f, 1f));
+            _miniVerbText = CreateText("MiniVerb", _miniPanel.transform, "", 14f, FontStyles.Normal, inkFg, TextAlignmentOptions.Center, new Vector2(0f, -34f), new Vector2(530f, 20f), new Vector2(0.5f, 1f));
 
             var barBg = CreatePanel("GaugeBg", _miniPanel.transform, new Vector2(0.5f, 1f), new Vector2(0f, -49f), new Vector2(460f, 18f), new Color(0.16f, 0.17f, 0.19f, 0.88f));
             barBg.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
@@ -1246,20 +1201,20 @@ namespace ThePencilRoom
             _chiselAlertText = CreateText("ChAlert", _chiselTelPanel.transform, "", 10.6f, FontStyles.Bold, new Color(0.84f, 0.82f, 0.76f), TextAlignmentOptions.Left, new Vector2(16f, -188f), new Vector2(256f, 80f), new Vector2(0f, 1f));
             _chiselTelPanel.SetActive(false);
 
-            // Day 1 Step-by-step Action Tutorial Strip
-            _tutorialBanner = CreatePaperPanel("Day1Tut", _hudRoot.transform, new Vector2(0f, 1f), new Vector2(16f, -106f), new Vector2(420f, 36f), darkSlate);
-            _tutorialText = CreateText("Day1TutTxt", _tutorialBanner.transform, "", 10.8f, FontStyles.Bold, new Color(0.949f, 0.851f, 0.553f), TextAlignmentOptions.Left, new Vector2(12f, -5f), new Vector2(398f, 26f), new Vector2(0f, 1f));
+            // Day 1 Step-by-step Action Tutorial Strip — parked Upper-Right below Worker card so Upper-Left stays 100% clear for Channel 2 Toast!
+            _tutorialBanner = CreatePaperPanel("Day1Tut", _hudRoot.transform, new Vector2(1f, 1f), new Vector2(-28f, -122f), new Vector2(470f, 60f), darkSlate);
+            _tutorialBanner.GetComponent<RectTransform>().pivot = new Vector2(1f, 1f);
+            _tutorialText = CreateText("Day1TutTxt", _tutorialBanner.transform, "", 15f, FontStyles.Bold, new Color(0.949f, 0.851f, 0.553f), TextAlignmentOptions.Left, new Vector2(16f, -8f), new Vector2(438f, 44f), new Vector2(0f, 1f));
 
-            // Station 5 On-Screen Controls docked cleanly at BOTTOM-CENTER right above the prompt bar
-            // (zero overlap with top-left Day panel, and right beneath the pencil for effortless clicking!)
+            // Station 5 On-Screen Controls docked cleanly at BOTTOM-CENTER during Focus Mode
             _paintControlsBar = new GameObject("PaintRotateBar");
             _paintControlsBar.transform.SetParent(_hudRoot.transform, false);
             var prRt = _paintControlsBar.AddComponent<RectTransform>();
             prRt.anchorMin = new Vector2(0.5f, 0f);
             prRt.anchorMax = new Vector2(0.5f, 0f);
             prRt.pivot = new Vector2(0.5f, 0f);
-            prRt.anchoredPosition = new Vector2(0f, 64f);
-            prRt.sizeDelta = new Vector2(880f, 42f);
+            prRt.anchoredPosition = new Vector2(0f, 24f);
+            prRt.sizeDelta = new Vector2(880f, 46f);
 
             var rotLeftBtn = CreateButton("PaintRotLeftBtn", _paintControlsBar.transform, "▲ XOAY LÊN [W]", new Vector2(0.5f, 0.5f), new Vector2(-248f, 0f), new Vector2(158f, 36f), darkSlate, new Color(0.96f, 0.88f, 0.62f), 12f, () =>
             {
@@ -1357,17 +1312,17 @@ namespace ThePencilRoom
             var bg = _titleRoot.AddComponent<Image>();
             bg.color = new Color(0.03f, 0.04f, 0.05f, 0.88f);
 
-            var card = CreatePanel("Card", _titleRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(620f, 340f), new Color(0.11f, 0.11f, 0.13f, 0.97f));
+            var card = CreatePanel("Card", _titleRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(840f, 460f), new Color(0.11f, 0.11f, 0.13f, 0.97f));
             card.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
 
-            CreateText("Tag", card.transform, "FIRST-PERSON JOB SIM  •  PHYSICS CRAFTING  •  PSYCHOLOGICAL MYSTERY", 12f, FontStyles.Bold, new Color(0.85f, 0.45f, 0.35f), TextAlignmentOptions.Center, new Vector2(0f, -26f), new Vector2(580f, 22f), new Vector2(0.5f, 1f));
-            CreateText("Title", card.transform, "THE PENCIL ROOM", 42f, FontStyles.Bold, new Color(0.96f, 0.84f, 0.42f), TextAlignmentOptions.Center, new Vector2(0f, -54f), new Vector2(580f, 54f), new Vector2(0.5f, 1f));
+            CreateText("Tag", card.transform, "FIRST-PERSON JOB SIM  •  PHYSICS CRAFTING  •  PSYCHOLOGICAL MYSTERY", 16f, FontStyles.Bold, new Color(0.85f, 0.45f, 0.35f), TextAlignmentOptions.Center, new Vector2(0f, -34f), new Vector2(780f, 28f), new Vector2(0.5f, 1f));
+            CreateText("Title", card.transform, "THE PENCIL ROOM", 56f, FontStyles.Bold, new Color(0.96f, 0.84f, 0.42f), TextAlignmentOptions.Center, new Vector2(0f, -74f), new Vector2(780f, 72f), new Vector2(0.5f, 1f));
             CreateText("Desc", card.transform,
                 "Bạn tỉnh dậy trong xưởng ngầm cũ với vết graphite không thể rửa sạch trên tay.\nMỗi cây bút chì bạn gọt đều chứa ký ức của ai đó — làm đúng chỉ tiêu, giải mã hiện vật và quyết định liệu bạn có muốn nhớ lại hay tiếp tục quên...",
-                15f, FontStyles.Normal, new Color(0.88f, 0.89f, 0.91f), TextAlignmentOptions.Center, new Vector2(0f, -124f), new Vector2(540f, 96f), new Vector2(0.5f, 1f));
+                20f, FontStyles.Normal, new Color(0.88f, 0.89f, 0.91f), TextAlignmentOptions.Center, new Vector2(0f, -168f), new Vector2(740f, 136f), new Vector2(0.5f, 1f));
 
-            CreateButton("StartBtn", card.transform, "THỨC DẬY — CA LÀM VIỆC NGÀY 01", new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(440f, 54f),
-                new Color(0.94f, 0.76f, 0.24f), new Color(0.08f, 0.08f, 0.10f), 19f, () => PencilRoomGameManager.Instance?.StartDemo());
+            CreateButton("StartBtn", card.transform, "THỨC DẬY — CA LÀM VIỆC NGÀY 01", new Vector2(0.5f, 0f), new Vector2(0f, 38f), new Vector2(560f, 68f),
+                new Color(0.94f, 0.76f, 0.24f), new Color(0.08f, 0.08f, 0.10f), 24f, () => PencilRoomGameManager.Instance?.StartDemo());
         }
 
         private void BuildClipboardLayer()
@@ -1409,12 +1364,12 @@ namespace ThePencilRoom
             var bg = _loreRoot.AddComponent<Image>();
             bg.color = new Color(0.02f, 0.02f, 0.03f, 0.78f);
 
-            var card = CreatePanel("LoreCard", _loreRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(600f, 300f), new Color(0.14f, 0.13f, 0.11f, 0.98f));
+            var card = CreatePanel("LoreCard", _loreRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 440f), new Color(0.14f, 0.13f, 0.11f, 0.98f));
             card.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
-            _loreTitleText = CreateText("LT", card.transform, "", 20f, FontStyles.Bold, new Color(0.95f, 0.76f, 0.28f), TextAlignmentOptions.Center, new Vector2(0f, -24f), new Vector2(560f, 32f), new Vector2(0.5f, 1f));
-            _loreBodyText = CreateText("LB", card.transform, "", 16f, FontStyles.Normal, new Color(0.94f, 0.92f, 0.88f), TextAlignmentOptions.TopLeft, new Vector2(0f, -72f), new Vector2(530f, 140f), new Vector2(0.5f, 1f));
-            CreateButton("CloseLore", card.transform, "ĐÃ GHI VÀO SỔ [E / ESC]", new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(300f, 44f),
-                new Color(0.92f, 0.74f, 0.24f), new Color(0.08f, 0.08f, 0.1f), 16f, () => PencilRoomGameManager.Instance?.CloseLorePopup());
+            _loreTitleText = CreateText("LT", card.transform, "", 26f, FontStyles.Bold, new Color(0.95f, 0.76f, 0.28f), TextAlignmentOptions.Center, new Vector2(0f, -30f), new Vector2(760f, 42f), new Vector2(0.5f, 1f));
+            _loreBodyText = CreateText("LB", card.transform, "", 20f, FontStyles.Normal, new Color(0.94f, 0.92f, 0.88f), TextAlignmentOptions.TopLeft, new Vector2(0f, -92f), new Vector2(740f, 236f), new Vector2(0.5f, 1f));
+            CreateButton("CloseLore", card.transform, "ĐÃ GHI VÀO SỔ [E / ESC]", new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(380f, 56f),
+                new Color(0.92f, 0.74f, 0.24f), new Color(0.08f, 0.08f, 0.1f), 20f, () => PencilRoomGameManager.Instance?.CloseLorePopup());
             _loreRoot.SetActive(false);
         }
 
@@ -1474,12 +1429,12 @@ namespace ThePencilRoom
             var bg = _endingRoot.AddComponent<Image>();
             bg.color = new Color(0.01f, 0.01f, 0.02f, 0.92f);
 
-            var card = CreatePanel("EndCard", _endingRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(680f, 380f), new Color(0.10f, 0.10f, 0.12f, 0.98f));
+            var card = CreatePanel("EndCard", _endingRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920f, 520f), new Color(0.10f, 0.10f, 0.12f, 0.98f));
             card.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
-            _endingTitleText = CreateText("ET", card.transform, "", 24f, FontStyles.Bold, new Color(0.95f, 0.42f, 0.35f), TextAlignmentOptions.Center, new Vector2(0f, -26f), new Vector2(640f, 38f), new Vector2(0.5f, 1f));
-            _endingBodyText = CreateText("EB", card.transform, "", 16f, FontStyles.Normal, new Color(0.90f, 0.90f, 0.92f), TextAlignmentOptions.TopLeft, new Vector2(0f, -82f), new Vector2(610f, 200f), new Vector2(0.5f, 1f));
-            CreateButton("ReplayBtn", card.transform, "BẮT ĐẦU LẠI / CHU KỲ MỚI (NGÀY 01)", new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(400f, 48f),
-                new Color(0.92f, 0.74f, 0.24f), new Color(0.08f, 0.08f, 0.1f), 16f, () =>
+            _endingTitleText = CreateText("ET", card.transform, "", 30f, FontStyles.Bold, new Color(0.95f, 0.42f, 0.35f), TextAlignmentOptions.Center, new Vector2(0f, -34f), new Vector2(860f, 48f), new Vector2(0.5f, 1f));
+            _endingBodyText = CreateText("EB", card.transform, "", 20f, FontStyles.Normal, new Color(0.90f, 0.90f, 0.92f), TextAlignmentOptions.TopLeft, new Vector2(0f, -104f), new Vector2(840f, 290f), new Vector2(0.5f, 1f));
+            CreateButton("ReplayBtn", card.transform, "BẮT ĐẦU LẠI / CHU KỲ MỚI (NGÀY 01)", new Vector2(0.5f, 0f), new Vector2(0f, 32f), new Vector2(520f, 60f),
+                new Color(0.92f, 0.74f, 0.24f), new Color(0.08f, 0.08f, 0.1f), 20f, () =>
                 {
                     var gm = PencilRoomGameManager.Instance;
                     if (gm == null) return;
@@ -1497,12 +1452,12 @@ namespace ThePencilRoom
             var bg = _dreamRoot.AddComponent<Image>();
             bg.color = new Color(0.01f, 0.01f, 0.018f, 0.985f);
 
-            var card = CreatePanel("DreamCard", _dreamRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720f, 400f), new Color(0.04f, 0.045f, 0.06f, 0.92f));
+            var card = CreatePanel("DreamCard", _dreamRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(960f, 520f), new Color(0.04f, 0.045f, 0.06f, 0.94f));
             card.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
-            _dreamTitleText = CreateText("DreamTitle", card.transform, "", 22f, FontStyles.Bold, new Color(0.86f, 0.78f, 0.56f), TextAlignmentOptions.Center, new Vector2(0f, -32f), new Vector2(660f, 36f), new Vector2(0.5f, 1f));
-            _dreamBodyText = CreateText("DreamBody", card.transform, "", 16.5f, FontStyles.Italic, new Color(0.88f, 0.87f, 0.85f), TextAlignmentOptions.TopLeft, new Vector2(0f, -92f), new Vector2(640f, 210f), new Vector2(0.5f, 1f));
-            CreateButton("WakeBtn", card.transform, "TỈNH DẬY SANG NGÀY TIẾP THEO  [Space]", new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(420f, 46f),
-                new Color(0.847f, 0.804f, 0.706f), new Color(0.12f, 0.12f, 0.14f), 15f, () => PencilRoomGameManager.Instance?.FinishNightDreamAndWakeUp());
+            _dreamTitleText = CreateText("DreamTitle", card.transform, "", 28f, FontStyles.Bold, new Color(0.86f, 0.78f, 0.56f), TextAlignmentOptions.Center, new Vector2(0f, -40f), new Vector2(880f, 44f), new Vector2(0.5f, 1f));
+            _dreamBodyText = CreateText("DreamBody", card.transform, "", 21f, FontStyles.Italic, new Color(0.88f, 0.87f, 0.85f), TextAlignmentOptions.TopLeft, new Vector2(0f, -116f), new Vector2(860f, 270f), new Vector2(0.5f, 1f));
+            CreateButton("WakeBtn", card.transform, "TỈNH DẬY SANG NGÀY TIẾP THEO  [Space]", new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(540f, 58f),
+                new Color(0.847f, 0.804f, 0.706f), new Color(0.12f, 0.12f, 0.14f), 19f, () => PencilRoomGameManager.Instance?.FinishNightDreamAndWakeUp());
             _dreamRoot.SetActive(false);
         }
 

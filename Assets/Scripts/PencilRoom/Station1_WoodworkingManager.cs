@@ -93,13 +93,13 @@ namespace ThePencilRoom
         {
             if (_currentState == Station1State.Empty)
             {
-                PencilRoomGameManager.Instance?.NotifyToast("Chưa có phôi gỗ trên ê-tô!", new Color(0.95f, 0.72f, 0.30f));
+                UIManager.Instance?.ShowNotification("Chưa có phôi gỗ trên ê-tô!", ToastType.Warning);
                 return false;
             }
 
             if (_currentState == Station1State.WoodPlaced || (BenchVise != null && !BenchVise.IsClamped))
             {
-                PencilRoomGameManager.Instance?.NotifyToast("Hãy vặn tay quay siết chặt ê-tô trước khi đục rãnh!", new Color(0.98f, 0.56f, 0.24f));
+                UIManager.Instance?.ShowNotification("Hãy vặn tay quay siết chặt ê-tô trước khi đục rãnh!", ToastType.Warning);
                 PencilRoomAudio.Instance?.PlayCrackError();
                 return false;
             }
@@ -121,7 +121,7 @@ namespace ThePencilRoom
         {
             if (_currentState == Station1State.Processed)
             {
-                PencilRoomGameManager.Instance?.NotifyToast("Hãy vặn nới lỏng ê-tô để lấy phôi gỗ ra!", new Color(0.95f, 0.78f, 0.32f));
+                UIManager.Instance?.ShowNotification("Hãy vặn nới lỏng ê-tô để lấy phôi gỗ ra!", ToastType.Warning);
                 return null;
             }
             if (_currentState != Station1State.ReadyToCollect || CurrentWorkpiece == null)
@@ -142,7 +142,7 @@ namespace ThePencilRoom
                 {
                     if (CurrentWorkpiece != null) CurrentWorkpiece.IsClamped = true;
                     SetState(Station1State.Clamped);
-                    PencilRoomGameManager.Instance?.NotifyToast("Đã siết chặt ê-tô! Cầm đục gỗ bào rãnh phôi.", new Color(0.35f, 0.90f, 0.58f));
+                    UIManager.Instance?.ShowNotification("Đã siết chặt ê-tô! Cầm đục gỗ bào rãnh phôi.", ToastType.Success);
                 }
             }
             else
@@ -151,7 +151,7 @@ namespace ThePencilRoom
                 {
                     if (CurrentWorkpiece != null) CurrentWorkpiece.IsClamped = false;
                     SetState(Station1State.ReadyToCollect);
-                    PencilRoomGameManager.Instance?.NotifyToast("Đã nới lỏng ê-tô — bấm [E] lấy phôi gỗ có rãnh!", new Color(0.35f, 0.90f, 0.58f));
+                    UIManager.Instance?.ShowNotification("Đã nới lỏng ê-tô — bấm [E] lấy phôi gỗ có rãnh!", ToastType.Success);
                 }
                 else if (_currentState == Station1State.Clamped || _currentState == Station1State.Carving)
                 {
@@ -199,7 +199,7 @@ namespace ThePencilRoom
             SetState(Station1State.Processed);
             OnCarveCompleted?.Invoke(CurrentWorkpiece);
             PencilRoomAudio.Instance?.PlayConfirmSpace();
-            PencilRoomGameManager.Instance?.NotifyToast("Khoét rãnh 100%! Nới lỏng ê-tô để lấy vỏ gỗ ra.", new Color(0.30f, 0.92f, 0.62f));
+            UIManager.Instance?.ShowNotification("Khoét rãnh 100%! Nới lỏng ê-tô để lấy vỏ gỗ ra.", ToastType.Success);
         }
 
         private void SetState(Station1State next)

@@ -2735,7 +2735,7 @@ namespace ThePencilRoom
             {
                 _machineTimer = 0f;
                 if (Kind == StationKind.GrooveMachine && gm.Profile.Day >= 4)
-                    gm.NotifyToast("[Máy cắt rãnh thở khẽ]: \"Tôi đã làm việc này trước ông.\"", new Color(0.86f, 0.72f, 0.94f));
+                    UIManager.GetOrCreate().ShowSubtitle("\"Tôi đã làm việc này trước ông.\"", 4.2f, "MÁY CẮT RÃNH");
                 var item = SlottedItem;
                 SlottedItem = null;
                 item.IsClamped = false;
@@ -2928,7 +2928,7 @@ namespace ThePencilRoom
             {
                 if (gm.Profile.Day < 7)
                 {
-                    gm.NotifyToast("Hộp Graphite #07 đang niêm phong băng đen: 'ÂN HẬN — ĐANG XỬ LÝ. ĐỪNG MỞ.'", new Color(0.95f, 0.45f, 0.30f));
+                    UIManager.GetOrCreate().ShowSubtitle("Hộp Graphite #07 đang niêm phong băng đen: \"ÂN HẬN — ĐANG XỬ LÝ. ĐỪNG MỞ.\"", 4.2f, "#07");
                     return null;
                 }
                 // Day 7 FINAL script: Box #07 holds special moist graphite powder locking your remorse/memory -> must knead, roll, kiln-bake & craft!
@@ -2944,7 +2944,7 @@ namespace ThePencilRoom
                 pouch7.HasResidualMemory = true;
                 pouch7.RefreshVisuals();
                 PencilRoomAudio.Instance?.PlayMemoryEcho(PencilColor.Black, false);
-                gm.NotifyToast("[Bột than chì ẩm #07]: Nỗi ân hận của chính bạn đang khóa bên trong! Đem nhào, nung lò & hoàn thiện cây bút #07!", new Color(0.88f, 0.72f, 0.98f));
+                UIManager.GetOrCreate().ShowSubtitle("Bột than chì ẩm #07 — nỗi ân hận của chính mình đang bị khóa bên trong... Đem nhào, nung lò và hoàn thiện cây bút #07.", 4.8f, "#07");
                 return pouch7;
             }
             if (Kind == StationKind.RedTapeDrawer)
@@ -3003,7 +3003,7 @@ namespace ThePencilRoom
                 if (item.IsAnomalyRed)
                 {
                     gm.Profile.KeptRedPencil_Day2 = true;
-                    gm.NotifyToast("Quản đốc không phản ứng... nhưng tiếng gõ lại dồn dập hơn.", new Color(0.95f, 0.45f, 0.32f));
+                    UIManager.GetOrCreate().ShowSubtitle("Quản đốc không phản ứng... nhưng tiếng gõ dưới sàn lại dồn dập hơn.", 4.2f, "#07");
                 }
                 PlaceOnDeliveryTray(item);
                 if (!item.IsTipSharpened)

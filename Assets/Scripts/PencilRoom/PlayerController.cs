@@ -160,6 +160,7 @@ namespace ThePencilRoom
                 IsWorkingStation = false;
                 IsInspecting = false;
                 IsStationZooming = false;
+                UIManager.Instance?.HideInteractPrompt();
                 return;
             }
 
@@ -193,7 +194,7 @@ namespace ThePencilRoom
                 IsWorkingStation = false;
                 IsStationZooming = false;
                 PencilRoomAudio.Instance?.PlayScrollTick(0.65f);
-                gm.NotifyToast("Đã thoát Focus Mode — nhìn vào trạm bấm [F] hoặc [Chuột trái] để tiếp tục.", new Color(0.84f, 0.84f, 0.78f));
+                UIManager.GetOrCreate().ShowNotification("Đã thoát Focus Mode — nhìn vào trạm bấm [F] để tiếp tục.", ToastType.Info, 2.5f);
                 return;
             }
 
@@ -210,6 +211,24 @@ namespace ThePencilRoom
             HandleStationWork(kb, mouse, gm);
             HandleLook(mouse);
             UpdateHeldTransform();
+            SyncInteractionPromptUI();
+        }
+
+        private void SyncInteractionPromptUI()
+        {
+            bool inSharpener = IsFocusMode && FocusedStation != null && FocusedStation.IsSharpenerPhase;
+            bool hasTarget = HoveredStation != null || HoveredItem != null || HoveredDrawer != null;
+            if (inSharpener || (!IsFocusMode && !hasTarget))
+            {
+                UIManager.Instance?.HideInteractPrompt();
+                return;
+            }
+
+            string prompt = GetInteractionPrompt();
+            if (string.IsNullOrWhiteSpace(prompt))
+                UIManager.Instance?.HideInteractPrompt();
+            else
+                UIManager.GetOrCreate().ShowInteractPrompt(prompt);
         }
 
         public void EnterFocusMode(WorkStation station)
@@ -1007,10 +1026,7 @@ namespace ThePencilRoom
             if (HeldItem == null && HoveredItem != null)
                 return $"[E] Cầm: {HoveredItem.GetDisplayLabel()}";
 
-            if (HeldItem != null)
-                return $"Đang cầm: {HeldItem.GetDisplayLabel()}  |  Giữ [Chuột phải] Xoay/Soi  |  [E] Thả";
-
-            return "Tìm nguyên liệu & trạm chế tác trong xưởng";
+            return string.Empty;
         }
     }
 }

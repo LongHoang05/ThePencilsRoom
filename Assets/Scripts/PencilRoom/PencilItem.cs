@@ -453,6 +453,9 @@ namespace ThePencilRoom
 
             var root = new GameObject("VisualRoot").transform;
             root.SetParent(transform, false);
+            // Chuẩn hóa chiều dài bút chì / phôi gỗ / lõi chì về đúng 0.22m (22cm) theo quy chuẩn 1 unit = 1 mét
+            if (PartKind == RawPartKind.PencilWorkpiece || PartKind == RawPartKind.CedarTopHalf || PartKind == RawPartKind.GraphiteRod)
+                root.localScale = Vector3.one * (0.22f / 0.298f);
             _visualRoot = root;
 
             if (PartKind == RawPartKind.GraphiteRod || PartKind == RawPartKind.UnfiredLeadRod)

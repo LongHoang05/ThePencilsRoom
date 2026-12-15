@@ -55,9 +55,9 @@ namespace ThePencilRoom
         private Quaternion _inspectRotOffset = Quaternion.identity;
         private bool _cursorLocked = true;
         private bool _wasUsingFreeCursor;
-        private float _eyeHeight = 1.64f;
+        private float _eyeHeight = 1.60f;
         private float _headBobTimer;
-        private float _baseFov = 74f;
+        private float _baseFov = 65f;
         private float _shakeIntensity;
         private Vector3 _leanOffset;
         private Camera _cam;
@@ -275,7 +275,7 @@ namespace ThePencilRoom
 
             bool hidingInArchive = PencilRoomGameManager.Instance != null && PencilRoomGameManager.Instance.IsPlayerHidingInArchive;
             _isCrouching = hidingInArchive || (!IsFocusMode && crouch);
-            float targetEye = hidingInArchive ? 0.94f : (_isCrouching ? 0.98f : 1.64f);
+            float targetEye = hidingInArchive ? 0.94f : (_isCrouching ? 0.98f : 1.60f);
             _eyeHeight = Mathf.Lerp(_eyeHeight, targetEye, Time.deltaTime * 10f);
 
             if (move.sqrMagnitude > 1f) move.Normalize();
@@ -305,7 +305,7 @@ namespace ThePencilRoom
                 {
                     CameraTransform.localPosition = Vector3.Lerp(
                         CameraTransform.localPosition,
-                        new Vector3(bobX, _eyeHeight - 0.9f + bobY, 0f) + _leanOffset,
+                        new Vector3(bobX, _eyeHeight - 0.875f + bobY, 0f) + _leanOffset,
                         Time.deltaTime * 12f) + shakeVec;
                 }
             }

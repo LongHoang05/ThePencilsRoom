@@ -413,10 +413,10 @@ namespace ThePencilRoom.Editor
             claySt.DustParticles = CreateDustEmitter(claySt.transform);
             claySt.DustParticles.transform.localPosition = new Vector3(0f, st2PalletTopY + 0.50f, 0f);
 
-            // 3. Supply_Water (New thungnuoc.glb Blue Water Jerrycan — exact 0.42m tall + procedural cap spin-and-fly animation!)
+            // 3. Supply_Water (Renamed SM_Supply_WaterJerrycan.glb — exact 0.42m tall + procedural cap spin-and-fly animation!)
             var waterSt = SpawnStation("Supply_Water", supplyWing, supplyWing.TransformPoint(new Vector3(0.32f, 0f, -0.26f)), StationKind.SupplyWater, "", new Vector3(0.56f, 0.74f, 0.56f));
             waterSt.transform.localRotation = Quaternion.identity;
-            var jerrycan = SpawnGlb("Assets/Art/Models/thungnuoc.glb", waterSt.transform, new Vector3(0f, st2PalletTopY, 0f), 0.42f, Quaternion.Euler(0f, -24f, 0f));
+            var jerrycan = SpawnGlb("Assets/Art/Models/SM_Supply_WaterJerrycan.glb", waterSt.transform, new Vector3(0f, st2PalletTopY, 0f), 0.42f, Quaternion.Euler(0f, -24f, 0f));
             FitObjectUniformAndGround(jerrycan, 0.42f, st2PalletTopY, useHeightOnly: true);
             jerrycan.name = "Prop_Supply_WaterJerrycan";
             var capAnim = jerrycan.AddComponent<WaterCanCapAnimator>();
@@ -429,28 +429,26 @@ namespace ThePencilRoom.Editor
             waterSt.DustParticles = CreateDustEmitter(waterSt.transform);
             waterSt.DustParticles.transform.localPosition = new Vector3(0f, st2PalletTopY + 0.48f, 0f);
 
-            // Weathered Tan Burlap Powder Sacks (rounded soft-pillow silhouette matching Station 2 reference photo!)
+            // Real Weathered Burlap Powder Sacks (SM_St2_BurlapSack.glb) stacked cleanly on pallet & floor!
             var matSt2Grey = MakeMat(new Color(0.36f, 0.36f, 0.37f), 0.16f, 0.15f);
             var matSt2GreyDark = MakeMat(new Color(0.22f, 0.23f, 0.24f), 0.22f, 0.35f);
             var matSt2GreyLight = MakeMat(new Color(0.54f, 0.54f, 0.55f), 0.26f, 0.25f);
-            var matBurlapA = MakeMat(new Color(0.54f, 0.46f, 0.34f), 0.08f, 0f);
-            var matBurlapB = MakeMat(new Color(0.47f, 0.40f, 0.29f), 0.08f, 0f);
-            void MakeBurlapSack(string sName, Vector3 lPos, Vector3 lScale, Vector3 lRot, Material sMat)
+            GameObject PlaceBurlapSack(string sName, Vector3 localXZ, float groundY, float lengthM, Vector3 rotEuler)
             {
-                var sackGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                sackGo.name = sName;
-                Object.DestroyImmediate(sackGo.GetComponent<Collider>());
-                sackGo.transform.SetParent(supplyWing, false);
-                sackGo.transform.localPosition = lPos;
-                sackGo.transform.localRotation = Quaternion.Euler(lRot);
-                sackGo.transform.localScale = lScale;
-                sackGo.GetComponent<Renderer>().sharedMaterial = sMat;
+                var sack = SpawnGlb("Assets/Art/Models/SM_St2_BurlapSack.glb", supplyWing, new Vector3(localXZ.x, groundY, localXZ.z), lengthM, Quaternion.Euler(rotEuler));
+                sack.name = sName;
+                FitObjectUniformAndGround(sack, lengthM, groundY, useHeightOnly: false);
+                return sack;
             }
-            MakeBurlapSack("Blockout_St2_PalletSackA", new Vector3(-0.34f, st2PalletTopY + 0.075f, -0.30f), new Vector3(0.50f, 0.17f, 0.36f), new Vector3(0f, 14f, 0f), matBurlapA);
-            MakeBurlapSack("Blockout_St2_PalletSackB", new Vector3(-0.32f, st2PalletTopY + 0.21f, -0.28f), new Vector3(0.46f, 0.16f, 0.33f), new Vector3(2f, -8f, -3f), matBurlapB);
-            MakeBurlapSack("Blockout_St2_FloorSackA", new Vector3(-0.88f, 0.085f, 0.04f), new Vector3(0.56f, 0.18f, 0.40f), new Vector3(0f, -12f, 0f), matBurlapB);
-            MakeBurlapSack("Blockout_St2_FloorSackB", new Vector3(-0.86f, 0.23f, 0.06f), new Vector3(0.52f, 0.17f, 0.37f), new Vector3(-2f, 6f, 2f), matBurlapA);
-            MakeBurlapSack("Blockout_St2_FloorSackC", new Vector3(-0.88f, 0.37f, 0.05f), new Vector3(0.48f, 0.15f, 0.34f), new Vector3(1f, -4f, -2f), matBurlapB);
+            var palletSackA = PlaceBurlapSack("Prop_St2_PalletSackA", new Vector3(-0.34f, 0f, -0.30f), st2PalletTopY, 0.52f, new Vector3(0f, 14f, 0f));
+            float palletSackATop = GetVisualTopY(palletSackA, st2PalletTopY + 0.15f);
+            PlaceBurlapSack("Prop_St2_PalletSackB", new Vector3(-0.32f, 0f, -0.28f), palletSackATop - 0.015f, 0.48f, new Vector3(2f, -8f, -2f));
+
+            var floorSackA = PlaceBurlapSack("Prop_St2_FloorSackA", new Vector3(-0.90f, 0f, 0.02f), 0.0f, 0.56f, new Vector3(0f, -12f, 0f));
+            float floorSackATop = GetVisualTopY(floorSackA, 0.16f);
+            var floorSackB = PlaceBurlapSack("Prop_St2_FloorSackB", new Vector3(-0.88f, 0f, 0.04f), floorSackATop - 0.015f, 0.52f, new Vector3(-2f, 8f, 2f));
+            float floorSackBTop = GetVisualTopY(floorSackB, 0.31f);
+            PlaceBurlapSack("Prop_St2_FloorSackC", new Vector3(-0.90f, 0f, 0.03f), floorSackBTop - 0.015f, 0.49f, new Vector3(1f, -5f, -2f));
             var floorScoop = SpawnGlb("Assets/Art/Models/SM_Tool_PowderScoop.glb", supplyWing, new Vector3(-0.76f, 0.02f, -0.34f), 0.32f, Quaternion.Euler(14f, 28f, 0f));
             floorScoop.name = "Prop_St2_FloorScoop";
 

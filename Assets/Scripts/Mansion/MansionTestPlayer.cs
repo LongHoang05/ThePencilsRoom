@@ -33,6 +33,27 @@ namespace ThePencilRoom.Mansion
         public float WalkStepInterval = 0.54f;
         public float SprintStepInterval = 0.32f;
 
+        [Header("Cinematic Death Sequence")]
+        [SerializeField] [Range(0.03f, 0.12f)] private float HitStopDuration = 0.07f;
+        [SerializeField] [Range(0.01f, 0.15f)] private float HitStopTimeScale = 0.04f;
+        [SerializeField] [Range(4f, 24f)] private float CatchZoomFovOffset = 15f;
+        [SerializeField] [Range(2f, 20f)] private float ImpactFovPunch = 11f;
+        [SerializeField] [Range(0.05f, 0.35f)] private float ImpactShakeIntensity = 0.21f;
+        [SerializeField] [Range(0.05f, 0.35f)] private float PulloutShakeIntensity = 0.23f;
+        [SerializeField] [Range(0.3f, 1.0f)] private float VignetteMaxAlpha = 0.92f;
+        [SerializeField] [Range(0.8f, 4.0f)] private float HeartbeatSpeed = 2.35f;
+        [SerializeField] [Range(0.2f, 2.0f)] private float BlackoutDelayAfterPullout = 0.72f;
+        [SerializeField] [Range(0.6f, 3.5f)] private float BlackoutDuration = 1.65f;
+        [SerializeField] [Range(0.5f, 0.95f)] private float TitleStartBlackAlpha = 0.75f;
+        [SerializeField] [Range(0.3f, 2.0f)] private float TitleFadeDuration = 0.85f;
+        [SerializeField] [Range(0.1f, 1.5f)] private float PromptDelayAfterTitle = 0.50f;
+        [SerializeField] [Range(0.2f, 1.5f)] private float PromptFadeDuration = 0.60f;
+
+        [Header("Death Audio Post-Effect")]
+        [SerializeField] [Range(200f, 1500f)] private float LowPassTargetCutoff = 450f;
+        [SerializeField] [Range(1f, 12f)] private float LowPassLerpSpeed = 4.5f;
+        [SerializeField] [Range(0.0f, 0.25f)] private float BlackoutAudioVolume = 0.05f;
+
         public bool IsCrouching { get; private set; }
         public bool IsSprinting { get; private set; }
         public bool IsSlamModifierHeld { get; private set; }
@@ -43,6 +64,8 @@ namespace ThePencilRoom.Mansion
 
         private CharacterController _cc;
         private Camera _playerCam;
+        private AudioLowPassFilter _audioLowPass;
+        private float _baseListenerVolume = 1f;
         private float _baseFov = 72f;
         private float _yaw;
         private float _pitch;
@@ -62,18 +85,29 @@ namespace ThePencilRoom.Mansion
         private readonly Dictionary<string, string> _keys = new Dictionary<string, string>();
         private readonly List<string> _keyOrder = new List<string>();
 
-        // Capture & 4-phase Impale Stab FX state
+        // Capture & 4-phase Cinematic Impale / Blackout / Eyelids FX state
         private bool _isCaught;
         private bool _stabImpacted;
         private bool _stabPulledOut;
+        private bool _canRespawnAfterDeath;
         private float _caughtTimer;
         private float _impactTimer;
         private float _pulloutTimer;
+        private float _hitStopRemaining;
+        private float _fovKick;
         private float _shakeIntensity;
         private float _currentRollDeg;
         private float _collapseOffsetY;
+        private float _blackoutTimer;
+        private float _blackAlpha;
+        private float _eyelidProgress;
+        private float _titleAlpha;
+        private float _postTitleTimer;
+        private float _promptAlpha;
+        private float _lowPassCutoff = 22000f;
         private Texture2D _bloodVignetteTex;
-        private Texture2D _bloodFlashTex;
+        private Texture2D _blackPixelTex;
+        private Texture2D _softBandTex;
 
         private bool _showAiDebugHud = true;
         private DoctorAIController _trackedDoctor;
@@ -86,6 +120,8 @@ namespace ThePencilRoom.Mansion
         private GUIStyle _docTitleStyle;
         private GUIStyle _docBodyStyle;
         private GUIStyle _smallLabel;
+        private GUIStyle _gameOverTitleStyle;
+        private GUIStyle _gameOverPromptStyle;
 
         private void Awake()
         {
@@ -96,9 +132,17 @@ namespace ThePencilRoom.Mansion
             {
                 _playerCam = CameraTransform.GetComponent<Camera>();
                 if (_playerCam != null) _baseFov = _playerCam.fieldOfView;
+
+                _audioLowPass = CameraTransform.GetComponent<AudioLowPassFilter>();
+                if (_audioLowPass == null)
+                    _audioLowPass = CameraTransform.gameObject.AddComponent<AudioLowPassFilter>();
+                _audioLowPass.cutoffFrequency = 22000f;
+                _audioLowPass.enabled = false;
             }
             if (Flashlight == null && CameraTransform != null)
                 Flashlight = CameraTransform.GetComponentInChildren<Light>(true);
+
+            _baseListenerVolume = AudioListener.volume > 0.01f ? AudioListener.volume : 1f;
 
             _spawnPosition = transform.position;
             _spawnRotation = transform.rotation;
@@ -113,13 +157,32 @@ namespace ThePencilRoom.Mansion
                 Flashlight.enabled = false;
             }
 
-            BuildBloodOverlayTextures();
+            BuildDeathOverlayTextures();
+        }
+
+        private void OnDisable()
+        {
+            RestoreGlobalTimeAndAudio();
         }
 
         private void OnDestroy()
         {
+            RestoreGlobalTimeAndAudio();
             if (_bloodVignetteTex != null) Destroy(_bloodVignetteTex);
-            if (_bloodFlashTex != null) Destroy(_bloodFlashTex);
+            if (_blackPixelTex != null) Destroy(_blackPixelTex);
+            if (_softBandTex != null) Destroy(_softBandTex);
+        }
+
+        private void RestoreGlobalTimeAndAudio()
+        {
+            if (Time.timeScale != 1f)
+                Time.timeScale = 1f;
+            AudioListener.volume = _baseListenerVolume;
+            if (_audioLowPass != null)
+            {
+                _audioLowPass.cutoffFrequency = 22000f;
+                _audioLowPass.enabled = false;
+            }
         }
 
         private void Start()
@@ -312,12 +375,23 @@ namespace ThePencilRoom.Mansion
             _isCaught = true;
             _stabImpacted = false;
             _stabPulledOut = false;
+            _canRespawnAfterDeath = false;
             _caughtTimer = 0f;
             _impactTimer = 0f;
             _pulloutTimer = 0f;
-            _shakeIntensity = 0.015f;
+            _hitStopRemaining = 0f;
+            _fovKick = 0f;
+            _shakeIntensity = 0.018f;
             _currentRollDeg = 0f;
             _collapseOffsetY = 0f;
+            _blackoutTimer = 0f;
+            _blackAlpha = 0f;
+            _eyelidProgress = 0f;
+            _titleAlpha = 0f;
+            _postTitleTimer = 0f;
+            _promptAlpha = 0f;
+            _lowPassCutoff = 22000f;
+            RestoreGlobalTimeAndAudio();
             SetCursorLocked(false);
         }
 
@@ -326,7 +400,24 @@ namespace ThePencilRoom.Mansion
             if (!_isCaught) return;
             _stabImpacted = true;
             _impactTimer = 0f;
-            _shakeIntensity = 0.14f;
+            _shakeIntensity = ImpactShakeIntensity;
+            _fovKick = ImpactFovPunch;
+
+            // Brief cinematic hit-stop (~0.07s) — DoctorAnimationDriver uses Time.deltaTime so stab & pullout stay 100% in sync!
+            if (HitStopDuration > 0.005f)
+            {
+                _hitStopRemaining = HitStopDuration;
+                Time.timeScale = HitStopTimeScale;
+            }
+
+            // Enable muffled stunned hearing low-pass filter on main camera
+            if (_audioLowPass != null)
+            {
+                _lowPassCutoff = 22000f;
+                _audioLowPass.cutoffFrequency = _lowPassCutoff;
+                _audioLowPass.enabled = true;
+            }
+
             SpawnBloodBurst3D(isPullout: false);
         }
 
@@ -335,7 +426,8 @@ namespace ThePencilRoom.Mansion
             if (!_isCaught) return;
             _stabPulledOut = true;
             _pulloutTimer = 0f;
-            _shakeIntensity = 0.16f;
+            _shakeIntensity = PulloutShakeIntensity;
+            _fovKick = ImpactFovPunch * 0.55f;
             SpawnBloodBurst3D(isPullout: true);
         }
 
@@ -347,15 +439,27 @@ namespace ThePencilRoom.Mansion
                 CurrentHidingSpot = null;
             }
 
+            RestoreGlobalTimeAndAudio();
+
             _isCaught = false;
             _stabImpacted = false;
             _stabPulledOut = false;
+            _canRespawnAfterDeath = false;
             _caughtTimer = 0f;
             _impactTimer = 0f;
             _pulloutTimer = 0f;
+            _hitStopRemaining = 0f;
+            _fovKick = 0f;
             _shakeIntensity = 0f;
             _currentRollDeg = 0f;
             _collapseOffsetY = 0f;
+            _blackoutTimer = 0f;
+            _blackAlpha = 0f;
+            _eyelidProgress = 0f;
+            _titleAlpha = 0f;
+            _postTitleTimer = 0f;
+            _promptAlpha = 0f;
+            _lowPassCutoff = 22000f;
             IsCrouching = false;
             IsSprinting = false;
             IsReadingDocument = false;
@@ -406,8 +510,8 @@ namespace ThePencilRoom.Mansion
 
             if (_isCaught)
             {
-                UpdateCaughtStabSequence(Time.deltaTime);
-                if (kb != null && kb.rKey.wasPressedThisFrame)
+                UpdateCaughtStabSequence(Time.unscaledDeltaTime);
+                if (_canRespawnAfterDeath && kb != null && kb.rKey.wasPressedThisFrame)
                     RespawnPlayerAndDoctor();
                 return;
             }
@@ -565,37 +669,126 @@ namespace ThePencilRoom.Mansion
                 _hoveredInteractable.Interact(this);
         }
 
-        private void UpdateCaughtStabSequence(float dt)
+        private void UpdateCaughtStabSequence(float unscaledDt)
         {
-            _caughtTimer += dt;
-            if (_stabImpacted) _impactTimer += dt;
-            if (_stabPulledOut) _pulloutTimer += dt;
+            // 1. Release crisp hit-stop using unscaled time
+            if (_hitStopRemaining > 0f)
+            {
+                _hitStopRemaining -= unscaledDt;
+                if (_hitStopRemaining <= 0f)
+                {
+                    _hitStopRemaining = 0f;
+                    Time.timeScale = 1f;
+                }
+            }
+
+            _caughtTimer += unscaledDt;
+            if (_stabImpacted) _impactTimer += unscaledDt;
+            if (_stabPulledOut) _pulloutTimer += unscaledDt;
+
+            // 2. Audio post-effect: drop LowPass cutoff to ~450Hz (muffled stunned hearing) after impact
+            if (_stabImpacted && _audioLowPass != null)
+            {
+                _lowPassCutoff = Mathf.Lerp(_lowPassCutoff, LowPassTargetCutoff, unscaledDt * LowPassLerpSpeed);
+                _audioLowPass.cutoffFrequency = _lowPassCutoff;
+            }
+
+            // 3. Blackout, Eyelid Closing (with subtle faint re-open flutter), Volume Dim & Game Over Text Rhythm
+            if (_stabPulledOut && _pulloutTimer >= BlackoutDelayAfterPullout)
+            {
+                _canRespawnAfterDeath = true;
+                _blackoutTimer += unscaledDt;
+                float rawT = Mathf.Clamp01(_blackoutTimer / Mathf.Max(0.25f, BlackoutDuration));
+
+                // Smooth fade to pure black
+                _blackAlpha = Mathf.SmoothStep(0f, 1f, rawT);
+
+                // Eyelid curve: closes to ~0.58 (0..0.40), faintly flutters back to ~0.42 (0.40..0.56), then seals shut to 1.0 (0.56..1.0)
+                if (rawT < 0.40f)
+                {
+                    _eyelidProgress = Mathf.SmoothStep(0f, 0.58f, rawT / 0.40f);
+                }
+                else if (rawT < 0.56f)
+                {
+                    float f = (rawT - 0.40f) / 0.16f;
+                    _eyelidProgress = Mathf.Lerp(0.58f, 0.42f, Mathf.Sin(f * Mathf.PI * 0.5f));
+                }
+                else
+                {
+                    float f = (rawT - 0.56f) / 0.44f;
+                    _eyelidProgress = Mathf.SmoothStep(0.42f, 1.0f, f);
+                }
+
+                // Fade ambient/world audio down to eerie near-silence as darkness seals in
+                float targetVol = Mathf.Lerp(_baseListenerVolume, BlackoutAudioVolume, _blackAlpha);
+                AudioListener.volume = Mathf.Lerp(AudioListener.volume, targetVol, unscaledDt * 5f);
+
+                // Fade in main title ONLY after blackout reaches >= 75%
+                if (_blackAlpha >= TitleStartBlackAlpha)
+                {
+                    _titleAlpha = Mathf.MoveTowards(_titleAlpha, 1f, unscaledDt / Mathf.Max(0.15f, TitleFadeDuration));
+                    if (_titleAlpha >= 0.99f)
+                    {
+                        _postTitleTimer += unscaledDt;
+                        if (_postTitleTimer >= PromptDelayAfterTitle)
+                            _promptAlpha = Mathf.MoveTowards(_promptAlpha, 1f, unscaledDt / Mathf.Max(0.15f, PromptFadeDuration));
+                    }
+                }
+            }
 
             if (CameraTransform == null) return;
 
+            // 4. Camera FOV: tight suffocating zoom on catch -> violent punch on stab/pullout -> settle during collapse
+            _fovKick = Mathf.Lerp(_fovKick, 0f, unscaledDt * 9.5f);
             if (_playerCam != null)
             {
-                float targetFov = _stabPulledOut
-                    ? (_baseFov - 6f)
-                    : (_stabImpacted ? (_baseFov + 4f) : (_baseFov - 14f));
-                _playerCam.fieldOfView = Mathf.Lerp(_playerCam.fieldOfView, targetFov, dt * 8f);
+                float targetBaseFov = _stabPulledOut
+                    ? (_baseFov - 7f)
+                    : (_stabImpacted ? (_baseFov - 2f) : (_baseFov - CatchZoomFovOffset));
+                float desiredFov = Mathf.Clamp(targetBaseFov + _fovKick, 38f, 96f);
+                _playerCam.fieldOfView = Mathf.Lerp(_playerCam.fieldOfView, desiredFov, unscaledDt * 11f);
             }
 
-            float targetDrop = _stabPulledOut ? -0.78f : (_stabImpacted ? -0.14f : -0.02f);
-            _collapseOffsetY = Mathf.Lerp(_collapseOffsetY, targetDrop, dt * (_stabPulledOut ? 5.2f : 6f));
+            // 5. Floor collapse with 1 realistic damped head bounce on impact with the ground
+            if (_stabPulledOut)
+            {
+                float fallDuration = 0.44f;
+                float floorDrop = -0.80f;
+                if (_pulloutTimer < fallDuration)
+                {
+                    float u = _pulloutTimer / fallDuration;
+                    float easeIn = u * u; // accelerating fall
+                    _collapseOffsetY = Mathf.Lerp(-0.14f, floorDrop, easeIn);
+                }
+                else
+                {
+                    float bt = _pulloutTimer - fallDuration;
+                    // Single soft damped head bounce when hitting the floor (amplitude ~0.11m, settles smoothly)
+                    float bounce = Mathf.Abs(Mathf.Sin(bt * 9.5f)) * Mathf.Exp(-bt * 6.5f) * 0.11f;
+                    _collapseOffsetY = floorDrop + bounce;
+                }
+            }
+            else
+            {
+                float targetDrop = _stabImpacted ? -0.14f : -0.02f;
+                _collapseOffsetY = Mathf.Lerp(_collapseOffsetY, targetDrop, unscaledDt * 6.5f);
+            }
 
-            _shakeIntensity = Mathf.Lerp(_shakeIntensity, 0f, dt * 4.0f);
-            float targetRoll = _stabPulledOut ? 34f : (_stabImpacted ? 9f : -3f);
-            _currentRollDeg = Mathf.Lerp(_currentRollDeg, targetRoll, dt * (_stabPulledOut ? 5.5f : 8f));
+            // 6. Camera shake & roll tilt (sharper on impact & pullout)
+            _shakeIntensity = Mathf.Lerp(_shakeIntensity, 0f, unscaledDt * 4.8f);
+            float targetRoll = _stabPulledOut ? 34f : (_stabImpacted ? 10f : -3.5f);
+            _currentRollDeg = Mathf.Lerp(_currentRollDeg, targetRoll, unscaledDt * (_stabPulledOut ? 5.8f : 8.5f));
 
+            float noiseT = Time.unscaledTime;
             Vector3 shakeOffset = new Vector3(
-                (Mathf.PerlinNoise(Time.time * 44f, 0.3f) - 0.5f) * 2f,
-                (Mathf.PerlinNoise(0.7f, Time.time * 48f) - 0.5f) * 2f,
-                (_stabImpacted && _impactTimer < 0.16f) ? -0.11f : 0f
+                (Mathf.PerlinNoise(noiseT * 52f, 0.3f) - 0.5f) * 2f,
+                (Mathf.PerlinNoise(0.7f, noiseT * 56f) - 0.5f) * 2f,
+                (_stabImpacted && _impactTimer < 0.14f) ? -0.13f : 0f
             ) * _shakeIntensity;
 
             CameraTransform.localPosition = new Vector3(0f, StandCamY + _collapseOffsetY, 0f) + shakeOffset;
 
+            // 7. Camera framing: face on catch -> chest blade on pierce -> stare UP at Doctor while collapsing on floor
             if (_trackedDoctor != null)
             {
                 Vector3 focusTarget;
@@ -606,18 +799,18 @@ namespace ThePencilRoom.Mansion
                 }
                 else if (_stabPulledOut)
                 {
-                    focusTarget = _trackedDoctor.transform.position + Vector3.up * 1.48f;
+                    focusTarget = _trackedDoctor.transform.position + Vector3.up * 1.56f;
                 }
                 else
                 {
-                    focusTarget = _trackedDoctor.transform.position + Vector3.up * 1.38f;
+                    focusTarget = _trackedDoctor.transform.position + Vector3.up * 1.42f;
                 }
 
                 Vector3 dir = focusTarget - CameraTransform.position;
                 if (dir.sqrMagnitude > 0.001f)
                 {
                     Quaternion lookRot = Quaternion.LookRotation(dir.normalized, Vector3.up) * Quaternion.Euler(0f, 0f, _currentRollDeg);
-                    CameraTransform.rotation = Quaternion.Slerp(CameraTransform.rotation, lookRot, dt * 10f);
+                    CameraTransform.rotation = Quaternion.Slerp(CameraTransform.rotation, lookRot, unscaledDt * 10f);
                 }
             }
         }
@@ -677,21 +870,14 @@ namespace ThePencilRoom.Mansion
             ps.Play();
         }
 
-        private void BuildBloodOverlayTextures()
+        private void BuildDeathOverlayTextures()
         {
+            // 1) Clean Radial Red Vignette: crystal-clear center so player sees blade & Doctor, dark crimson-black edges!
             const int sz = 256;
-            _bloodVignetteTex = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
-            var rng = new System.Random(9001);
-            var splats = new Vector3[18];
-            for (int i = 0; i < splats.Length; i++)
+            _bloodVignetteTex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
             {
-                float ang = (float)(rng.NextDouble() * Mathf.PI * 2.0);
-                float rad = Mathf.Lerp(0.32f, 0.92f, (float)rng.NextDouble());
-                float x = 0.5f + Mathf.Cos(ang) * rad * 0.5f;
-                float y = 0.5f + Mathf.Sin(ang) * rad * 0.5f;
-                float r = Mathf.Lerp(0.028f, 0.095f, (float)rng.NextDouble());
-                splats[i] = new Vector3(x, y, r);
-            }
+                wrapMode = TextureWrapMode.Clamp
+            };
 
             var pixels = new Color32[sz * sz];
             for (int y = 0; y < sz; y++)
@@ -703,34 +889,45 @@ namespace ThePencilRoom.Mansion
                     float dx = (nx - 0.5f) * 2f;
                     float dy = (ny - 0.5f) * 2f;
                     float radial = Mathf.Sqrt(dx * dx + dy * dy);
-                    float edgeAlpha = Mathf.SmoothStep(0.38f, 1.25f, radial) * 0.88f;
 
-                    float slashDist = Mathf.Abs((nx - 0.5f) * 0.85f + (ny - 0.5f) * 0.52f);
-                    float slashAlpha = Mathf.SmoothStep(0.055f, 0.008f, slashDist) * 0.52f;
+                    // Clear inside radius 0.42, rich dark crimson buildup toward 1.15, darkening into shadow at outer corners
+                    float edgeT = Mathf.SmoothStep(0.42f, 1.18f, radial);
+                    float cornerDark = Mathf.SmoothStep(0.78f, 1.36f, radial);
 
-                    float splatAlpha = 0f;
-                    for (int s = 0; s < splats.Length; s++)
-                    {
-                        float sd = Vector2.Distance(new Vector2(nx, ny), new Vector2(splats[s].x, splats[s].y));
-                        if (sd < splats[s].z)
-                        {
-                            float a = Mathf.SmoothStep(splats[s].z, splats[s].z * 0.35f, sd) * 0.72f;
-                            if (a > splatAlpha) splatAlpha = a;
-                        }
-                    }
-
-                    float alpha = Mathf.Clamp01(Mathf.Max(edgeAlpha, Mathf.Max(splatAlpha, slashAlpha)));
-                    byte rCol = (byte)Mathf.RoundToInt(Mathf.Lerp(95f, 165f, splatAlpha + slashAlpha));
-                    pixels[y * sz + x] = new Color32(rCol, 6, 8, (byte)Mathf.RoundToInt(alpha * 255f));
+                    byte rCol = (byte)Mathf.RoundToInt(Mathf.Lerp(135f, 42f, cornerDark));
+                    byte gCol = (byte)Mathf.RoundToInt(Mathf.Lerp(8f, 2f, cornerDark));
+                    byte bCol = (byte)Mathf.RoundToInt(Mathf.Lerp(10f, 3f, cornerDark));
+                    byte aCol = (byte)Mathf.RoundToInt(Mathf.Clamp01(edgeT * 0.94f) * 255f);
+                    pixels[y * sz + x] = new Color32(rCol, gCol, bCol, aCol);
                 }
             }
             _bloodVignetteTex.SetPixels32(pixels);
             _bloodVignetteTex.Apply();
 
-            _bloodFlashTex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-            var fcol = new Color32(175, 10, 12, 255);
-            _bloodFlashTex.SetPixels32(new[] { fcol, fcol, fcol, fcol });
-            _bloodFlashTex.Apply();
+            // 2) Pure black 2x2 pixel for Eyelid Bars & BlackFade
+            _blackPixelTex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            var blk = new Color32(0, 0, 0, 255);
+            _blackPixelTex.SetPixels32(new[] { blk, blk, blk, blk });
+            _blackPixelTex.Apply();
+
+            // 3) Soft horizontal atmospheric gradient band behind Game Over title (no harsh box borders)
+            const int bandH = 64;
+            _softBandTex = new Texture2D(2, bandH, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp
+            };
+            var bandPixels = new Color32[2 * bandH];
+            for (int y = 0; y < bandH; y++)
+            {
+                float v = (y + 0.5f) / bandH;
+                float bell = Mathf.Sin(v * Mathf.PI);
+                float a = bell * bell * 0.58f;
+                var c = new Color32(18, 2, 3, (byte)Mathf.RoundToInt(a * 255f));
+                bandPixels[y * 2] = c;
+                bandPixels[y * 2 + 1] = c;
+            }
+            _softBandTex.SetPixels32(bandPixels);
+            _softBandTex.Apply();
         }
 
         private void EnsureStyles()
@@ -770,51 +967,108 @@ namespace ThePencilRoom.Mansion
                     wordWrap = true
                 };
             }
+            if (_gameOverTitleStyle == null)
+            {
+                _gameOverTitleStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleCenter,
+                    fontStyle = FontStyle.Bold,
+                    fontSize = 32
+                };
+            }
+            if (_gameOverPromptStyle == null)
+            {
+                _gameOverPromptStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleCenter,
+                    fontStyle = FontStyle.Normal,
+                    fontSize = 16
+                };
+            }
         }
 
         private void OnGUI()
         {
             EnsureStyles();
 
-            // Stabbed / Game Over full-screen blood sequence
+            // Cinematic 4-phase Death, Radial Red Vignette, Eyelid Closing, BlackFade & Game Over Typography
             if (_isCaught)
             {
-                if (_stabImpacted)
+                // Layer 1: Radial Red Vignette pulsing slowly like a fading heartbeat (center stays clear!)
+                if (_stabImpacted && _bloodVignetteTex != null && _blackAlpha < 0.99f)
                 {
-                    float pulse = 0.84f + Mathf.Sin(_impactTimer * 5.2f) * 0.12f;
-                    float fadeIn = Mathf.Clamp01(_impactTimer * 6f);
-                    if (_bloodVignetteTex != null)
+                    float fadeIn = Mathf.Clamp01(_impactTimer * 7f);
+                    // Slow double-thump heartbeat wave
+                    float hb = 0.5f + 0.5f * Mathf.Sin(_impactTimer * HeartbeatSpeed * Mathf.PI * 2f);
+                    float pulse = Mathf.Lerp(0.68f, 1.0f, hb * hb);
+                    float vignetteAlpha = fadeIn * pulse * VignetteMaxAlpha * (1f - _blackAlpha * 0.85f);
+
+                    if (vignetteAlpha > 0.01f)
                     {
-                        GUI.color = new Color(1f, 1f, 1f, fadeIn * pulse);
+                        GUI.color = new Color(1f, 1f, 1f, vignetteAlpha);
                         GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _bloodVignetteTex, ScaleMode.StretchToFill);
                     }
-
-                    float flashAlpha = Mathf.Clamp01(1f - _impactTimer / 0.32f) * 0.65f;
-                    if (flashAlpha > 0.01f && _bloodFlashTex != null)
-                    {
-                        GUI.color = new Color(1f, 1f, 1f, flashAlpha);
-                        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _bloodFlashTex, ScaleMode.StretchToFill);
-                    }
-
-                    float bannerAlpha = _stabPulledOut ? Mathf.Clamp01(_pulloutTimer / 0.50f) : 0f;
-                    if (bannerAlpha > 0.01f)
-                    {
-                        GUI.color = new Color(0.08f, 0.01f, 0.02f, 0.72f * bannerAlpha);
-                        GUI.Box(new Rect(0f, Screen.height * 0.68f, Screen.width, 104f), "");
-                        GUI.color = new Color(1f, 0.24f, 0.24f, bannerAlpha);
-                        var bigStyle = new GUIStyle(GUI.skin.label)
-                        {
-                            alignment = TextAnchor.MiddleCenter,
-                            fontSize = 28,
-                            fontStyle = FontStyle.Bold
-                        };
-                        GUI.Label(new Rect(0f, Screen.height * 0.68f + 14f, Screen.width, 42f), "BẠN ĐÃ BỊ GIÁO SƯ ĐÂM XUYÊN NGƯỜI!", bigStyle);
-                        GUI.color = new Color(1f, 0.92f, 0.92f, bannerAlpha);
-                        var subStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 16 };
-                        GUI.Label(new Rect(0f, Screen.height * 0.68f + 60f, Screen.width, 30f), "Bấm [R] để đặt lại vị trí và thử lại", subStyle);
-                    }
-                    GUI.color = Color.white;
                 }
+
+                // Layer 2: Smooth Fade to Pure Black + Top/Bottom Eyelids closing inward
+                if (_blackPixelTex != null)
+                {
+                    if (_blackAlpha > 0.005f)
+                    {
+                        GUI.color = new Color(1f, 1f, 1f, _blackAlpha);
+                        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _blackPixelTex, ScaleMode.StretchToFill);
+                    }
+
+                    if (_eyelidProgress > 0.005f)
+                    {
+                        float lidHeight = (Screen.height * 0.52f) * _eyelidProgress;
+                        GUI.color = Color.white;
+                        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, lidHeight), _blackPixelTex, ScaleMode.StretchToFill);
+                        GUI.DrawTexture(new Rect(0f, Screen.height - lidHeight, Screen.width, lidHeight), _blackPixelTex, ScaleMode.StretchToFill);
+                    }
+                }
+
+                // Layer 3: Rhythmic Game Over Typography (ONLY after blackout >= 75%, drawn ON TOP of black & eyelids)
+                if (_titleAlpha > 0.01f)
+                {
+                    float centerY = Screen.height * 0.44f;
+
+                    // Soft horizontal atmospheric shadow band behind text (no rigid box border)
+                    if (_softBandTex != null)
+                    {
+                        GUI.color = new Color(1f, 1f, 1f, _titleAlpha);
+                        GUI.DrawTexture(new Rect(0f, centerY - 26f, Screen.width, 128f), _softBandTex, ScaleMode.StretchToFill);
+                    }
+
+                    string titleText = "BẠN ĐÃ BỊ GIÁO SƯ ĐÂM XUYÊN NGƯỜI!";
+                    Rect titleRect = new Rect(0f, centerY, Screen.width, 48f);
+
+                    // Soft multi-pass drop shadow
+                    GUI.color = new Color(0f, 0f, 0f, 0.72f * _titleAlpha);
+                    GUI.Label(new Rect(titleRect.x + 2f, titleRect.y + 3f, titleRect.width, titleRect.height), titleText, _gameOverTitleStyle);
+                    GUI.color = new Color(0.18f, 0.0f, 0.02f, 0.55f * _titleAlpha);
+                    GUI.Label(new Rect(titleRect.x - 1f, titleRect.y + 1f, titleRect.width, titleRect.height), titleText, _gameOverTitleStyle);
+
+                    // Deep blood-crimson main title
+                    GUI.color = new Color(0.76f, 0.11f, 0.13f, _titleAlpha);
+                    GUI.Label(titleRect, titleText, _gameOverTitleStyle);
+
+                    // Delayed [R] Respawn prompt with gentle breathing alpha pulse
+                    if (_promptAlpha > 0.01f)
+                    {
+                        float breathe = 0.62f + 0.38f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 2.8f));
+                        float finalPromptAlpha = _promptAlpha * breathe;
+                        string promptText = "Bấm [R] để đặt lại vị trí và thử lại";
+                        Rect promptRect = new Rect(0f, centerY + 58f, Screen.width, 32f);
+
+                        GUI.color = new Color(0f, 0f, 0f, 0.65f * finalPromptAlpha);
+                        GUI.Label(new Rect(promptRect.x + 1f, promptRect.y + 2f, promptRect.width, promptRect.height), promptText, _gameOverPromptStyle);
+                        GUI.color = new Color(0.86f, 0.82f, 0.80f, finalPromptAlpha);
+                        GUI.Label(promptRect, promptText, _gameOverPromptStyle);
+                    }
+                }
+
+                GUI.color = Color.white;
                 return;
             }
 

@@ -2214,14 +2214,18 @@ namespace ThePencilRoom
                 if (_kilnAutoBaking && SlottedItem != null && SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)
                 {
                     _kilnDoorClosed = true;
-                    float targetTemp = _kilnHeatLevel == 1 ? 650f : (_kilnHeatLevel == 2 ? 850f : 1050f);
-                    float bakeDur = _kilnTimeLevel == 1 ? 3.0f : (_kilnTimeLevel == 2 ? 4.0f : 6.0f);
-                    _kilnTempC = Mathf.MoveTowards(_kilnTempC, targetTemp, Time.deltaTime * 340f);
-                    _kilnBakeProgress = Mathf.MoveTowards(_kilnBakeProgress, 1f, Time.deltaTime / bakeDur);
+                    var fCtrl = GetComponentInChildren<FurnaceController>(true);
+                    float fuelMult = fCtrl != null ? fCtrl.HeatMultiplier : 1.0f;
+                    float targetTemp = (_kilnHeatLevel == 1 ? 650f : (_kilnHeatLevel == 2 ? 850f : 1050f)) + (fCtrl != null && fCtrl.IsFueled ? 80f : 0f);
+                    float bakeDur = (_kilnTimeLevel == 1 ? 3.0f : (_kilnTimeLevel == 2 ? 4.0f : 6.0f)) / fuelMult;
+                    _kilnTempC = Mathf.MoveTowards(_kilnTempC, targetTemp, Time.deltaTime * 340f * fuelMult);
+                    _kilnBakeProgress = Mathf.MoveTowards(_kilnBakeProgress, 1f, Time.deltaTime / Mathf.Max(1.0f, bakeDur));
                     if (_kilnBakeProgress >= 1f)
                     {
                         _kilnAutoBaking = false;
                         PencilRoomAudio.Instance?.PlayInspectBell(true);
+                        if (fCtrl != null && !fCtrl.IsDoorOpen && !fCtrl.IsAnimating)
+                            fCtrl.OpenDoor();
                         CompleteKilnBaking(PencilRoomGameManager.Instance, null);
                     }
                 }

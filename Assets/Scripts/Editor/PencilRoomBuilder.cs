@@ -800,50 +800,240 @@ namespace ThePencilRoom.Editor
             fTm.color = new Color(0.12f, 0.10f, 0.09f);
             fTm.gameObject.name = "FormulaChartText";
 
-            // === ZONE B RIGHT WING: Brick Stove Kiln — Exact 1.04m wide x 1.32m tall nestled snugly beside Stainless Prep Table! ===
-            var kilnSt = SpawnStation("Station_LeadKiln", room.transform, new Vector3(2.46f, 0f, 3.66f), StationKind.LeadKiln, "LÒ NUNG CHÌ [E]", new Vector3(1.10f, 1.38f, 0.90f));
+            // === ZONE B RIGHT WING: Complete Interactive Brick Furnace (SM_Env_Furnace.glb — 1.03m W x 1.30m H x 0.95m D, flush y=0) ===
+            var kilnSt = SpawnStation("Station_LeadKiln", room.transform, new Vector3(2.46f, 0f, 3.66f), StationKind.LeadKiln, "LÒ NUNG CHÌ [E]", new Vector3(1.06f, 1.34f, 0.96f));
             kilnSt.transform.localRotation = Quaternion.identity;
+            if (kilnSt.TryGetComponent<BoxCollider>(out var kilnOuterBc))
+                kilnOuterBc.isTrigger = true; // Physical blocking handled by Furnace_Body; per-part triggers handle Door/Latch/AshDrawer/Firebox/WoodPile!
 
-            var brickKilnVis = SpawnGlb("Assets/Art/Models/SM_Env_BrickStove.glb", kilnSt.transform, Vector3.zero, 1.32f, Quaternion.Euler(0f, 180f, 0f));
-            brickKilnVis.name = "SM_Env_BrickStove_Kiln";
-            FitObjectToExactBounds(brickKilnVis, 1.04f, 1.32f, 0.82f, 0f);
-            float brickKilnTopY = GetVisualTopY(brickKilnVis, 1.32f);
+            var furnacePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Env_Furnace.glb");
+            var furnaceRoot = new GameObject("Furnace_Assembly").transform;
+            furnaceRoot.SetParent(kilnSt.transform, false);
+            furnaceRoot.localPosition = Vector3.zero;
+            furnaceRoot.localRotation = Quaternion.Euler(0f, 180f, 0f); // Front face (+Z in GLB) rotates to -Z world (central walkway!)
 
-            // Stacked Firewood Logs tucked cleanly in the bottom alcove of the Brick Stove!
-            var stoveLogs = SpawnGlb("Assets/Art/Models/SM_Env_WoodLogStack.glb", kilnSt.transform, new Vector3(0f, 0.04f, -0.10f), 0.52f, Quaternion.identity);
-            stoveLogs.name = "Kiln_FirewoodLogs";
+            Transform furnaceBodyTr = null;
+            Transform furnaceDoorTr = null;
+            Transform furnaceLatchTr = null;
+            Transform furnaceAshTr = null;
+            float brickKilnTopY = 1.30f;
 
-            // Iron Hot-Tray Tongs leaning flush against both brick sides of the Kiln + glowing firebox ember bed inside arch!
+            if (furnacePrefab != null)
+            {
+                var inst = (GameObject)PrefabUtility.InstantiatePrefab(furnacePrefab, furnaceRoot);
+                PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                inst.name = "Furnace_Body";
+                inst.transform.localPosition = Vector3.zero;
+                inst.transform.localRotation = Quaternion.identity;
+                inst.transform.localScale = Vector3.one * 0.90f; // 1.144*0.90 = 1.030m W, 1.445*0.90 = 1.301m H (exact spec!)
+                foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+
+                // Ground bottom of Furnace_Body flush to y=0.000m and center horizontally on kilnSt!
+                var bodyRend = inst.GetComponent<Renderer>();
+                if (bodyRend != null)
+                {
+                    Bounds bb = bodyRend.bounds;
+                    Vector3 worldShift = new Vector3(kilnSt.transform.position.x - bb.center.x, -bb.min.y, kilnSt.transform.position.z - bb.center.z);
+                    inst.transform.position += worldShift;
+                    brickKilnTopY = bodyRend.bounds.max.y;
+                }
+
+                furnaceBodyTr = inst.transform;
+                foreach (Transform ch in inst.GetComponentsInChildren<Transform>(true))
+                {
+                    if (ch == furnaceBodyTr) continue;
+                    if (ch.name == "Furnace_Door") furnaceDoorTr = ch;
+                    else if (ch.name == "Cube.001" || ch.name == "Furnace_Latch") { ch.name = "Furnace_Latch"; furnaceLatchTr = ch; }
+                    else if (ch.name == "Furnace_AshDrawer" || ch.name == "Furnace_AshDraw") { ch.name = "Furnace_AshDraw"; furnaceAshTr = ch; }
+                }
+            }
+
+            // Add solid physical collider on Furnace_Body brick shell (leaves front face open for per-part Raycasts)
+            if (furnaceBodyTr != null && furnaceBodyTr.TryGetComponent<Renderer>(out var fbRend))
+            {
+                var bodyColHolder = new GameObject("Furnace_BodyCollider");
+                bodyColHolder.transform.SetParent(kilnSt.transform, false);
+                bodyColHolder.transform.position = fbRend.bounds.center;
+                var bCol = bodyColHolder.AddComponent<BoxCollider>();
+                bCol.size = new Vector3(fbRend.bounds.size.x * 0.96f, fbRend.bounds.size.y * 0.98f, fbRend.bounds.size.z * 0.88f);
+            }
+
+            // Build clean zero-rotation mechanical pivots: DoorHingePivot (left hinge) -> LatchPivot (right edge of door)
+            Transform doorHingePivot = null;
+            Transform latchPivot = null;
+            var furnaceCtrl = kilnSt.gameObject.AddComponent<FurnaceController>();
+
+            if (furnaceDoorTr != null)
+            {
+                doorHingePivot = new GameObject("DoorHingePivot").transform;
+                doorHingePivot.SetParent(furnaceRoot, false);
+                doorHingePivot.position = furnaceDoorTr.position; // Exact left-edge hinge position from GLB!
+                doorHingePivot.rotation = furnaceRoot.rotation;   // Aligned cleanly so local Y = vertical hinge axis (+100° swings outward!)
+                furnaceDoorTr.SetParent(doorHingePivot, true);
+
+                // Per-part Trigger Collider for Furnace_Door
+                var doorColGo = new GameObject("Collider_Furnace_Door");
+                doorColGo.transform.SetParent(doorHingePivot, false);
+                if (furnaceDoorTr.TryGetComponent<Renderer>(out var drRend))
+                {
+                    doorColGo.transform.position = drRend.bounds.center;
+                    doorColGo.transform.rotation = Quaternion.identity;
+                    var dc = doorColGo.AddComponent<BoxCollider>();
+                    dc.isTrigger = true;
+                    dc.size = new Vector3(drRend.bounds.size.x, drRend.bounds.size.y, Mathf.Max(0.10f, drRend.bounds.size.z + 0.04f));
+                }
+                doorColGo.AddComponent<FurnaceInteractTrigger>().Configure(furnaceCtrl, FurnacePartType.Door);
+
+                if (furnaceLatchTr != null)
+                {
+                    latchPivot = new GameObject("LatchPivot").transform;
+                    latchPivot.SetParent(doorHingePivot, false); // Child of door hinge so latch swings WITH door!
+                    latchPivot.position = furnaceLatchTr.position;
+                    latchPivot.rotation = furnaceRoot.rotation;  // Aligned cleanly so local Z rotates handle +40° upward!
+                    furnaceLatchTr.SetParent(latchPivot, true);
+
+                    var latchColGo = new GameObject("Collider_Furnace_Latch");
+                    latchColGo.transform.SetParent(latchPivot, false);
+                    latchColGo.transform.localPosition = Vector3.zero;
+                    var lc = latchColGo.AddComponent<BoxCollider>();
+                    lc.isTrigger = true;
+                    lc.size = new Vector3(0.20f, 0.14f, 0.12f);
+                    latchColGo.AddComponent<FurnaceInteractTrigger>().Configure(furnaceCtrl, FurnacePartType.Latch);
+                }
+            }
+
+            // Ash Drawer Trigger Collider + Hidden Day 3 #06 Clue Spot revealed only when Ash Drawer slides 0.30m forward!
+            Collider ashClueCol = null;
+            if (furnaceAshTr != null)
+            {
+                furnaceAshTr.SetParent(furnaceRoot, true); // Local +Z = straight forward toward central walkway!
+                var ashColGo = new GameObject("Collider_Furnace_AshDraw");
+                ashColGo.transform.SetParent(furnaceAshTr, false);
+                if (furnaceAshTr.TryGetComponent<Renderer>(out var ashRend))
+                {
+                    ashColGo.transform.position = ashRend.bounds.center;
+                    ashColGo.transform.rotation = Quaternion.identity;
+                    var ac = ashColGo.AddComponent<BoxCollider>();
+                    ac.isTrigger = true;
+                    ac.size = new Vector3(ashRend.bounds.size.x + 0.04f, ashRend.bounds.size.y + 0.04f, ashRend.bounds.size.z + 0.04f);
+                }
+                ashColGo.AddComponent<FurnaceInteractTrigger>().Configure(furnaceCtrl, FurnacePartType.AshDrawer);
+
+                // Day 3 #06 scratched clue plate inside the ash drawer trough
+                var ashClueGo = new GameObject("Furnace_AshClueSpot");
+                ashClueGo.transform.SetParent(furnaceAshTr, false);
+                if (furnaceAshTr.TryGetComponent<Renderer>(out var ar2))
+                    ashClueGo.transform.position = new Vector3(ar2.bounds.center.x, ar2.bounds.max.y + 0.02f, ar2.bounds.center.z - 0.08f);
+                ashClueGo.transform.rotation = Quaternion.identity;
+                var clueBox = ashClueGo.AddComponent<BoxCollider>();
+                clueBox.isTrigger = true;
+                clueBox.size = new Vector3(0.32f, 0.14f, 0.34f);
+                clueBox.enabled = false; // Enabled by FurnaceController ONLY when pulled fully out!
+                ashClueCol = clueBox;
+                ashClueGo.AddComponent<FurnaceInteractTrigger>().Configure(furnaceCtrl, FurnacePartType.AshClue);
+            }
+
+            // Firebox Interior Trigger behind Furnace_Door (for feeding firewood logs when door is open!)
+            var fireboxGo = new GameObject("Furnace_Firebox");
+            fireboxGo.transform.SetParent(kilnSt.transform, false);
+            fireboxGo.transform.localPosition = new Vector3(0f, 0.72f, -0.14f);
+            var fireboxCol = fireboxGo.AddComponent<BoxCollider>();
+            fireboxCol.isTrigger = true;
+            fireboxCol.size = new Vector3(0.58f, 0.44f, 0.44f);
+            fireboxGo.AddComponent<FurnaceInteractTrigger>().Configure(furnaceCtrl, FurnacePartType.Firebox);
+
+            // 3 Real Burning Firewood Log Meshes inside the Firebox (SM_Env_WoodLogStack.glb with glowing charred ember material)
+            var matCharredEmber = MakeMat(new Color(0.10f, 0.06f, 0.05f), 0.12f, 0f, new Color(1.0f, 0.32f, 0.04f) * 3.4f);
+            var burningLogs = new GameObject[3];
+            Vector3[] burnLogPos = { new Vector3(-0.08f, 0.56f, -0.10f), new Vector3(0.08f, 0.57f, -0.06f), new Vector3(0.00f, 0.63f, -0.11f) };
+            Vector3[] burnLogRot = { new Vector3(4f, 22f, 6f), new Vector3(-5f, -18f, -4f), new Vector3(8f, 6f, 12f) };
+            for (int bi = 0; bi < 3; bi++)
+            {
+                var bLog = SpawnGlb("Assets/Art/Models/SM_Env_WoodLogStack.glb", kilnSt.transform, burnLogPos[bi], 0.34f, Quaternion.Euler(burnLogRot[bi]));
+                bLog.name = $"Furnace_BurningLog_{bi}";
+                foreach (var r in bLog.GetComponentsInChildren<Renderer>(true))
+                    r.sharedMaterial = matCharredEmber;
+                bLog.SetActive(false);
+                burningLogs[bi] = bLog;
+            }
+
+            // Glowing coal bed & real ParticleSystem Flames + Rising Embers inside Firebox behind Furnace_Door!
+            var matCoalBed = MakeMat(new Color(0.18f, 0.05f, 0.02f), 0.15f, 0f, new Color(1.0f, 0.34f, 0.03f) * 2.8f);
+            var coalBed = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            coalBed.name = "Furnace_CoalBed";
+            Object.DestroyImmediate(coalBed.GetComponent<Collider>());
+            coalBed.transform.SetParent(kilnSt.transform, false);
+            coalBed.transform.localPosition = new Vector3(0f, 0.53f, -0.08f);
+            coalBed.transform.localScale = new Vector3(0.46f, 0.035f, 0.38f);
+            coalBed.GetComponent<Renderer>().sharedMaterial = matCoalBed;
+
+            CreateFurnaceFireVFX(kilnSt.transform, new Vector3(0f, 0.58f, -0.08f), out var flamePs, out var emberPs);
+
+            // 12 Real Stacked Firewood Logs (SM_Env_WoodLogStack.glb — 0.38-0.42m long x 0.082-0.095m dia) inside lower hollow arch (y=0.00..0.24m)!
+            var woodPileGo = new GameObject("Furnace_FirewoodPile");
+            woodPileGo.transform.SetParent(kilnSt.transform, false);
+            woodPileGo.transform.localPosition = Vector3.zero;
+            var pileCol = woodPileGo.AddComponent<BoxCollider>();
+            pileCol.isTrigger = true;
+            pileCol.center = new Vector3(0f, 0.125f, -0.16f);
+            pileCol.size = new Vector3(0.60f, 0.25f, 0.54f);
+            woodPileGo.AddComponent<FurnaceInteractTrigger>().Configure(furnaceCtrl, FurnacePartType.WoodPile);
+
+            var logRng = new System.Random(202607);
+            float[][] layerXs = {
+                new[] { -0.21f, -0.105f, 0.00f, 0.105f, 0.21f }, // Layer 1 (5 logs flush on y=0.000m)
+                new[] { -0.155f, -0.052f, 0.052f, 0.155f },       // Layer 2 (4 logs cradled at y~0.080m)
+                new[] { -0.102f, 0.00f, 0.102f }                  // Layer 3 (3 logs pyramid top at y~0.156m, maxY < 0.248m < AshDrawer 0.264m!)
+            };
+            float[] layerBaseYs = { 0.000f, 0.078f, 0.152f };
+            int logIdx = 0;
+            for (int li = 0; li < layerXs.Length; li++)
+            {
+                for (int xi = 0; xi < layerXs[li].Length; xi++)
+                {
+                    float lenM = 0.38f + (float)logRng.NextDouble() * 0.04f; // 0.38m - 0.42m (exact 0.35-0.45m spec!)
+                    float yawJitter = ((float)logRng.NextDouble() - 0.5f) * 9f;
+                    float rollJitter = ((float)logRng.NextDouble() - 0.5f) * 28f;
+                    float zJitter = ((float)logRng.NextDouble() - 0.5f) * 0.04f;
+                    // SM_Env_WoodLogStack length is along local X -> rotate 90° Y so cut log ends face straight out (-Z) toward player!
+                    Quaternion logRot = Quaternion.Euler(rollJitter, 90f + yawJitter, 0f);
+                    var logGo = SpawnGlb("Assets/Art/Models/SM_Env_WoodLogStack.glb", woodPileGo.transform,
+                        new Vector3(layerXs[li][xi], layerBaseYs[li], -0.12f + zJitter), lenM, logRot);
+                    logGo.name = $"Prop_FirewoodLog_{logIdx:00}";
+                    FitObjectUniformAndGround(logGo, lenM, layerBaseYs[li], useHeightOnly: false);
+                    logIdx++;
+                }
+            }
+
+            // Iron Hot-Tray Tongs leaning flush against both sides of the Brick Furnace
             for (int side = -1; side <= 1; side += 2)
             {
-                var tongA = MakeBoxNoCol($"Prop_HotTongsA_{side}", kilnSt.transform, new Vector3(side * 0.40f, 0.35f, -0.26f), new Vector3(0.016f, 0.70f, 0.016f), matSt2TableDark);
+                var tongA = MakeBoxNoCol($"Prop_HotTongsA_{side}", kilnSt.transform, new Vector3(side * 0.54f, 0.35f, -0.24f), new Vector3(0.016f, 0.70f, 0.016f), matSt2TableDark);
                 tongA.transform.localRotation = Quaternion.Euler(8f, 0f, -side * 7f);
-                var tongB = MakeBoxNoCol($"Prop_HotTongsB_{side}", kilnSt.transform, new Vector3(side * 0.425f, 0.35f, -0.26f), new Vector3(0.016f, 0.70f, 0.016f), matSt2TableDark);
+                var tongB = MakeBoxNoCol($"Prop_HotTongsB_{side}", kilnSt.transform, new Vector3(side * 0.565f, 0.35f, -0.24f), new Vector3(0.016f, 0.70f, 0.016f), matSt2TableDark);
                 tongB.transform.localRotation = Quaternion.Euler(8f, 0f, -side * 3f);
             }
-            var matFireEmber = MakeMat(new Color(1.0f, 0.45f, 0.08f), 0.2f, 0f, new Color(1.0f, 0.38f, 0.04f) * 3.8f);
-            MakeBoxNoCol("Kiln_FireboxEmbers", kilnSt.transform, new Vector3(0f, 0.62f, -0.04f), new Vector3(0.32f, 0.14f, 0.20f), matFireEmber);
 
-            // Compact functional Kiln Control Panel seated flush on front brick upper face (never floats off-edge!)
+            // Compact functional Kiln Control Panel seated flush on front upper brick rim (above arched door)
             var tempKnobPivot = new GameObject("FurnaceKnobTempPivot").transform;
             tempKnobPivot.SetParent(kilnSt.transform, false);
-            tempKnobPivot.localPosition = new Vector3(-0.16f, 1.10f, -0.32f);
+            tempKnobPivot.localPosition = new Vector3(-0.34f, 1.12f, -0.45f);
             var tkVis = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             Object.DestroyImmediate(tkVis.GetComponent<Collider>());
             tkVis.transform.SetParent(tempKnobPivot, false);
             tkVis.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            tkVis.transform.localScale = new Vector3(0.056f, 0.018f, 0.056f);
+            tkVis.transform.localScale = new Vector3(0.052f, 0.018f, 0.052f);
             tkVis.GetComponent<Renderer>().sharedMaterial = matSteel;
             kilnSt.KilnTempKnob = tempKnobPivot;
 
             var timeKnobPivot = new GameObject("FurnaceKnobTimePivot").transform;
             timeKnobPivot.SetParent(kilnSt.transform, false);
-            timeKnobPivot.localPosition = new Vector3(0.16f, 1.10f, -0.32f);
+            timeKnobPivot.localPosition = new Vector3(0.34f, 1.12f, -0.45f);
             var tmkVis = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             Object.DestroyImmediate(tmkVis.GetComponent<Collider>());
             tmkVis.transform.SetParent(timeKnobPivot, false);
             tmkVis.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            tmkVis.transform.localScale = new Vector3(0.056f, 0.018f, 0.056f);
+            tmkVis.transform.localScale = new Vector3(0.052f, 0.018f, 0.052f);
             tmkVis.GetComponent<Renderer>().sharedMaterial = matSteel;
             kilnSt.KilnTimeKnob = timeKnobPivot;
 
@@ -851,29 +1041,29 @@ namespace ThePencilRoom.Editor
             lampGo.name = "FurnaceStatusLamp";
             Object.DestroyImmediate(lampGo.GetComponent<Collider>());
             lampGo.transform.SetParent(kilnSt.transform, false);
-            lampGo.transform.localPosition = new Vector3(0.0f, 1.15f, -0.33f);
-            lampGo.transform.localScale = new Vector3(0.036f, 0.036f, 0.022f);
+            lampGo.transform.localPosition = new Vector3(0.0f, 1.16f, -0.46f);
+            lampGo.transform.localScale = new Vector3(0.034f, 0.034f, 0.020f);
             var lampRend = lampGo.GetComponent<Renderer>();
             lampRend.sharedMaterial = MakeMat(new Color(0.28f, 0.14f, 0.12f), 0.75f, 0.1f, new Color(0.18f, 0.04f, 0.03f));
             kilnSt.StatusLampRenderer = lampRend;
 
-            // Tall Dark Iron Stovepipe seated into Brick Stove top collar and curving cleanly into overhead 2.28m HVAC Duct (under 2.50m ceiling!)
-            float pipeBaseY = Mathf.Max(1.20f, brickKilnTopY - 0.12f);
-            float pipeTopY = 2.28f;
-            var pipeMat = MakeMat(new Color(0.22f, 0.23f, 0.24f), 0.38f, 0.68f);
+            // Tall Dark Iron Stovepipe seated squarely onto SM_Env_Furnace top collar and connecting straight into overhead HVAC Duct!
+            float pipeBaseY = Mathf.Max(1.24f, brickKilnTopY - 0.04f);
+            float pipeTopY = 2.34f;
+            var pipeMat = MakeMat(new Color(0.20f, 0.21f, 0.22f), 0.36f, 0.68f);
             var collar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             collar.name = "Furnace_ChimneyCollar";
             Object.DestroyImmediate(collar.GetComponent<Collider>());
             collar.transform.SetParent(kilnSt.transform, false);
-            collar.transform.localPosition = new Vector3(-0.02f, pipeBaseY + 0.04f, 0.02f);
-            collar.transform.localScale = new Vector3(0.26f, 0.06f, 0.26f);
+            collar.transform.localPosition = new Vector3(0.0f, pipeBaseY + 0.03f, 0.0f);
+            collar.transform.localScale = new Vector3(0.25f, 0.05f, 0.25f);
             collar.GetComponent<Renderer>().sharedMaterial = pipeMat;
 
             var riserPipe = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             riserPipe.name = "Furnace_ExhaustRiser";
             Object.DestroyImmediate(riserPipe.GetComponent<Collider>());
             riserPipe.transform.SetParent(kilnSt.transform, false);
-            riserPipe.transform.localPosition = new Vector3(-0.02f, (pipeBaseY + pipeTopY) * 0.5f, 0.02f);
+            riserPipe.transform.localPosition = new Vector3(0.0f, (pipeBaseY + pipeTopY) * 0.5f, 0.0f);
             riserPipe.transform.localScale = new Vector3(0.20f, (pipeTopY - pipeBaseY) * 0.5f, 0.20f);
             riserPipe.GetComponent<Renderer>().sharedMaterial = pipeMat;
 
@@ -881,27 +1071,41 @@ namespace ThePencilRoom.Editor
             elbowBall.name = "Furnace_ExhaustElbow";
             Object.DestroyImmediate(elbowBall.GetComponent<Collider>());
             elbowBall.transform.SetParent(kilnSt.transform, false);
-            elbowBall.transform.localPosition = new Vector3(-0.02f, pipeTopY, 0.04f);
-            elbowBall.transform.localScale = Vector3.one * 0.24f;
+            elbowBall.transform.localPosition = new Vector3(0.0f, pipeTopY, 0.02f);
+            elbowBall.transform.localScale = Vector3.one * 0.23f;
             elbowBall.GetComponent<Renderer>().sharedMaterial = pipeMat;
 
             var wallDuct = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             wallDuct.name = "Furnace_ExhaustWallDuct";
             Object.DestroyImmediate(wallDuct.GetComponent<Collider>());
             wallDuct.transform.SetParent(kilnSt.transform, false);
-            wallDuct.transform.localPosition = new Vector3(-0.02f, pipeTopY, 0.34f);
+            wallDuct.transform.localPosition = new Vector3(0.0f, pipeTopY, 0.24f);
             wallDuct.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            wallDuct.transform.localScale = new Vector3(0.20f, 0.32f, 0.20f);
+            wallDuct.transform.localScale = new Vector3(0.20f, 0.24f, 0.20f);
             wallDuct.GetComponent<Renderer>().sharedMaterial = pipeMat;
 
-            kilnSt.SlotAnchor.localPosition = new Vector3(0f, 0.88f, -0.24f);
+            kilnSt.SlotAnchor.localPosition = new Vector3(0f, 0.72f, -0.24f);
+
+            // Inner Firebox Flickering Orange Light + Door-Open Warm Spill Light
             var kilnGlowGo = new GameObject("KilnGlowLight");
             kilnGlowGo.transform.SetParent(kilnSt.transform, false);
-            kilnGlowGo.transform.localPosition = new Vector3(0f, 0.88f, -0.46f);
+            kilnGlowGo.transform.localPosition = new Vector3(0f, 0.74f, -0.10f);
             var kl = kilnGlowGo.AddComponent<Light>();
             kl.type = LightType.Point; kl.lightmapBakeType = LightmapBakeType.Realtime;
-            kl.color = new Color(1.0f, 0.44f, 0.12f); kl.range = 3.8f; kl.intensity = 3.4f;
+            kl.color = new Color(1.0f, 0.46f, 0.12f); kl.range = 4.2f; kl.intensity = 3.4f;
             kilnSt.KilnGlowLight = kl;
+
+            var spillGo = new GameObject("FurnaceDoorSpillLight");
+            spillGo.transform.SetParent(kilnSt.transform, false);
+            spillGo.transform.localPosition = new Vector3(0f, 0.74f, -0.62f);
+            var spillLt = spillGo.AddComponent<Light>();
+            spillLt.type = LightType.Point; spillLt.lightmapBakeType = LightmapBakeType.Realtime;
+            spillLt.color = new Color(1.0f, 0.50f, 0.14f); spillLt.range = 4.6f; spillLt.intensity = 0f;
+            spillLt.enabled = false;
+
+            furnaceCtrl.BindFromBuilder(
+                doorHingePivot, latchPivot, furnaceAshTr, ashClueCol, fireboxCol,
+                flamePs, emberPs, kl, spillLt, burningLogs, kilnSt);
 
             // Build all Station 2 Grey Blockout Props + Overhead Air Duct + Exhaust Fan + Green Dome Pendant + Right Cooling Stand!
             BuildStation2Blockout(room.transform, matSt2Grey, matSt2GreyDark, matSt2GreyLight, matSteel);
@@ -1246,6 +1450,12 @@ namespace ThePencilRoom.Editor
             camGo.AddComponent<AudioListener>();
             pc.CameraTransform = camGo.transform;
 
+            // Real Firewood Log carried in right hand when player picks up a log from beneath the Brick Furnace!
+            var heldLogGo = SpawnGlb("Assets/Art/Models/SM_Env_WoodLogStack.glb", camGo.transform, new Vector3(0.24f, -0.21f, 0.44f), 0.36f, Quaternion.Euler(14f, 68f, -12f));
+            heldLogGo.name = "HeldFirewoodLog";
+            heldLogGo.SetActive(false);
+            pc.HeldFirewoodVisual = heldLogGo;
+
             // Worker Glove Right Hand (Art Bible Section 12: Blender-modeled brown/grey industrial glove)
             var gloveGo = new GameObject("WorkerGloveHand");
             gloveGo.transform.SetParent(camGo.transform, false);
@@ -1568,6 +1778,118 @@ namespace ThePencilRoom.Editor
             sh.radius = 0.04f;
             var em = ps.emission; em.enabled = false;
             return ps;
+        }
+
+        private static void CreateFurnaceFireVFX(Transform parent, Vector3 localPos, out ParticleSystem flamePs, out ParticleSystem emberPs)
+        {
+            // Persistent soft radial glow particle texture + URP Particles/Unlit additive material
+            const string texPath = "Assets/Art/Textures/T_SoftFireParticle.png";
+            var glowTex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            if (glowTex == null)
+            {
+                const int sz = 64;
+                var t2d = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
+                float half = (sz - 1) * 0.5f;
+                var px = new Color32[sz * sz];
+                for (int y = 0; y < sz; y++)
+                {
+                    for (int x = 0; x < sz; x++)
+                    {
+                        float d = Vector2.Distance(new Vector2(x, y), new Vector2(half, half)) / half;
+                        float a = Mathf.Pow(Mathf.Clamp01(1f - d), 2.1f);
+                        px[y * sz + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                    }
+                }
+                t2d.SetPixels32(px);
+                t2d.Apply();
+                System.IO.Directory.CreateDirectory("Assets/Art/Textures");
+                System.IO.File.WriteAllBytes(texPath, t2d.EncodeToPNG());
+                Object.DestroyImmediate(t2d);
+                AssetDatabase.ImportAsset(texPath, ImportAssetOptions.ForceSynchronousImport);
+                var imp = AssetImporter.GetAtPath(texPath) as TextureImporter;
+                if (imp != null) { imp.alphaIsTransparency = true; imp.SaveAndReimport(); }
+                glowTex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            }
+
+            const string matPath = "Assets/Art/Materials/M_FurnaceFlameParticle.mat";
+            var flameMat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (flameMat == null)
+            {
+                Shader pShader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                              ?? Shader.Find("Particles/Standard Unlit")
+                              ?? Shader.Find("Sprites/Default");
+                flameMat = new Material(pShader);
+                if (flameMat.HasProperty("_Surface")) flameMat.SetFloat("_Surface", 1f);
+                if (flameMat.HasProperty("_Blend")) flameMat.SetFloat("_Blend", 1f); // Additive
+                if (flameMat.HasProperty("_SrcBlend")) flameMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (flameMat.HasProperty("_DstBlend")) flameMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+                if (flameMat.HasProperty("_ZWrite")) flameMat.SetFloat("_ZWrite", 0f);
+                flameMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                flameMat.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+                flameMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                if (glowTex != null)
+                {
+                    if (flameMat.HasProperty("_BaseMap")) flameMat.SetTexture("_BaseMap", glowTex);
+                    if (flameMat.HasProperty("_MainTex")) flameMat.SetTexture("_MainTex", glowTex);
+                }
+                if (flameMat.HasProperty("_BaseColor")) flameMat.SetColor("_BaseColor", Color.white);
+                if (flameMat.HasProperty("_Color")) flameMat.SetColor("_Color", Color.white);
+                System.IO.Directory.CreateDirectory("Assets/Art/Materials");
+                AssetDatabase.CreateAsset(flameMat, matPath);
+                AssetDatabase.SaveAssets();
+            }
+
+            // 1. Rising warm orange-yellow flame wisps inside firebox
+            var fGo = new GameObject("Furnace_FlameVFX");
+            fGo.transform.SetParent(parent, false);
+            fGo.transform.localPosition = localPos;
+            flamePs = fGo.AddComponent<ParticleSystem>();
+            var fMain = flamePs.main;
+            fMain.loop = true;
+            fMain.playOnAwake = true;
+            fMain.startLifetime = new ParticleSystem.MinMaxCurve(0.42f, 0.78f);
+            fMain.startSpeed = new ParticleSystem.MinMaxCurve(0.22f, 0.52f);
+            fMain.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.16f);
+            fMain.startColor = new ParticleSystem.MinMaxGradient(new Color(1.0f, 0.72f, 0.18f, 0.88f), new Color(1.0f, 0.34f, 0.05f, 0.82f));
+            fMain.simulationSpace = ParticleSystemSimulationSpace.Local;
+            fMain.maxParticles = 80;
+            var fEm = flamePs.emission;
+            fEm.rateOverTime = 16f;
+            var fShape = flamePs.shape;
+            fShape.shapeType = ParticleSystemShapeType.Box;
+            fShape.scale = new Vector3(0.32f, 0.04f, 0.24f);
+            var fSol = flamePs.sizeOverLifetime;
+            fSol.enabled = true;
+            fSol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1.0f, 1f, 0.15f));
+            var fRend = fGo.GetComponent<ParticleSystemRenderer>();
+            fRend.sharedMaterial = flameMat;
+
+            // 2. Tiny glowing orange-gold rising embers & sparks
+            var eGo = new GameObject("Furnace_EmberVFX");
+            eGo.transform.SetParent(parent, false);
+            eGo.transform.localPosition = localPos + new Vector3(0f, 0.04f, -0.02f);
+            emberPs = eGo.AddComponent<ParticleSystem>();
+            var eMain = emberPs.main;
+            eMain.loop = true;
+            eMain.playOnAwake = true;
+            eMain.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.6f);
+            eMain.startSpeed = new ParticleSystem.MinMaxCurve(0.18f, 0.45f);
+            eMain.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.028f);
+            eMain.startColor = new ParticleSystem.MinMaxGradient(new Color(1.0f, 0.85f, 0.35f, 1f), new Color(1.0f, 0.35f, 0.06f, 0.95f));
+            eMain.gravityModifier = -0.06f;
+            eMain.simulationSpace = ParticleSystemSimulationSpace.World;
+            eMain.maxParticles = 60;
+            var eEm = emberPs.emission;
+            eEm.rateOverTime = 9f;
+            var eShape = emberPs.shape;
+            eShape.shapeType = ParticleSystemShapeType.Box;
+            eShape.scale = new Vector3(0.34f, 0.06f, 0.22f);
+            var eNoise = emberPs.noise;
+            eNoise.enabled = true;
+            eNoise.strength = 0.22f;
+            eNoise.frequency = 1.4f;
+            var eRend = eGo.GetComponent<ParticleSystemRenderer>();
+            eRend.sharedMaterial = flameMat;
         }
 
         private static TextMesh CreateSign(Transform parent, Vector3 localPos, string txt, float charSize = 0.013f)

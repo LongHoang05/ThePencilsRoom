@@ -34,7 +34,10 @@ namespace ThePencilRoom
         public PencilItem HoveredItem { get; private set; }
         public WorkStation HoveredStation { get; private set; }
         public WorkshopDrawerController HoveredDrawer { get; private set; }
+        public FurnaceInteractTrigger HoveredFurnacePart { get; private set; }
         public Vector3 HoveredHitPoint { get; private set; }
+        public GameObject HeldFirewoodVisual;
+        public bool IsHoldingFirewood => HeldFirewoodVisual != null && HeldFirewoodVisual.activeSelf;
         public bool IsInspecting { get; private set; }
         public bool IsWorkingStation { get; private set; }
         public bool IsStationZooming { get; private set; }
@@ -99,6 +102,14 @@ namespace ThePencilRoom
             if (RightArmPose == null && ArmsHolderTransform != null)
                 RightArmPose = ArmsHolderTransform.GetComponentInChildren<HandPoseController>(true);
             _fpsArmsLayer = LayerMask.NameToLayer("FPS_Arms");
+            if (HeldFirewoodVisual == null && CameraTransform != null)
+            {
+                var fwTr = CameraTransform.Find("HeldFirewoodLog");
+                if (fwTr != null) HeldFirewoodVisual = fwTr.gameObject;
+            }
+            if (HeldFirewoodVisual != null)
+                HeldFirewoodVisual.SetActive(false);
+
             if (ArmsSway != null)
                 ArmsSway.OnAfterArmsUpdated += OnAfterArmsUpdatedSync;
         }
@@ -217,7 +228,7 @@ namespace ThePencilRoom
         private void SyncInteractionPromptUI()
         {
             bool inSharpener = IsFocusMode && FocusedStation != null && FocusedStation.IsSharpenerPhase;
-            bool hasTarget = HoveredStation != null || HoveredItem != null || HoveredDrawer != null;
+            bool hasTarget = HoveredStation != null || HoveredItem != null || HoveredDrawer != null || HoveredFurnacePart != null;
             if (inSharpener || (!IsFocusMode && !hasTarget))
             {
                 UIManager.Instance?.HideInteractPrompt();
@@ -229,6 +240,37 @@ namespace ThePencilRoom
                 UIManager.Instance?.HideInteractPrompt();
             else
                 UIManager.GetOrCreate().ShowInteractPrompt(prompt);
+        }
+
+        public bool TryPickupFirewoodLog()
+        {
+            if (IsHoldingFirewood || HeldItem != null) return false;
+            if (HeldFirewoodVisual == null && CameraTransform != null)
+            {
+                var fwTr = CameraTransform.Find("HeldFirewoodLog");
+                if (fwTr != null) HeldFirewoodVisual = fwTr.gameObject;
+            }
+            if (HeldFirewoodVisual == null) return false;
+
+            HeldFirewoodVisual.SetActive(true);
+            TriggerHandAction(HandActionAnimType.ReachGrab, HandPoseType.GrabBlock);
+            return true;
+        }
+
+        public void ConsumeHeldFirewood()
+        {
+            if (HeldFirewoodVisual != null)
+                HeldFirewoodVisual.SetActive(false);
+            TriggerHandAction(HandActionAnimType.PlaceItem, HandPoseType.OpenReach);
+        }
+
+        public void DropHeldFirewood()
+        {
+            if (!IsHoldingFirewood) return;
+            HeldFirewoodVisual.SetActive(false);
+            TriggerHandAction(HandActionAnimType.TossDrop, HandPoseType.OpenReach);
+            PencilRoomAudio.Instance?.PlayWoodBump(0.45f);
+            UIManager.GetOrCreate().ShowNotification("Đã đặt thanh củi xuống.", ToastType.Info, 2.0f);
         }
 
         public void EnterFocusMode(WorkStation station)
@@ -429,6 +471,7 @@ namespace ThePencilRoom
             HoveredItem = null;
             HoveredStation = null;
             HoveredDrawer = null;
+            HoveredFurnacePart = null;
             if (CameraTransform == null) return;
 
             Ray ray = new Ray(CameraTransform.position, CameraTransform.forward);
@@ -443,6 +486,12 @@ namespace ThePencilRoom
                 {
                     if (item == HeldItem) continue;
                     if (HoveredItem == null) HoveredItem = item;
+                }
+
+                var furnacePart = hit.collider.GetComponent<FurnaceInteractTrigger>();
+                if (furnacePart != null && HoveredFurnacePart == null)
+                {
+                    HoveredFurnacePart = furnacePart;
                 }
 
                 var drawer = hit.collider.GetComponentInParent<WorkshopDrawerController>();
@@ -465,7 +514,7 @@ namespace ThePencilRoom
             }
 
             // Assistive spherecast fallback if crosshair slightly misses small loose parts on floor/desk
-            if (HoveredItem == null && HoveredStation == null && Physics.SphereCast(ray, 0.14f, out RaycastHit sHit, 3.6f))
+            if (HoveredItem == null && HoveredStation == null && HoveredFurnacePart == null && Physics.SphereCast(ray, 0.14f, out RaycastHit sHit, 3.6f))
             {
                 var item = sHit.collider.GetComponentInParent<PencilItem>();
                 if (item != null && item != HeldItem) HoveredItem = item;
@@ -491,6 +540,21 @@ namespace ThePencilRoom
             {
                 // Never accidentally pick up / exit while actively inside Focus Mode! (Use [Esc] to exit Focus Mode.)
                 if (IsFocusMode) return;
+
+                // Prioritize Furnace per-part triggers (Door, Latch, AshDrawer, AshClue, Firebox, FirewoodPile)
+                // unless the player is carrying an UnfiredLeadRod tray meant for Station_LeadKiln baking.
+                bool carryingLeadForKiln = HeldItem != null && HeldItem.PartKind == RawPartKind.UnfiredLeadRod;
+                if (HoveredFurnacePart != null && !carryingLeadForKiln)
+                {
+                    HoveredFurnacePart.InteractPrimary(this);
+                    return;
+                }
+
+                if (IsHoldingFirewood)
+                {
+                    DropHeldFirewood();
+                    return;
+                }
 
                 if (HeldItem != null)
                 {
@@ -625,6 +689,11 @@ namespace ThePencilRoom
         private void HandleStationWork(Keyboard kb, Mouse mouse, PencilRoomGameManager gm)
         {
             bool gluingInFocus = IsFocusMode && FocusedStation != null && FocusedStation.IsGluingPhase;
+            if (kb != null && kb.fKey.wasPressedThisFrame && HoveredFurnacePart != null && IsHoldingFirewood && !IsFocusMode)
+            {
+                HoveredFurnacePart.InteractSecondary(this);
+                return;
+            }
             if (kb != null && kb.fKey.wasPressedThisFrame && HoveredStation != null && !gluingInFocus)
             {
                 if (!IsFocusMode)
@@ -1015,6 +1084,14 @@ namespace ThePencilRoom
                     return "Gỗ thô chưa tạo rãnh — mang qua Trạm 1 cắt rãnh trước khi úp!";
                 if (HeldItem.PartKind == RawPartKind.FerruleKit && HoveredItem.Stage == PencilStage.Painted)
                     return "[E] Gắn vòng kim loại & tẩy hoàn thiện bút";
+            }
+
+            bool carryingLeadForKiln = HeldItem != null && HeldItem.PartKind == RawPartKind.UnfiredLeadRod;
+            if (HoveredFurnacePart != null && !carryingLeadForKiln)
+            {
+                string fPrompt = HoveredFurnacePart.GetPromptText(this);
+                if (!string.IsNullOrEmpty(fPrompt))
+                    return fPrompt;
             }
 
             if (HeldItem == null && HoveredDrawer != null && HoveredItem == null)

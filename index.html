@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The Pencil Room — 3D Workshop Builder (PlayCanvas)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+    <div id="app-shell">
+        <header id="topbar">
+            <div class="brand">
+                <span class="brand-badge">GRAPHITE #07</span>
+                <div>
+                    <h1>The Pencil Room · Studio 3D</h1>
+                    <span class="subtitle">PlayCanvas Web Engine · Kéo thả &amp; Dựng xưởng</span>
+                </div>
+            </div>
+
+            <div class="toolbar-group" role="group" aria-label="Công cụ biến đổi">
+                <button class="tool-btn active" data-gizmo="translate" title="Di chuyển (W)">
+                    <span>✥</span> Di chuyển <kbd>W</kbd>
+                </button>
+                <button class="tool-btn" data-gizmo="rotate" title="Xoay (E)">
+                    <span>⟳</span> Xoay <kbd>E</kbd>
+                </button>
+                <button class="tool-btn" data-gizmo="scale" title="Tỉ lệ (R)">
+                    <span>⤢</span> Tỉ lệ <kbd>R</kbd>
+                </button>
+                <button class="tool-btn" id="btn-space" title="Đổi hệ tọa độ World/Local (X)">
+                    Hệ: <strong id="space-label">World</strong> <kbd>X</kbd>
+                </button>
+            </div>
+
+            <div class="toolbar-group" role="group" aria-label="Bắt lưới và Lịch sử">
+                <button class="tool-btn" id="btn-snap" title="Bắt lưới (G)">
+                    Bắt lưới <kbd>G</kbd>
+                </button>
+                <select id="snap-step" title="Bước nhảy lưới">
+                    <option value="0.05">0.05 m</option>
+                    <option value="0.1" selected>0.10 m</option>
+                    <option value="0.25">0.25 m</option>
+                    <option value="0.5">0.50 m</option>
+                </select>
+                <button class="tool-btn active" id="btn-cutaway" title="Ẩn/Hiện trần xưởng để nhìn từ trên cao (C)">
+                    Ẩn trần <kbd>C</kbd>
+                </button>
+                <button class="tool-btn" id="btn-undo" title="Hoàn tác (Ctrl+Z)" disabled>↶</button>
+                <button class="tool-btn" id="btn-redo" title="Làm lại (Ctrl+Y)" disabled>↷</button>
+            </div>
+
+            <div class="toolbar-group">
+                <select id="camera-preset" title="Chuyển nhanh góc camera">
+                    <option value="overview">Góc nhìn: Toàn xưởng</option>
+                    <option value="station1">Góc nhìn: Trạm 1 (Ê-tô)</option>
+                    <option value="station2">Góc nhìn: Trạm 2 &amp; Lò nung</option>
+                    <option value="finishing">Góc nhìn: Bàn hoàn thiện (3–6)</option>
+                    <option value="dorm">Góc nhìn: Phòng nghỉ #07</option>
+                    <option value="archive">Góc nhìn: Kho Archive</option>
+                </select>
+                <button class="tool-btn" id="btn-export" title="Xuất bố cục JSON">Xuất JSON</button>
+                <label class="tool-btn file-label" title="Nhập bố cục JSON">
+                    Nhập JSON
+                    <input type="file" id="input-import" accept=".json" hidden />
+                </label>
+                <button class="tool-btn danger" id="btn-reset" title="Khôi phục bố cục gốc The Pencil Room">Khôi phục gốc</button>
+            </div>
+        </header>
+
+        <main id="workspace">
+            <aside id="left-panel">
+                <div class="panel-tabs">
+                    <button class="panel-tab active" data-lefttab="catalog">Thư viện Model</button>
+                    <button class="panel-tab" data-lefttab="hierarchy">Cảnh (<span id="scene-count">0</span>)</button>
+                </div>
+
+                <div id="tab-catalog" class="tab-content active">
+                    <div class="search-box">
+                        <input type="search" id="catalog-search" placeholder="Tìm model (lò nung, bàn, bút, tủ...)" />
+                    </div>
+                    <div id="category-pills" class="category-pills"></div>
+                    <div class="catalog-hint">Kéo thả vào khung 3D hoặc bấm đúp để đặt</div>
+                    <div id="catalog-list" class="catalog-list"></div>
+                </div>
+
+                <div id="tab-hierarchy" class="tab-content">
+                    <div class="search-box">
+                        <input type="search" id="hierarchy-search" placeholder="Lọc đối tượng trong cảnh..." />
+                    </div>
+                    <div class="hierarchy-actions">
+                        <button class="mini-btn" id="btn-clear-props" title="Xóa tất cả đồ đặt thêm, chỉ giữ khung xưởng">Xóa hết đồ</button>
+                    </div>
+                    <div id="hierarchy-list" class="hierarchy-list"></div>
+                </div>
+            </aside>
+
+            <section id="viewport-wrap">
+                <canvas id="pc-canvas"></canvas>
+                <div id="drop-overlay" class="drop-overlay hidden">
+                    <div class="drop-badge" id="drop-badge-text">Thả để đặt model lên bề mặt</div>
+                </div>
+                <div id="loading-overlay" class="loading-overlay">
+                    <div class="loader-card">
+                        <div class="spinner"></div>
+                        <p id="loading-text">Đang khởi tạo PlayCanvas &amp; dựng xưởng...</p>
+                    </div>
+                </div>
+                <div id="hud-top-right" class="hud-chip">
+                    <span id="status-save">Đã lưu tự động</span>
+                    <span class="sep">·</span>
+                    <span id="status-stats">0 đối tượng</span>
+                </div>
+                <div id="hud-bottom" class="hud-bottom">
+                    <span><b>Chuột trái</b> Chọn / Kéo trục</span>
+                    <span><b>Chuột phải</b> Xoay cam (Orbit)</span>
+                    <span><b>Chuột giữa</b> Di chuyển cam</span>
+                    <span><b>Cuộn</b> Zoom</span>
+                    <span><b>WASD+QE</b> Bay</span>
+                    <span><b>F</b> Zoom vào vật</span>
+                    <span><b>Ctrl+D</b> Nhân bản</span>
+                    <span><b>Del</b> Xóa</span>
+                </div>
+            </section>
+
+            <aside id="right-panel">
+                <div class="panel-header">
+                    <h2>Thuộc tính</h2>
+                </div>
+
+                <div id="inspector-empty" class="inspector-section">
+                    <p class="muted">Chọn một model trong khung 3D hoặc danh sách để tùy chỉnh vị trí, góc xoay và kích thước.</p>
+
+                    <div class="env-card">
+                        <h3>Môi trường Xưởng Ngầm</h3>
+                        <label class="range-row">
+                            <span>Độ sáng chung</span>
+                            <input type="range" id="env-ambient" min="0.1" max="1.6" step="0.05" value="0.75" />
+                        </label>
+                        <label class="range-row">
+                            <span>Độ sáng đèn xưởng</span>
+                            <input type="range" id="env-lamps" min="0" max="2.5" step="0.05" value="1.15" />
+                        </label>
+                        <label class="check-row">
+                            <input type="checkbox" id="env-grid" checked />
+                            <span>Hiện lưới sàn 1m</span>
+                        </label>
+                        <label class="check-row">
+                            <input type="checkbox" id="env-arch-pick" />
+                            <span>Cho phép chọn tường / sàn</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div id="inspector-selected" class="inspector-section hidden">
+                    <div class="prop-field">
+                        <label for="prop-name">Tên đối tượng</label>
+                        <input type="text" id="prop-name" />
+                    </div>
+
+                    <div class="meta-pills">
+                        <span id="prop-model-id" class="meta-pill"></span>
+                        <span id="prop-tris" class="meta-pill"></span>
+                    </div>
+
+                    <div class="transform-block">
+                        <div class="transform-head">
+                            <span>Vị trí (m)</span>
+                            <button class="mini-btn" id="btn-snap-ground" title="Đặt đáy vật chạm sàn (Y = 0) hoặc hạ xuống bề mặt">Chạm sàn Y=0</button>
+                        </div>
+                        <div class="vec3-grid">
+                            <label class="axis-x"><span>X</span><input type="number" step="0.02" id="pos-x" /></label>
+                            <label class="axis-y"><span>Y</span><input type="number" step="0.02" id="pos-y" /></label>
+                            <label class="axis-z"><span>Z</span><input type="number" step="0.02" id="pos-z" /></label>
+                        </div>
+                    </div>
+
+                    <div class="transform-block">
+                        <div class="transform-head">
+                            <span>Góc xoay (độ)</span>
+                            <button class="mini-btn" id="btn-reset-rot">Đặt lại 0°</button>
+                        </div>
+                        <div class="vec3-grid">
+                            <label class="axis-x"><span>X</span><input type="number" step="5" id="rot-x" /></label>
+                            <label class="axis-y"><span>Y</span><input type="number" step="5" id="rot-y" /></label>
+                            <label class="axis-z"><span>Z</span><input type="number" step="5" id="rot-z" /></label>
+                        </div>
+                    </div>
+
+                    <div class="transform-block">
+                        <div class="transform-head">
+                            <span>Tỉ lệ (Scale)</span>
+                            <label class="uniform-check"><input type="checkbox" id="scale-uniform" checked /> Đồng đều</label>
+                        </div>
+                        <div class="vec3-grid">
+                            <label class="axis-x"><span>X</span><input type="number" step="0.05" min="0.01" id="scl-x" /></label>
+                            <label class="axis-y"><span>Y</span><input type="number" step="0.05" min="0.01" id="scl-y" /></label>
+                            <label class="axis-z"><span>Z</span><input type="number" step="0.05" min="0.01" id="scl-z" /></label>
+                        </div>
+                    </div>
+
+                    <div class="action-grid">
+                        <button class="action-btn" id="btn-focus">🔍 Zoom tới vật (F)</button>
+                        <button class="action-btn" id="btn-duplicate">⧉ Nhân bản (Ctrl+D)</button>
+                        <button class="action-btn" id="btn-rot-90">↻ Xoay nhanh +90°</button>
+                        <button class="action-btn" id="btn-lock">🔒 Khóa vị trí</button>
+                        <button class="action-btn danger full" id="btn-delete">🗑 Xóa đối tượng (Del)</button>
+                    </div>
+                </div>
+            </aside>
+        </main>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+</body>
+</html>

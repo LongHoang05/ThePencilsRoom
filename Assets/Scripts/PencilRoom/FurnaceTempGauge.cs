@@ -32,7 +32,10 @@ namespace ThePencilRoom
         [SerializeField] private float smoothTime = 0.22f;
         [SerializeField] private float overheatTremorDegrees = 2.4f;
 
-        private Quaternion _needleZeroRot;
+        [Header("Serialized Zero-Point Calibration (12:00 = 300°C)")]
+        [SerializeField] private Quaternion needleZeroLocalRotation = Quaternion.identity;
+        [SerializeField] private bool hasCapturedZeroRot;
+
         private float _currentAngle;
         private float _angleVelocity;
         private bool _initialized;
@@ -46,6 +49,11 @@ namespace ThePencilRoom
         {
             furnace = controller;
             needleTransform = needle;
+            if (needleTransform != null)
+            {
+                needleZeroLocalRotation = needleTransform.localRotation;
+                hasCapturedZeroRot = true;
+            }
             _initialized = false;
             InitializeIfNeeded();
         }
@@ -67,8 +75,11 @@ namespace ThePencilRoom
                 }
             }
 
-            if (needleTransform != null)
-                _needleZeroRot = needleTransform.localRotation;
+            if (needleTransform != null && !hasCapturedZeroRot)
+            {
+                needleZeroLocalRotation = needleTransform.localRotation;
+                hasCapturedZeroRot = true;
+            }
 
             _currentAngle = ComputeTargetAngle(furnace != null ? furnace.CurrentTemperatureC : 45f);
             ApplyNeedleAngle(_currentAngle);
@@ -113,7 +124,7 @@ namespace ThePencilRoom
         {
             if (needleTransform == null) return;
             Vector3 ax = needleAxis.sqrMagnitude > 0.0001f ? needleAxis.normalized : Vector3.forward;
-            needleTransform.localRotation = _needleZeroRot * Quaternion.AngleAxis(deg, ax);
+            needleTransform.localRotation = needleZeroLocalRotation * Quaternion.AngleAxis(deg, ax);
         }
     }
 }

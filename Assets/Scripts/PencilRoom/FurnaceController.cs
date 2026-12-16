@@ -324,7 +324,7 @@ namespace ThePencilRoom
                     }
                     if (holdingLog)
                         return $"[E] Bỏ củi vào buồng đốt ({tempInt}°C)";
-                    return $"Lò nung: {tempInt}°C — {GetZoneLabel(CurrentZone)} | [F] Đóng cửa";
+                    return $"Lò: {tempInt}°C ({GetZoneLabel(CurrentZone)}) | [F] Đóng cửa";
 
                 case FurnacePartType.Door:
                     if (holdingLog)

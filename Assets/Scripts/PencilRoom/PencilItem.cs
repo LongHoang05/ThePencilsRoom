@@ -191,6 +191,7 @@ namespace ThePencilRoom
         private Material _matTrayLeads;
         private readonly GameObject[] _trayLeadRods = new GameObject[4];
         private GameObject _waterLadleVisual;
+        private GameObject _clayPaddleVisual;
         private Transform _ladleWaterTr;
         private Material _matLadleWater;
         private bool _sloshInitialized;
@@ -530,6 +531,53 @@ namespace ThePencilRoom
                     ladleHolder.SetActive(false);
                     _waterLadleVisual = ladleHolder;
                 }
+
+                // Real Clay-Stained Wooden Paddle (Mesh_0.142 unpacked from SM_Supply_ClayBucket.glb) shown when scooping Clay!
+                var clayPrefab = PencilRoomGameManager.Instance != null ? PencilRoomGameManager.Instance.ClayPaddlePrefab : null;
+                if (clayPrefab != null)
+                {
+                    var clayHolder = new GameObject("ClayPaddleVisual");
+                    clayHolder.transform.SetParent(root, false);
+                    var cInst = Instantiate(clayPrefab, clayHolder.transform);
+                    cInst.transform.localPosition = Vector3.zero;
+                    cInst.transform.localRotation = Quaternion.identity;
+                    cInst.transform.localScale = Vector3.one;
+                    foreach (var c in cInst.GetComponentsInChildren<Collider>(true)) Destroy(c);
+
+                    Transform paddleMesh = null;
+                    foreach (Transform ch in cInst.GetComponentsInChildren<Transform>(true))
+                    {
+                        if (ch.name == "Mesh_0.142")
+                            paddleMesh = ch;
+                        else if (ch.name == "Mesh_0.141")
+                            ch.gameObject.SetActive(false); // Hide bucket — keep ONLY the clay paddle!
+                    }
+                    if (paddleMesh != null && paddleMesh.TryGetComponent<Renderer>(out var pr))
+                    {
+                        // Center & orient wooden clay paddle along -Z (blade forward out of hand, ~0.29m long!)
+                        var paddlePivot = new GameObject("ClayPaddlePivot");
+                        paddlePivot.transform.SetParent(clayHolder.transform, false);
+                        paddlePivot.transform.localPosition = Vector3.zero;
+                        paddlePivot.transform.localRotation = Quaternion.Euler(0f, -45f, 0f);
+                        Bounds pb = pr.bounds;
+                        float maxLen = Mathf.Max(0.05f, Mathf.Max(pb.size.x, Mathf.Max(pb.size.y, pb.size.z)));
+                        float sc = 0.29f / maxLen;
+                        paddleMesh.SetParent(paddlePivot.transform, true);
+                        paddleMesh.position += (paddlePivot.transform.position - pb.center);
+                        paddlePivot.transform.localScale = Vector3.one * sc;
+                        // White clay heap sitting right on the paddle tip
+                        var clayMound = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                        clayMound.name = "ClayPaddleHeap";
+                        Destroy(clayMound.GetComponent<Collider>());
+                        clayMound.transform.SetParent(clayHolder.transform, false);
+                        clayMound.transform.localPosition = new Vector3(0f, 0.012f, -0.095f);
+                        clayMound.transform.localScale = new Vector3(0.058f, 0.024f, 0.082f);
+                        clayMound.GetComponent<Renderer>().sharedMaterial = CreateMat(new Color(0.90f, 0.88f, 0.82f), 0.12f, 0f);
+                    }
+                    Destroy(cInst);
+                    clayHolder.SetActive(false);
+                    _clayPaddleVisual = clayHolder;
+                }
                 _matDough = CreateMat(new Color(0.28f, 0.27f, 0.26f), 0.22f, 0.12f);
                 var doughGo = new GameObject("DoughBlob");
                 doughGo.transform.SetParent(root, false);
@@ -807,11 +855,14 @@ namespace ThePencilRoom
             if (PartKind == RawPartKind.PowderPouch)
             {
                 bool isWaterOnly = WaterScoops > 0 && GraphiteScoops == 0 && ClayScoops == 0;
+                bool isClayOnly = ClayScoops > 0 && GraphiteScoops == 0 && WaterScoops == 0;
                 if (_waterLadleVisual != null)
                     _waterLadleVisual.SetActive(!IsKneadingInBowl && isWaterOnly);
+                if (_clayPaddleVisual != null)
+                    _clayPaddleVisual.SetActive(!IsKneadingInBowl && isClayOnly);
                 if (_baseWood != null)
                 {
-                    _baseWood.gameObject.SetActive(!IsKneadingInBowl && (!isWaterOnly || _waterLadleVisual == null));
+                    _baseWood.gameObject.SetActive(!IsKneadingInBowl && (!isWaterOnly || _waterLadleVisual == null) && (!isClayOnly || _clayPaddleVisual == null));
                     var heap = _baseWood.Find("ScoopPowderHeap");
                     if (heap != null)
                     {
@@ -1159,7 +1210,7 @@ namespace ThePencilRoom
             if (PartKind == RawPartKind.PowderPouch)
             {
                 if (WaterScoops > 0 && GraphiteScoops == 0 && ClayScoops == 0) return $"Gáo Nước ({WaterScoops} gáo)";
-                if (ClayScoops > 0 && GraphiteScoops == 0 && WaterScoops == 0) return $"Muỗng Bột Đất Sét Trắng ({ClayScoops} muỗng)";
+                if (ClayScoops > 0 && GraphiteScoops == 0 && WaterScoops == 0) return $"Que Múc Bột Đất Sét Trắng ({ClayScoops} muỗng)";
                 if (GraphiteScoops > 0 && ClayScoops == 0 && WaterScoops == 0) return $"Muỗng Bột Than Chì ({GraphiteScoops} muỗng)";
                 return $"Hỗn hợp Bột ({GraphiteScoops} Than + {ClayScoops} Đất Sét + {WaterScoops} Nước)";
             }

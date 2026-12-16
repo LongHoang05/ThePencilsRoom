@@ -1020,6 +1020,24 @@ namespace ThePencilRoom.Editor
 
             CreateFurnaceFireVFX(kilnSt.transform, new Vector3(0f, 0.76f, -0.10f), out var flamePs, out var emberPs, out var overheatSmokePs);
 
+            // 3 Horizontal Forged Cast-Iron Tray Rack Bars above the firewood bed (supports Prop_LeadTray solidly over the fire!)
+            var trayRackRoot = new GameObject("Furnace_TrayRack").transform;
+            trayRackRoot.SetParent(kilnSt.transform, false);
+            trayRackRoot.localPosition = Vector3.zero;
+            var matRackIron = MakeMat(new Color(0.14f, 0.135f, 0.13f, 1f), 0.34f, 0.78f);
+            // Left & right side ledge brackets anchored into inner masonry firebox walls
+            MakeBoxNoCol("Furnace_RackRail_Left",  trayRackRoot, new Vector3(-0.405f, 0.916f, -0.22f), new Vector3(0.026f, 0.024f, 0.38f), matRackIron);
+            MakeBoxNoCol("Furnace_RackRail_Right", trayRackRoot, new Vector3( 0.405f, 0.916f, -0.22f), new Vector3(0.026f, 0.024f, 0.38f), matRackIron);
+            // 3 sturdy horizontal iron crossbars spanning left-to-right above the flames (front, center, back)
+            float[] rackBarZs = { -0.35f, -0.22f, -0.09f };
+            for (int rbi = 0; rbi < rackBarZs.Length; rbi++)
+            {
+                MakeBoxNoCol($"Furnace_TrayRackBar_{rbi}", trayRackRoot,
+                    new Vector3(0f, 0.928f, rackBarZs[rbi]),
+                    new Vector3(0.82f, 0.022f, 0.024f),
+                    matRackIron);
+            }
+
             // 12 Real Stacked Firewood Logs (SM_Env_WoodLogStack.glb — 0.45-0.49m long) inside spacious lower hollow arch (y=0.00..0.33m)!
             var woodPileGo = new GameObject("Furnace_FirewoodPile");
             woodPileGo.transform.SetParent(kilnSt.transform, false);
@@ -1223,7 +1241,8 @@ namespace ThePencilRoom.Editor
             foreach (var cr in chimneyGo.GetComponentsInChildren<Renderer>(true))
                 cr.sharedMaterial = pipeMat;
 
-            kilnSt.SlotAnchor.localPosition = new Vector3(0f, 0.94f, -0.32f);
+            // Tray rests squarely on top of the 3 horizontal forged iron rack bars (Y = 0.928 + halfBar 0.011 = 0.939m)!
+            kilnSt.SlotAnchor.localPosition = new Vector3(0f, 0.946f, -0.22f);
 
             // Inner Firebox Flickering Orange Light + Door-Open Warm Spill Light (calibrated to enlarged furnace height!)
             var kilnGlowGo = new GameObject("KilnGlowLight");
@@ -1789,6 +1808,7 @@ namespace ThePencilRoom.Editor
             gm.BasementBulbLight = basementBulb;
             gm.BasementExitLight = exitLight;
             gm.GraphiteScoopPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Tool_PowderScoop.glb");
+            gm.ClayPaddlePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Supply_ClayBucket.glb");
             gm.WaterLadlePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Tool_WaterLadle.glb");
             gm.LeadBakingTrayPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_St2_LeadBakingTray.glb");
 

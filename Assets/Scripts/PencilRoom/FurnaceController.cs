@@ -526,11 +526,11 @@ namespace ThePencilRoom
             if (!IsDoorOpen)
                 yield return CoOpenDoorInternal();
 
-            // 2. Gloved hands smoothly slide the lead tray from front of door onto firebox rack
+            // 2. Gloved hands smoothly slide the lead tray from front of door right onto the 3 horizontal iron rack bars!
             if (trayTr != null && slotAnchor != null)
             {
-                Vector3 outsidePos = slotAnchor.position + new Vector3(0f, 0.02f, -0.52f);
-                Vector3 insidePos = slotAnchor.position + new Vector3(0f, 0.0f, 0.08f);
+                Vector3 outsidePos = slotAnchor.position + new Vector3(0f, 0.02f, -0.58f);
+                Vector3 insidePos = slotAnchor.position + new Vector3(0f, 0.004f, 0.0f);
                 float dur = 0.65f;
                 float t = 0f;
                 while (t < dur)

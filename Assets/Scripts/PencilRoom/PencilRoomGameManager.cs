@@ -55,6 +55,7 @@ namespace ThePencilRoom
         public Light BasementBulbLight;
         public Light BasementExitLight;
         public GameObject GraphiteScoopPrefab;
+        public GameObject ClayPaddlePrefab;
         public GameObject WaterLadlePrefab;
         public GameObject LeadBakingTrayPrefab;
 

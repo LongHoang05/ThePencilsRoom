@@ -47,8 +47,13 @@ namespace ThePencilRoom
         public bool IsHoldingWaterCan => HeldWaterCanVisual != null && HeldWaterCanVisual.activeSelf;
         public bool IsWearingHeatGloves { get; private set; }
         private FurnaceTongsAnimator _worldTongsStand;
+        private Vector3 _waterCanBasePos;
         private Quaternion _waterCanBaseRot = Quaternion.identity;
         private bool _waterCanBaseRotCaptured;
+        private Transform _waterCanSpoutTransform;
+        private Transform _waterPourStreamTr;
+        private Material _waterPourStreamMat;
+        private bool _wasShowingWaterHud;
         private float _waterPourTilt01;
         public bool IsInspecting { get; private set; }
         public bool IsWorkingStation { get; private set; }
@@ -137,8 +142,7 @@ namespace ThePencilRoom
             if (HeldTongsVisual != null) HeldTongsVisual.SetActive(false);
             if (HeldWaterCanVisual != null)
             {
-                _waterCanBaseRot = HeldWaterCanVisual.transform.localRotation;
-                _waterCanBaseRotCaptured = true;
+                CaptureWaterCanRefs();
                 HeldWaterCanVisual.SetActive(false);
             }
 
@@ -334,30 +338,108 @@ namespace ThePencilRoom
             TriggerHandAction(equip ? HandActionAnimType.ReachGrab : HandActionAnimType.PlaceItem, equip ? HandPoseType.GrabBlock : HandPoseType.OpenReach);
         }
 
+        private void CaptureWaterCanRefs()
+        {
+            if (HeldWaterCanVisual == null) return;
+            if (!_waterCanBaseRotCaptured)
+            {
+                _waterCanBasePos = HeldWaterCanVisual.transform.localPosition;
+                _waterCanBaseRot = HeldWaterCanVisual.transform.localRotation;
+                _waterCanBaseRotCaptured = true;
+            }
+            if (_waterCanSpoutTransform == null)
+            {
+                foreach (Transform ch in HeldWaterCanVisual.GetComponentsInChildren<Transform>(true))
+                {
+                    if (ch.name == "Mesh_0.017" || ch.name.IndexOf("cap", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        _waterCanSpoutTransform = ch;
+                        if (ch.TryGetComponent<Renderer>(out var capRend))
+                            capRend.enabled = false; // Cap popped off when picked up!
+                        break;
+                    }
+                }
+            }
+        }
+
+        private void UpdateWaterPourStreamVisual(bool active, Vector3 bowlWorldPos)
+        {
+            if (!active || HeldWaterCanVisual == null || !HeldWaterCanVisual.activeSelf || _waterPourTilt01 < 0.25f)
+            {
+                if (_waterPourStreamTr != null && _waterPourStreamTr.gameObject.activeSelf)
+                    _waterPourStreamTr.gameObject.SetActive(false);
+                return;
+            }
+
+            if (_waterPourStreamTr == null)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                go.name = "WaterPourStreamVFX";
+                Destroy(go.GetComponent<Collider>());
+                Shader s = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+                _waterPourStreamMat = new Material(s);
+                if (_waterPourStreamMat.HasProperty("_Surface")) _waterPourStreamMat.SetFloat("_Surface", 1f);
+                if (_waterPourStreamMat.HasProperty("_SrcBlend")) _waterPourStreamMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (_waterPourStreamMat.HasProperty("_DstBlend")) _waterPourStreamMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                if (_waterPourStreamMat.HasProperty("_ZWrite")) _waterPourStreamMat.SetFloat("_ZWrite", 0f);
+                _waterPourStreamMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                _waterPourStreamMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                Color wc = new Color(0.46f, 0.84f, 0.98f, 0.78f);
+                if (_waterPourStreamMat.HasProperty("_BaseColor")) _waterPourStreamMat.SetColor("_BaseColor", wc);
+                if (_waterPourStreamMat.HasProperty("_Color")) _waterPourStreamMat.SetColor("_Color", wc);
+                go.GetComponent<Renderer>().sharedMaterial = _waterPourStreamMat;
+                _waterPourStreamTr = go.transform;
+            }
+
+            if (!_waterPourStreamTr.gameObject.activeSelf)
+                _waterPourStreamTr.gameObject.SetActive(true);
+
+            Vector3 spoutPos = _waterCanSpoutTransform != null
+                ? _waterCanSpoutTransform.position
+                : HeldWaterCanVisual.transform.TransformPoint(new Vector3(-0.08f, 0.14f, 0.04f));
+
+            Vector3 targetPos = bowlWorldPos + Vector3.up * 0.02f;
+            Vector3 delta = targetPos - spoutPos;
+            float dist = Mathf.Clamp(delta.magnitude, 0.08f, 1.40f);
+            Vector3 dir = delta.sqrMagnitude > 0.0001f ? delta.normalized : Vector3.down;
+
+            float pulse = 1f + Mathf.Sin(Time.time * 28f) * 0.16f;
+            float radius = Mathf.Lerp(0.005f, 0.013f, _waterPourTilt01) * pulse;
+            _waterPourStreamTr.position = spoutPos + dir * (dist * 0.5f);
+            _waterPourStreamTr.rotation = Quaternion.FromToRotation(Vector3.up, dir);
+            _waterPourStreamTr.localScale = new Vector3(radius, dist * 0.5f, radius);
+        }
+
         public void SetHoldingWaterCan(bool equip)
         {
             if (HeldWaterCanVisual == null && CameraTransform != null)
             {
                 var wTr = CameraTransform.Find("HeldWaterCan");
                 if (wTr != null)
-                {
                     HeldWaterCanVisual = wTr.gameObject;
-                    if (!_waterCanBaseRotCaptured)
-                    {
-                        _waterCanBaseRot = HeldWaterCanVisual.transform.localRotation;
-                        _waterCanBaseRotCaptured = true;
-                    }
-                }
             }
             if (equip && IsHoldingTongs)
                 SetHoldingTongs(false);
             if (HeldWaterCanVisual != null)
             {
+                CaptureWaterCanRefs();
                 HeldWaterCanVisual.SetActive(equip);
                 if (!equip && _waterCanBaseRotCaptured)
+                {
+                    HeldWaterCanVisual.transform.localPosition = _waterCanBasePos;
                     HeldWaterCanVisual.transform.localRotation = _waterCanBaseRot;
+                }
             }
             _waterPourTilt01 = 0f;
+            if (!equip)
+            {
+                UpdateWaterPourStreamVisual(false, Vector3.zero);
+                if (_wasShowingWaterHud)
+                {
+                    _wasShowingWaterHud = false;
+                    ThePencilRoom.UI.WorkshopHUDManager.Instance?.HideProgress();
+                }
+            }
             TriggerHandAction(equip ? HandActionAnimType.ReachGrab : HandActionAnimType.PlaceItem, equip ? HandPoseType.GrabBlock : HandPoseType.OpenReach);
         }
 
@@ -658,17 +740,35 @@ namespace ThePencilRoom
                     * _inspectRotOffset;
             }
 
-            // Stage 1: Hold [LMB] while carrying Blue Water Can over Station 2 Mixing Bowl to pour water smoothly!
-            bool pouringWaterNow = !IsFocusMode && IsHoldingWaterCan && mouse != null && mouse.leftButton.isPressed
-                && HoveredStation != null && HoveredStation.Kind == StationKind.GraphiteCutter;
-            _waterPourTilt01 = Mathf.MoveTowards(_waterPourTilt01, pouringWaterNow ? 1f : 0f, Time.deltaTime * 6.5f);
+            // Stage 1: Hold [LMB] while carrying Blue Water Can over Station 2 Mixing Bowl to pour water smoothly with 3D tilt + water stream!
+            bool lookingAtStation2 = HoveredStation != null && HoveredStation.Kind == StationKind.GraphiteCutter;
+            bool pouringWaterNow = !IsFocusMode && IsHoldingWaterCan && mouse != null && mouse.leftButton.isPressed && lookingAtStation2;
+            _waterPourTilt01 = Mathf.MoveTowards(_waterPourTilt01, pouringWaterNow ? 1f : 0f, Time.deltaTime * 5.8f);
             if (HeldWaterCanVisual != null && HeldWaterCanVisual.activeSelf && _waterCanBaseRotCaptured)
             {
-                HeldWaterCanVisual.transform.localRotation = _waterCanBaseRot * Quaternion.Euler(46f * _waterPourTilt01, 0f, -24f * _waterPourTilt01);
+                float slosh = pouringWaterNow ? Mathf.Sin(Time.time * 10.5f) * 3.2f : 0f;
+                Vector3 pourOffset = new Vector3(-0.15f, 0.08f, 0.12f) * _waterPourTilt01;
+                HeldWaterCanVisual.transform.localPosition = _waterCanBasePos + pourOffset;
+                HeldWaterCanVisual.transform.localRotation = _waterCanBaseRot * Quaternion.Euler(20f * _waterPourTilt01, -18f * _waterPourTilt01, 78f * _waterPourTilt01 + slosh);
             }
             if (pouringWaterNow)
             {
                 HoveredStation.PourWaterContinuous(Time.deltaTime, gm);
+                UpdateWaterPourStreamVisual(true, HoveredStation.GetStation2MortarWorldPos());
+                float m01 = HoveredStation.Station2Moisture01;
+                int mPct = Mathf.RoundToInt(m01 * 100f);
+                string mTag = m01 < 0.35f ? $"{mPct}% (KHÔ)" : (m01 <= 0.75f ? $"{mPct}% (CHUẨN)" : $"{mPct}% (NHÃO!)");
+                ThePencilRoom.UI.WorkshopHUDManager.Instance?.UpdateProgress("Đang đổ nước vào bát trộn...", m01, mTag);
+                _wasShowingWaterHud = true;
+            }
+            else
+            {
+                UpdateWaterPourStreamVisual(false, Vector3.zero);
+                if (_wasShowingWaterHud)
+                {
+                    _wasShowingWaterHud = false;
+                    ThePencilRoom.UI.WorkshopHUDManager.Instance?.HideProgress();
+                }
             }
 
             // Quick stow held tool (Tongs or Water Can) with [Q] so player never gets stuck!
@@ -722,12 +822,27 @@ namespace ThePencilRoom
 
                 if (IsHoldingFirewood)
                 {
+                    // Generous fallback: if looking anywhere at the Brick Furnace while carrying a firewood log with tongs, feed directly!
+                    if (HoveredStation != null && HoveredStation.Kind == StationKind.LeadKiln)
+                    {
+                        var fCtrl = HoveredStation.GetComponentInChildren<FurnaceController>(true);
+                        if (fCtrl != null)
+                        {
+                            fCtrl.TryFeedFirewood(this);
+                            return;
+                        }
+                    }
                     DropHeldFirewood();
                     return;
                 }
 
                 if (IsHoldingWaterCan)
                 {
+                    if (HoveredStation != null && HoveredStation.Kind == StationKind.GraphiteCutter)
+                    {
+                        UIManager.GetOrCreate().ShowNotification("Giữ [Chuột trái] để nghiêng can đổ nước vào bát! (Bấm [Q] đặt lại can)", ToastType.Info, 2.5f);
+                        return;
+                    }
                     SetHoldingWaterCan(false);
                     UIManager.GetOrCreate().ShowNotification("Đã đặt lại Can nước lên pallet.", ToastType.Info);
                     return;
@@ -949,6 +1064,14 @@ namespace ThePencilRoom
 
             IsStationZooming = !IsFocusMode && rmbHeld && HoveredStation != null && HoveredStation.SlottedItem != null;
             IsWorkingStation = lmbHeld && HoveredStation != null && HoveredStation.SlottedItem != null;
+
+            // Never hijack [LMB] into Station Focus Mode while player is holding Blue Water Can or Blacksmith Tongs!
+            if (IsHoldingWaterCan || IsHoldingTongs)
+            {
+                IsWorkingStation = false;
+                IsStationZooming = false;
+                return;
+            }
 
             var activeStation = IsFocusMode && FocusedStation != null ? FocusedStation : HoveredStation;
             if (activeStation != null)

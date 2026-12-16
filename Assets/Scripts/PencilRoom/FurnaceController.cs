@@ -318,12 +318,14 @@ namespace ThePencilRoom
 
                 case FurnacePartType.Door:
                     if (holdingLog)
-                        return IsDoorOpen ? "[E] Đóng cửa lò" : "Cần mở cửa lò trước khi bỏ củi vào ([F] Mở cửa)";
+                        return IsDoorOpen ? $"[E] Bỏ củi vào buồng đốt ({tempInt}°C)" : "Cần mở cửa lò trước khi bỏ củi vào ([F] Mở cửa)";
                     if (IsHotToTouch && !wearingGloves)
                         return $"[E] {(IsDoorOpen ? "Đóng" : "Mở")} cửa lò (NÓNG {tempInt}°C — Cần Bao tay chống nóng!)";
                     return IsDoorOpen ? $"[E] Đóng cửa lò ({tempInt}°C)" : $"[E] Mở cửa lò ({tempInt}°C)";
 
                 case FurnacePartType.Latch:
+                    if (holdingLog && IsDoorOpen)
+                        return $"[E] Bỏ củi vào buồng đốt ({tempInt}°C)";
                     if (IsHotToTouch && !wearingGloves)
                         return $"[E] Gạt chốt cửa lò (NÓNG {tempInt}°C — Cần Bao tay chống nóng!)";
                     return IsDoorOpen ? "[E] Đóng cửa lò" : "[E] Mở cửa lò";
@@ -358,8 +360,13 @@ namespace ThePencilRoom
                     break;
 
                 case FurnacePartType.Door:
-                    if (holdingLog && !IsDoorOpen)
+                    if (holdingLog)
                     {
+                        if (IsDoorOpen)
+                        {
+                            TryFeedFirewood(player);
+                            return;
+                        }
                         UIManager.GetOrCreate().ShowNotification("Cần mở cửa lò trước khi bỏ củi vào (bấm [F] để mở cửa).", ToastType.Warning);
                         PlaySoundOrFallback(latchClickClip, fallbackKind: 0);
                         return;
@@ -369,6 +376,11 @@ namespace ThePencilRoom
                     break;
 
                 case FurnacePartType.Latch:
+                    if (holdingLog && IsDoorOpen)
+                    {
+                        TryFeedFirewood(player);
+                        return;
+                    }
                     if (!CheckGloveSafetyForHotTouch(player)) return;
                     ToggleDoor();
                     break;

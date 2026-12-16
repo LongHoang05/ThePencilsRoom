@@ -186,6 +186,7 @@ namespace ThePencilRoom
         public bool IsStation2Extruding => Kind == StationKind.GraphiteCutter && SlottedItem != null && SlottedItem.PartKind == RawPartKind.PowderPouch && _bakeryStage == 1 && _doughTransferT >= 1f;
         public float Station2KneadProgress01 => _kneadHomogeneity;
         public float Station2ExtrudeProgress01 => _rollProgress;
+        public float Station2Moisture01 => _mixMoisture;
         public float Station2CrankAngleDeg => _crankAngleDeg;
         public bool IsStation2MissingWater => IsStation2Kneading && SlottedItem != null && SlottedItem.WaterScoops <= 0;
 
@@ -359,6 +360,8 @@ namespace ThePencilRoom
         private bool _kilnInsertingWithAnim;
         private bool _kilnExtractingWithAnim;
         private float _waterPourSoundTimer;
+        private Transform _bowlWaterDiscTr;
+        private Material _bowlWaterDiscMat;
 
         private bool _leadFitAnimActive;
         private float _leadFitAnimT;
@@ -3060,6 +3063,58 @@ namespace ThePencilRoom
                 UIManager.GetOrCreate().ShowNotification("Độ ẩm đã vào vùng CHUẨN (35%–75%)! Có thể nhả chuột và nhào hỗn hợp.", ToastType.Success, 2.8f);
             else if (prevM <= 0.75f && _mixMoisture > 0.75f)
                 UIManager.GetOrCreate().ShowNotification("Đổ quá tay — bột bị NHÃO (>75%)! Múc thêm Than chì hoặc Đất sét khô vào bát để chữa cháy!", ToastType.Warning, 3.2f);
+
+            UpdateBowlWaterVisual();
+        }
+
+        private void UpdateBowlWaterVisual()
+        {
+            if (Kind != StationKind.GraphiteCutter || SlotAnchor == null) return;
+            bool showWater = SlottedItem != null && SlottedItem.PartKind == RawPartKind.PowderPouch && _bakeryStage == 0 && _mixMoisture > 0.18f;
+            if (!showWater)
+            {
+                if (_bowlWaterDiscTr != null && _bowlWaterDiscTr.gameObject.activeSelf)
+                    _bowlWaterDiscTr.gameObject.SetActive(false);
+                return;
+            }
+
+            if (_bowlWaterDiscTr == null)
+            {
+                var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                disc.name = "BowlWaterSurfaceVisual";
+                Destroy(disc.GetComponent<Collider>());
+                disc.transform.SetParent(SlotAnchor, false);
+                Shader s = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                _bowlWaterDiscMat = new Material(s);
+                if (_bowlWaterDiscMat.HasProperty("_Surface")) _bowlWaterDiscMat.SetFloat("_Surface", 1f);
+                if (_bowlWaterDiscMat.HasProperty("_SrcBlend")) _bowlWaterDiscMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (_bowlWaterDiscMat.HasProperty("_DstBlend")) _bowlWaterDiscMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                if (_bowlWaterDiscMat.HasProperty("_ZWrite")) _bowlWaterDiscMat.SetFloat("_ZWrite", 0f);
+                _bowlWaterDiscMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                _bowlWaterDiscMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                if (_bowlWaterDiscMat.HasProperty("_Smoothness")) _bowlWaterDiscMat.SetFloat("_Smoothness", 0.92f);
+                disc.GetComponent<Renderer>().sharedMaterial = _bowlWaterDiscMat;
+                _bowlWaterDiscTr = disc.transform;
+            }
+
+            if (!_bowlWaterDiscTr.gameObject.activeSelf)
+                _bowlWaterDiscTr.gameObject.SetActive(true);
+
+            float fill01 = Mathf.InverseLerp(0.18f, 1.0f, _mixMoisture);
+            float diameter = Mathf.Lerp(0.14f, 0.25f, fill01);
+            float yHeight = Mathf.Lerp(0.025f, 0.095f, fill01);
+            _bowlWaterDiscTr.localPosition = new Vector3(0f, yHeight, 0f);
+            _bowlWaterDiscTr.localScale = new Vector3(diameter, 0.004f, diameter);
+
+            bool hasDarkPowder = SlottedItem.GraphiteScoops > 0;
+            Color waterCol = hasDarkPowder
+                ? Color.Lerp(new Color(0.14f, 0.24f, 0.30f, 0.65f), new Color(0.22f, 0.42f, 0.56f, 0.80f), fill01)
+                : new Color(0.36f, 0.72f, 0.88f, Mathf.Lerp(0.55f, 0.82f, fill01));
+            if (_bowlWaterDiscMat != null)
+            {
+                if (_bowlWaterDiscMat.HasProperty("_BaseColor")) _bowlWaterDiscMat.SetColor("_BaseColor", waterCol);
+                if (_bowlWaterDiscMat.HasProperty("_Color")) _bowlWaterDiscMat.SetColor("_Color", waterCol);
+            }
         }
 
         public string GetWaterPourPrompt()
@@ -3169,6 +3224,7 @@ namespace ThePencilRoom
                 }
                 SlottedItem.MixMoisture = _mixMoisture;
                 SlottedItem.RefreshVisuals();
+                UpdateBowlWaterVisual();
                 bool addedClay = item.ClayScoops > 0 && item.GraphiteScoops == 0;
                 Destroy(item.gameObject);
                 PencilRoomAudio.Instance?.PlayMixSquish(addingWaterOnly ? 0.85f : 0.55f);
@@ -3589,6 +3645,7 @@ namespace ThePencilRoom
             _kilnOverheatSec = 0f;
             _kilnInsertingWithAnim = false;
             _kilnExtractingWithAnim = false;
+            if (_bowlWaterDiscTr != null) _bowlWaterDiscTr.gameObject.SetActive(false);
             _leadFitAnimActive = false;
             _leadFitAnimT = 0f;
             _leadFitSnapped = false;
@@ -4406,6 +4463,7 @@ namespace ThePencilRoom
                         if (_kneadHomogeneity >= 1.0f)
                         {
                             _bakeryStage = 1;
+                            UpdateBowlWaterVisual();
                             _doughTransferT = 0f;
                             _doughLandedFxPlayed = false;
                             _rollProgress = 0f;

@@ -151,7 +151,11 @@ namespace ThePencilRoom
             if (_initialized) return;
 
             if (furnaceAudioSource == null)
-                furnaceAudioSource = GetComponent<AudioSource>() ?? gameObject.AddComponent<AudioSource>();
+            {
+                furnaceAudioSource = GetComponent<AudioSource>();
+                if (furnaceAudioSource == null)
+                    furnaceAudioSource = gameObject.AddComponent<AudioSource>();
+            }
             furnaceAudioSource.playOnAwake = false;
             furnaceAudioSource.spatialBlend = 1f;
             furnaceAudioSource.minDistance = 1.2f;

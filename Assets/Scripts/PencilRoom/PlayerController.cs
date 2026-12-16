@@ -353,8 +353,9 @@ namespace ThePencilRoom
             }
             if (_heldWaterCanCapAnim == null)
             {
-                _heldWaterCanCapAnim = HeldWaterCanVisual.GetComponent<WaterCanCapAnimator>()
-                    ?? HeldWaterCanVisual.AddComponent<WaterCanCapAnimator>();
+                _heldWaterCanCapAnim = HeldWaterCanVisual.GetComponent<WaterCanCapAnimator>();
+                if (_heldWaterCanCapAnim == null)
+                    _heldWaterCanCapAnim = HeldWaterCanVisual.AddComponent<WaterCanCapAnimator>();
                 _heldWaterCanCapAnim.ConfigureForHeldCan();
             }
             if (_waterCanSpoutTransform == null)

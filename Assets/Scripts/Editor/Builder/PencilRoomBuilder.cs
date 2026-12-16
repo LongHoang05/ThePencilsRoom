@@ -1269,6 +1269,8 @@ namespace ThePencilRoom.Editor
             BuildStation2Blockout(grpStation2, matSt2Grey, matSt2GreyDark, matSt2GreyLight, matSteel);
             // Build Left Alcove / Left Foreground / Right Wall / Right Foreground (inside [05_Side_And_Foreground])
             BuildSideAndForegroundZones(grpSideFg, matOak);
+            // Build Complete 1:1m Modular Room Architecture Kit ([00_Modular_RoomKit]) & 20 Matte-Grey Hero Asset Blockouts ([06_Hero_Asset_Blockout])
+            BuildModularRoomKitAndHeroBlockout(room.transform, grpArchLight, matConcreteWall, matConcreteDark, matSteel, matOak);
 
             // Table 1 Left: Station 3 (Glue & Press) — Exact 0.42m tall manual press (0.35-0.45m spec) + 0.145m glue bottle (0.13-0.15m spec), seated flush at benchF1TopY (0.80m)!
             var glueSt = CreateBenchStation("Station_GluePress", grpArchLight, new Vector3(-2.05f, benchF1TopY, -5.45f), StationKind.GlueAndPress, "3. KEO & ÉP NẮP");

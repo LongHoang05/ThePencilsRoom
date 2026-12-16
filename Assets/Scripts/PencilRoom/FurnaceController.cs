@@ -56,16 +56,15 @@ namespace ThePencilRoom
         [SerializeField] private float fuelSecondsPerLog = 45f;
         [SerializeField] private float maxFuelSeconds = 180f;
 
-        [Header("3b. Firewood Temperature Physics (0°C - 635°C)")]
+        [Header("3b. Firewood Temperature Physics (0°C - 635°C | Hold 20s -> Slow Cool)")]
         [SerializeField] private float ambientTempC = 45f;
         [SerializeField] private float maxTempC = 635f;
         [SerializeField] private float instantTempSurgePerLog = 35f;
-        [SerializeField] private float heatEnergyPerLog = 120f;
-        [SerializeField] private float maxHeatEnergy = 590f;
-        [SerializeField] private float energyDecayPerSec = 5.2f;
-        [SerializeField] private float heatRiseRatePerSec = 28f;
-        [SerializeField] private float naturalCoolRatePerSec = 7.5f;
-        [SerializeField] private float doorOpenExtraCoolRate = 4.0f;
+        [SerializeField] private float tempStepPerLog = 140f;
+        [SerializeField] private float tempHoldDurationSeconds = 20f;
+        [SerializeField] private float heatRiseRatePerSec = 42f;
+        [SerializeField] private float naturalCoolRatePerSec = 4.5f;
+        [SerializeField] private float doorOpenExtraCoolRate = 2.5f;
         [SerializeField] private float burnHazardThresholdC = 120f;
 
         [Header("4. Audio Hooks (Assign custom clips in Inspector)")]
@@ -93,6 +92,8 @@ namespace ThePencilRoom
 
         /// <summary>Live firebox temperature in °C driven purely by firewood stoking &amp; natural ember decay.</summary>
         public float CurrentTemperatureC { get; private set; } = 45f;
+        public float TargetHoldTemperatureC => _targetHoldTempC;
+        public float HoldTimeRemaining => _tempHoldTimer;
         public FurnaceTempZone CurrentZone => GetZoneForTemp(CurrentTemperatureC);
         public bool IsHotToTouch => CurrentTemperatureC >= burnHazardThresholdC;
         public bool IsOverheating => CurrentTemperatureC > 550f;
@@ -109,7 +110,8 @@ namespace ThePencilRoom
         private float _doorOpen01;
         private float _flarePulse01;
         private float _flickerSeed;
-        private float _fuelHeatEnergyC;
+        private float _targetHoldTempC = 45f;
+        private float _tempHoldTimer;
         private bool _initialized;
         private bool _ashClueCheckedOnce;
 
@@ -187,7 +189,8 @@ namespace ThePencilRoom
 
             SetBurningLogsVisible(0);
             CurrentTemperatureC = ambientTempC;
-            _fuelHeatEnergyC = 0f;
+            _targetHoldTempC = ambientTempC;
+            _tempHoldTimer = 0f;
             _flickerSeed = UnityEngine.Random.Range(0f, 100f);
             _initialized = true;
             ApplyFireVisuals(0f);
@@ -208,31 +211,32 @@ namespace ThePencilRoom
                 }
             }
 
-            // Realistic thermal decay: no instant cool-down! Embers die down slowly over time.
-            if (_fuelHeatEnergyC > 0f)
+            // 3-Phase Thermal Curve:
+            //   Phase 1 (Rise):  Climb smoothly up to _targetHoldTempC without draining hold timer yet.
+            //   Phase 2 (Hold):  Stay rock-steady at _targetHoldTempC for full tempHoldDurationSeconds (20s).
+            //   Phase 3 (Cool):  Only after the 20s hold finishes, cool gradually back toward ambientTempC.
+            if (CurrentTemperatureC < _targetHoldTempC - 0.5f)
             {
-                float decayMult = IsDoorOpen ? 1.35f : 1.0f;
-                // Higher heat burns wood slightly faster
-                float hotMult = Mathf.Lerp(0.85f, 1.55f, Mathf.Clamp01(_fuelHeatEnergyC / maxHeatEnergy));
-                _fuelHeatEnergyC = Mathf.Max(0f, _fuelHeatEnergyC - energyDecayPerSec * decayMult * hotMult * dt);
+                CurrentTemperatureC = Mathf.MoveTowards(CurrentTemperatureC, _targetHoldTempC, heatRiseRatePerSec * dt);
             }
-
-            float targetTempC = Mathf.Clamp(ambientTempC + _fuelHeatEnergyC, ambientTempC, maxTempC);
-            if (CurrentTemperatureC < targetTempC)
+            else if (_tempHoldTimer > 0f)
             {
-                CurrentTemperatureC = Mathf.MoveTowards(CurrentTemperatureC, targetTempC, heatRiseRatePerSec * dt);
+                _tempHoldTimer = Mathf.Max(0f, _tempHoldTimer - dt);
+                CurrentTemperatureC = Mathf.MoveTowards(CurrentTemperatureC, _targetHoldTempC, heatRiseRatePerSec * dt);
             }
-            else
+            else if (_targetHoldTempC > ambientTempC || CurrentTemperatureC > ambientTempC)
             {
                 float coolRate = naturalCoolRatePerSec + (IsDoorOpen ? doorOpenExtraCoolRate : 0f);
-                CurrentTemperatureC = Mathf.MoveTowards(CurrentTemperatureC, targetTempC, coolRate * dt);
+                _targetHoldTempC = Mathf.MoveTowards(_targetHoldTempC, ambientTempC, coolRate * dt);
+                CurrentTemperatureC = Mathf.MoveTowards(CurrentTemperatureC, _targetHoldTempC, coolRate * dt);
             }
 
-            // Update visual burning logs proportionally to ember energy
+            // Update visual burning logs proportionally to heat above ambient
             if (burningLogObjects != null && burningLogObjects.Length > 0)
             {
-                int desiredLogs = _fuelHeatEnergyC <= 10f ? 0
-                    : (_fuelHeatEnergyC < 170f ? 1 : (_fuelHeatEnergyC < 340f ? 2 : 3));
+                float aboveAmbient = Mathf.Max(0f, CurrentTemperatureC - ambientTempC);
+                int desiredLogs = aboveAmbient <= 15f ? 0
+                    : (aboveAmbient < 180f ? 1 : (aboveAmbient < 330f ? 2 : 3));
                 if (desiredLogs != BurningLogCount)
                 {
                     BurningLogCount = desiredLogs;
@@ -471,8 +475,13 @@ namespace ThePencilRoom
 
             player.ConsumeHeldFirewood();
             FuelTimeRemaining = Mathf.Min(maxFuelSeconds, FuelTimeRemaining + fuelSecondsPerLog);
-            _fuelHeatEnergyC = Mathf.Min(maxHeatEnergy, _fuelHeatEnergyC + heatEnergyPerLog);
-            CurrentTemperatureC = Mathf.Min(maxTempC, CurrentTemperatureC + instantTempSurgePerLog);
+
+            // Step target temperature cleanly up by tempStepPerLog (+140°C/log: 185°C Green -> 325°C Yellow -> 465°C Orange -> 605°C Red)
+            // and hold rock-steady for full 20 seconds once reached before gradually cooling down!
+            float baseTemp = Mathf.Max(CurrentTemperatureC, _targetHoldTempC);
+            _targetHoldTempC = Mathf.Min(maxTempC, baseTemp + tempStepPerLog);
+            _tempHoldTimer = tempHoldDurationSeconds;
+            CurrentTemperatureC = Mathf.Min(_targetHoldTempC, CurrentTemperatureC + instantTempSurgePerLog);
 
             BurningLogCount = Mathf.Min(burningLogObjects != null ? burningLogObjects.Length : 3, Mathf.Max(1, BurningLogCount + 1));
             SetBurningLogsVisible(BurningLogCount);
@@ -485,9 +494,10 @@ namespace ThePencilRoom
             PlaySoundOrFallback(fireFlareClip, fallbackKind: 4);
             OnFirewoodAdded?.Invoke();
 
-            int tempNow = Mathf.RoundToInt(CurrentTemperatureC);
-            ToastType tt = IsOverheating ? ToastType.Error : ToastType.Success;
-            UIManager.GetOrCreate().ShowNotification($"Đã tiếp củi! Nhiệt tăng lên {tempNow}°C — {GetZoneLabel(CurrentZone)}", tt, 3.0f);
+            int targetInt = Mathf.RoundToInt(_targetHoldTempC);
+            var targetZone = GetZoneForTemp(_targetHoldTempC);
+            ToastType tt = targetZone == FurnaceTempZone.Overheat_Red ? ToastType.Error : ToastType.Success;
+            UIManager.GetOrCreate().ShowNotification($"Đã tiếp củi! Nhiệt tăng lên {targetInt}°C — {GetZoneLabel(targetZone)} (giữ ổn định {Mathf.RoundToInt(tempHoldDurationSeconds)}s)", tt, 3.4f);
         }
 
         // =========================================================================

@@ -922,16 +922,16 @@ namespace ThePencilRoom.Editor
                 doorHingePivot.rotation = furnaceRoot.rotation;   // Aligned cleanly so local Y = vertical hinge axis (+100° swings outward!)
                 furnaceDoorTr.SetParent(doorHingePivot, true);
 
-                // Per-part Trigger Collider for Furnace_Door
+                // Per-part Trigger Collider for Furnace_Door (proud forward so rays ALWAYS hit Door before inner Firebox!)
                 var doorColGo = new GameObject("Collider_Furnace_Door");
                 doorColGo.transform.SetParent(doorHingePivot, false);
                 if (furnaceDoorTr.TryGetComponent<Renderer>(out var drRend))
                 {
-                    doorColGo.transform.position = drRend.bounds.center;
+                    doorColGo.transform.position = new Vector3(drRend.bounds.center.x, drRend.bounds.center.y, drRend.bounds.min.z + 0.02f);
                     doorColGo.transform.rotation = Quaternion.identity;
                     var dc = doorColGo.AddComponent<BoxCollider>();
                     dc.isTrigger = true;
-                    dc.size = new Vector3(drRend.bounds.size.x, drRend.bounds.size.y, Mathf.Max(0.10f, drRend.bounds.size.z + 0.04f));
+                    dc.size = new Vector3(drRend.bounds.size.x + 0.08f, drRend.bounds.size.y + 0.08f, Mathf.Max(0.18f, drRend.bounds.size.z + 0.08f));
                 }
                 doorColGo.AddComponent<FurnaceInteractTrigger>().Configure(furnaceCtrl, FurnacePartType.Door);
 
@@ -984,13 +984,13 @@ namespace ThePencilRoom.Editor
                 ashClueGo.AddComponent<FurnaceInteractTrigger>().Configure(furnaceCtrl, FurnacePartType.AshClue);
             }
 
-            // Spacious Firebox Interior Trigger behind Furnace_Door (easy targeting for feeding firewood logs!)
+            // Spacious Firebox Interior Trigger recessed cleanly BEHIND Furnace_Door (never steals rays from closed door!)
             var fireboxGo = new GameObject("Furnace_Firebox");
             fireboxGo.transform.SetParent(kilnSt.transform, false);
-            fireboxGo.transform.localPosition = new Vector3(0f, 0.94f, -0.22f);
+            fireboxGo.transform.localPosition = new Vector3(0f, 0.94f, -0.06f);
             var fireboxCol = fireboxGo.AddComponent<BoxCollider>();
             fireboxCol.isTrigger = true;
-            fireboxCol.size = new Vector3(0.78f, 0.58f, 0.68f);
+            fireboxCol.size = new Vector3(0.76f, 0.56f, 0.48f);
             fireboxGo.AddComponent<FurnaceInteractTrigger>().Configure(furnaceCtrl, FurnacePartType.Firebox);
 
             // 3 Real Burning Firewood Log Meshes inside the enlarged Firebox (SM_Env_WoodLogStack.glb)
@@ -1026,8 +1026,8 @@ namespace ThePencilRoom.Editor
             woodPileGo.transform.localPosition = Vector3.zero;
             var pileCol = woodPileGo.AddComponent<BoxCollider>();
             pileCol.isTrigger = true;
-            pileCol.center = new Vector3(0f, 0.21f, -0.36f);
-            pileCol.size = new Vector3(0.88f, 0.40f, 0.82f);
+            pileCol.center = new Vector3(0f, 0.17f, -0.34f);
+            pileCol.size = new Vector3(0.86f, 0.34f, 0.78f);
             woodPileGo.AddComponent<FurnaceInteractTrigger>().Configure(furnaceCtrl, FurnacePartType.WoodPile);
 
             var logRng = new System.Random(202607);
@@ -1597,10 +1597,12 @@ namespace ThePencilRoom.Editor
             heldLogGo.SetActive(false);
             pc.HeldFirewoodVisual = heldLogGo;
 
-            // 1st-Person Blue Water Can carried when pouring water continuously into Station 2 Mixing Bowl ([Hold LMB])
+            // 1st-Person Blue Water Can carried when pouring water continuously into Station 2 Mixing Bowl ([F/RMB] open cap -> [Hold LMB] pour)
             var heldWaterCanGo = SpawnGlb("Assets/Art/Models/SM_Supply_WaterJerrycan.glb", camGo.transform, new Vector3(0.29f, -0.24f, 0.48f), 0.28f, Quaternion.Euler(8f, -35f, 4f));
             heldWaterCanGo.name = "HeldWaterCan";
             foreach (var c in heldWaterCanGo.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+            var heldCapAnim = heldWaterCanGo.AddComponent<WaterCanCapAnimator>();
+            heldCapAnim.ConfigureForHeldCan();
             heldWaterCanGo.SetActive(false);
             pc.HeldWaterCanVisual = heldWaterCanGo;
 

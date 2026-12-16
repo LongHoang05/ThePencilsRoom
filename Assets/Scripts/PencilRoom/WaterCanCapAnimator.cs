@@ -101,11 +101,19 @@ namespace ThePencilRoom
             }
             if (capTransform != null)
             {
+                capTransform.gameObject.SetActive(true);
+                if (capTransform.TryGetComponent<Renderer>(out var r)) r.enabled = true;
                 capTransform.localPosition = _closedLocalPos;
                 capTransform.localRotation = _closedLocalRot;
             }
             IsCapOpen = false;
             IsAnimating = false;
+        }
+
+        public void ConfigureForHeldCan()
+        {
+            autoCloseAfterOpen = false;
+            InitializeIfNeeded();
         }
 
         public void ToggleCap()

@@ -51,6 +51,10 @@ namespace ThePencilRoom
         private Quaternion _waterCanBaseRot = Quaternion.identity;
         private bool _waterCanBaseRotCaptured;
         private Transform _waterCanSpoutTransform;
+        private WaterCanCapAnimator _heldWaterCanCapAnim;
+        public bool IsHeldWaterCanCapOpen { get; private set; }
+        private float _waterCanCapOpenTime;
+        private float _waterCanBlockedShake;
         private Transform _waterPourStreamTr;
         private Material _waterPourStreamMat;
         private bool _wasShowingWaterHud;
@@ -347,15 +351,29 @@ namespace ThePencilRoom
                 _waterCanBaseRot = HeldWaterCanVisual.transform.localRotation;
                 _waterCanBaseRotCaptured = true;
             }
+            if (_heldWaterCanCapAnim == null)
+            {
+                _heldWaterCanCapAnim = HeldWaterCanVisual.GetComponent<WaterCanCapAnimator>()
+                    ?? HeldWaterCanVisual.AddComponent<WaterCanCapAnimator>();
+                _heldWaterCanCapAnim.ConfigureForHeldCan();
+            }
             if (_waterCanSpoutTransform == null)
             {
                 foreach (Transform ch in HeldWaterCanVisual.GetComponentsInChildren<Transform>(true))
                 {
                     if (ch.name == "Mesh_0.017" || ch.name.IndexOf("cap", System.StringComparison.OrdinalIgnoreCase) >= 0)
                     {
-                        _waterCanSpoutTransform = ch;
-                        if (ch.TryGetComponent<Renderer>(out var capRend))
-                            capRend.enabled = false; // Cap popped off when picked up!
+                        // Create a fixed spout marker at the neck of the can so water pours from the neck even after Mesh_0.017 flies off!
+                        var neckMarker = HeldWaterCanVisual.transform.Find("WaterSpoutNeckMarker");
+                        if (neckMarker == null)
+                        {
+                            var go = new GameObject("WaterSpoutNeckMarker");
+                            go.transform.SetParent(ch.parent, false);
+                            go.transform.localPosition = ch.localPosition;
+                            go.transform.localRotation = ch.localRotation;
+                            neckMarker = go.transform;
+                        }
+                        _waterCanSpoutTransform = neckMarker;
                         break;
                     }
                 }
@@ -424,13 +442,16 @@ namespace ThePencilRoom
             {
                 CaptureWaterCanRefs();
                 HeldWaterCanVisual.SetActive(equip);
-                if (!equip && _waterCanBaseRotCaptured)
+                if (_waterCanBaseRotCaptured)
                 {
                     HeldWaterCanVisual.transform.localPosition = _waterCanBasePos;
                     HeldWaterCanVisual.transform.localRotation = _waterCanBaseRot;
                 }
+                IsHeldWaterCanCapOpen = false;
+                _heldWaterCanCapAnim?.CloseCapImmediate();
             }
             _waterPourTilt01 = 0f;
+            _waterCanBlockedShake = 0f;
             if (!equip)
             {
                 UpdateWaterPourStreamVisual(false, Vector3.zero);
@@ -740,16 +761,42 @@ namespace ThePencilRoom
                     * _inspectRotOffset;
             }
 
-            // Stage 1: Hold [LMB] while carrying Blue Water Can over Station 2 Mixing Bowl to pour water smoothly with 3D tilt + water stream!
+            // Stage 1: Must open Blue Water Can cap ([F] or [RMB]) first before tilting & pouring into Station 2 Mixing Bowl ([Hold LMB])!
+            if (!IsFocusMode && IsHoldingWaterCan)
+            {
+                bool openCapPressed = (kb != null && kb.fKey.wasPressedThisFrame)
+                    || (mouse != null && mouse.rightButton.wasPressedThisFrame);
+                if (openCapPressed && !IsHeldWaterCanCapOpen)
+                {
+                    CaptureWaterCanRefs();
+                    IsHeldWaterCanCapOpen = true;
+                    _waterCanCapOpenTime = Time.time;
+                    _heldWaterCanCapAnim?.PlayOpenCapAnimation();
+                    TriggerHandAction(HandActionAnimType.PressInteract, HandPoseType.OpenReach);
+                    UIManager.GetOrCreate().ShowNotification("Đã vặn bật nắp can nước! Giữ [Chuột trái] lên Bát trộn Trạm 2 để đổ nước.", ToastType.Success, 3.0f);
+                }
+            }
+
             bool lookingAtStation2 = HoveredStation != null && HoveredStation.Kind == StationKind.GraphiteCutter;
-            bool pouringWaterNow = !IsFocusMode && IsHoldingWaterCan && mouse != null && mouse.leftButton.isPressed && lookingAtStation2;
+            bool capReadyToPour = IsHeldWaterCanCapOpen && (Time.time - _waterCanCapOpenTime >= 0.32f);
+            bool tryingPourClosed = !IsFocusMode && IsHoldingWaterCan && !IsHeldWaterCanCapOpen && mouse != null && mouse.leftButton.wasPressedThisFrame && lookingAtStation2;
+            if (tryingPourClosed)
+            {
+                _waterCanBlockedShake = 1f;
+                PencilRoomAudio.Instance?.PlayScrollTick(0.75f);
+                UIManager.GetOrCreate().ShowNotification("Can nước đang ĐÓNG NẮP! Bấm [F] hoặc [Chuột phải] để mở nắp trước khi đổ!", ToastType.Warning, 3.0f);
+            }
+            _waterCanBlockedShake = Mathf.MoveTowards(_waterCanBlockedShake, 0f, Time.deltaTime * 4.5f);
+
+            bool pouringWaterNow = !IsFocusMode && IsHoldingWaterCan && capReadyToPour && mouse != null && mouse.leftButton.isPressed && lookingAtStation2;
             _waterPourTilt01 = Mathf.MoveTowards(_waterPourTilt01, pouringWaterNow ? 1f : 0f, Time.deltaTime * 5.8f);
             if (HeldWaterCanVisual != null && HeldWaterCanVisual.activeSelf && _waterCanBaseRotCaptured)
             {
                 float slosh = pouringWaterNow ? Mathf.Sin(Time.time * 10.5f) * 3.2f : 0f;
+                float shake = _waterCanBlockedShake > 0.01f ? Mathf.Sin(Time.time * 48f) * 9f * _waterCanBlockedShake : 0f;
                 Vector3 pourOffset = new Vector3(-0.15f, 0.08f, 0.12f) * _waterPourTilt01;
                 HeldWaterCanVisual.transform.localPosition = _waterCanBasePos + pourOffset;
-                HeldWaterCanVisual.transform.localRotation = _waterCanBaseRot * Quaternion.Euler(20f * _waterPourTilt01, -18f * _waterPourTilt01, 78f * _waterPourTilt01 + slosh);
+                HeldWaterCanVisual.transform.localRotation = _waterCanBaseRot * Quaternion.Euler(20f * _waterPourTilt01, -18f * _waterPourTilt01, 78f * _waterPourTilt01 + slosh + shake);
             }
             if (pouringWaterNow)
             {
@@ -840,7 +887,10 @@ namespace ThePencilRoom
                 {
                     if (HoveredStation != null && HoveredStation.Kind == StationKind.GraphiteCutter)
                     {
-                        UIManager.GetOrCreate().ShowNotification("Giữ [Chuột trái] để nghiêng can đổ nước vào bát! (Bấm [Q] đặt lại can)", ToastType.Info, 2.5f);
+                        if (!IsHeldWaterCanCapOpen)
+                            UIManager.GetOrCreate().ShowNotification("Can nước đang ĐÓNG NẮP! Bấm [F] hoặc [Chuột phải] để mở nắp trước khi đổ!", ToastType.Warning, 2.8f);
+                        else
+                            UIManager.GetOrCreate().ShowNotification("Giữ [Chuột trái] để nghiêng can đổ nước vào bát! (Bấm [Q] đặt lại can)", ToastType.Info, 2.5f);
                         return;
                     }
                     SetHoldingWaterCan(false);
@@ -850,6 +900,16 @@ namespace ThePencilRoom
 
                 if (IsHoldingTongs)
                 {
+                    // Allow opening/closing the Brick Furnace door even if player aims at the outer furnace frame while holding tongs!
+                    if (HoveredStation != null && HoveredStation.Kind == StationKind.LeadKiln)
+                    {
+                        var fCtrlT = HoveredStation.GetComponentInChildren<FurnaceController>(true);
+                        if (fCtrlT != null)
+                        {
+                            fCtrlT.InteractPart(FurnacePartType.Door, this);
+                            return;
+                        }
+                    }
                     SetHoldingTongs(false);
                     UIManager.GetOrCreate().ShowNotification("Đã cất Kẹp sắt lại cạnh lò nung.", ToastType.Info);
                     return;
@@ -884,14 +944,12 @@ namespace ThePencilRoom
                         return;
                     }
 
-                    // Pick up Blue Water Can directly when interacting with Supply_Water!
+                    // Pick up Blue Water Can directly when interacting with Supply_Water (cap starts CLOSED — open with [F / RMB] before pouring!)
                     if (HoveredStation != null && HoveredStation.Kind == StationKind.SupplyWater)
                     {
-                        var capAnim = HoveredStation.GetComponentInChildren<WaterCanCapAnimator>(true);
-                        if (capAnim != null) capAnim.PlayOpenCapAnimation();
                         SetHoldingWaterCan(true);
-                        PencilRoomAudio.Instance?.PlayMixSquish(0.75f);
-                        UIManager.GetOrCreate().ShowNotification("Đã cầm Can nước xanh — nhìn Bát trộn Trạm 2 và GIỮ [Chuột trái] để đổ nước!", ToastType.Success, 3.2f);
+                        PencilRoomAudio.Instance?.PlayWoodBump(0.65f);
+                        UIManager.GetOrCreate().ShowNotification("Đã cầm Can nước xanh (Đang đóng nắp) — Bấm [F] hoặc [Chuột phải] mở nắp rồi giữ [Chuột trái] đổ vào bát!", ToastType.Info, 3.6f);
                         return;
                     }
 
@@ -910,6 +968,15 @@ namespace ThePencilRoom
                     }
                     else if (HoveredStation != null)
                     {
+                        if (HoveredStation.Kind == StationKind.LeadKiln && HoveredStation.SlottedItem == null)
+                        {
+                            var fCtrlEmpty = HoveredStation.GetComponentInChildren<FurnaceController>(true);
+                            if (fCtrlEmpty != null)
+                            {
+                                fCtrlEmpty.InteractPart(FurnacePartType.Door, this);
+                                return;
+                            }
+                        }
                         if (HoveredStation.Kind == StationKind.LoreClueProp)
                         {
                             TriggerHandAction(HandActionAnimType.PressInteract, HandPoseType.Point);
@@ -1007,7 +1074,14 @@ namespace ThePencilRoom
         private void HandleStationWork(Keyboard kb, Mouse mouse, PencilRoomGameManager gm)
         {
             bool gluingInFocus = IsFocusMode && FocusedStation != null && FocusedStation.IsGluingPhase;
-            if (kb != null && kb.fKey.wasPressedThisFrame && HoveredFurnacePart != null && IsHoldingFirewood && !IsFocusMode)
+            // While holding the Blue Water Can, [F] is dedicated to opening the cap (never jump into Station Focus Mode!)
+            if (IsHoldingWaterCan)
+            {
+                IsWorkingStation = false;
+                IsStationZooming = false;
+                return;
+            }
+            if (kb != null && kb.fKey.wasPressedThisFrame && HoveredFurnacePart != null && !IsFocusMode)
             {
                 HoveredFurnacePart.InteractSecondary(this);
                 return;
@@ -1420,9 +1494,11 @@ namespace ThePencilRoom
 
             if (IsHoldingWaterCan)
             {
+                if (!IsHeldWaterCanCapOpen)
+                    return "[F / Chuột phải] Vặn mở nắp Can nước (Mở nắp mới đổ được)  |  [Q] Đặt lại can";
                 if (HoveredStation != null && HoveredStation.Kind == StationKind.GraphiteCutter)
                     return HoveredStation.GetWaterPourPrompt();
-                return "[E / Q] Đặt lại Can nước xanh";
+                return "Can nước đã mở nắp — Nhìn Bát trộn giữ [Chuột trái] để đổ  |  [Q] Đặt lại can";
             }
 
             bool carryingLeadForKiln = HeldItem != null && HeldItem.PartKind == RawPartKind.UnfiredLeadRod;

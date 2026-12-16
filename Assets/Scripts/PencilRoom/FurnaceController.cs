@@ -312,23 +312,29 @@ namespace ThePencilRoom
                     return "[E] Gắp thanh củi bằng kẹp";
 
                 case FurnacePartType.Firebox:
+                    if (!IsDoorOpen)
+                    {
+                        if (IsHotToTouch && !wearingGloves)
+                            return $"[E / F] Mở cửa lò (NÓNG {tempInt}°C — Cần Bao tay chống nóng!)";
+                        return $"[E / F] Mở cửa lò ({tempInt}°C)";
+                    }
                     if (holdingLog)
-                        return IsDoorOpen ? $"[E] Bỏ củi vào buồng đốt ({tempInt}°C)" : "Cần mở cửa lò trước khi bỏ củi vào ([F] Mở cửa)";
-                    return $"Lò nung: {tempInt}°C — {GetZoneLabel(CurrentZone)}";
+                        return $"[E] Bỏ củi vào buồng đốt ({tempInt}°C)";
+                    return $"Lò nung: {tempInt}°C — {GetZoneLabel(CurrentZone)} | [F] Đóng cửa";
 
                 case FurnacePartType.Door:
                     if (holdingLog)
-                        return IsDoorOpen ? $"[E] Bỏ củi vào buồng đốt ({tempInt}°C)" : "Cần mở cửa lò trước khi bỏ củi vào ([F] Mở cửa)";
+                        return IsDoorOpen ? $"[E] Bỏ củi vào buồng đốt ({tempInt}°C)" : $"[E / F] Mở cửa lò để bỏ củi ({tempInt}°C)";
                     if (IsHotToTouch && !wearingGloves)
-                        return $"[E] {(IsDoorOpen ? "Đóng" : "Mở")} cửa lò (NÓNG {tempInt}°C — Cần Bao tay chống nóng!)";
-                    return IsDoorOpen ? $"[E] Đóng cửa lò ({tempInt}°C)" : $"[E] Mở cửa lò ({tempInt}°C)";
+                        return $"[E / F] {(IsDoorOpen ? "Đóng" : "Mở")} cửa lò (NÓNG {tempInt}°C — Cần Bao tay chống nóng!)";
+                    return IsDoorOpen ? $"[E / F] Đóng cửa lò ({tempInt}°C)" : $"[E / F] Mở cửa lò ({tempInt}°C)";
 
                 case FurnacePartType.Latch:
-                    if (holdingLog && IsDoorOpen)
-                        return $"[E] Bỏ củi vào buồng đốt ({tempInt}°C)";
+                    if (holdingLog)
+                        return IsDoorOpen ? $"[E] Bỏ củi vào buồng đốt ({tempInt}°C)" : $"[E / F] Mở cửa lò để bỏ củi ({tempInt}°C)";
                     if (IsHotToTouch && !wearingGloves)
-                        return $"[E] Gạt chốt cửa lò (NÓNG {tempInt}°C — Cần Bao tay chống nóng!)";
-                    return IsDoorOpen ? "[E] Đóng cửa lò" : "[E] Mở cửa lò";
+                        return $"[E / F] Gạt chốt cửa lò (NÓNG {tempInt}°C — Cần Bao tay chống nóng!)";
+                    return IsDoorOpen ? "[E / F] Đóng cửa lò" : "[E / F] Mở cửa lò";
 
                 case FurnacePartType.AshDrawer:
                     return IsAshDrawerOpen ? "[E] Đẩy khay tro" : "[E] Kéo khay tro";
@@ -353,6 +359,12 @@ namespace ThePencilRoom
                     break;
 
                 case FurnacePartType.Firebox:
+                    if (!IsDoorOpen)
+                    {
+                        if (!CheckGloveSafetyForHotTouch(player)) return;
+                        OpenDoor();
+                        return;
+                    }
                     if (holdingLog)
                         TryFeedFirewood(player);
                     else
@@ -360,15 +372,9 @@ namespace ThePencilRoom
                     break;
 
                 case FurnacePartType.Door:
-                    if (holdingLog)
+                    if (holdingLog && IsDoorOpen)
                     {
-                        if (IsDoorOpen)
-                        {
-                            TryFeedFirewood(player);
-                            return;
-                        }
-                        UIManager.GetOrCreate().ShowNotification("Cần mở cửa lò trước khi bỏ củi vào (bấm [F] để mở cửa).", ToastType.Warning);
-                        PlaySoundOrFallback(latchClickClip, fallbackKind: 0);
+                        TryFeedFirewood(player);
                         return;
                     }
                     if (!CheckGloveSafetyForHotTouch(player)) return;

@@ -7177,7 +7177,7 @@ namespace ThePencilRoom
                         return $"[E] Đưa khay chì vào lò (Cần đeo Bao tay chống nóng trên bàn inox!) | Lò: {tempInt}°C";
                     return $"[E] Đưa khay chì vào lò ({tempInt}°C — {FurnaceController.GetZoneLabel(curZone)})";
                 }
-                return $"Lò Nung: {tempInt}°C — {FurnaceController.GetZoneLabel(curZone)}  |  [F] Mở/Đóng cửa";
+                return $"Lò Nung: {tempInt}°C — {FurnaceController.GetZoneLabel(curZone)}  |  [E / F] {(fCtrl != null && fCtrl.IsDoorOpen ? "Đóng" : "Mở")} cửa lò";
             }
 
             if (SlottedItem.PartKind == RawPartKind.UnfiredLeadRod)

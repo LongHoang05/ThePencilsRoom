@@ -35,6 +35,7 @@ namespace ThePencilRoom
         public WorkStation HoveredStation { get; private set; }
         public WorkshopDrawerController HoveredDrawer { get; private set; }
         public FurnaceInteractTrigger HoveredFurnacePart { get; private set; }
+        public FurnaceTongsAnimator HoveredTongs { get; private set; }
         public Vector3 HoveredHitPoint { get; private set; }
         public GameObject HeldFirewoodVisual;
         public bool IsHoldingFirewood => HeldFirewoodVisual != null && HeldFirewoodVisual.activeSelf;
@@ -228,7 +229,7 @@ namespace ThePencilRoom
         private void SyncInteractionPromptUI()
         {
             bool inSharpener = IsFocusMode && FocusedStation != null && FocusedStation.IsSharpenerPhase;
-            bool hasTarget = HoveredStation != null || HoveredItem != null || HoveredDrawer != null || HoveredFurnacePart != null;
+            bool hasTarget = HoveredStation != null || HoveredItem != null || HoveredDrawer != null || HoveredFurnacePart != null || HoveredTongs != null;
             if (inSharpener || (!IsFocusMode && !hasTarget))
             {
                 UIManager.Instance?.HideInteractPrompt();
@@ -472,6 +473,7 @@ namespace ThePencilRoom
             HoveredStation = null;
             HoveredDrawer = null;
             HoveredFurnacePart = null;
+            HoveredTongs = null;
             if (CameraTransform == null) return;
 
             Ray ray = new Ray(CameraTransform.position, CameraTransform.forward);
@@ -492,6 +494,12 @@ namespace ThePencilRoom
                 if (furnacePart != null && HoveredFurnacePart == null)
                 {
                     HoveredFurnacePart = furnacePart;
+                }
+
+                var tongs = hit.collider.GetComponentInParent<FurnaceTongsAnimator>();
+                if (tongs != null && HoveredTongs == null)
+                {
+                    HoveredTongs = tongs;
                 }
 
                 var drawer = hit.collider.GetComponentInParent<WorkshopDrawerController>();
@@ -577,6 +585,14 @@ namespace ThePencilRoom
                 }
                 else
                 {
+                    // Clamp/release furnace tongs when looking directly at them
+                    if (HoveredTongs != null && HoveredItem == null)
+                    {
+                        HoveredTongs.ToggleClamp();
+                        TriggerHandAction(HandActionAnimType.PressInteract, HandPoseType.OpenReach);
+                        return;
+                    }
+
                     // Open/close wooden workbench drawer when looking directly at it
                     if (HoveredDrawer != null && HoveredItem == null)
                     {
@@ -1093,6 +1109,9 @@ namespace ThePencilRoom
                 if (!string.IsNullOrEmpty(fPrompt))
                     return fPrompt;
             }
+
+            if (HeldItem == null && HoveredTongs != null && HoveredItem == null)
+                return HoveredTongs.GetPromptText();
 
             if (HeldItem == null && HoveredDrawer != null && HoveredItem == null)
                 return HoveredDrawer.GetPromptText();

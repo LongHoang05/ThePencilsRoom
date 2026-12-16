@@ -439,14 +439,14 @@ namespace ThePencilRoom.Editor
 
             // Multi-tier dark weathered wood shelf mounted cleanly on the wall right beside the center concrete pillar!
             var bridgeShelf = SpawnCleanShelf("CenterBridge_TrayShelf", grpCenterBridge, new Vector3(-1.38f, 1.18f, 4.14f), 0.46f, 0.66f, 0.24f, Quaternion.Euler(0f, 180f, 0f), matOak, out float bridgeShelfY1, out float bridgeShelfY2);
-            var bridgeTray1 = SpawnGlb("Assets/Art/Models/SM_Material_LeadBakingTray.glb", bridgeShelf.transform, Vector3.zero, 0.32f, Quaternion.identity);
+            var bridgeTray1 = SpawnGlb("Assets/Art/Models/SM_St2_LeadBakingTray.glb", bridgeShelf.transform, Vector3.zero, 0.34f, Quaternion.identity);
             bridgeTray1.name = "BridgeShelf_GrooveTray_Lower";
             bridgeTray1.transform.position = new Vector3(-1.38f, bridgeShelfY1, 4.14f);
-            FitObjectUniformAndGround(bridgeTray1, 0.32f, bridgeShelfY1, useHeightOnly: false);
-            var bridgeTray2 = SpawnGlb("Assets/Art/Models/SM_Material_LeadBakingTray.glb", bridgeShelf.transform, Vector3.zero, 0.32f, Quaternion.Euler(0f, 6f, 0f));
+            FitObjectUniformAndGround(bridgeTray1, 0.34f, bridgeShelfY1, useHeightOnly: false);
+            var bridgeTray2 = SpawnGlb("Assets/Art/Models/SM_St2_LeadBakingTray.glb", bridgeShelf.transform, Vector3.zero, 0.34f, Quaternion.Euler(0f, 6f, 0f));
             bridgeTray2.name = "BridgeShelf_GrooveTray_Upper";
             bridgeTray2.transform.position = new Vector3(-1.38f, bridgeShelfY2, 4.14f);
-            FitObjectUniformAndGround(bridgeTray2, 0.32f, bridgeShelfY2, useHeightOnly: false);
+            FitObjectUniformAndGround(bridgeTray2, 0.34f, bridgeShelfY2, useHeightOnly: false);
             for (int gi = 0; gi < 3; gi++)
             {
                 var pSlot = SpawnGlb("Assets/Resources/Art/SM_Pencil_BaseGrooved.glb", bridgeShelf.transform, Vector3.zero, 0.20f, Quaternion.Euler(0f, 90f, 0f));
@@ -522,18 +522,75 @@ namespace ThePencilRoom.Editor
             waterSt.DustParticles = CreateDustEmitter(waterSt.transform);
             waterSt.DustParticles.transform.localPosition = new Vector3(0f, bridgePalletTopY + 0.48f, 0f);
 
+            // New White Clay Bucket + Clay-Stained Wooden Mixing Paddle unpacked cleanly from SM_Supply_ClayBucket.glb (ex-ThungDatSet.glb)!
             var claySt = SpawnStation("Supply_Clay", grpCenterBridge, new Vector3(-0.36f, 0f, 3.66f), StationKind.SupplyClay, "", new Vector3(0.58f, 0.82f, 0.58f));
             claySt.transform.localRotation = Quaternion.identity;
-            var clayBucket = SpawnGlb("Assets/Art/Models/SM_Supply_ClayBarrel.glb", claySt.transform, new Vector3(0f, bridgePalletTopY, 0f), 0.56f, Quaternion.Euler(0f, 25f, 0f));
-            FitObjectUniformAndGround(clayBucket, 0.56f, bridgePalletTopY, useHeightOnly: true);
             var clayScoopPivot = new GameObject("SupplyToolPivot").transform;
             clayScoopPivot.SetParent(claySt.transform, false);
-            clayScoopPivot.localPosition = new Vector3(0.04f, bridgePalletTopY + 0.34f, -0.04f);
-            clayScoopPivot.localRotation = Quaternion.Euler(14f, -28f, 6f);
-            SpawnGlb("Assets/Art/Models/SM_Tool_PowderScoop.glb", clayScoopPivot, Vector3.zero, 0.30f, Quaternion.identity);
+            clayScoopPivot.localPosition = new Vector3(0.02f, bridgePalletTopY + 0.36f, -0.02f);
+            clayScoopPivot.localRotation = Quaternion.Euler(14f, -24f, 16f);
+
+            var clayPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Supply_ClayBucket.glb");
+            if (clayPrefab != null)
+            {
+                var clayInst = (GameObject)PrefabUtility.InstantiatePrefab(clayPrefab, claySt.transform);
+                PrefabUtility.UnpackPrefabInstance(clayInst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                clayInst.name = "SM_Supply_ClayBucket_Root";
+                foreach (var c in clayInst.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+
+                Transform bucketMesh = null, scoopMesh = null;
+                foreach (Transform ch in clayInst.GetComponentsInChildren<Transform>(true))
+                {
+                    if (ch.name == "Mesh_0.141") bucketMesh = ch;
+                    else if (ch.name == "Mesh_0.142") scoopMesh = ch;
+                }
+
+                if (bucketMesh != null)
+                {
+                    var bucketHolder = new GameObject("ClayBucket_Body");
+                    bucketHolder.transform.SetParent(claySt.transform, false);
+                    bucketHolder.transform.localPosition = new Vector3(0f, bridgePalletTopY, 0f);
+                    bucketHolder.transform.localRotation = Quaternion.Euler(0f, 22f, 0f);
+                    bucketMesh.SetParent(bucketHolder.transform, true);
+                    if (bucketMesh.TryGetComponent<Renderer>(out var br))
+                    {
+                        Bounds bb = br.bounds;
+                        bucketMesh.position += new Vector3(
+                            bucketHolder.transform.position.x - bb.center.x,
+                            bucketHolder.transform.position.y - bb.min.y,
+                            bucketHolder.transform.position.z - bb.center.z);
+                    }
+                    FitObjectUniformAndGround(bucketHolder, 0.48f, bridgePalletTopY, useHeightOnly: true);
+                }
+
+                if (scoopMesh != null)
+                {
+                    // Center & scale the clay-stained wooden mixing paddle cleanly upright inside the wet clay bucket!
+                    var scoopHolder = new GameObject("ClayScoop_Paddle");
+                    scoopHolder.transform.SetParent(clayScoopPivot, false);
+                    scoopHolder.transform.localPosition = Vector3.zero;
+                    scoopHolder.transform.localRotation = Quaternion.identity;
+                    scoopMesh.SetParent(scoopHolder.transform, true);
+                    if (scoopMesh.TryGetComponent<Renderer>(out var sr))
+                    {
+                        Bounds sb = sr.bounds;
+                        scoopMesh.position += (scoopHolder.transform.position - sb.center);
+                    }
+                    // Stand paddle vertically so blade dips into wet clay and handle sticks neatly out of the rim!
+                    scoopHolder.transform.localRotation = Quaternion.Euler(0f, 20f, 78f);
+                    FitObjectUniformAndGround(scoopHolder, 0.44f, bridgePalletTopY + 0.16f, useHeightOnly: false);
+                }
+                Object.DestroyImmediate(clayInst);
+            }
+            else
+            {
+                var clayBucket = SpawnGlb("Assets/Art/Models/SM_Supply_ClayBarrel.glb", claySt.transform, new Vector3(0f, bridgePalletTopY, 0f), 0.52f, Quaternion.Euler(0f, 25f, 0f));
+                FitObjectUniformAndGround(clayBucket, 0.52f, bridgePalletTopY, useHeightOnly: true);
+                SpawnGlb("Assets/Art/Models/SM_Tool_PowderScoop.glb", clayScoopPivot, Vector3.zero, 0.30f, Quaternion.identity);
+            }
             claySt.AnimatedLeverOrHead = clayScoopPivot;
             claySt.DustParticles = CreateDustEmitter(claySt.transform);
-            claySt.DustParticles.transform.localPosition = new Vector3(0f, bridgePalletTopY + 0.48f, 0f);
+            claySt.DustParticles.transform.localPosition = new Vector3(0f, bridgePalletTopY + 0.44f, 0f);
 
             var matSt2Grey = MakeMat(new Color(0.36f, 0.36f, 0.37f), 0.16f, 0.15f);
             var matSt2GreyDark = MakeMat(new Color(0.22f, 0.23f, 0.24f), 0.22f, 0.35f);
@@ -713,7 +770,7 @@ namespace ThePencilRoom.Editor
             largeMixBowl.name = "St2_LargeMixingBowl";
             FitObjectUniformAndGround(largeMixBowl, 0.32f, benchBTopY, useHeightOnly: false);
             foreach (var r in largeMixBowl.GetComponentsInChildren<Renderer>(true)) r.sharedMaterial = matSteel;
-            var mixLadle = SpawnGlb("Assets/Art/Models/SM_Tool_WaterLadle.glb", cutSt.transform, new Vector3(-0.66f, 0.04f, 0.08f), 0.28f, Quaternion.Euler(14f, 38f, 52f));
+            var mixLadle = SpawnGlb("Assets/Art/Models/SM_Tool_WaterLadle.glb", cutSt.transform, new Vector3(-0.62f, 0.04f, 0.08f), 0.28f, Quaternion.Euler(14f, 38f, -135f));
             mixLadle.name = "St2_MixingLadle";
             FitObjectUniformAndGround(mixLadle, 0.28f, benchBTopY + 0.045f, useHeightOnly: false);
 
@@ -759,9 +816,9 @@ namespace ThePencilRoom.Editor
                     cutSt.SecondaryAnimatedPart = gearPivot;
                 }
             }
-            var catchTray = SpawnGlb("Assets/Art/Models/SM_Material_LeadBakingTray.glb", cutSt.transform, new Vector3(0.62f, 0f, 0.00f), 0.38f, Quaternion.identity);
+            var catchTray = SpawnGlb("Assets/Art/Models/SM_St2_LeadBakingTray.glb", cutSt.transform, new Vector3(0.62f, 0f, 0.00f), 0.40f, Quaternion.identity);
             catchTray.name = "CatchTrayVisual";
-            FitObjectUniformAndGround(catchTray, 0.38f, benchBTopY, useHeightOnly: false);
+            FitObjectUniformAndGround(catchTray, 0.40f, benchBTopY, useHeightOnly: false);
             cutSt.DiegeticBoardRoot = catchTray;
             cutSt.ExtruderBodyTransform = grinderHolder.transform;
 
@@ -994,6 +1051,112 @@ namespace ThePencilRoom.Editor
             var furnaceToolbox = SpawnGlb("Assets/Art/Models/SM_St1_ToolboxChest.fbx", grpStation2, new Vector3(3.32f, 0f, 3.62f), 0.38f, Quaternion.Euler(0f, -14f, 0f));
             furnaceToolbox.name = "Furnace_RightMetalToolbox";
             FitObjectUniformAndGround(furnaceToolbox, 0.38f, 0f, useHeightOnly: false);
+            float furnaceToolboxTopY = GetVisualTopY(furnaceToolbox, 0.175f);
+
+            // Real Blacksmith Furnace Tongs (with procedural scissor-clamp animation around rivet pin Mesh_0.031!) + Leather Heat Gloves (SM_St2_FurnaceTongsGloves.glb)
+            var tongsGlovesPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_St2_FurnaceTongsGloves.glb");
+            if (tongsGlovesPrefab != null)
+            {
+                var tgRaw = (GameObject)PrefabUtility.InstantiatePrefab(tongsGlovesPrefab, grpStation2);
+                PrefabUtility.UnpackPrefabInstance(tgRaw, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                tgRaw.transform.position = Vector3.zero;
+                tgRaw.transform.rotation = Quaternion.identity;
+                tgRaw.transform.localScale = Vector3.one;
+                foreach (var c in tgRaw.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+
+                Transform rivetTr = null, armATr = null, armBTr = null, glove1Tr = null, glove2Tr = null;
+                foreach (Transform ch in tgRaw.GetComponentsInChildren<Transform>(true))
+                {
+                    if (ch.name == "Mesh_0.031") rivetTr = ch;
+                    else if (ch.name == "Mesh_0.021") armATr = ch;
+                    else if (ch.name == "Mesh_0.022") armBTr = ch;
+                    else if (ch.name == "Mesh_0.047") glove1Tr = ch;
+                    else if (ch.name == "Mesh_0.058") glove2Tr = ch;
+                }
+
+                // 1. Animated Blacksmith Tongs leaning upright against left front brick cheek of Furnace!
+                if (rivetTr != null && armATr != null && armBTr != null)
+                {
+                    var tongsRoot = new GameObject("Furnace_BlacksmithTongs");
+                    tongsRoot.transform.SetParent(grpStation2, false);
+                    Vector3 rivetCenter = rivetTr.TryGetComponent<Renderer>(out var rr) ? rr.bounds.center : rivetTr.position;
+                    tongsRoot.transform.position = rivetCenter;
+                    tongsRoot.transform.rotation = Quaternion.identity;
+
+                    // Create clean zero-rotation scissor pivots right on the exact rivet pin center (local Y = scissor hinge axis!)
+                    var armAPivot = new GameObject("TongsArmA_Pivot").transform;
+                    armAPivot.SetParent(tongsRoot.transform, false);
+                    armAPivot.position = rivetCenter;
+                    armAPivot.rotation = Quaternion.identity;
+                    armATr.SetParent(armAPivot, true);
+
+                    var armBPivot = new GameObject("TongsArmB_Pivot").transform;
+                    armBPivot.SetParent(tongsRoot.transform, false);
+                    armBPivot.position = rivetCenter;
+                    armBPivot.rotation = Quaternion.identity;
+                    armBTr.SetParent(armBPivot, true);
+
+                    rivetTr.SetParent(tongsRoot.transform, true);
+
+                    // Stand tongs upright (jaws at top, handles resting on y=0) leaning slightly against Furnace left brick corner!
+                    tongsRoot.transform.position = new Vector3(1.98f, 0.45f, 3.32f);
+                    tongsRoot.transform.rotation = Quaternion.Euler(-76f, 24f, 8f);
+                    FitObjectUniformAndGround(tongsRoot, 0.66f, 0f, useHeightOnly: false);
+
+                    // Add trigger collider centered on tongs bounds + FurnaceTongsAnimator + AudioSource
+                    var tRends = tongsRoot.GetComponentsInChildren<Renderer>(true);
+                    if (tRends.Length > 0)
+                    {
+                        Bounds tb = tRends[0].bounds;
+                        for (int i = 1; i < tRends.Length; i++) tb.Encapsulate(tRends[i].bounds);
+                        var colGo = new GameObject("Collider_FurnaceTongs");
+                        colGo.transform.SetParent(tongsRoot.transform, false);
+                        colGo.transform.position = tb.center;
+                        colGo.transform.rotation = Quaternion.identity;
+                        var bc = colGo.AddComponent<BoxCollider>();
+                        bc.isTrigger = true;
+                        bc.size = new Vector3(Mathf.Max(0.24f, tb.size.x + 0.08f), Mathf.Max(0.55f, tb.size.y + 0.08f), Mathf.Max(0.24f, tb.size.z + 0.08f));
+                    }
+                    var tAudio = tongsRoot.AddComponent<AudioSource>();
+                    tAudio.spatialBlend = 1f;
+                    tAudio.playOnAwake = false;
+                    var tongsAnim = tongsRoot.AddComponent<FurnaceTongsAnimator>();
+                    tongsAnim.BindFromBuilder(armAPivot, armBPivot, Vector3.up, -5.6f, 8.4f);
+                }
+
+                // 2. Pair of Leather Heat Gloves resting naturally on top of Furnace_RightMetalToolbox!
+                if (glove1Tr != null || glove2Tr != null)
+                {
+                    var glovesGroup = new GameObject("Furnace_HeatGloves");
+                    glovesGroup.transform.SetParent(grpStation2, false);
+                    glovesGroup.transform.position = new Vector3(3.32f, furnaceToolboxTopY, 3.62f);
+
+                    if (glove1Tr != null)
+                    {
+                        var g1Holder = new GameObject("HeatGlove_Left");
+                        g1Holder.transform.SetParent(glovesGroup.transform, false);
+                        g1Holder.transform.localPosition = new Vector3(-0.055f, 0f, 0.01f);
+                        g1Holder.transform.localRotation = Quaternion.Euler(0f, 165f, 0f);
+                        glove1Tr.SetParent(g1Holder.transform, true);
+                        if (glove1Tr.TryGetComponent<Renderer>(out var gr1))
+                            glove1Tr.position += (g1Holder.transform.position - gr1.bounds.center);
+                        FitObjectUniformAndGround(g1Holder, 0.27f, furnaceToolboxTopY, useHeightOnly: false);
+                    }
+                    if (glove2Tr != null)
+                    {
+                        var g2Holder = new GameObject("HeatGlove_Right");
+                        g2Holder.transform.SetParent(glovesGroup.transform, false);
+                        g2Holder.transform.localPosition = new Vector3(0.055f, 0f, -0.01f);
+                        g2Holder.transform.localRotation = Quaternion.Euler(0f, 198f, 0f);
+                        glove2Tr.SetParent(g2Holder.transform, true);
+                        if (glove2Tr.TryGetComponent<Renderer>(out var gr2))
+                            glove2Tr.position += (g2Holder.transform.position - gr2.bounds.center);
+                        FitObjectUniformAndGround(g2Holder, 0.27f, furnaceToolboxTopY, useHeightOnly: false);
+                    }
+                }
+
+                Object.DestroyImmediate(tgRaw);
+            }
 
             // Real Chimney Flue (Assets/Models/CC0/kiln_chimney.glb) rising from Furnace top into overhead HVAC duct!
             float pipeBaseY = Mathf.Max(1.24f, brickKilnTopY - 0.04f);
@@ -1497,7 +1660,7 @@ namespace ThePencilRoom.Editor
             gm.BasementExitLight = exitLight;
             gm.GraphiteScoopPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Tool_PowderScoop.glb");
             gm.WaterLadlePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Tool_WaterLadle.glb");
-            gm.LeadBakingTrayPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Material_LeadBakingTray.glb");
+            gm.LeadBakingTrayPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_St2_LeadBakingTray.glb");
 
             EnhanceGlbPbrMaterials(room, texCedarNrm, texCedarMask, texSteelNrm, texSteelMask, texWallNrm, texWallMask);
             MarkArchitecturalStaticGI(room);

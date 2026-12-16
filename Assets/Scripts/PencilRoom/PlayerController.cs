@@ -36,9 +36,20 @@ namespace ThePencilRoom
         public WorkshopDrawerController HoveredDrawer { get; private set; }
         public FurnaceInteractTrigger HoveredFurnacePart { get; private set; }
         public FurnaceTongsAnimator HoveredTongs { get; private set; }
+        public FurnaceHeatGlovesPickup HoveredGloves { get; private set; }
         public Vector3 HoveredHitPoint { get; private set; }
         public GameObject HeldFirewoodVisual;
+        public GameObject HeldTongsVisual;
+        public FurnaceTongsAnimator HeldTongsAnimator;
+        public GameObject HeldWaterCanVisual;
         public bool IsHoldingFirewood => HeldFirewoodVisual != null && HeldFirewoodVisual.activeSelf;
+        public bool IsHoldingTongs => HeldTongsVisual != null && HeldTongsVisual.activeSelf;
+        public bool IsHoldingWaterCan => HeldWaterCanVisual != null && HeldWaterCanVisual.activeSelf;
+        public bool IsWearingHeatGloves { get; private set; }
+        private FurnaceTongsAnimator _worldTongsStand;
+        private Quaternion _waterCanBaseRot = Quaternion.identity;
+        private bool _waterCanBaseRotCaptured;
+        private float _waterPourTilt01;
         public bool IsInspecting { get; private set; }
         public bool IsWorkingStation { get; private set; }
         public bool IsStationZooming { get; private set; }
@@ -108,8 +119,28 @@ namespace ThePencilRoom
                 var fwTr = CameraTransform.Find("HeldFirewoodLog");
                 if (fwTr != null) HeldFirewoodVisual = fwTr.gameObject;
             }
-            if (HeldFirewoodVisual != null)
-                HeldFirewoodVisual.SetActive(false);
+            if (HeldTongsVisual == null && CameraTransform != null)
+            {
+                var tTr = CameraTransform.Find("HeldFurnaceTongs");
+                if (tTr != null)
+                {
+                    HeldTongsVisual = tTr.gameObject;
+                    HeldTongsAnimator = tTr.GetComponent<FurnaceTongsAnimator>();
+                }
+            }
+            if (HeldWaterCanVisual == null && CameraTransform != null)
+            {
+                var wTr = CameraTransform.Find("HeldWaterCan");
+                if (wTr != null) HeldWaterCanVisual = wTr.gameObject;
+            }
+            if (HeldFirewoodVisual != null) HeldFirewoodVisual.SetActive(false);
+            if (HeldTongsVisual != null) HeldTongsVisual.SetActive(false);
+            if (HeldWaterCanVisual != null)
+            {
+                _waterCanBaseRot = HeldWaterCanVisual.transform.localRotation;
+                _waterCanBaseRotCaptured = true;
+                HeldWaterCanVisual.SetActive(false);
+            }
 
             if (ArmsSway != null)
                 ArmsSway.OnAfterArmsUpdated += OnAfterArmsUpdatedSync;
@@ -229,8 +260,8 @@ namespace ThePencilRoom
         private void SyncInteractionPromptUI()
         {
             bool inSharpener = IsFocusMode && FocusedStation != null && FocusedStation.IsSharpenerPhase;
-            bool hasTarget = HoveredStation != null || HoveredItem != null || HoveredDrawer != null || HoveredFurnacePart != null || HoveredTongs != null;
-            if (inSharpener || (!IsFocusMode && !hasTarget))
+            bool hasTarget = HoveredStation != null || HoveredItem != null || HoveredDrawer != null || HoveredFurnacePart != null || HoveredTongs != null || HoveredGloves != null;
+            if (inSharpener || (!IsFocusMode && !hasTarget && !IsHoldingWaterCan && !IsHoldingTongs))
             {
                 UIManager.Instance?.HideInteractPrompt();
                 return;
@@ -245,7 +276,7 @@ namespace ThePencilRoom
 
         public bool TryPickupFirewoodLog()
         {
-            if (IsHoldingFirewood || HeldItem != null) return false;
+            if (!IsHoldingTongs || IsHoldingFirewood || HeldItem != null) return false;
             if (HeldFirewoodVisual == null && CameraTransform != null)
             {
                 var fwTr = CameraTransform.Find("HeldFirewoodLog");
@@ -254,6 +285,7 @@ namespace ThePencilRoom
             if (HeldFirewoodVisual == null) return false;
 
             HeldFirewoodVisual.SetActive(true);
+            HeldTongsAnimator?.Clamp();
             TriggerHandAction(HandActionAnimType.ReachGrab, HandPoseType.GrabBlock);
             return true;
         }
@@ -262,6 +294,7 @@ namespace ThePencilRoom
         {
             if (HeldFirewoodVisual != null)
                 HeldFirewoodVisual.SetActive(false);
+            HeldTongsAnimator?.Release();
             TriggerHandAction(HandActionAnimType.PlaceItem, HandPoseType.OpenReach);
         }
 
@@ -269,9 +302,83 @@ namespace ThePencilRoom
         {
             if (!IsHoldingFirewood) return;
             HeldFirewoodVisual.SetActive(false);
+            HeldTongsAnimator?.Release();
             TriggerHandAction(HandActionAnimType.TossDrop, HandPoseType.OpenReach);
             PencilRoomAudio.Instance?.PlayWoodBump(0.45f);
-            UIManager.GetOrCreate().ShowNotification("Đã đặt thanh củi xuống.", ToastType.Info, 2.0f);
+            UIManager.GetOrCreate().ShowNotification("Đã nhả thanh củi khỏi kẹp sắt.", ToastType.Info, 2.0f);
+        }
+
+        public void SetHoldingTongs(bool equip, FurnaceTongsAnimator worldStand = null)
+        {
+            if (worldStand != null) _worldTongsStand = worldStand;
+            if (HeldTongsVisual == null && CameraTransform != null)
+            {
+                var tTr = CameraTransform.Find("HeldFurnaceTongs");
+                if (tTr != null)
+                {
+                    HeldTongsVisual = tTr.gameObject;
+                    HeldTongsAnimator = tTr.GetComponent<FurnaceTongsAnimator>();
+                }
+            }
+            if (!equip && IsHoldingFirewood)
+                DropHeldFirewood();
+            if (equip && IsHoldingWaterCan)
+                SetHoldingWaterCan(false);
+            if (HeldTongsVisual != null)
+                HeldTongsVisual.SetActive(equip);
+            if (_worldTongsStand != null)
+                _worldTongsStand.SetWorldVisualVisible(!equip);
+            if (equip)
+                HeldTongsAnimator?.PlayDoubleClack();
+            PencilRoomAudio.Instance?.PlayPressClank();
+            TriggerHandAction(equip ? HandActionAnimType.ReachGrab : HandActionAnimType.PlaceItem, equip ? HandPoseType.GrabBlock : HandPoseType.OpenReach);
+        }
+
+        public void SetHoldingWaterCan(bool equip)
+        {
+            if (HeldWaterCanVisual == null && CameraTransform != null)
+            {
+                var wTr = CameraTransform.Find("HeldWaterCan");
+                if (wTr != null)
+                {
+                    HeldWaterCanVisual = wTr.gameObject;
+                    if (!_waterCanBaseRotCaptured)
+                    {
+                        _waterCanBaseRot = HeldWaterCanVisual.transform.localRotation;
+                        _waterCanBaseRotCaptured = true;
+                    }
+                }
+            }
+            if (equip && IsHoldingTongs)
+                SetHoldingTongs(false);
+            if (HeldWaterCanVisual != null)
+            {
+                HeldWaterCanVisual.SetActive(equip);
+                if (!equip && _waterCanBaseRotCaptured)
+                    HeldWaterCanVisual.transform.localRotation = _waterCanBaseRot;
+            }
+            _waterPourTilt01 = 0f;
+            TriggerHandAction(equip ? HandActionAnimType.ReachGrab : HandActionAnimType.PlaceItem, equip ? HandPoseType.GrabBlock : HandPoseType.OpenReach);
+        }
+
+        public void SetWearingHeatGloves(bool wearing)
+        {
+            IsWearingHeatGloves = wearing;
+            Color gloveTint = wearing ? new Color(0.46f, 0.25f, 0.13f) : new Color(0.58f, 0.56f, 0.52f);
+            void TintHand(Transform handTr)
+            {
+                if (handTr == null) return;
+                foreach (var r in handTr.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r.material != null)
+                    {
+                        if (r.material.HasProperty("_BaseColor")) r.material.SetColor("_BaseColor", gloveTint);
+                        if (r.material.HasProperty("_Color")) r.material.SetColor("_Color", gloveTint);
+                    }
+                }
+            }
+            TintHand(GloveHandTransform);
+            TintHand(LeftGloveHandTransform);
         }
 
         public void EnterFocusMode(WorkStation station)
@@ -474,6 +581,7 @@ namespace ThePencilRoom
             HoveredDrawer = null;
             HoveredFurnacePart = null;
             HoveredTongs = null;
+            HoveredGloves = null;
             if (CameraTransform == null) return;
 
             Ray ray = new Ray(CameraTransform.position, CameraTransform.forward);
@@ -494,6 +602,12 @@ namespace ThePencilRoom
                 if (furnacePart != null && HoveredFurnacePart == null)
                 {
                     HoveredFurnacePart = furnacePart;
+                }
+
+                var gloves = hit.collider.GetComponentInParent<FurnaceHeatGlovesPickup>();
+                if (gloves != null && HoveredGloves == null)
+                {
+                    HoveredGloves = gloves;
                 }
 
                 var tongs = hit.collider.GetComponentInParent<FurnaceTongsAnimator>();
@@ -544,15 +658,63 @@ namespace ThePencilRoom
                     * _inspectRotOffset;
             }
 
+            // Stage 1: Hold [LMB] while carrying Blue Water Can over Station 2 Mixing Bowl to pour water smoothly!
+            bool pouringWaterNow = !IsFocusMode && IsHoldingWaterCan && mouse != null && mouse.leftButton.isPressed
+                && HoveredStation != null && HoveredStation.Kind == StationKind.GraphiteCutter;
+            _waterPourTilt01 = Mathf.MoveTowards(_waterPourTilt01, pouringWaterNow ? 1f : 0f, Time.deltaTime * 6.5f);
+            if (HeldWaterCanVisual != null && HeldWaterCanVisual.activeSelf && _waterCanBaseRotCaptured)
+            {
+                HeldWaterCanVisual.transform.localRotation = _waterCanBaseRot * Quaternion.Euler(46f * _waterPourTilt01, 0f, -24f * _waterPourTilt01);
+            }
+            if (pouringWaterNow)
+            {
+                HoveredStation.PourWaterContinuous(Time.deltaTime, gm);
+            }
+
+            // Quick stow held tool (Tongs or Water Can) with [Q] so player never gets stuck!
+            if (kb != null && kb.qKey.wasPressedThisFrame && !IsFocusMode)
+            {
+                if (IsHoldingWaterCan)
+                {
+                    SetHoldingWaterCan(false);
+                    UIManager.GetOrCreate().ShowNotification("Đã đặt lại Can nước lên pallet.", ToastType.Info);
+                    return;
+                }
+                if (IsHoldingTongs)
+                {
+                    SetHoldingTongs(false);
+                    UIManager.GetOrCreate().ShowNotification("Đã đặt lại Kẹp sắt cạnh lò nung.", ToastType.Info);
+                    return;
+                }
+            }
+
             if (kb != null && kb.eKey.wasPressedThisFrame)
             {
                 // Never accidentally pick up / exit while actively inside Focus Mode! (Use [Esc] to exit Focus Mode.)
                 if (IsFocusMode) return;
 
+                // Heat Gloves pickup/toggle takes priority when looking directly at the leather gloves!
+                if (HoveredGloves != null)
+                {
+                    HoveredGloves.Interact(this);
+                    TriggerHandAction(HandActionAnimType.PressInteract, HandPoseType.OpenReach);
+                    return;
+                }
+
+                // World Blacksmith Tongs stand pickup / put back!
+                if (HoveredTongs != null && HoveredTongs.IsWorldStandTongs)
+                {
+                    HoveredTongs.InteractWorldPickup(this);
+                    return;
+                }
+
                 // Prioritize Furnace per-part triggers (Door, Latch, AshDrawer, AshClue, Firebox, FirewoodPile)
-                // unless the player is carrying an UnfiredLeadRod tray meant for Station_LeadKiln baking.
+                // unless the player is carrying an UnfiredLeadRod tray OR taking a baked GraphiteRod out of Station_LeadKiln.
                 bool carryingLeadForKiln = HeldItem != null && HeldItem.PartKind == RawPartKind.UnfiredLeadRod;
-                if (HoveredFurnacePart != null && !carryingLeadForKiln)
+                bool takingBakedTrayFromKiln = HoveredStation != null && HoveredStation.Kind == StationKind.LeadKiln
+                    && HoveredStation.SlottedItem != null && HoveredStation.SlottedItem.PartKind == RawPartKind.GraphiteRod
+                    && !IsHoldingFirewood && HeldItem == null;
+                if (HoveredFurnacePart != null && !carryingLeadForKiln && !takingBakedTrayFromKiln)
                 {
                     HoveredFurnacePart.InteractPrimary(this);
                     return;
@@ -561,6 +723,20 @@ namespace ThePencilRoom
                 if (IsHoldingFirewood)
                 {
                     DropHeldFirewood();
+                    return;
+                }
+
+                if (IsHoldingWaterCan)
+                {
+                    SetHoldingWaterCan(false);
+                    UIManager.GetOrCreate().ShowNotification("Đã đặt lại Can nước lên pallet.", ToastType.Info);
+                    return;
+                }
+
+                if (IsHoldingTongs)
+                {
+                    SetHoldingTongs(false);
+                    UIManager.GetOrCreate().ShowNotification("Đã cất Kẹp sắt lại cạnh lò nung.", ToastType.Info);
                     return;
                 }
 
@@ -585,11 +761,22 @@ namespace ThePencilRoom
                 }
                 else
                 {
-                    // Clamp/release furnace tongs when looking directly at them
-                    if (HoveredTongs != null && HoveredItem == null)
+                    // Clamp/release non-stand tongs when looking directly at them
+                    if (HoveredTongs != null && !HoveredTongs.IsWorldStandTongs && HoveredItem == null)
                     {
                         HoveredTongs.ToggleClamp();
                         TriggerHandAction(HandActionAnimType.PressInteract, HandPoseType.OpenReach);
+                        return;
+                    }
+
+                    // Pick up Blue Water Can directly when interacting with Supply_Water!
+                    if (HoveredStation != null && HoveredStation.Kind == StationKind.SupplyWater)
+                    {
+                        var capAnim = HoveredStation.GetComponentInChildren<WaterCanCapAnimator>(true);
+                        if (capAnim != null) capAnim.PlayOpenCapAnimation();
+                        SetHoldingWaterCan(true);
+                        PencilRoomAudio.Instance?.PlayMixSquish(0.75f);
+                        UIManager.GetOrCreate().ShowNotification("Đã cầm Can nước xanh — nhìn Bát trộn Trạm 2 và GIỮ [Chuột trái] để đổ nước!", ToastType.Success, 3.2f);
                         return;
                     }
 
@@ -1102,22 +1289,41 @@ namespace ThePencilRoom
                     return "[E] Gắn vòng kim loại & tẩy hoàn thiện bút";
             }
 
+            if (HoveredGloves != null)
+                return HoveredGloves.GetPromptText(this);
+
+            if (HoveredTongs != null && HoveredTongs.IsWorldStandTongs)
+                return HoveredTongs.GetPromptText(this);
+
+            if (IsHoldingWaterCan)
+            {
+                if (HoveredStation != null && HoveredStation.Kind == StationKind.GraphiteCutter)
+                    return HoveredStation.GetWaterPourPrompt();
+                return "[E / Q] Đặt lại Can nước xanh";
+            }
+
             bool carryingLeadForKiln = HeldItem != null && HeldItem.PartKind == RawPartKind.UnfiredLeadRod;
-            if (HoveredFurnacePart != null && !carryingLeadForKiln)
+            bool takingBakedTrayFromKiln = HoveredStation != null && HoveredStation.Kind == StationKind.LeadKiln
+                && HoveredStation.SlottedItem != null && HoveredStation.SlottedItem.PartKind == RawPartKind.GraphiteRod
+                && !IsHoldingFirewood && HeldItem == null;
+            if (HoveredFurnacePart != null && !carryingLeadForKiln && !takingBakedTrayFromKiln)
             {
                 string fPrompt = HoveredFurnacePart.GetPromptText(this);
                 if (!string.IsNullOrEmpty(fPrompt))
                     return fPrompt;
             }
 
-            if (HeldItem == null && HoveredTongs != null && HoveredItem == null)
-                return HoveredTongs.GetPromptText();
+            if (HeldItem == null && HoveredTongs != null && !HoveredTongs.IsWorldStandTongs && HoveredItem == null)
+                return HoveredTongs.GetPromptText(this);
 
             if (HeldItem == null && HoveredDrawer != null && HoveredItem == null)
                 return HoveredDrawer.GetPromptText();
 
             if (HoveredStation != null)
                 return HoveredStation.GetPromptText(this, PencilRoomGameManager.Instance);
+
+            if (IsHoldingTongs)
+                return IsHoldingFirewood ? "[E] Nhả củi | [Q] Cất Kẹp sắt" : "[Q] Cất Kẹp gắp củi";
 
             if (HeldItem == null && HoveredItem != null)
                 return $"[E] Cầm: {HoveredItem.GetDisplayLabel()}";

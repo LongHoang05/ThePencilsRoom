@@ -459,15 +459,17 @@ namespace ThePencilRoom.Editor
             var wallClip = SpawnGlb("Assets/Art/Models/SM_Lore_ClipboardNote.glb", grpCenterBridge, new Vector3(-0.76f, 1.46f, 4.26f), 0.36f, Quaternion.Euler(90f, 180f, 0f));
             wallClip.name = "CenterBridge_WallClipboard";
             var fTm = CreateSign(grpCenterBridge, new Vector3(-0.76f, 1.64f, 4.212f),
-                "TỶ LỆ TRỘN CHÌ\n" +
-                "──────────\n" +
-                "HB: 1 THAN + 2 SÉT\n" +
-                "2B: 2 THAN + 1 SÉT\n" +
-                "4B: 3 THAN + 1 SÉT\n" +
-                "+ 1 GÁO NƯỚC\n" +
-                "──────────\n" +
-                "LÒ: CAO / VỪA / THẤP",
-                0.0028f);
+                "TỶ LỆ & VÙNG NHIỆT\n" +
+                "──────────────\n" +
+                "4B/6B: 2-3 THAN : 1 SÉT\n" +
+                " -> XANH LÁ (100-250°C)\n" +
+                "HB:    1 THAN : 1 SÉT\n" +
+                " -> VÀNG (250-400°C)\n" +
+                "2H:    1 THAN : 2 SÉT\n" +
+                " -> CAM (400-550°C)\n" +
+                "──────────────\n" +
+                "ẨM 35-75% | ĐỎ >550°C!",
+                0.0024f);
             fTm.color = new Color(0.12f, 0.10f, 0.09f);
             fTm.gameObject.name = "FormulaChartText";
 
@@ -816,9 +818,9 @@ namespace ThePencilRoom.Editor
                     cutSt.SecondaryAnimatedPart = gearPivot;
                 }
             }
-            var catchTray = SpawnGlb("Assets/Art/Models/SM_St2_LeadBakingTray.glb", cutSt.transform, new Vector3(0.62f, 0f, 0.00f), 0.40f, Quaternion.identity);
+            var catchTray = SpawnGlb("Assets/Art/Models/SM_St2_LeadBakingTray.glb", cutSt.transform, new Vector3(0.62f, 0f, 0.08f), 0.38f, Quaternion.identity);
             catchTray.name = "CatchTrayVisual";
-            FitObjectUniformAndGround(catchTray, 0.40f, benchBTopY, useHeightOnly: false);
+            FitObjectUniformAndGround(catchTray, 0.38f, benchBTopY, useHeightOnly: false);
             cutSt.DiegeticBoardRoot = catchTray;
             cutSt.ExtruderBodyTransform = grinderHolder.transform;
 
@@ -859,6 +861,7 @@ namespace ThePencilRoom.Editor
             Transform furnaceLatchTr = null;
             Transform furnaceAshTr = null;
             float brickKilnTopY = 1.30f;
+            float furnaceFrontWorldZ = kilnSt.transform.position.z - 0.45f;
 
             if (furnacePrefab != null)
             {
@@ -878,6 +881,7 @@ namespace ThePencilRoom.Editor
                     Vector3 worldShift = new Vector3(kilnSt.transform.position.x - bb.center.x, -bb.min.y, kilnSt.transform.position.z - bb.center.z);
                     inst.transform.position += worldShift;
                     brickKilnTopY = bodyRend.bounds.max.y;
+                    furnaceFrontWorldZ = bodyRend.bounds.min.z;
                 }
 
                 furnaceBodyTr = inst.transform;
@@ -1000,7 +1004,7 @@ namespace ThePencilRoom.Editor
             }
 
             // Glowing coal bed & real ParticleSystem Flames + Rising Embers inside Firebox behind Furnace_Door!
-            var matCoalBed = MakeMat(new Color(0.18f, 0.05f, 0.02f), 0.15f, 0f, new Color(1.0f, 0.34f, 0.03f) * 2.8f);
+            var matCoalBed = MakeMat(new Color(0.22f, 0.05f, 0.02f, 1f), 0.15f, 0f, new Color(2.4f, 0.58f, 0.06f, 1f));
             var coalBed = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             coalBed.name = "Furnace_CoalBed";
             Object.DestroyImmediate(coalBed.GetComponent<Collider>());
@@ -1009,7 +1013,7 @@ namespace ThePencilRoom.Editor
             coalBed.transform.localScale = new Vector3(0.46f, 0.035f, 0.38f);
             coalBed.GetComponent<Renderer>().sharedMaterial = matCoalBed;
 
-            CreateFurnaceFireVFX(kilnSt.transform, new Vector3(0f, 0.58f, -0.08f), out var flamePs, out var emberPs);
+            CreateFurnaceFireVFX(kilnSt.transform, new Vector3(0f, 0.58f, -0.08f), out var flamePs, out var emberPs, out var overheatSmokePs);
 
             // 12 Real Stacked Firewood Logs (SM_Env_WoodLogStack.glb — 0.38-0.42m long x 0.082-0.095m dia) inside lower hollow arch (y=0.00..0.24m)!
             var woodPileGo = new GameObject("Furnace_FirewoodPile");
@@ -1074,7 +1078,7 @@ namespace ThePencilRoom.Editor
                     else if (ch.name == "Mesh_0.058") glove2Tr = ch;
                 }
 
-                // 1. Animated Blacksmith Tongs leaning upright against left front brick cheek of Furnace!
+                // 1. Animated Blacksmith Tongs standing upright against RIGHT front brick cheek of Furnace (Stage 3 Pickup!)
                 if (rivetTr != null && armATr != null && armBTr != null)
                 {
                     var tongsRoot = new GameObject("Furnace_BlacksmithTongs");
@@ -1098,12 +1102,12 @@ namespace ThePencilRoom.Editor
 
                     rivetTr.SetParent(tongsRoot.transform, true);
 
-                    // Stand tongs upright (jaws at top, handles resting on y=0) leaning slightly against Furnace left brick corner!
-                    tongsRoot.transform.position = new Vector3(1.98f, 0.45f, 3.32f);
-                    tongsRoot.transform.rotation = Quaternion.Euler(-76f, 24f, 8f);
+                    // Stand tongs upright leaning against the RIGHT front cheek of the Furnace (handles on y=0, jaws up)
+                    tongsRoot.transform.position = new Vector3(3.06f, 0.45f, 3.30f);
+                    tongsRoot.transform.rotation = Quaternion.Euler(-76f, -24f, -8f);
                     FitObjectUniformAndGround(tongsRoot, 0.66f, 0f, useHeightOnly: false);
 
-                    // Add trigger collider centered on tongs bounds + FurnaceTongsAnimator + AudioSource
+                    // Add trigger collider centered on tongs bounds + FurnaceTongsAnimator (worldStand=true) + AudioSource
                     var tRends = tongsRoot.GetComponentsInChildren<Renderer>(true);
                     if (tRends.Length > 0)
                     {
@@ -1115,47 +1119,93 @@ namespace ThePencilRoom.Editor
                         colGo.transform.rotation = Quaternion.identity;
                         var bc = colGo.AddComponent<BoxCollider>();
                         bc.isTrigger = true;
-                        bc.size = new Vector3(Mathf.Max(0.24f, tb.size.x + 0.08f), Mathf.Max(0.55f, tb.size.y + 0.08f), Mathf.Max(0.24f, tb.size.z + 0.08f));
+                        bc.size = new Vector3(Mathf.Max(0.26f, tb.size.x + 0.10f), Mathf.Max(0.58f, tb.size.y + 0.10f), Mathf.Max(0.26f, tb.size.z + 0.10f));
                     }
                     var tAudio = tongsRoot.AddComponent<AudioSource>();
                     tAudio.spatialBlend = 1f;
                     tAudio.playOnAwake = false;
                     var tongsAnim = tongsRoot.AddComponent<FurnaceTongsAnimator>();
-                    tongsAnim.BindFromBuilder(armAPivot, armBPivot, Vector3.up, -5.6f, 8.4f);
+                    tongsAnim.BindFromBuilder(armAPivot, armBPivot, Vector3.up, -5.6f, 8.4f, worldStand: true);
                 }
 
-                // 2. Pair of Leather Heat Gloves resting naturally on top of Furnace_RightMetalToolbox!
+                // 2. Pair of Heat-Resistant Leather Gloves resting cleanly on front-right corner of Station 2 Stainless Prep Table!
                 if (glove1Tr != null || glove2Tr != null)
                 {
                     var glovesGroup = new GameObject("Furnace_HeatGloves");
                     glovesGroup.transform.SetParent(grpStation2, false);
-                    glovesGroup.transform.position = new Vector3(3.32f, furnaceToolboxTopY, 3.62f);
+                    Vector3 glovesCornerPos = new Vector3(1.56f, benchBTopY, 3.36f);
+                    glovesGroup.transform.position = glovesCornerPos;
 
                     if (glove1Tr != null)
                     {
                         var g1Holder = new GameObject("HeatGlove_Left");
                         g1Holder.transform.SetParent(glovesGroup.transform, false);
-                        g1Holder.transform.localPosition = new Vector3(-0.055f, 0f, 0.01f);
+                        g1Holder.transform.localPosition = new Vector3(-0.052f, 0f, 0.01f);
                         g1Holder.transform.localRotation = Quaternion.Euler(0f, 165f, 0f);
                         glove1Tr.SetParent(g1Holder.transform, true);
                         if (glove1Tr.TryGetComponent<Renderer>(out var gr1))
                             glove1Tr.position += (g1Holder.transform.position - gr1.bounds.center);
-                        FitObjectUniformAndGround(g1Holder, 0.27f, furnaceToolboxTopY, useHeightOnly: false);
+                        FitObjectUniformAndGround(g1Holder, 0.25f, benchBTopY, useHeightOnly: false);
                     }
                     if (glove2Tr != null)
                     {
                         var g2Holder = new GameObject("HeatGlove_Right");
                         g2Holder.transform.SetParent(glovesGroup.transform, false);
-                        g2Holder.transform.localPosition = new Vector3(0.055f, 0f, -0.01f);
+                        g2Holder.transform.localPosition = new Vector3(0.052f, 0f, -0.01f);
                         g2Holder.transform.localRotation = Quaternion.Euler(0f, 198f, 0f);
                         glove2Tr.SetParent(g2Holder.transform, true);
                         if (glove2Tr.TryGetComponent<Renderer>(out var gr2))
                             glove2Tr.position += (g2Holder.transform.position - gr2.bounds.center);
-                        FitObjectUniformAndGround(g2Holder, 0.27f, furnaceToolboxTopY, useHeightOnly: false);
+                        FitObjectUniformAndGround(g2Holder, 0.25f, benchBTopY, useHeightOnly: false);
                     }
+
+                    // Trigger collider + FurnaceHeatGlovesPickup component so player can equip/unequip with [E]!
+                    var gCol = glovesGroup.AddComponent<BoxCollider>();
+                    gCol.isTrigger = true;
+                    gCol.center = new Vector3(0f, 0.05f, 0f);
+                    gCol.size = new Vector3(0.32f, 0.16f, 0.30f);
+                    glovesGroup.AddComponent<FurnaceHeatGlovesPickup>();
                 }
 
                 Object.DestroyImmediate(tgRaw);
+            }
+
+            // Circular Analog Temperature Gauge (SM_Furnace_TempGauge.glb, ex-dongho.glb) mounted on upper front brick rim!
+            var gaugePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_Furnace_TempGauge.glb");
+            if (gaugePrefab != null)
+            {
+                var gaugeInst = (GameObject)PrefabUtility.InstantiatePrefab(gaugePrefab, kilnSt.transform);
+                PrefabUtility.UnpackPrefabInstance(gaugeInst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                gaugeInst.name = "Furnace_TempGauge";
+                foreach (var c in gaugeInst.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+
+                // Face straight toward the central walkway (-Z world) on the front masonry band above the iron door!
+                gaugeInst.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+                gaugeInst.transform.position = new Vector3(kilnSt.transform.position.x, 1.155f, furnaceFrontWorldZ - 0.015f);
+                FitObjectUniformAndGround(gaugeInst, 0.22f, 1.045f, useHeightOnly: true);
+
+                // Center horizontally on Furnace_Body & push flush against front brick face (dial back sits cleanly at furnaceFrontWorldZ + 0.012m)
+                var gRends = gaugeInst.GetComponentsInChildren<Renderer>(true);
+                if (gRends.Length > 0)
+                {
+                    Bounds gb = gRends[0].bounds;
+                    for (int i = 1; i < gRends.Length; i++) gb.Encapsulate(gRends[i].bounds);
+                    float dx = kilnSt.transform.position.x - gb.center.x;
+                    float dz = (furnaceFrontWorldZ + 0.012f) - gb.max.z;
+                    gaugeInst.transform.position += new Vector3(dx, 0f, dz);
+                }
+
+                Transform needleTr = null;
+                foreach (Transform ch in gaugeInst.GetComponentsInChildren<Transform>(true))
+                {
+                    if (ch.name == "Mesh_0.022" || ch.name.IndexOf("Needle", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        needleTr = ch;
+                        break;
+                    }
+                }
+                var gaugeCtrl = gaugeInst.AddComponent<FurnaceTempGauge>();
+                gaugeCtrl.BindFromBuilder(furnaceCtrl, needleTr);
             }
 
             // Real Chimney Flue (Assets/Models/CC0/kiln_chimney.glb) rising from Furnace top into overhead HVAC duct!
@@ -1189,7 +1239,7 @@ namespace ThePencilRoom.Editor
 
             furnaceCtrl.BindFromBuilder(
                 doorHingePivot, latchPivot, furnaceAshTr, ashClueCol, fireboxCol,
-                flamePs, emberPs, kl, spillLt, burningLogs, kilnSt);
+                flamePs, emberPs, kl, spillLt, burningLogs, kilnSt, overheatSmokePs);
 
             // Build Station 2 Real Lower-Shelf Props + Overhead Green Lamp + Rubber Mat (inside [04_Station2_Furnace])
             BuildStation2Blockout(grpStation2, matSt2Grey, matSt2GreyDark, matSt2GreyLight, matSteel);
@@ -1536,11 +1586,84 @@ namespace ThePencilRoom.Editor
             camGo.AddComponent<AudioListener>();
             pc.CameraTransform = camGo.transform;
 
-            // Real Firewood Log carried in right hand when player picks up a log from beneath the Brick Furnace!
-            var heldLogGo = SpawnGlb("Assets/Art/Models/SM_Env_WoodLogStack.glb", camGo.transform, new Vector3(0.24f, -0.21f, 0.44f), 0.36f, Quaternion.Euler(14f, 68f, -12f));
+            // Real Firewood Log held in the jaws of HeldFurnaceTongs when player picks up a log from beneath the Brick Furnace!
+            var heldLogGo = SpawnGlb("Assets/Art/Models/SM_Env_WoodLogStack.glb", camGo.transform, new Vector3(0.22f, -0.18f, 0.72f), 0.30f, Quaternion.Euler(14f, 68f, -12f));
             heldLogGo.name = "HeldFirewoodLog";
             heldLogGo.SetActive(false);
             pc.HeldFirewoodVisual = heldLogGo;
+
+            // 1st-Person Blue Water Can carried when pouring water continuously into Station 2 Mixing Bowl ([Hold LMB])
+            var heldWaterCanGo = SpawnGlb("Assets/Art/Models/SM_Supply_WaterJerrycan.glb", camGo.transform, new Vector3(0.29f, -0.24f, 0.48f), 0.28f, Quaternion.Euler(8f, -35f, 4f));
+            heldWaterCanGo.name = "HeldWaterCan";
+            foreach (var c in heldWaterCanGo.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+            heldWaterCanGo.SetActive(false);
+            pc.HeldWaterCanVisual = heldWaterCanGo;
+
+            // 1st-Person Animated Blacksmith Tongs carried while stoking firewood into Brick Furnace!
+            var heldTongsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_St2_FurnaceTongsGloves.glb");
+            if (heldTongsPrefab != null)
+            {
+                var htRaw = (GameObject)PrefabUtility.InstantiatePrefab(heldTongsPrefab, camGo.transform);
+                PrefabUtility.UnpackPrefabInstance(htRaw, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                htRaw.transform.localPosition = Vector3.zero;
+                htRaw.transform.localRotation = Quaternion.identity;
+                htRaw.transform.localScale = Vector3.one;
+                foreach (var c in htRaw.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+
+                Transform hRivet = null, hArmA = null, hArmB = null;
+                foreach (Transform ch in htRaw.GetComponentsInChildren<Transform>(true))
+                {
+                    if (ch.name == "Mesh_0.031") hRivet = ch;
+                    else if (ch.name == "Mesh_0.021") hArmA = ch;
+                    else if (ch.name == "Mesh_0.022") hArmB = ch;
+                }
+
+                if (hRivet != null && hArmA != null && hArmB != null)
+                {
+                    var heldTongsRoot = new GameObject("HeldFurnaceTongs");
+                    heldTongsRoot.transform.SetParent(camGo.transform, false);
+                    Vector3 hRivetCenter = hRivet.TryGetComponent<Renderer>(out var hrr) ? hrr.bounds.center : hRivet.position;
+                    heldTongsRoot.transform.position = hRivetCenter;
+                    heldTongsRoot.transform.rotation = camGo.transform.rotation;
+
+                    var hArmAPivot = new GameObject("TongsArmA_Pivot").transform;
+                    hArmAPivot.SetParent(heldTongsRoot.transform, false);
+                    hArmAPivot.position = hRivetCenter;
+                    hArmAPivot.rotation = heldTongsRoot.transform.rotation;
+                    hArmA.SetParent(hArmAPivot, true);
+
+                    var hArmBPivot = new GameObject("TongsArmB_Pivot").transform;
+                    hArmBPivot.SetParent(heldTongsRoot.transform, false);
+                    hArmBPivot.position = hRivetCenter;
+                    hArmBPivot.rotation = heldTongsRoot.transform.rotation;
+                    hArmB.SetParent(hArmBPivot, true);
+
+                    hRivet.SetParent(heldTongsRoot.transform, true);
+
+                    // Scale to 0.54m long & pose extending cleanly forward in right-hand FPS view
+                    var hRends = heldTongsRoot.GetComponentsInChildren<Renderer>(true);
+                    if (hRends.Length > 0)
+                    {
+                        Bounds hb = hRends[0].bounds;
+                        for (int i = 1; i < hRends.Length; i++) hb.Encapsulate(hRends[i].bounds);
+                        float maxD = Mathf.Max(0.01f, Mathf.Max(hb.size.x, Mathf.Max(hb.size.y, hb.size.z)));
+                        heldTongsRoot.transform.localScale = Vector3.one * (0.54f / maxD);
+                    }
+                    heldTongsRoot.transform.localPosition = new Vector3(0.24f, -0.22f, 0.56f);
+                    heldTongsRoot.transform.localRotation = Quaternion.Euler(10f, 168f, -8f);
+
+                    var htAudio = heldTongsRoot.AddComponent<AudioSource>();
+                    htAudio.spatialBlend = 0f;
+                    htAudio.playOnAwake = false;
+                    var htAnim = heldTongsRoot.AddComponent<FurnaceTongsAnimator>();
+                    htAnim.BindFromBuilder(hArmAPivot, hArmBPivot, Vector3.up, -5.6f, 8.4f, worldStand: false);
+
+                    heldTongsRoot.SetActive(false);
+                    pc.HeldTongsVisual = heldTongsRoot;
+                    pc.HeldTongsAnimator = htAnim;
+                }
+                Object.DestroyImmediate(htRaw);
+            }
 
             // Worker Glove Right Hand (Art Bible Section 12: Blender-modeled brown/grey industrial glove)
             var gloveGo = new GameObject("WorkerGloveHand");
@@ -1866,7 +1989,7 @@ namespace ThePencilRoom.Editor
             return ps;
         }
 
-        private static void CreateFurnaceFireVFX(Transform parent, Vector3 localPos, out ParticleSystem flamePs, out ParticleSystem emberPs)
+        private static void CreateFurnaceFireVFX(Transform parent, Vector3 localPos, out ParticleSystem flamePs, out ParticleSystem emberPs, out ParticleSystem overheatSmokePs)
         {
             // Persistent soft radial glow particle texture + URP Particles/Unlit additive material
             const string texPath = "Assets/Art/Textures/T_SoftFireParticle.png";
@@ -1897,33 +2020,36 @@ namespace ThePencilRoom.Editor
                 glowTex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
             }
 
+            // Force URP Particle shader on flameMat in case an old cached Built-in shader material existed on disk!
             const string matPath = "Assets/Art/Materials/M_FurnaceFlameParticle.mat";
             var flameMat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            Shader pShader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                          ?? Shader.Find("Universal Render Pipeline/Unlit");
             if (flameMat == null)
             {
-                Shader pShader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
-                              ?? Shader.Find("Particles/Standard Unlit")
-                              ?? Shader.Find("Sprites/Default");
                 flameMat = new Material(pShader);
-                if (flameMat.HasProperty("_Surface")) flameMat.SetFloat("_Surface", 1f);
-                if (flameMat.HasProperty("_Blend")) flameMat.SetFloat("_Blend", 1f); // Additive
-                if (flameMat.HasProperty("_SrcBlend")) flameMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                if (flameMat.HasProperty("_DstBlend")) flameMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
-                if (flameMat.HasProperty("_ZWrite")) flameMat.SetFloat("_ZWrite", 0f);
-                flameMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                flameMat.EnableKeyword("_ALPHAPREMULTIPLY_ON");
-                flameMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
-                if (glowTex != null)
-                {
-                    if (flameMat.HasProperty("_BaseMap")) flameMat.SetTexture("_BaseMap", glowTex);
-                    if (flameMat.HasProperty("_MainTex")) flameMat.SetTexture("_MainTex", glowTex);
-                }
-                if (flameMat.HasProperty("_BaseColor")) flameMat.SetColor("_BaseColor", Color.white);
-                if (flameMat.HasProperty("_Color")) flameMat.SetColor("_Color", Color.white);
                 System.IO.Directory.CreateDirectory("Assets/Art/Materials");
                 AssetDatabase.CreateAsset(flameMat, matPath);
-                AssetDatabase.SaveAssets();
             }
+            if (pShader != null && flameMat.shader != pShader)
+                flameMat.shader = pShader;
+            if (flameMat.HasProperty("_Surface")) flameMat.SetFloat("_Surface", 1f);
+            if (flameMat.HasProperty("_Blend")) flameMat.SetFloat("_Blend", 1f); // Additive
+            if (flameMat.HasProperty("_SrcBlend")) flameMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (flameMat.HasProperty("_DstBlend")) flameMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            if (flameMat.HasProperty("_ZWrite")) flameMat.SetFloat("_ZWrite", 0f);
+            flameMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            flameMat.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+            flameMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            if (glowTex != null)
+            {
+                if (flameMat.HasProperty("_BaseMap")) flameMat.SetTexture("_BaseMap", glowTex);
+                if (flameMat.HasProperty("_MainTex")) flameMat.SetTexture("_MainTex", glowTex);
+            }
+            if (flameMat.HasProperty("_BaseColor")) flameMat.SetColor("_BaseColor", Color.white);
+            if (flameMat.HasProperty("_Color")) flameMat.SetColor("_Color", Color.white);
+            EditorUtility.SetDirty(flameMat);
+            AssetDatabase.SaveAssets();
 
             // 1. Rising warm orange-yellow flame wisps inside firebox
             var fGo = new GameObject("Furnace_FlameVFX");
@@ -1976,6 +2102,58 @@ namespace ThePencilRoom.Editor
             eNoise.frequency = 1.4f;
             var eRend = eGo.GetComponent<ParticleSystemRenderer>();
             eRend.sharedMaterial = flameMat;
+
+            // 3. Dark Black Overheat Smoke billowing out of door slats whenever temperature exceeds 550°C (Red Zone!)
+            const string smokeMatPath = "Assets/Art/Materials/M_FurnaceOverheatSmoke.mat";
+            var smokeMat = AssetDatabase.LoadAssetAtPath<Material>(smokeMatPath);
+            if (smokeMat == null)
+            {
+                Shader sShader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                              ?? Shader.Find("Particles/Standard Unlit")
+                              ?? Shader.Find("Sprites/Default");
+                smokeMat = new Material(sShader);
+                if (smokeMat.HasProperty("_Surface")) smokeMat.SetFloat("_Surface", 1f);
+                if (smokeMat.HasProperty("_Blend")) smokeMat.SetFloat("_Blend", 0f); // Alpha blend for dark smoke!
+                if (smokeMat.HasProperty("_SrcBlend")) smokeMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (smokeMat.HasProperty("_DstBlend")) smokeMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                if (smokeMat.HasProperty("_ZWrite")) smokeMat.SetFloat("_ZWrite", 0f);
+                smokeMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                smokeMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                if (glowTex != null)
+                {
+                    if (smokeMat.HasProperty("_BaseMap")) smokeMat.SetTexture("_BaseMap", glowTex);
+                    if (smokeMat.HasProperty("_MainTex")) smokeMat.SetTexture("_MainTex", glowTex);
+                }
+                if (smokeMat.HasProperty("_BaseColor")) smokeMat.SetColor("_BaseColor", Color.white);
+                if (smokeMat.HasProperty("_Color")) smokeMat.SetColor("_Color", Color.white);
+                AssetDatabase.CreateAsset(smokeMat, smokeMatPath);
+                AssetDatabase.SaveAssets();
+            }
+
+            var sGo = new GameObject("Furnace_OverheatSmokeVFX");
+            sGo.transform.SetParent(parent, false);
+            sGo.transform.localPosition = localPos + new Vector3(0f, 0.34f, -0.34f);
+            overheatSmokePs = sGo.AddComponent<ParticleSystem>();
+            var sMain = overheatSmokePs.main;
+            sMain.loop = true;
+            sMain.playOnAwake = true;
+            sMain.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.5f);
+            sMain.startSpeed = new ParticleSystem.MinMaxCurve(0.24f, 0.55f);
+            sMain.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.30f);
+            sMain.startColor = new ParticleSystem.MinMaxGradient(new Color(0.08f, 0.08f, 0.09f, 0.78f), new Color(0.18f, 0.16f, 0.15f, 0.55f));
+            sMain.gravityModifier = -0.14f;
+            sMain.simulationSpace = ParticleSystemSimulationSpace.World;
+            sMain.maxParticles = 90;
+            var sEm = overheatSmokePs.emission;
+            sEm.rateOverTime = 0f; // Activated dynamically by FurnaceController when CurrentTemperatureC > 550°C
+            var sShape = overheatSmokePs.shape;
+            sShape.shapeType = ParticleSystemShapeType.Box;
+            sShape.scale = new Vector3(0.42f, 0.14f, 0.08f);
+            var sSol = overheatSmokePs.sizeOverLifetime;
+            sSol.enabled = true;
+            sSol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.65f, 1f, 2.1f));
+            var sRend = sGo.GetComponent<ParticleSystemRenderer>();
+            sRend.sharedMaterial = smokeMat;
         }
 
         private static TextMesh CreateSign(Transform parent, Vector3 localPos, string txt, float charSize = 0.013f)

@@ -29,8 +29,12 @@ namespace ThePencilRoom
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private AudioClip clankClip;
 
+        [Header("World Pickup Mode")]
+        [SerializeField] private bool isWorldStandTongs = true;
+
         public bool IsClamped { get; private set; }
         public bool IsAnimating { get; private set; }
+        public bool IsWorldStandTongs => isWorldStandTongs;
 
         private Quaternion _armAOpenRot;
         private Quaternion _armBOpenRot;
@@ -43,13 +47,14 @@ namespace ThePencilRoom
             InitializeIfNeeded();
         }
 
-        public void BindFromBuilder(Transform pivotA, Transform pivotB, Vector3 axis, float closeA, float closeB)
+        public void BindFromBuilder(Transform pivotA, Transform pivotB, Vector3 axis, float closeA, float closeB, bool worldStand = true)
         {
             armAPivot = pivotA;
             armBPivot = pivotB;
             hingeAxis = axis.sqrMagnitude > 0.0001f ? axis.normalized : Vector3.up;
             armACloseAngle = closeA;
             armBCloseAngle = closeB;
+            isWorldStandTongs = worldStand;
             _initialized = false;
             InitializeIfNeeded();
         }
@@ -66,10 +71,48 @@ namespace ThePencilRoom
             _initialized = true;
         }
 
-        public string GetPromptText()
+        public string GetPromptText(PlayerController player = null)
         {
+            if (isWorldStandTongs && player != null)
+            {
+                if (player.IsHoldingTongs) return "[E] Đặt lại Kẹp gắp củi";
+                if (player.HeldItem != null || player.IsHoldingWaterCan)
+                    return "Cất vật phẩm trên tay trước khi lấy Kẹp gắp củi";
+                return "[E] Lấy Kẹp gắp củi";
+            }
             if (IsAnimating) return string.Empty;
             return IsClamped ? "[E] Thả kẹp lò" : "[E] Bóp kẹp lò";
+        }
+
+        public void SetWorldVisualVisible(bool visible)
+        {
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+                r.enabled = visible;
+        }
+
+        public void InteractWorldPickup(PlayerController player)
+        {
+            if (player == null) return;
+            if (!isWorldStandTongs)
+            {
+                ToggleClamp();
+                return;
+            }
+            if (player.IsHoldingTongs)
+            {
+                player.SetHoldingTongs(false, this);
+                UIManager.GetOrCreate().ShowNotification("Đã đặt lại Kẹp sắt cạnh lò nung.", ToastType.Info);
+            }
+            else
+            {
+                if (player.HeldItem != null || player.IsHoldingWaterCan)
+                {
+                    UIManager.GetOrCreate().ShowNotification("Hãy cất vật phẩm đang cầm trước khi lấy Kẹp gắp củi!", ToastType.Warning);
+                    return;
+                }
+                player.SetHoldingTongs(true, this);
+                UIManager.GetOrCreate().ShowNotification("Đã cầm Kẹp sắt — nhìn hộc củi gầm lò bấm [E] để gắp củi tiếp lửa!", ToastType.Success);
+            }
         }
 
         public void ToggleClamp()

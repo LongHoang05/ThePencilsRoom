@@ -1,18 +1,24 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
 
 namespace ThePencilRoom
 {
+    public enum FurnaceTempZone
+    {
+        Cold_Blue = 0,       // 0°C - 100°C: Chưa đủ nhiệt
+        Soft_Green = 1,      // 100°C - 250°C: Chì mềm (4B - 6B)
+        Standard_Yellow = 2, // 250°C - 400°C: Chì chuẩn (HB)
+        Hard_Orange = 3,     // 400°C - 550°C: Chì cứng (2H - 4H)
+        Overheat_Red = 4     // > 550°C: Quá nhiệt (Nguy hiểm - Cháy giòn + Khói đen)
+    }
+
     /// <summary>
-    /// Complete mechanical animation, fire VFX, ash-drawer clue inspection, and firewood fueling controller
-    /// for the Station 2 Brick Furnace (SM_Env_Furnace.glb):
-    ///   - Furnace_Body (static brick shell)
-    ///   - Furnace_Door (left-hinge swing 0° -> 100° in 0.6s with smooth deceleration)
-    ///   - Furnace_Latch (right-side door latch lift 0° -> 40° in 0.2s)
-    ///   - Furnace_AshDrawer (front linear slide 0m -> 0.30m in 0.5s, revealing Day 3 #06 clue spot)
-    ///   - Firebox VFX (flame &amp; ember ParticleSystems + flickering warm orange PointLight + glowing burning logs)
-    ///   - Lower arch firewood pile (infinite replenishable log pickup -> feed into open firebox for heat/time boost)
+    /// Complete mechanical animation, firewood thermal simulation (5-zone circular dial),
+    /// tongs fueling enforcement, heat-gloves burn hazard, overheat black smoke VFX,
+    /// ash-drawer Day 3 clue inspection, and Stage 4 chained tray insert/extract controller
+    /// for the Station 2 Brick Furnace (SM_Env_Furnace.glb + SM_Furnace_TempGauge.glb).
     /// </summary>
     public class FurnaceController : MonoBehaviour
     {
@@ -37,17 +43,30 @@ namespace ThePencilRoom
         [SerializeField] private float ashPullDistanceMeters = 0.30f;
         [SerializeField] private float ashSlideDuration = 0.50f;
 
-        [Header("3. Fire VFX, Lighting &amp; Fuel System")]
+        [Header("3. Fire VFX, Lighting, Overheat Smoke & Thermal Model")]
         [SerializeField] private ParticleSystem fireFlameParticles;
         [SerializeField] private ParticleSystem fireEmberParticles;
+        [SerializeField] private ParticleSystem overheatSmokeParticles;
         [SerializeField] private Light firePointLight;
         [SerializeField] private Light doorSpillLight;
         [SerializeField] private GameObject[] burningLogObjects;
-        [SerializeField] private float baseLightIntensity = 3.2f;
+        [SerializeField] private float baseLightIntensity = 2.6f;
         [SerializeField] private float doorOpenLightBonus = 2.6f;
-        [SerializeField] private float fueledLightBonus = 3.8f;
+        [SerializeField] private float fueledLightBonus = 4.2f;
         [SerializeField] private float fuelSecondsPerLog = 45f;
-        [SerializeField] private float maxFuelSeconds = 135f;
+        [SerializeField] private float maxFuelSeconds = 180f;
+
+        [Header("3b. Firewood Temperature Physics (0°C - 635°C)")]
+        [SerializeField] private float ambientTempC = 45f;
+        [SerializeField] private float maxTempC = 635f;
+        [SerializeField] private float instantTempSurgePerLog = 35f;
+        [SerializeField] private float heatEnergyPerLog = 120f;
+        [SerializeField] private float maxHeatEnergy = 590f;
+        [SerializeField] private float energyDecayPerSec = 5.2f;
+        [SerializeField] private float heatRiseRatePerSec = 28f;
+        [SerializeField] private float naturalCoolRatePerSec = 7.5f;
+        [SerializeField] private float doorOpenExtraCoolRate = 4.0f;
+        [SerializeField] private float burnHazardThresholdC = 120f;
 
         [Header("4. Audio Hooks (Assign custom clips in Inspector)")]
         [SerializeField] private AudioSource furnaceAudioSource;
@@ -72,10 +91,16 @@ namespace ThePencilRoom
         public int BurningLogCount { get; private set; }
         public bool IsFueled => FuelTimeRemaining > 0.1f;
 
+        /// <summary>Live firebox temperature in °C driven purely by firewood stoking &amp; natural ember decay.</summary>
+        public float CurrentTemperatureC { get; private set; } = 45f;
+        public FurnaceTempZone CurrentZone => GetZoneForTemp(CurrentTemperatureC);
+        public bool IsHotToTouch => CurrentTemperatureC >= burnHazardThresholdC;
+        public bool IsOverheating => CurrentTemperatureC > 550f;
+
         /// <summary>
-        /// Bake speed / heat multiplier granted to Station_LeadKiln while stoked with firewood (1.0x base -> up to 1.45x stoked).
+        /// Bake speed / heat multiplier granted to Station_LeadKiln while stoked with firewood.
         /// </summary>
-        public float HeatMultiplier => IsFueled ? Mathf.Lerp(1.15f, 1.45f, Mathf.Clamp01(FuelTimeRemaining / maxFuelSeconds)) : 1.0f;
+        public float HeatMultiplier => IsFueled ? Mathf.Lerp(1.10f, 1.45f, Mathf.Clamp01(FuelTimeRemaining / maxFuelSeconds)) : 1.0f;
 
         private Quaternion _doorClosedRot;
         private Quaternion _latchClosedRot;
@@ -84,8 +109,37 @@ namespace ThePencilRoom
         private float _doorOpen01;
         private float _flarePulse01;
         private float _flickerSeed;
+        private float _fuelHeatEnergyC;
         private bool _initialized;
         private bool _ashClueCheckedOnce;
+
+        public static FurnaceTempZone GetZoneForTemp(float tempC)
+        {
+            if (tempC < 100f) return FurnaceTempZone.Cold_Blue;
+            if (tempC < 250f) return FurnaceTempZone.Soft_Green;
+            if (tempC < 400f) return FurnaceTempZone.Standard_Yellow;
+            if (tempC <= 550f) return FurnaceTempZone.Hard_Orange;
+            return FurnaceTempZone.Overheat_Red;
+        }
+
+        public static string GetZoneLabel(FurnaceTempZone zone)
+        {
+            return zone switch
+            {
+                FurnaceTempZone.Cold_Blue => "XANH DƯƠNG (0-100°C: Lò nguội)",
+                FurnaceTempZone.Soft_Green => "XANH LÁ (100-250°C: Chì mềm 4B-6B)",
+                FurnaceTempZone.Standard_Yellow => "VÀNG (250-400°C: Chì chuẩn HB)",
+                FurnaceTempZone.Hard_Orange => "CAM (400-550°C: Chì cứng 2H-4H)",
+                _ => "ĐỎ (>550°C: QUÁ NHIỆT NGUY HIỂM!)"
+            };
+        }
+
+        public static FurnaceTempZone GetTargetZoneForFormula(int graphiteScoops, int clayScoops)
+        {
+            if (graphiteScoops > clayScoops) return FurnaceTempZone.Soft_Green;   // 4B - 6B
+            if (clayScoops > graphiteScoops && clayScoops >= 2) return FurnaceTempZone.Hard_Orange; // 2H - 4H
+            return FurnaceTempZone.Standard_Yellow; // 1:1 balanced -> HB
+        }
 
         private void Awake()
         {
@@ -128,7 +182,9 @@ namespace ThePencilRoom
                 ashClueCollider.enabled = false;
 
             SetBurningLogsVisible(0);
-            _flickerSeed = Random.Range(0f, 100f);
+            CurrentTemperatureC = ambientTempC;
+            _fuelHeatEnergyC = 0f;
+            _flickerSeed = UnityEngine.Random.Range(0f, 100f);
             _initialized = true;
             ApplyFireVisuals(0f);
         }
@@ -137,9 +193,10 @@ namespace ThePencilRoom
         {
             if (!_initialized) return;
 
+            float dt = Time.deltaTime;
             if (FuelTimeRemaining > 0f)
             {
-                FuelTimeRemaining = Mathf.Max(0f, FuelTimeRemaining - Time.deltaTime);
+                FuelTimeRemaining = Mathf.Max(0f, FuelTimeRemaining - dt);
                 if (FuelTimeRemaining <= 0f && BurningLogCount > 0)
                 {
                     BurningLogCount = 0;
@@ -147,8 +204,40 @@ namespace ThePencilRoom
                 }
             }
 
+            // Realistic thermal decay: no instant cool-down! Embers die down slowly over time.
+            if (_fuelHeatEnergyC > 0f)
+            {
+                float decayMult = IsDoorOpen ? 1.35f : 1.0f;
+                // Higher heat burns wood slightly faster
+                float hotMult = Mathf.Lerp(0.85f, 1.55f, Mathf.Clamp01(_fuelHeatEnergyC / maxHeatEnergy));
+                _fuelHeatEnergyC = Mathf.Max(0f, _fuelHeatEnergyC - energyDecayPerSec * decayMult * hotMult * dt);
+            }
+
+            float targetTempC = Mathf.Clamp(ambientTempC + _fuelHeatEnergyC, ambientTempC, maxTempC);
+            if (CurrentTemperatureC < targetTempC)
+            {
+                CurrentTemperatureC = Mathf.MoveTowards(CurrentTemperatureC, targetTempC, heatRiseRatePerSec * dt);
+            }
+            else
+            {
+                float coolRate = naturalCoolRatePerSec + (IsDoorOpen ? doorOpenExtraCoolRate : 0f);
+                CurrentTemperatureC = Mathf.MoveTowards(CurrentTemperatureC, targetTempC, coolRate * dt);
+            }
+
+            // Update visual burning logs proportionally to ember energy
+            if (burningLogObjects != null && burningLogObjects.Length > 0)
+            {
+                int desiredLogs = _fuelHeatEnergyC <= 10f ? 0
+                    : (_fuelHeatEnergyC < 170f ? 1 : (_fuelHeatEnergyC < 340f ? 2 : 3));
+                if (desiredLogs != BurningLogCount)
+                {
+                    BurningLogCount = desiredLogs;
+                    SetBurningLogsVisible(BurningLogCount);
+                }
+            }
+
             if (_flarePulse01 > 0f)
-                _flarePulse01 = Mathf.MoveTowards(_flarePulse01, 0f, Time.deltaTime * 0.65f);
+                _flarePulse01 = Mathf.MoveTowards(_flarePulse01, 0f, dt * 0.65f);
 
             ApplyFireVisuals(Time.time);
         }
@@ -206,7 +295,10 @@ namespace ThePencilRoom
         public string GetPromptForPart(FurnacePartType part, PlayerController player)
         {
             if (IsAnimating) return string.Empty;
+            bool holdingTongs = player != null && player.IsHoldingTongs;
             bool holdingLog = player != null && player.IsHoldingFirewood;
+            bool wearingGloves = player != null && player.IsWearingHeatGloves;
+            int tempInt = Mathf.RoundToInt(CurrentTemperatureC);
 
             switch (part)
             {
@@ -215,19 +307,25 @@ namespace ThePencilRoom
                         return string.Empty;
                     if (player != null && player.HeldItem != null)
                         return "Cất vật phẩm trên tay trước khi lấy củi";
-                    return "[E] Lấy thanh củi";
+                    if (!holdingTongs)
+                        return "[E] Cần lấy Kẹp sắt ở cạnh lò để gắp củi";
+                    return "[E] Gắp thanh củi bằng kẹp";
 
                 case FurnacePartType.Firebox:
                     if (holdingLog)
-                        return IsDoorOpen ? "[E] Bỏ củi vào lò" : "Cần mở cửa lò trước khi cho củi vào";
-                    return string.Empty;
+                        return IsDoorOpen ? $"[E] Bỏ củi vào buồng đốt ({tempInt}°C)" : "Cần mở cửa lò trước khi bỏ củi vào ([F] Mở cửa)";
+                    return $"Lò nung: {tempInt}°C — {GetZoneLabel(CurrentZone)}";
 
                 case FurnacePartType.Door:
                     if (holdingLog)
-                        return IsDoorOpen ? "[E] Đóng cửa lò" : "Cần mở cửa lò trước khi cho củi vào";
-                    return IsDoorOpen ? "[E] Đóng cửa lò" : "[E] Mở cửa lò";
+                        return IsDoorOpen ? "[E] Đóng cửa lò" : "Cần mở cửa lò trước khi bỏ củi vào ([F] Mở cửa)";
+                    if (IsHotToTouch && !wearingGloves)
+                        return $"[E] {(IsDoorOpen ? "Đóng" : "Mở")} cửa lò (NÓNG {tempInt}°C — Cần Bao tay chống nóng!)";
+                    return IsDoorOpen ? $"[E] Đóng cửa lò ({tempInt}°C)" : $"[E] Mở cửa lò ({tempInt}°C)";
 
                 case FurnacePartType.Latch:
+                    if (IsHotToTouch && !wearingGloves)
+                        return $"[E] Gạt chốt cửa lò (NÓNG {tempInt}°C — Cần Bao tay chống nóng!)";
                     return IsDoorOpen ? "[E] Đóng cửa lò" : "[E] Mở cửa lò";
 
                 case FurnacePartType.AshDrawer:
@@ -255,19 +353,23 @@ namespace ThePencilRoom
                 case FurnacePartType.Firebox:
                     if (holdingLog)
                         TryFeedFirewood(player);
+                    else
+                        UIManager.GetOrCreate().ShowNotification($"Nhiệt lò hiện tại: {Mathf.RoundToInt(CurrentTemperatureC)}°C — {GetZoneLabel(CurrentZone)}", ToastType.Info);
                     break;
 
                 case FurnacePartType.Door:
                     if (holdingLog && !IsDoorOpen)
                     {
-                        UIManager.GetOrCreate().ShowNotification("Cần mở cửa lò trước khi cho củi vào", ToastType.Warning);
+                        UIManager.GetOrCreate().ShowNotification("Cần mở cửa lò trước khi bỏ củi vào (bấm [F] để mở cửa).", ToastType.Warning);
                         PlaySoundOrFallback(latchClickClip, fallbackKind: 0);
                         return;
                     }
+                    if (!CheckGloveSafetyForHotTouch(player)) return;
                     ToggleDoor();
                     break;
 
                 case FurnacePartType.Latch:
+                    if (!CheckGloveSafetyForHotTouch(player)) return;
                     ToggleDoor();
                     break;
 
@@ -281,24 +383,56 @@ namespace ThePencilRoom
             }
         }
 
+        /// <summary>
+        /// Enforces heat-resistant gloves whenever touching the hot furnace door/latch/tray.
+        /// If bare-handed, triggers crimson burn screen flash, camera recoil, and cancels interaction.
+        /// </summary>
+        public bool CheckGloveSafetyForHotTouch(PlayerController player, bool forceHot = false)
+        {
+            if (player == null) return true;
+            if (player.IsWearingHeatGloves) return true;
+            if (!forceHot && !IsHotToTouch) return true;
+
+            TriggerBurnHazard(player, "BỎNG TAY! Hãy đeo Bao tay chống nóng trên góc bàn inox trước khi chạm lò nóng!");
+            return false;
+        }
+
+        public static void TriggerBurnHazard(PlayerController player, string message)
+        {
+            UIManager.GetOrCreate().TriggerBurnFlash(0.55f);
+            UIManager.GetOrCreate().ShowNotification(message, ToastType.Error, 3.2f);
+            PencilRoomAudio.Instance?.PlayCrackError();
+            if (player != null)
+            {
+                player.AddCameraImpulse(0.026f);
+                player.TriggerHandAction(HandActionAnimType.TossDrop, HandPoseType.OpenReach);
+            }
+        }
+
         public void TryPickupFirewood(PlayerController player)
         {
             if (player == null) return;
+            if (!player.IsHoldingTongs)
+            {
+                UIManager.GetOrCreate().ShowNotification("Không được dùng tay trần bốc củi! Hãy lấy Kẹp sắt dựng ở cạnh lò trước.", ToastType.Warning, 3.2f);
+                PlaySoundOrFallback(latchClickClip, fallbackKind: 0);
+                return;
+            }
             if (player.IsHoldingFirewood)
             {
-                UIManager.GetOrCreate().ShowNotification("Bạn đang cầm thanh củi trên tay rồi.", ToastType.Info);
+                UIManager.GetOrCreate().ShowNotification("Kẹp sắt đang gắp sẵn một thanh củi rồi — hãy bỏ vào buồng đốt!", ToastType.Info);
                 return;
             }
             if (player.HeldItem != null)
             {
-                UIManager.GetOrCreate().ShowNotification("Hãy đặt vật phẩm đang cầm xuống trước khi nhặt củi.", ToastType.Warning);
+                UIManager.GetOrCreate().ShowNotification("Hãy đặt vật phẩm đang cầm xuống trước khi gắp củi.", ToastType.Warning);
                 return;
             }
 
             if (player.TryPickupFirewoodLog())
             {
                 PlaySoundOrFallback(pickupLogClip, fallbackKind: 3);
-                UIManager.GetOrCreate().ShowNotification("Đã lấy thanh củi — mở cửa lò rồi bỏ vào buồng đốt.", ToastType.Success);
+                UIManager.GetOrCreate().ShowNotification("Đã gắp thanh củi bằng kẹp sắt — mở cửa lò rồi bỏ vào buồng đốt!", ToastType.Success);
             }
         }
 
@@ -308,26 +442,184 @@ namespace ThePencilRoom
 
             if (!IsDoorOpen)
             {
-                UIManager.GetOrCreate().ShowNotification("Cần mở cửa lò trước khi cho củi vào", ToastType.Warning);
+                UIManager.GetOrCreate().ShowNotification("Cần mở cửa lò trước khi bỏ củi vào (bấm [F] hoặc mở cửa lò).", ToastType.Warning);
                 PlaySoundOrFallback(latchClickClip, fallbackKind: 0);
                 return;
             }
 
             player.ConsumeHeldFirewood();
             FuelTimeRemaining = Mathf.Min(maxFuelSeconds, FuelTimeRemaining + fuelSecondsPerLog);
-            BurningLogCount = Mathf.Min(burningLogObjects != null ? burningLogObjects.Length : 3, BurningLogCount + 1);
+            _fuelHeatEnergyC = Mathf.Min(maxHeatEnergy, _fuelHeatEnergyC + heatEnergyPerLog);
+            CurrentTemperatureC = Mathf.Min(maxTempC, CurrentTemperatureC + instantTempSurgePerLog);
+
+            BurningLogCount = Mathf.Min(burningLogObjects != null ? burningLogObjects.Length : 3, Mathf.Max(1, BurningLogCount + 1));
             SetBurningLogsVisible(BurningLogCount);
             _flarePulse01 = 1f;
 
             // Burst hot sparks immediately when the log hits the coals
-            if (fireFlameParticles != null) fireFlameParticles.Emit(18);
-            if (fireEmberParticles != null) fireEmberParticles.Emit(30);
+            if (fireFlameParticles != null) fireFlameParticles.Emit(22);
+            if (fireEmberParticles != null) fireEmberParticles.Emit(35);
 
             PlaySoundOrFallback(fireFlareClip, fallbackKind: 4);
             OnFirewoodAdded?.Invoke();
 
-            int secs = Mathf.RoundToInt(FuelTimeRemaining);
-            UIManager.GetOrCreate().ShowNotification($"Đã bỏ củi vào lò! Lửa cháy bùng lên (+Nhiệt, còn {secs}s nhiên liệu).", ToastType.Success, 3.0f);
+            int tempNow = Mathf.RoundToInt(CurrentTemperatureC);
+            ToastType tt = IsOverheating ? ToastType.Error : ToastType.Success;
+            UIManager.GetOrCreate().ShowNotification($"Đã tiếp củi! Nhiệt tăng lên {tempNow}°C — {GetZoneLabel(CurrentZone)}", tt, 3.0f);
+        }
+
+        // =========================================================================
+        // STAGE 4: CHAINED TRAY INSERT & EXTRACT ANIMATION SEQUENCES
+        // =========================================================================
+
+        public void StartChainedTrayInsert(Transform trayTransform, Vector3 startWorldPos, Transform slotAnchor, Action onInsertedAndClosed)
+        {
+            InitializeIfNeeded();
+            if (IsAnimating) return;
+            StartCoroutine(CoChainedTrayInsert(trayTransform, startWorldPos, slotAnchor, onInsertedAndClosed));
+        }
+
+        public void StartChainedTrayExtract(Transform trayTransform, Transform slotAnchor, Action onExtracted)
+        {
+            InitializeIfNeeded();
+            if (IsAnimating) return;
+            StartCoroutine(CoChainedTrayExtract(trayTransform, slotAnchor, onExtracted));
+        }
+
+        private IEnumerator CoChainedTrayInsert(Transform trayTr, Vector3 startWorldPos, Transform slotAnchor, Action onComplete)
+        {
+            IsAnimating = true;
+
+            // 1. Open Latch & Door if currently closed
+            if (!IsDoorOpen)
+                yield return CoOpenDoorInternal();
+
+            // 2. Gloved hands smoothly slide the lead tray from front of door onto firebox rack
+            if (trayTr != null && slotAnchor != null)
+            {
+                Vector3 outsidePos = slotAnchor.position + new Vector3(0f, 0.02f, -0.52f);
+                Vector3 insidePos = slotAnchor.position + new Vector3(0f, 0.0f, 0.08f);
+                float dur = 0.65f;
+                float t = 0f;
+                while (t < dur)
+                {
+                    t += Time.deltaTime;
+                    float u = Mathf.Clamp01(t / dur);
+                    float ease = u * u * (3f - 2f * u);
+                    trayTr.position = Vector3.Lerp(Vector3.Lerp(startWorldPos, outsidePos, Mathf.Clamp01(u * 2.2f)), insidePos, ease);
+                    yield return null;
+                }
+                trayTr.position = insidePos;
+            }
+
+            PlaySoundOrFallback(ashSlideClip, fallbackKind: 2);
+            yield return new WaitForSeconds(0.10f);
+
+            // 3. Close Door & Lock Latch cleanly
+            yield return CoCloseDoorInternal();
+
+            IsAnimating = false;
+            onComplete?.Invoke();
+        }
+
+        private IEnumerator CoChainedTrayExtract(Transform trayTr, Transform slotAnchor, Action onComplete)
+        {
+            IsAnimating = true;
+
+            // 1. Unlatch & Open Door
+            if (!IsDoorOpen)
+                yield return CoOpenDoorInternal();
+
+            // 2. Gloved hands pull the baked lead tray smoothly out of firebox
+            if (trayTr != null && slotAnchor != null)
+            {
+                Vector3 insidePos = trayTr.position;
+                Vector3 outsidePos = slotAnchor.position + new Vector3(0f, 0.02f, -0.58f);
+                PlaySoundOrFallback(ashSlideClip, fallbackKind: 2);
+                float dur = 0.65f;
+                float t = 0f;
+                while (t < dur)
+                {
+                    t += Time.deltaTime;
+                    float u = Mathf.Clamp01(t / dur);
+                    float ease = 1f - Mathf.Pow(1f - u, 3f);
+                    trayTr.position = Vector3.Lerp(insidePos, outsidePos, ease);
+                    yield return null;
+                }
+                trayTr.position = outsidePos;
+            }
+
+            onComplete?.Invoke();
+            yield return new WaitForSeconds(0.15f);
+
+            // 3. Close Door & Lock Latch cleanly behind the tray
+            yield return CoCloseDoorInternal();
+            IsAnimating = false;
+        }
+
+        private IEnumerator CoOpenDoorInternal()
+        {
+            PlaySoundOrFallback(latchClickClip, fallbackKind: 0);
+            if (latchPivot != null)
+            {
+                Quaternion targetLatch = _latchClosedRot * Quaternion.Euler(latchOpenEuler);
+                yield return AnimateLocalRotation(latchPivot, _latchClosedRot, targetLatch, latchOpenDuration, easeOutOnly: false);
+            }
+            PlaySoundOrFallback(doorCreakClip, fallbackKind: 1);
+            if (doorHingePivot != null)
+            {
+                Quaternion targetDoor = _doorClosedRot * Quaternion.Euler(doorOpenEuler);
+                float t = 0f;
+                float dur = Mathf.Max(0.05f, doorOpenDuration);
+                while (t < dur)
+                {
+                    t += Time.deltaTime;
+                    float u = Mathf.Clamp01(t / dur);
+                    float easeOut = 1f - Mathf.Pow(1f - u, 3f);
+                    doorHingePivot.localRotation = Quaternion.SlerpUnclamped(_doorClosedRot, targetDoor, easeOut);
+                    _doorOpen01 = easeOut;
+                    yield return null;
+                }
+                doorHingePivot.localRotation = targetDoor;
+                _doorOpen01 = 1f;
+            }
+            IsDoorOpen = true;
+            OnDoorOpened?.Invoke();
+        }
+
+        private IEnumerator CoCloseDoorInternal()
+        {
+            if (IsAshDrawerOpen)
+            {
+                if (ashClueCollider != null) ashClueCollider.enabled = false;
+                PlaySoundOrFallback(ashSlideClip, fallbackKind: 2);
+                if (ashDrawerTransform != null)
+                    yield return AnimateLocalPosition(ashDrawerTransform, ashDrawerTransform.localPosition, _ashClosedLocalPos, ashSlideDuration);
+                IsAshDrawerOpen = false;
+            }
+            PlaySoundOrFallback(doorCreakClip, fallbackKind: 1);
+            if (doorHingePivot != null)
+            {
+                Quaternion startDoor = doorHingePivot.localRotation;
+                float t = 0f;
+                float dur = Mathf.Max(0.05f, doorCloseDuration);
+                while (t < dur)
+                {
+                    t += Time.deltaTime;
+                    float u = Mathf.Clamp01(t / dur);
+                    float ease = u * u * (3f - 2f * u);
+                    doorHingePivot.localRotation = Quaternion.SlerpUnclamped(startDoor, _doorClosedRot, ease);
+                    _doorOpen01 = 1f - ease;
+                    yield return null;
+                }
+                doorHingePivot.localRotation = _doorClosedRot;
+                _doorOpen01 = 0f;
+            }
+            PlaySoundOrFallback(latchClickClip, fallbackKind: 0);
+            if (latchPivot != null)
+                yield return AnimateLocalRotation(latchPivot, latchPivot.localRotation, _latchClosedRot, latchCloseDuration, easeOutOnly: false);
+            IsDoorOpen = false;
+            OnDoorClosed?.Invoke();
         }
 
         public void InspectAshClue()
@@ -497,23 +789,25 @@ namespace ThePencilRoom
 
         private void ApplyFireVisuals(float now)
         {
-            float fuel01 = Mathf.Clamp01(FuelTimeRemaining / Mathf.Max(1f, maxFuelSeconds));
+            float heat01 = Mathf.InverseLerp(ambientTempC, 580f, CurrentTemperatureC);
             float flicker = Mathf.PerlinNoise(_flickerSeed + now * 6.5f, now * 2.1f) * 0.28f
                           + Mathf.Sin(now * 14.3f + _flickerSeed) * 0.08f;
 
-            float boostFactor = 1f + fuel01 * 0.85f + _flarePulse01 * 0.75f;
+            float boostFactor = 0.55f + heat01 * 1.45f + _flarePulse01 * 0.85f;
 
             if (firePointLight != null)
             {
-                float targetIntensity = (baseLightIntensity + _doorOpen01 * doorOpenLightBonus + fuel01 * fueledLightBonus + _flarePulse01 * 3.5f) * (0.86f + flicker);
-                firePointLight.intensity = Mathf.Max(0.6f, targetIntensity);
-                firePointLight.range = Mathf.Lerp(3.2f, 5.4f, Mathf.Clamp01(_doorOpen01 * 0.6f + fuel01 * 0.4f));
+                float targetIntensity = (baseLightIntensity * (0.45f + heat01 * 0.85f) + _doorOpen01 * doorOpenLightBonus + heat01 * fueledLightBonus + _flarePulse01 * 3.5f) * (0.86f + flicker);
+                firePointLight.intensity = Mathf.Max(0.45f, targetIntensity);
+                firePointLight.range = Mathf.Lerp(2.4f, 4.2f, Mathf.Clamp01(_doorOpen01 * 0.5f + heat01 * 0.5f));
+                firePointLight.color = IsOverheating
+                    ? Color.Lerp(new Color(1.0f, 0.36f, 0.08f), new Color(1.0f, 0.16f, 0.04f), 0.5f + flicker)
+                    : Color.Lerp(new Color(0.96f, 0.42f, 0.10f), new Color(1.0f, 0.58f, 0.16f), heat01);
             }
 
             if (doorSpillLight != null)
             {
-                // Warm orange heat spill cast out onto the floor when Furnace_Door swings open
-                float spillTarget = _doorOpen01 * (2.2f + fuel01 * 2.4f + _flarePulse01 * 2.5f) * (0.88f + flicker);
+                float spillTarget = _doorOpen01 * (1.6f + heat01 * 3.0f + _flarePulse01 * 2.5f) * (0.88f + flicker);
                 doorSpillLight.intensity = Mathf.Max(0f, spillTarget);
                 doorSpillLight.enabled = _doorOpen01 > 0.02f;
             }
@@ -521,15 +815,21 @@ namespace ThePencilRoom
             if (fireFlameParticles != null)
             {
                 var em = fireFlameParticles.emission;
-                em.rateOverTime = 14f * boostFactor + _doorOpen01 * 6f;
+                em.rateOverTime = 12f * boostFactor + _doorOpen01 * 6f;
                 var main = fireFlameParticles.main;
-                main.startSizeMultiplier = Mathf.Lerp(0.11f, 0.20f, Mathf.Clamp01(fuel01 * 0.7f + _flarePulse01 * 0.5f));
+                main.startSizeMultiplier = Mathf.Lerp(0.08f, 0.22f, Mathf.Clamp01(heat01 * 0.8f + _flarePulse01 * 0.4f));
             }
 
             if (fireEmberParticles != null)
             {
                 var em = fireEmberParticles.emission;
-                em.rateOverTime = 8f * boostFactor + _doorOpen01 * 8f;
+                em.rateOverTime = 6f * boostFactor + _doorOpen01 * 8f;
+            }
+
+            if (overheatSmokeParticles != null)
+            {
+                var em = overheatSmokeParticles.emission;
+                em.rateOverTime = IsOverheating ? Mathf.Lerp(10f, 26f, Mathf.InverseLerp(550f, 635f, CurrentTemperatureC)) : 0f;
             }
         }
 
@@ -578,7 +878,8 @@ namespace ThePencilRoom
             Light innerFireLight,
             Light spillLight,
             GameObject[] burningLogs,
-            WorkStation kilnStation)
+            WorkStation kilnStation,
+            ParticleSystem overheatSmokePs = null)
         {
             doorHingePivot = doorPivot;
             latchPivot = latch;
@@ -587,6 +888,7 @@ namespace ThePencilRoom
             fireboxCollider = fireboxCol;
             fireFlameParticles = flamePs;
             fireEmberParticles = emberPs;
+            overheatSmokeParticles = overheatSmokePs;
             firePointLight = innerFireLight;
             doorSpillLight = spillLight;
             burningLogObjects = burningLogs;

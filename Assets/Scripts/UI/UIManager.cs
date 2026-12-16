@@ -123,6 +123,10 @@ namespace ThePencilRoom
         private float _subtitleTargetAlpha;
         private float _subtitleBottomOffset = DefaultSubtitleBottomPx;
 
+        // Screen Burn Flash Overlay (triggered when touching hot furnace/tray without heat gloves)
+        private UnityEngine.UI.Image _burnFlashImage;
+        private float _burnFlashAlpha;
+
         private bool _channelsBuilt;
         private static Sprite _roundedSprite;
         private static Sprite _solidSprite;
@@ -483,12 +487,31 @@ namespace ThePencilRoom
         // UPDATE LOOP (Smooth Fade In/Out & Timers — Unscaled Time)
         // =========================================================================
 
+        public void TriggerBurnFlash(float intensity = 0.48f)
+        {
+            InitializeIfNeeded();
+            _burnFlashAlpha = Mathf.Clamp(intensity, 0.15f, 0.72f);
+            if (_burnFlashImage != null)
+            {
+                _burnFlashImage.color = new Color(0.88f, 0.12f, 0.08f, _burnFlashAlpha);
+                if (!_burnFlashImage.gameObject.activeSelf)
+                    _burnFlashImage.gameObject.SetActive(true);
+            }
+        }
+
         private void Update()
         {
             // Clamp dt so a frame hitch, scene load, or alt-tab never expires a Toast/Subtitle before the player reads it
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             UpdateToastChannel(dt);
             UpdateSubtitleChannel(dt);
+            if (_burnFlashAlpha > 0f && _burnFlashImage != null)
+            {
+                _burnFlashAlpha = Mathf.MoveTowards(_burnFlashAlpha, 0f, dt * 0.92f);
+                _burnFlashImage.color = new Color(0.88f, 0.12f, 0.08f, _burnFlashAlpha);
+                if (_burnFlashAlpha <= 0.002f && _burnFlashImage.gameObject.activeSelf)
+                    _burnFlashImage.gameObject.SetActive(false);
+            }
         }
 
         private void UpdateToastChannel(float dt)
@@ -621,9 +644,25 @@ namespace ThePencilRoom
             BuildChannel1_InteractPrompt();
             BuildChannel2_ToastNotification();
             BuildChannel3_Subtitle();
+            BuildBurnFlashOverlay();
 
             _channelsRoot.SetAsLastSibling();
             _channelsBuilt = true;
+        }
+
+        private void BuildBurnFlashOverlay()
+        {
+            var go = new GameObject("BurnFlashOverlay", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            go.transform.SetParent(_channelsRoot, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            _burnFlashImage = go.GetComponent<UnityEngine.UI.Image>();
+            _burnFlashImage.color = new Color(0.88f, 0.12f, 0.08f, 0f);
+            _burnFlashImage.raycastTarget = false;
+            go.SetActive(false);
         }
 
         private void BuildChannel1_InteractPrompt()

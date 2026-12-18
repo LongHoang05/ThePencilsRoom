@@ -76,8 +76,6 @@ namespace ThePencilRoom.Mansion
 
         private MansionZoneTrigger _currentZone;
         private IMansionInteractable _hoveredInteractable;
-        private string _toastText = "";
-        private float _toastTimer;
 
         private string _docTitle = "";
         private string _docBody = "";
@@ -231,8 +229,19 @@ namespace ThePencilRoom.Mansion
 
         public void ShowToast(string msg, float sec = 2.6f)
         {
-            _toastText = msg;
-            _toastTimer = sec;
+            if (string.IsNullOrWhiteSpace(msg)) return;
+            string up = msg.ToUpperInvariant();
+            ToastType type = (up.Contains("KHÓA!") || up.Contains("MẤT ĐIỆN") || up.Contains("NGUY HIỂM"))
+                ? ToastType.Error
+                : ((up.Contains("ĐÃ NHẶT") || up.Contains("ĐÃ MỞ") || up.Contains("ĐÃ KHÔI PHỤC") || up.Contains("THOÁT"))
+                    ? ToastType.Success
+                    : ToastType.Info);
+            UIManager.GetOrCreate().ShowNotification(msg, type, Mathf.Clamp(sec, 2.2f, 4.0f));
+        }
+
+        public void ShowSubtitle(string text, float sec = -1f, string speaker = "#07")
+        {
+            UIManager.GetOrCreate().ShowSubtitle(text, sec, speaker);
         }
 
         public void OpenDocument(string title, string body)
@@ -526,8 +535,6 @@ namespace ThePencilRoom.Mansion
             if (_trackedDoctor == null)
                 _trackedDoctor = FindAnyObjectByType<DoctorAIController>();
 
-            if (_toastTimer > 0f) _toastTimer -= Time.deltaTime;
-
             if (kb != null && kb.hKey.wasPressedThisFrame)
                 _showAiDebugHud = !_showAiDebugHud;
 
@@ -538,6 +545,7 @@ namespace ThePencilRoom.Mansion
                     _highlighter.ClearHighlight();
                     _highlighter.ClearPlacementGhost();
                 }
+                UIManager.Instance?.HideInteractPrompt();
                 UpdateCaughtStabSequence(Time.unscaledDeltaTime);
                 if (_canRespawnAfterDeath && kb != null && kb.rKey.wasPressedThisFrame)
                     RespawnPlayerAndDoctor();
@@ -558,6 +566,7 @@ namespace ThePencilRoom.Mansion
                     _highlighter.ClearHighlight();
                     _highlighter.ClearPlacementGhost();
                 }
+                UIManager.Instance?.HideInteractPrompt();
                 if (kb != null && (kb.eKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
                     CloseDocument();
                 return;
@@ -656,6 +665,7 @@ namespace ThePencilRoom.Mansion
                     _highlighter.ClearPlacementGhost();
                 }
                 _hoveredInteractable = CurrentHidingSpot;
+                UIManager.GetOrCreate().ShowInteractPrompt(CurrentHidingSpot.GetInteractPrompt(this));
                 if (kb != null && kb.eKey.wasPressedThisFrame)
                     CurrentHidingSpot.Interact(this);
                 return;
@@ -721,6 +731,40 @@ namespace ThePencilRoom.Mansion
 
             // Update white outline hover highlight & live translucent placement ghost
             UpdateHoverOutlineAndPlacementGhost();
+
+            // Render unified interact prompt / held porcelain controls via central UIManager (1920x1080 Canvas)
+            var activeHeldPrompt = MansionBreakableProp.ActiveHeldProp;
+            if (activeHeldPrompt != null)
+            {
+                if (_hoveredInteractable is MansionCabinetPart || _hoveredInteractable is MansionDoor)
+                {
+                    string doorPrompt = _hoveredInteractable.GetInteractPrompt(this);
+                    UIManager.GetOrCreate().ShowInteractPrompt(
+                        $"{doorPrompt}  |  [Q] Thả rơi  |  [G]/[Chuột trái] Ném vỡ");
+                }
+                else if (_hasValidPlacementPose)
+                {
+                    UIManager.GetOrCreate().ShowInteractPrompt(
+                        $"Đang cầm: {activeHeldPrompt.PropName}  |  [E]/[Chuột phải] Đặt xuống  |  [Q] Thả rơi  |  [G]/[Chuột trái] Ném vỡ");
+                }
+                else
+                {
+                    UIManager.GetOrCreate().ShowInteractPrompt(
+                        $"Đang cầm: {activeHeldPrompt.PropName}  |  [Q]/[E] Thả rơi  |  [G]/[Chuột trái] Ném vỡ");
+                }
+            }
+            else if (_hoveredInteractable != null)
+            {
+                string prompt = _hoveredInteractable.GetInteractPrompt(this);
+                if (!string.IsNullOrEmpty(prompt))
+                    UIManager.GetOrCreate().ShowInteractPrompt(prompt);
+                else
+                    UIManager.Instance?.HideInteractPrompt();
+            }
+            else
+            {
+                UIManager.Instance?.HideInteractPrompt();
+            }
 
             if (kb != null && kb.eKey.wasPressedThisFrame)
             {
@@ -1439,49 +1483,9 @@ namespace ThePencilRoom.Mansion
                     "TRUE ENDING PREVIEW — BẠN ĐÃ THOÁT KHỎI KHU NHÀ GIÁO SƯ!\n(#08 – PENDING)", _centeredBold);
             }
 
-            // 5. Contextual Interaction Prompt & Held Breakable Prop HUD
-            var activeHeld = MansionBreakableProp.ActiveHeldProp;
-            bool showHover = _hoveredInteractable != null &&
-                             (activeHeld == null || _hoveredInteractable is MansionCabinetPart || _hoveredInteractable is MansionDoor);
-            if (showHover)
-            {
-                string prompt = _hoveredInteractable.GetInteractPrompt(this);
-                if (!string.IsNullOrEmpty(prompt))
-                {
-                    float w = 520f;
-                    float y = activeHeld != null ? Screen.height - 118f : Screen.height - 76f;
-                    GUI.color = new Color(0.07f, 0.08f, 0.10f, 0.90f);
-                    GUI.Box(new Rect((Screen.width - w) * 0.5f, y, w, 36f), "");
-                    GUI.color = Color.white;
-                    GUI.Label(new Rect((Screen.width - w) * 0.5f, y, w, 36f), prompt, _centeredBold);
-                }
-            }
+            // Channels 1 (Interact Prompt) and 2 (Toast) are rendered centrally via UIManager (1920x1080 Canvas) — no OnGUI duplicates!
 
-            if (activeHeld != null)
-            {
-                float hw = 740f;
-                GUI.color = new Color(0.10f, 0.08f, 0.06f, 0.92f);
-                GUI.Box(new Rect((Screen.width - hw) * 0.5f, Screen.height - 74f, hw, 36f), "");
-                GUI.color = _hasValidPlacementPose ? new Color(0.86f, 0.98f, 0.88f) : new Color(0.98f, 0.90f, 0.62f);
-                string heldBarText = _hasValidPlacementPose
-                    ? $"Đang cầm: {activeHeld.PropName}  |  [E]/[Chuột phải] Đặt xuống  |  [Q] Thả rơi  |  [G]/[Chuột trái] Ném vỡ"
-                    : $"Đang cầm: {activeHeld.PropName}  |  [Q]/[E] Thả rơi  |  [G]/[Chuột trái] Ném vỡ";
-                GUI.Label(new Rect((Screen.width - hw) * 0.5f, Screen.height - 74f, hw, 36f), heldBarText, _centeredBold);
-                GUI.color = Color.white;
-            }
-
-            // 6. Toast Banner
-            if (_toastTimer > 0f && !string.IsNullOrEmpty(_toastText))
-            {
-                float w = 680f;
-                GUI.color = new Color(0.09f, 0.11f, 0.14f, 0.90f);
-                GUI.Box(new Rect((Screen.width - w) * 0.5f, 106f, w, 32f), "");
-                GUI.color = new Color(0.98f, 0.88f, 0.46f);
-                GUI.Label(new Rect((Screen.width - w) * 0.5f, 106f, w, 32f), _toastText, _centeredBold);
-                GUI.color = Color.white;
-            }
-
-            // 7. Subtle Center Crosshair Dot
+            // 5. Subtle Center Crosshair Dot
             if (!IsHidden)
             {
                 GUI.color = _hoveredInteractable != null ? new Color(0.98f, 0.86f, 0.42f, 0.95f) : new Color(1f, 1f, 1f, 0.7f);

@@ -174,10 +174,10 @@ namespace ThePencilRoom.Mansion.Editor
                     continue;
                 }
 
-                // F) Player Flashlight -> Crisp Medium Soft Shadows with tight bias
+                // F) Player Flashlight -> Crisp Medium Soft Shadows using pure depth bias (normalBias=0 prevents blackening on double-sided GLBs!)
                 if (n == "PlayerFlashlight")
                 {
-                    ConfigureTightUrpSoftShadow(lt, LightShadowResolution.Medium, bias: 0.015f, normalBias: 0.14f, nearPlane: 0.12f);
+                    ConfigureTightUrpSoftShadow(lt, LightShadowResolution.Medium, bias: 0.055f, normalBias: 0.0f, nearPlane: 0.25f);
                     EditorUtility.SetDirty(lt);
                     fixedOther++;
                     continue;

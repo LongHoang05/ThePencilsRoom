@@ -27,6 +27,18 @@ namespace ThePencilRoom.Mansion.Editor
         private const string PrefabDir = "Assets/Prefabs/Mansion";
         private const string CabinetPrefabPath = PrefabDir + "/PF_Dining_ChinaCabinet.prefab";
         private const string InstanceName = "Prop_Dining_ChinaCabinet";
+        private const string PorcelainGroupName = "Cabinet_PorcelainDisplay";
+
+        private const string TeapotGlbPath = "Assets/Art/Mansion/Models/Dining/AntiqueTeapot.glb";
+        private const string TeacupGlbPath = "Assets/Art/Mansion/Models/Dining/AntiqueTeacup.glb";
+        private const string PlateGlbPath = "Assets/Art/Mansion/Models/Dining/AntiquePlate.glb";
+
+        private const string TeapotPrefabPath = PrefabDir + "/PF_Dining_AntiqueTeapot.prefab";
+        private const string TeacupPrefabPath = PrefabDir + "/PF_Dining_AntiqueTeacup.prefab";
+        private const string PlatePrefabPath = PrefabDir + "/PF_Dining_AntiquePlate.prefab";
+
+        // Exact measured upper wooden shelf top heights on the 2.65m scaled ChinaCabinet.fbx (Cube.003)
+        private static readonly float[] ShelfTopY265 = { 1.101f, 1.510f, 1.836f, 2.178f };
 
         // Grand 1950s mansion proportion against the 3.90m high ceiling (~2.65m tall, ~2.23m wide, ~0.82m deep)
         private const float TargetHeight = 2.65f;
@@ -86,6 +98,9 @@ namespace ThePencilRoom.Mansion.Editor
             inst.transform.localScale = Vector3.one;
             EditorUtility.SetDirty(inst);
 
+            // 5b. Stock upper glass display shelves with interactive breakable antique porcelain if GLBs exist
+            int porcelainCount = StockCabinetInstanceWithPorcelain(inst);
+
             // 6. Rebuild NavMesh around the cabinet body collider
             var navSurface = Object.FindAnyObjectByType<NavMeshSurface>();
             if (navSurface != null)
@@ -97,7 +112,52 @@ namespace ThePencilRoom.Mansion.Editor
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
 
-            Debug.Log($"[MansionDiningCabinetPlacer] DONE! Placed grand {TargetHeight:F2}m {InstanceName} ({doorCount} hinged doors + {drawerCount} sliding drawers + clear transparent glass) | NavMesh rebuilt | Baked {bakedProbes} probes.");
+            Debug.Log($"[MansionDiningCabinetPlacer] DONE! Placed grand {TargetHeight:F2}m {InstanceName} ({doorCount} hinged doors + {drawerCount} sliding drawers + {porcelainCount} interactive breakable porcelain pieces) | NavMesh rebuilt | Baked {bakedProbes} probes.");
+        }
+
+        [MenuItem("Tools/The Pencil Room/Stock China Cabinet with Breakable Porcelain (MansionMap)")]
+        public static void StockChinaCabinetWithPorcelain()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                EditorUtility.DisplayDialog("Stop Play Mode First",
+                    "Hãy tắt Play Mode trước khi bày đồ sứ vào tủ China Cabinet để lưu scene sạch sẽ.", "OK");
+                return;
+            }
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+
+            var scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != ScenePath)
+            {
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    return;
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
+
+            GameObject cabinet = GameObject.Find(InstanceName);
+            if (cabinet == null)
+            {
+                PlaceChinaCabinetInDiningRoom();
+                return;
+            }
+
+            // Ensure upper display shelves are NOT blocked by the legacy deep CabinetBodyCollider so [E] can pick up every dish!
+            UpgradeCabinetCollidersIfNeeded(cabinet);
+
+            int placed = StockCabinetInstanceWithPorcelain(cabinet);
+            if (placed <= 0)
+            {
+                Debug.LogError("[MansionDiningCabinetPlacer] Không tìm thấy 3 file GLB đồ sứ trong Assets/Art/Mansion/Models/Dining/!");
+                return;
+            }
+
+            int bakedProbes = ReBakeReflectionProbes();
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+
+            Debug.Log($"[MansionDiningCabinetPlacer] DONE! Đã bày {placed} món đồ sứ tương tác & rơi vỡ được (Ấm trà, Tách trà, Đĩa sứ) lên 4 tầng kệ tủ {InstanceName} | Baked {bakedProbes} probes.");
         }
 
         private static Material GetOrCreateCabinetWoodMaterial(string matPath, bool doubleSided)
@@ -625,21 +685,518 @@ namespace ThePencilRoom.Mansion.Editor
             Bounds bodyBounds = MeasureBounds(holder.gameObject);
             MarkStaticVisual(holder.gameObject);
 
-            // Add a back-half structural BoxCollider so Player & Doctor AI cannot walk through the cabinet,
-            // while leaving BOTH the protruding center doors/drawers AND stepped-back side doors/drawers 100% open to [E] raycasts!
-            GameObject bodyColGo = new GameObject("CabinetBodyCollider");
-            bodyColGo.transform.SetParent(root.transform, false);
-            bodyColGo.transform.localPosition = Vector3.zero;
-            bodyColGo.transform.localRotation = Quaternion.identity;
-            bodyColGo.transform.localScale = Vector3.one;
-            var bodyBox = bodyColGo.AddComponent<BoxCollider>();
-            float colDepth = Mathf.Max(0.22f, bodyBounds.size.z * 0.45f);
-            bodyBox.center = new Vector3(bodyBounds.center.x, bodyBounds.center.y, bodyBounds.min.z + colDepth * 0.5f);
-            bodyBox.size = new Vector3(bodyBounds.size.x, bodyBounds.size.y, colDepth);
+            // Add open-shelf structural colliders so Player & Doctor AI cannot walk through the cabinet,
+            // doors/drawers stay 100% open to [E] raycasts, AND upper display shelves are completely hollow
+            // so players can easily aim [E] at teapots, teacups, and plates sitting on all 4 wooden shelves!
+            BuildOpenShelfCabinetColliders(root.transform, bodyBounds);
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, CabinetPrefabPath);
             UnityEngine.Object.DestroyImmediate(root);
             return prefab;
+        }
+
+        private static void BuildOpenShelfCabinetColliders(Transform cabinetRoot, Bounds bodyBounds)
+        {
+            Transform oldCol = cabinetRoot.Find("CabinetBodyCollider");
+            if (oldCol != null) UnityEngine.Object.DestroyImmediate(oldCol.gameObject);
+
+            GameObject colRoot = new GameObject("CabinetBodyCollider");
+            colRoot.transform.SetParent(cabinetRoot, false);
+            colRoot.transform.localPosition = Vector3.zero;
+            colRoot.transform.localRotation = Quaternion.identity;
+            colRoot.transform.localScale = Vector3.one;
+
+            float heightScale = bodyBounds.size.y / TargetHeight;
+            float lowerTopY = 1.07f * heightScale;
+
+            // 1. Lower solid cabinet base collider (Y = 0 .. 1.07m, back 45% depth)
+            float lowerDepth = Mathf.Max(0.22f, bodyBounds.size.z * 0.45f);
+            var lowerBox = colRoot.AddComponent<BoxCollider>();
+            lowerBox.center = new Vector3(bodyBounds.center.x, lowerTopY * 0.5f, bodyBounds.min.z + lowerDepth * 0.5f);
+            lowerBox.size = new Vector3(bodyBounds.size.x, lowerTopY, lowerDepth);
+
+            // 2. Upper thin rear backwall collider (Y = 1.07m .. top, thin 0.09m at back Z = 0..0.09m so shelves stay 100% open!)
+            float upperH = Mathf.Max(0.2f, bodyBounds.max.y - lowerTopY);
+            float backDepth = 0.09f;
+            var backBox = colRoot.AddComponent<BoxCollider>();
+            backBox.center = new Vector3(bodyBounds.center.x, lowerTopY + upperH * 0.5f, bodyBounds.min.z + backDepth * 0.5f);
+            backBox.size = new Vector3(bodyBounds.size.x, upperH, backDepth);
+
+            // 3. Four thin wooden shelf colliders so gently dropped porcelain inside the cabinet rests on the shelves!
+            float shelfDepth = Mathf.Max(0.28f, bodyBounds.size.z * 0.44f);
+            float shelfZCenter = bodyBounds.min.z + backDepth + shelfDepth * 0.5f;
+            float shelfThickness = 0.016f;
+            for (int i = 0; i < ShelfTopY265.Length; i++)
+            {
+                float sy = ShelfTopY265[i] * heightScale;
+                var shelfBox = colRoot.AddComponent<BoxCollider>();
+                shelfBox.center = new Vector3(bodyBounds.center.x, sy - shelfThickness * 0.5f, shelfZCenter);
+                shelfBox.size = new Vector3(bodyBounds.size.x - 0.08f, shelfThickness, shelfDepth);
+            }
+        }
+
+        private static void UpgradeCabinetCollidersIfNeeded(GameObject cabinetInst)
+        {
+            if (cabinetInst == null) return;
+            Transform colTr = cabinetInst.transform.Find("CabinetBodyCollider");
+            if (colTr != null && colTr.GetComponents<BoxCollider>().Length >= 6)
+                return; // Already upgraded to open-shelf colliders!
+
+            // Update PF_Dining_ChinaCabinet prefab cleanly so every future instance also has open-shelf colliders
+            GameObject prefabContents = PrefabUtility.LoadPrefabContents(CabinetPrefabPath);
+            if (prefabContents != null)
+            {
+                Transform holder = prefabContents.transform.Find("ModelOffset");
+                Bounds bodyBounds = MeasureBounds(holder != null ? holder.gameObject : prefabContents);
+                BuildOpenShelfCabinetColliders(prefabContents.transform, bodyBounds);
+                PrefabUtility.SaveAsPrefabAsset(prefabContents, CabinetPrefabPath);
+                PrefabUtility.UnloadPrefabContents(prefabContents);
+            }
+        }
+
+        private static int StockCabinetInstanceWithPorcelain(GameObject cabinetInst)
+        {
+            if (cabinetInst == null) return 0;
+
+            EnsureFolder(PrefabDir);
+            GameObject teapotPrefab = BuildPorcelainPrefab(
+                TeapotGlbPath, TeapotPrefabPath, "PF_Dining_AntiqueTeapot",
+                propName: "Ấm Trà Sứ Cổ",
+                targetSize: 0.23f, sizeByHeight: true, layFlatPlate: false,
+                mass: 0.90f, breakSpeed: 1.90f, noiseRadius: 17.0f, shardCount: 12,
+                holdOffset: new Vector3(0.24f, -0.18f, 0.58f));
+
+            GameObject teacupPrefab = BuildPorcelainPrefab(
+                TeacupGlbPath, TeacupPrefabPath, "PF_Dining_AntiqueTeacup",
+                propName: "Tách Trà Sứ Cổ",
+                targetSize: 0.095f, sizeByHeight: true, layFlatPlate: false,
+                mass: 0.35f, breakSpeed: 1.85f, noiseRadius: 14.5f, shardCount: 8,
+                holdOffset: new Vector3(0.20f, -0.15f, 0.48f));
+
+            GameObject platePrefab = BuildPorcelainPrefab(
+                PlateGlbPath, PlatePrefabPath, "PF_Dining_AntiquePlate",
+                propName: "Đĩa Sứ Cổ",
+                targetSize: 0.25f, sizeByHeight: false, layFlatPlate: true,
+                mass: 0.55f, breakSpeed: 1.85f, noiseRadius: 15.5f, shardCount: 10,
+                holdOffset: new Vector3(0.22f, -0.16f, 0.54f));
+
+            if (teapotPrefab == null || teacupPrefab == null || platePrefab == null)
+                return 0;
+
+            // Remove previous display group if re-running tool
+            Transform existingGroup = cabinetInst.transform.Find(PorcelainGroupName);
+            if (existingGroup != null)
+                UnityEngine.Object.DestroyImmediate(existingGroup.gameObject);
+
+            GameObject groupGo = new GameObject(PorcelainGroupName);
+            groupGo.transform.SetParent(cabinetInst.transform, false);
+            groupGo.transform.localPosition = Vector3.zero;
+            groupGo.transform.localRotation = Quaternion.identity;
+            groupGo.transform.localScale = Vector3.one;
+
+            // Measure exact cabinet height & bay door positions in cabinet local space
+            Bounds cabLocalBounds = MeasureLocalBounds(cabinetInst.transform);
+            float heightScale = cabLocalBounds.size.y > 0.5f ? (cabLocalBounds.size.y / TargetHeight) : 1f;
+
+            MeasureUpperDisplayBays(
+                cabinetInst.transform,
+                out float leftCenterX, out float leftDoorZ,
+                out float centerMinX, out float centerMaxX, out float centerDoorZ,
+                out float rightCenterX, out float rightDoorZ);
+
+            float backZ = 0.095f;
+            float centerBackPlateZ = backZ + 0.055f;
+            float centerMidZ = Mathf.Lerp(backZ + 0.14f, centerDoorZ - 0.15f, 0.48f);
+            float centerFrontCupZ = Mathf.Lerp(backZ + 0.16f, centerDoorZ - 0.11f, 0.74f);
+            float sideBackPlateZ = backZ + 0.055f;
+            float sideMidZ = Mathf.Lerp(backZ + 0.12f, Mathf.Min(leftDoorZ, rightDoorZ) - 0.13f, 0.48f);
+            float sideFrontCupZ = Mathf.Lerp(backZ + 0.14f, Mathf.Min(leftDoorZ, rightDoorZ) - 0.10f, 0.72f);
+
+            float centerSpan = centerMaxX - centerMinX;
+            float cMidX = (centerMinX + centerMaxX) * 0.5f;
+            float cLeftX = cMidX - centerSpan * 0.31f;
+            float cRightX = cMidX + centerSpan * 0.31f;
+            float cSoftLeftX = cMidX - centerSpan * 0.27f;
+            float cSoftRightX = cMidX + centerSpan * 0.27f;
+
+            float s0 = ShelfTopY265[0] * heightScale;
+            float s1 = ShelfTopY265[1] * heightScale;
+            float s2 = ShelfTopY265[2] * heightScale;
+            float s3 = ShelfTopY265[3] * heightScale;
+
+            // Flat plate height step for clean stacks
+            float plateStepY = MeasurePrefabHeight(platePrefab) * 0.96f;
+            if (plateStepY < 0.008f) plateStepY = 0.012f;
+
+            int count = 0;
+
+            // ===================== SHELF 1 (Y = 1.101m — bottom display tier, easy eye/hand reach) =====================
+            // Center bay: Hero Teapot + 2 Teacups + 3-Plate flat stack
+            count += PlacePorcelain(teapotPrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S1_Center_Teapot",
+                new Vector3(cMidX - 0.03f, s0, centerMidZ), Quaternion.Euler(0f, -22f, 0f), s0);
+            count += PlacePorcelain(teacupPrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S1_Center_Teacup_L",
+                new Vector3(cLeftX - 0.02f, s0, centerFrontCupZ - 0.02f), Quaternion.Euler(0f, 28f, 0f), s0);
+            count += PlacePorcelain(teacupPrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S1_Center_Teacup_L2",
+                new Vector3(cLeftX + 0.04f, s0, backZ + 0.15f), Quaternion.Euler(0f, -135f, 0f), s0);
+            for (int i = 0; i < 3; i++)
+            {
+                float py = s0 + i * plateStepY;
+                count += PlacePorcelain(platePrefab, groupGo.transform, cabinetInst.transform, $"Porcelain_S1_Center_PlateStack_{i + 1}",
+                    new Vector3(cRightX, py, centerMidZ + 0.01f), Quaternion.Euler(0f, i * 17f, 0f), py);
+            }
+            // Left bay: Vintage Teapot angled nicely
+            count += PlacePorcelain(teapotPrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S1_Left_Teapot",
+                new Vector3(leftCenterX, s0, sideMidZ), Quaternion.Euler(0f, 26f, 0f), s0);
+            // Right bay: 2 stacked plates + teacup perched neatly on top!
+            for (int i = 0; i < 2; i++)
+            {
+                float py = s0 + i * plateStepY;
+                count += PlacePorcelain(platePrefab, groupGo.transform, cabinetInst.transform, $"Porcelain_S1_Right_PlateStack_{i + 1}",
+                    new Vector3(rightCenterX, py, sideMidZ), Quaternion.Euler(0f, -15f + i * 22f, 0f), py);
+            }
+            count += PlacePorcelain(teacupPrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S1_Right_Teacup",
+                new Vector3(rightCenterX, s0 + 2f * plateStepY, sideMidZ), Quaternion.Euler(0f, -35f, 0f), s0 + 2f * plateStepY);
+
+            // ===================== SHELF 2 (Y = 1.510m — prime eye-level 1950s China display!) =====================
+            // Center bay: 3 upright tilted display plates along back wall + 3 teacups in front!
+            Quaternion uprightPlateRot = Quaternion.Euler(76f, 0f, 0f); // faces +Z toward glass doors, leaning back 14 deg!
+            count += PlacePorcelain(platePrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S2_Center_DisplayPlate_L",
+                new Vector3(cLeftX, s1, centerBackPlateZ), uprightPlateRot, s1);
+            count += PlacePorcelain(platePrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S2_Center_DisplayPlate_M",
+                new Vector3(cMidX, s1, centerBackPlateZ), uprightPlateRot, s1);
+            count += PlacePorcelain(platePrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S2_Center_DisplayPlate_R",
+                new Vector3(cRightX, s1, centerBackPlateZ), uprightPlateRot, s1);
+
+            count += PlacePorcelain(teacupPrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S2_Center_Teacup_L",
+                new Vector3(cSoftLeftX, s1, centerFrontCupZ), Quaternion.Euler(0f, 35f, 0f), s1);
+            count += PlacePorcelain(teacupPrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S2_Center_Teacup_M",
+                new Vector3(cMidX, s1, centerFrontCupZ + 0.01f), Quaternion.Euler(0f, -18f, 0f), s1);
+            count += PlacePorcelain(teacupPrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S2_Center_Teacup_R",
+                new Vector3(cSoftRightX, s1, centerFrontCupZ), Quaternion.Euler(0f, -48f, 0f), s1);
+
+            // Left & Right bays: 1 upright display plate + 1 teacup in front
+            count += PlacePorcelain(platePrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S2_Left_DisplayPlate",
+                new Vector3(leftCenterX, s1, sideBackPlateZ), uprightPlateRot, s1);
+            count += PlacePorcelain(teacupPrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S2_Left_Teacup",
+                new Vector3(leftCenterX + 0.02f, s1, sideFrontCupZ), Quaternion.Euler(0f, 22f, 0f), s1);
+
+            count += PlacePorcelain(platePrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S2_Right_DisplayPlate",
+                new Vector3(rightCenterX, s1, sideBackPlateZ), uprightPlateRot, s1);
+            count += PlacePorcelain(teacupPrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S2_Right_Teacup",
+                new Vector3(rightCenterX - 0.02f, s1, sideFrontCupZ), Quaternion.Euler(0f, -32f, 0f), s1);
+
+            // ===================== SHELF 3 (Y = 1.836m — upper-middle display shelf) =====================
+            // Center bay: 2 stacked plates left, Teapot center, Teacup right
+            for (int i = 0; i < 2; i++)
+            {
+                float py = s2 + i * plateStepY;
+                count += PlacePorcelain(platePrefab, groupGo.transform, cabinetInst.transform, $"Porcelain_S3_Center_PlateStack_{i + 1}",
+                    new Vector3(cLeftX, py, centerMidZ), Quaternion.Euler(0f, 12f * i, 0f), py);
+            }
+            count += PlacePorcelain(teapotPrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S3_Center_Teapot",
+                new Vector3(cMidX + 0.03f, s2, centerMidZ), Quaternion.Euler(0f, 18f, 0f), s2);
+            count += PlacePorcelain(teacupPrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S3_Center_Teacup_R",
+                new Vector3(cRightX + 0.02f, s2, centerFrontCupZ - 0.02f), Quaternion.Euler(0f, -55f, 0f), s2);
+
+            // Left bay: 2 stacked plates
+            for (int i = 0; i < 2; i++)
+            {
+                float py = s2 + i * plateStepY;
+                count += PlacePorcelain(platePrefab, groupGo.transform, cabinetInst.transform, $"Porcelain_S3_Left_PlateStack_{i + 1}",
+                    new Vector3(leftCenterX, py, sideMidZ), Quaternion.Euler(0f, 25f * i, 0f), py);
+            }
+            // Right bay: Vintage Teapot
+            count += PlacePorcelain(teapotPrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S3_Right_Teapot",
+                new Vector3(rightCenterX, s2, sideMidZ), Quaternion.Euler(0f, -28f, 0f), s2);
+
+            // ===================== SHELF 4 (Y = 2.178m — top showcase shelf, still inside 2.85m [E] reach!) =====================
+            count += PlacePorcelain(platePrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S4_Center_DisplayPlate_L",
+                new Vector3(cSoftLeftX, s3, centerBackPlateZ), uprightPlateRot, s3);
+            count += PlacePorcelain(platePrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S4_Center_DisplayPlate_R",
+                new Vector3(cSoftRightX, s3, centerBackPlateZ), uprightPlateRot, s3);
+            count += PlacePorcelain(teapotPrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S4_Center_Teapot",
+                new Vector3(cMidX, s3, centerMidZ + 0.04f), Quaternion.Euler(0f, -15f, 0f), s3);
+
+            count += PlacePorcelain(teacupPrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S4_Left_Teacup",
+                new Vector3(leftCenterX, s3, sideMidZ), Quaternion.Euler(0f, 40f, 0f), s3);
+            count += PlacePorcelain(teacupPrefab, groupGo.transform, cabinetInst.transform, "Porcelain_S4_Right_Teacup",
+                new Vector3(rightCenterX, s3, sideMidZ), Quaternion.Euler(0f, -40f, 0f), s3);
+
+            EditorUtility.SetDirty(groupGo);
+            EditorUtility.SetDirty(cabinetInst);
+            return count;
+        }
+
+        private static GameObject BuildPorcelainPrefab(
+            string glbPath,
+            string prefabPath,
+            string rootName,
+            string propName,
+            float targetSize,
+            bool sizeByHeight,
+            bool layFlatPlate,
+            float mass,
+            float breakSpeed,
+            float noiseRadius,
+            int shardCount,
+            Vector3 holdOffset)
+        {
+            GameObject glb = AssetDatabase.LoadAssetAtPath<GameObject>(glbPath);
+            if (glb == null)
+            {
+                Debug.LogWarning($"[MansionDiningCabinetPlacer] Porcelain GLB not found: {glbPath}");
+                return null;
+            }
+
+            GameObject root = new GameObject(rootName);
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(glb);
+            model.transform.SetParent(holder, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            model.transform.localScale = Vector3.one;
+
+            foreach (var col in model.GetComponentsInChildren<Collider>(true))
+                UnityEngine.Object.DestroyImmediate(col);
+
+            foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+            }
+
+            // Auto-orient AntiquePlate.glb flat horizontally with concave decorative top facing +Y!
+            if (layFlatPlate)
+            {
+                Bounds rawB = MeasureBounds(root);
+                if (rawB.size.z < rawB.size.y * 0.45f)
+                {
+                    bool concaveFacesPosZ = DetectPlateConcavePositiveZ(model, rawB);
+                    // In Unity left-handed coords: Euler(-90,0,0) maps +Z -> +Y; Euler(+90,0,0) maps -Z -> +Y!
+                    holder.localRotation = Quaternion.Euler(concaveFacesPosZ ? -90f : 90f, 0f, 0f);
+                }
+                else if (rawB.size.x < rawB.size.y * 0.45f)
+                {
+                    holder.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                }
+            }
+
+            // Uniform scale to realistic dining porcelain proportion
+            Bounds oriented = MeasureBounds(root);
+            float measureDim = sizeByHeight
+                ? Mathf.Max(0.005f, oriented.size.y)
+                : Mathf.Max(0.005f, Mathf.Max(oriented.size.x, oriented.size.z));
+            float scale = targetSize / measureDim;
+            holder.localScale = Vector3.one * scale;
+
+            // Pivot cleanly at BOTTOM-CENTER (X=0, Y=0 at base, Z=0)
+            Bounds scaled = MeasureBounds(root);
+            holder.localPosition = new Vector3(-scaled.center.x, -scaled.min.y, -scaled.center.z);
+
+            Bounds finalB = MeasureBounds(root);
+
+            // Fitted BoxCollider with comfortable minimum height so even thin plates are effortless to aim at with [E]
+            var box = root.AddComponent<BoxCollider>();
+            float colH = Mathf.Max(layFlatPlate ? 0.016f : 0.08f, finalB.size.y);
+            box.center = new Vector3(finalB.center.x, colH * 0.5f, finalB.center.z);
+            box.size = new Vector3(Mathf.Max(0.06f, finalB.size.x), colH, Mathf.Max(0.06f, finalB.size.z));
+
+            // Kinematic Rigidbody on shelves (switches to dynamic automatically when dropped/thrown!)
+            var rb = root.AddComponent<Rigidbody>();
+            rb.mass = mass;
+            rb.isKinematic = true;
+            rb.useGravity = true;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+
+            // Breakable + Hidden-Item interactive controller
+            var prop = root.AddComponent<MansionBreakableProp>();
+            prop.PropName = propName;
+            prop.HoldLocalOffset = holdOffset;
+            prop.BreakImpactSpeed = breakSpeed;
+            prop.BreakNoiseRadius = noiseRadius;
+            prop.ShardCount = shardCount;
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static bool DetectPlateConcavePositiveZ(GameObject model, Bounds rawB)
+        {
+            double sumCenterZ = 0.0, sumRimZ = 0.0;
+            int cntCenter = 0, cntRim = 0;
+            float cx = rawB.center.x, cy = rawB.center.y;
+            float rad = Mathf.Max(0.001f, Mathf.Max(rawB.extents.x, rawB.extents.y));
+
+            foreach (var mf in model.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh m = mf.sharedMesh;
+                if (m == null) continue;
+                Transform t = mf.transform;
+                foreach (var v in m.vertices)
+                {
+                    Vector3 wp = t.TransformPoint(v);
+                    float r = Mathf.Sqrt((wp.x - cx) * (wp.x - cx) + (wp.y - cy) * (wp.y - cy));
+                    if (r < rad * 0.35f) { sumCenterZ += wp.z; cntCenter++; }
+                    else if (r > rad * 0.78f) { sumRimZ += wp.z; cntRim++; }
+                }
+            }
+
+            if (cntCenter == 0 || cntRim == 0) return true;
+            return (sumRimZ / cntRim) >= (sumCenterZ / cntCenter);
+        }
+
+        private static int PlacePorcelain(
+            GameObject prefab,
+            Transform parent,
+            Transform cabinetRoot,
+            string instanceName,
+            Vector3 localPos,
+            Quaternion localRot,
+            float targetShelfLocalY)
+        {
+            if (prefab == null) return 0;
+            GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            inst.name = instanceName;
+            inst.transform.localPosition = localPos;
+            inst.transform.localRotation = localRot;
+            inst.transform.localScale = Vector3.one;
+
+            // Snap lowest rendered vertex of this piece (flat or tilted!) onto targetShelfLocalY + 1.5mm!
+            float minLocalY = MeasureMinLocalY(inst.transform, cabinetRoot);
+            if (!float.IsInfinity(minLocalY))
+            {
+                Vector3 lp = inst.transform.localPosition;
+                lp.y += (targetShelfLocalY + 0.0015f) - minLocalY;
+                inst.transform.localPosition = lp;
+            }
+
+            EditorUtility.SetDirty(inst);
+            return 1;
+        }
+
+        private static void MeasureUpperDisplayBays(
+            Transform cabinetRoot,
+            out float leftCenterX, out float leftDoorZ,
+            out float centerMinX, out float centerMaxX, out float centerDoorZ,
+            out float rightCenterX, out float rightDoorZ)
+        {
+            // Safe geometric defaults for the 2.65m scaled ChinaCabinet.fbx (width ~2.23m, depth ~0.82m)
+            leftCenterX = -0.80f;
+            rightCenterX = 0.80f;
+            centerMinX = -0.45f;
+            centerMaxX = 0.45f;
+            centerDoorZ = 0.68f;
+            leftDoorZ = 0.56f;
+            rightDoorZ = 0.56f;
+
+            Transform interactive = cabinetRoot.Find("InteractiveParts");
+            if (interactive == null) return;
+
+            bool hasCenter = false;
+            float cMinX = float.PositiveInfinity, cMaxX = float.NegativeInfinity, cMinZ = float.PositiveInfinity;
+            var sideDoors = new List<(float cx, float minZ)>();
+
+            for (int i = 0; i < interactive.childCount; i++)
+            {
+                Transform child = interactive.GetChild(i);
+                var box = child.GetComponent<BoxCollider>();
+                if (box == null) continue;
+
+                // Measure door collider corners in cabinetRoot local space (doors are closed in Edit Mode)
+                Bounds b = GetBoxBoundsInTargetSpace(child, box, cabinetRoot);
+                if (child.name.StartsWith("DoorPivot_cua01"))
+                {
+                    hasCenter = true;
+                    cMinX = Mathf.Min(cMinX, b.min.x);
+                    cMaxX = Mathf.Max(cMaxX, b.max.x);
+                    cMinZ = Mathf.Min(cMinZ, b.min.z);
+                }
+                else if (child.name.StartsWith("DoorPivot_cua02"))
+                {
+                    sideDoors.Add((b.center.x, b.min.z));
+                }
+            }
+
+            if (hasCenter && cMaxX - cMinX > 0.4f)
+            {
+                centerMinX = cMinX + 0.06f;
+                centerMaxX = cMaxX - 0.06f;
+                if (cMinZ > 0.30f && cMinZ < 1.2f) centerDoorZ = cMinZ;
+            }
+
+            if (sideDoors.Count >= 2)
+            {
+                sideDoors.Sort((a, b) => a.cx.CompareTo(b.cx));
+                leftCenterX = sideDoors[0].cx;
+                rightCenterX = sideDoors[sideDoors.Count - 1].cx;
+                if (sideDoors[0].minZ > 0.25f && sideDoors[0].minZ < 1.2f) leftDoorZ = sideDoors[0].minZ;
+                if (sideDoors[sideDoors.Count - 1].minZ > 0.25f && sideDoors[sideDoors.Count - 1].minZ < 1.2f)
+                    rightDoorZ = sideDoors[sideDoors.Count - 1].minZ;
+            }
+        }
+
+        private static Bounds GetBoxBoundsInTargetSpace(Transform boxTr, BoxCollider box, Transform targetSpace)
+        {
+            Vector3 c = box.center;
+            Vector3 e = box.size * 0.5f;
+            Bounds res = new Bounds();
+            bool init = false;
+            for (int sx = -1; sx <= 1; sx += 2)
+            for (int sy = -1; sy <= 1; sy += 2)
+            for (int sz = -1; sz <= 1; sz += 2)
+            {
+                Vector3 wp = boxTr.TransformPoint(c + new Vector3(e.x * sx, e.y * sy, e.z * sz));
+                Vector3 lp = targetSpace.InverseTransformPoint(wp);
+                if (!init) { res = new Bounds(lp, Vector3.zero); init = true; }
+                else res.Encapsulate(lp);
+            }
+            return res;
+        }
+
+        private static Bounds MeasureLocalBounds(Transform root)
+        {
+            bool init = false;
+            Bounds b = new Bounds();
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh m = mf.sharedMesh;
+                if (m == null) continue;
+                Transform t = mf.transform;
+                foreach (var v in m.vertices)
+                {
+                    Vector3 lp = root.InverseTransformPoint(t.TransformPoint(v));
+                    if (!init) { b = new Bounds(lp, Vector3.zero); init = true; }
+                    else b.Encapsulate(lp);
+                }
+            }
+            return b;
+        }
+
+        private static float MeasureMinLocalY(Transform itemRoot, Transform targetSpace)
+        {
+            float minY = float.PositiveInfinity;
+            foreach (var mf in itemRoot.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh m = mf.sharedMesh;
+                if (m == null) continue;
+                Transform t = mf.transform;
+                foreach (var v in m.vertices)
+                {
+                    Vector3 lp = targetSpace.InverseTransformPoint(t.TransformPoint(v));
+                    if (lp.y < minY) minY = lp.y;
+                }
+            }
+            return minY;
+        }
+
+        private static float MeasurePrefabHeight(GameObject prefab)
+        {
+            if (prefab == null) return 0.012f;
+            Bounds b = MeasureBounds(prefab);
+            return b.size.y > 0.002f ? b.size.y : 0.012f;
         }
 
         /// <summary>

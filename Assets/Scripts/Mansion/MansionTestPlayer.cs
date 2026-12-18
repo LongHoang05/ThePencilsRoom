@@ -115,6 +115,11 @@ namespace ThePencilRoom.Mansion
         private Quaternion _spawnRotation;
         private Vector3 _preHidePosition;
         private bool _hasPreHidePosition;
+        private MansionInteractHighlighter _highlighter;
+        private bool _hasValidPlacementPose;
+        private Vector3 _placementPos;
+        private Quaternion _placementRot;
+        private string _debugAimHitText = "Không";
 
         private GUIStyle _centeredBold;
         private GUIStyle _docTitleStyle;
@@ -155,9 +160,19 @@ namespace ThePencilRoom.Mansion
             {
                 IsFlashlightOn = false;
                 Flashlight.enabled = false;
+                // Use pure light-direction depth bias (shadowNormalBias = 0) so double-sided GLBs with
+                // inverted Blender normals (porcelain teacup body & plate center) have ZERO zebra acne
+                // AND ZERO self-shadow blackening while still casting crisp shadows onto tables/walls!
+                Flashlight.shadowBias = 0.055f;
+                Flashlight.shadowNormalBias = 0.0f;
+                Flashlight.shadowNearPlane = 0.25f;
             }
 
             BuildDeathOverlayTextures();
+
+            _highlighter = GetComponent<MansionInteractHighlighter>();
+            if (_highlighter == null)
+                _highlighter = gameObject.AddComponent<MansionInteractHighlighter>();
         }
 
         private void OnDisable()
@@ -235,6 +250,8 @@ namespace ThePencilRoom.Mansion
         public void EnterHiding(MansionHidingSpot spot)
         {
             if (spot == null) return;
+            if (MansionBreakableProp.ActiveHeldProp != null)
+                MansionBreakableProp.ActiveHeldProp.ReleaseFromHand(throwHard: false);
             _preHidePosition = transform.position;
             _hasPreHidePosition = true;
 
@@ -370,6 +387,9 @@ namespace ThePencilRoom.Mansion
                 PlacePlayerSafelyOutsideSpot(spot);
             }
 
+            if (MansionBreakableProp.ActiveHeldProp != null)
+                MansionBreakableProp.ActiveHeldProp.ReleaseFromHand(throwHard: false);
+
             IsReadingDocument = false;
             _trackedDoctor = doctor;
             _isCaught = true;
@@ -433,6 +453,9 @@ namespace ThePencilRoom.Mansion
 
         private void RespawnPlayerAndDoctor()
         {
+            if (MansionBreakableProp.ActiveHeldProp != null)
+                MansionBreakableProp.ActiveHeldProp.ReleaseFromHand(throwHard: false);
+
             if (CurrentHidingSpot != null)
             {
                 CurrentHidingSpot.ForceReleaseOccupant();
@@ -510,6 +533,11 @@ namespace ThePencilRoom.Mansion
 
             if (_isCaught)
             {
+                if (_highlighter != null)
+                {
+                    _highlighter.ClearHighlight();
+                    _highlighter.ClearPlacementGhost();
+                }
                 UpdateCaughtStabSequence(Time.unscaledDeltaTime);
                 if (_canRespawnAfterDeath && kb != null && kb.rKey.wasPressedThisFrame)
                     RespawnPlayerAndDoctor();
@@ -525,6 +553,11 @@ namespace ThePencilRoom.Mansion
             // Reading document modal takes priority
             if (IsReadingDocument)
             {
+                if (_highlighter != null)
+                {
+                    _highlighter.ClearHighlight();
+                    _highlighter.ClearPlacementGhost();
+                }
                 if (kb != null && (kb.eKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
                     CloseDocument();
                 return;
@@ -542,8 +575,30 @@ namespace ThePencilRoom.Mansion
                 Flashlight.enabled = IsFlashlightOn;
             }
 
-            // [G] emit ObjectDrop sound for testing Hearing Detection
-            if (kb != null && kb.gKey.wasPressedThisFrame && !IsHidden)
+            // Held breakable porcelain controls: [G] or Left Click throws & smashes; [Q] drops freely; Right Click places down if valid surface
+            if (MansionBreakableProp.ActiveHeldProp != null && !IsHidden)
+            {
+                if ((kb != null && kb.gKey.wasPressedThisFrame) || (_cursorLocked && mouse != null && mouse.leftButton.wasPressedThisFrame))
+                {
+                    MansionBreakableProp.ActiveHeldProp.ReleaseFromHand(throwHard: true);
+                    _hasValidPlacementPose = false;
+                    if (_highlighter != null) _highlighter.ClearPlacementGhost();
+                }
+                else if (kb != null && kb.qKey.wasPressedThisFrame)
+                {
+                    MansionBreakableProp.ActiveHeldProp.ReleaseFromHand(throwHard: false);
+                    _hasValidPlacementPose = false;
+                    if (_highlighter != null) _highlighter.ClearPlacementGhost();
+                }
+                else if (_cursorLocked && mouse != null && mouse.rightButton.wasPressedThisFrame && _hasValidPlacementPose)
+                {
+                    MansionBreakableProp.ActiveHeldProp.PlaceOnSurface(_placementPos, _placementRot);
+                    _hasValidPlacementPose = false;
+                    if (_highlighter != null) _highlighter.ClearPlacementGhost();
+                }
+            }
+            // [G] emit ObjectDrop sound for testing Hearing Detection (when not holding a porcelain prop)
+            else if (kb != null && kb.gKey.wasPressedThisFrame && !IsHidden)
             {
                 Vector3 dropPos = transform.position + transform.forward * 1.1f;
                 MansionNoiseBus.ObjectDrop(dropPos, gameObject);
@@ -595,6 +650,11 @@ namespace ThePencilRoom.Mansion
             // If hidden inside closet/wardrobe, only allow [E] to exit
             if (IsHidden)
             {
+                if (_highlighter != null)
+                {
+                    _highlighter.ClearHighlight();
+                    _highlighter.ClearPlacementGhost();
+                }
                 _hoveredInteractable = CurrentHidingSpot;
                 if (kb != null && kb.eKey.wasPressedThisFrame)
                     CurrentHidingSpot.Interact(this);
@@ -656,17 +716,214 @@ namespace ThePencilRoom.Mansion
                 _stepTimer = 0.12f;
             }
 
-            // Raycast any IMansionInteractable
-            _hoveredInteractable = null;
-            if (CameraTransform != null)
+            // Smart interactable targeting (exact center raycast + gentle magnetic aim-assist for small props on shelves!)
+            _hoveredInteractable = FindHoveredInteractable();
+
+            // Update white outline hover highlight & live translucent placement ghost
+            UpdateHoverOutlineAndPlacementGhost();
+
+            if (kb != null && kb.eKey.wasPressedThisFrame)
             {
-                Ray ray = new Ray(CameraTransform.position, CameraTransform.forward);
-                if (Physics.Raycast(ray, out RaycastHit hit, InteractRange, ~0, QueryTriggerInteraction.Collide))
-                    _hoveredInteractable = hit.collider.GetComponentInParent<IMansionInteractable>();
+                var heldProp = MansionBreakableProp.ActiveHeldProp;
+                if (heldProp != null)
+                {
+                    // While carrying a porcelain item, still allow [E] to open/close doors or cabinet doors;
+                    // otherwise [E] places cleanly on a flat surface (table/shelf/floor), or drops if aiming into midair!
+                    if (_hoveredInteractable is MansionCabinetPart || _hoveredInteractable is MansionDoor)
+                    {
+                        _hoveredInteractable.Interact(this);
+                    }
+                    else if (_hasValidPlacementPose)
+                    {
+                        heldProp.PlaceOnSurface(_placementPos, _placementRot);
+                        _hasValidPlacementPose = false;
+                        if (_highlighter != null) _highlighter.ClearPlacementGhost();
+                    }
+                    else
+                    {
+                        heldProp.ReleaseFromHand(throwHard: false);
+                    }
+                }
+                else if (_hoveredInteractable != null)
+                {
+                    _hoveredInteractable.Interact(this);
+                    if (_highlighter != null) _highlighter.ClearHighlight();
+                }
+            }
+        }
+
+        private IMansionInteractable FindHoveredInteractable()
+        {
+            _debugAimHitText = "Không";
+            if (CameraTransform == null) return null;
+
+            Ray ray = new Ray(CameraTransform.position, CameraTransform.forward);
+            float maxDist = Mathf.Max(InteractRange, 3.1f);
+
+            // 1. Multi-hit center raycast sorted by distance:
+            //    skips player self-colliders & non-interactable triggers (like room Zone triggers!)
+            //    so invisible triggers can NEVER block picking up items on shelves.
+            var directHits = Physics.RaycastAll(ray, maxDist, ~0, QueryTriggerInteraction.Collide);
+            if (directHits != null && directHits.Length > 0)
+            {
+                System.Array.Sort(directHits, (a, b) => a.distance.CompareTo(b.distance));
+                for (int i = 0; i < directHits.Length; i++)
+                {
+                    Collider c = directHits[i].collider;
+                    if (c == null) continue;
+                    Transform t = c.transform;
+                    if (t == transform || t.IsChildOf(transform)) continue;
+
+                    var inter = c.GetComponentInParent<IMansionInteractable>();
+                    if (inter is MansionBreakableProp bpSelf && (bpSelf.IsHeld || bpSelf.IsBroken))
+                        continue;
+
+                    // Ignore invisible non-interactable triggers (room zone triggers, audio triggers, etc.)
+                    if (c.isTrigger && inter == null)
+                        continue;
+
+                    _debugAimHitText = $"{c.gameObject.name} ({directHits[i].distance:F2}m)";
+
+                    if (inter != null)
+                        return inter;
+
+                    // Hit a solid non-interactable surface (e.g. wooden shelf or cabinet backwall); fall through to aim-assist!
+                    break;
+                }
             }
 
-            if (_hoveredInteractable != null && kb != null && kb.eKey.wasPressedThisFrame)
-                _hoveredInteractable.Interact(this);
+            // 2. Generous magnetic SphereCast aim-assist for small props (teacups, thin plates, teapots, keys, notes)
+            //    so players never have to pixel-hunt thin rims inside the China Cabinet!
+            var sphereHits = Physics.SphereCastAll(ray, 0.14f, maxDist, ~0, QueryTriggerInteraction.Collide);
+            if (sphereHits == null || sphereHits.Length == 0) return null;
+
+            IMansionInteractable best = null;
+            float bestScore = float.PositiveInfinity;
+
+            for (int i = 0; i < sphereHits.Length; i++)
+            {
+                Collider col = sphereHits[i].collider;
+                if (col == null) continue;
+                Transform ct = col.transform;
+                if (ct == transform || ct.IsChildOf(transform)) continue;
+
+                var interactable = col.GetComponentInParent<IMansionInteractable>();
+                if (interactable == null) continue;
+
+                bool isSmallProp = interactable is MansionBreakableProp ||
+                                   interactable is MansionPickupItem ||
+                                   interactable is MansionDocument;
+                if (!isSmallProp) continue;
+
+                if (interactable is MansionBreakableProp bp && (bp.IsHeld || bp.IsBroken)) continue;
+
+                Vector3 targetCenter = col.bounds.center;
+                Vector3 toTarget = targetCenter - ray.origin;
+                float dist = toTarget.magnitude;
+                if (dist > maxDist || dist < 0.05f) continue;
+
+                float angle = Vector3.Angle(ray.direction, toTarget / dist);
+                if (angle > 11.5f) continue;
+
+                // Clean line-of-sight check: blocks grabbing through closed cabinet doors or solid walls,
+                // while ignoring triggers, player capsule, thin shelf lips, and neighboring cups.
+                if (IsBlockedByClosedDoorOrWall(ray.origin, toTarget / dist, dist, interactable))
+                    continue;
+
+                float score = angle * 1.3f + dist * 0.55f;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = interactable;
+                }
+            }
+
+            if (best is Component bestComp)
+                _debugAimHitText = $"[Hỗ trợ] {bestComp.gameObject.name}";
+
+            return best;
+        }
+
+        private bool IsBlockedByClosedDoorOrWall(Vector3 origin, Vector3 dir, float targetDist, IMansionInteractable target)
+        {
+            var hits = Physics.RaycastAll(origin, dir, targetDist, ~0, QueryTriggerInteraction.Ignore);
+            if (hits == null || hits.Length == 0) return false;
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider c = hits[i].collider;
+                if (c == null) continue;
+                Transform t = c.transform;
+                if (t == transform || t.IsChildOf(transform)) continue;
+
+                var owner = c.GetComponentInParent<IMansionInteractable>();
+                if (ReferenceEquals(owner, target))
+                    return false; // Reached target cleanly!
+
+                // Closed glass/wood cabinet door or closed room door strictly blocks grabbing items behind it
+                if (owner is MansionCabinetPart cabPart)
+                {
+                    if (!cabPart.IsOpen) return true;
+                    continue;
+                }
+                if (owner is MansionDoor door)
+                {
+                    if (!door.IsOpen) return true;
+                    continue;
+                }
+
+                // Adjacent small breakable prop does not falsely hide another prop right behind it
+                if (owner is MansionBreakableProp)
+                    continue;
+
+                // If it's a solid wall/structure well in front of target (more than 12cm before target), block it
+                if (hits[i].distance < targetDist - 0.12f)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private void UpdateHoverOutlineAndPlacementGhost()
+        {
+            if (_highlighter == null) return;
+
+            var heldProp = MansionBreakableProp.ActiveHeldProp;
+            if (heldProp != null)
+            {
+                _highlighter.ClearHighlight();
+
+                bool aimingDoor = _hoveredInteractable is MansionCabinetPart || _hoveredInteractable is MansionDoor;
+                if (!aimingDoor && heldProp.TryGetPlacementPose(CameraTransform, transform, out _placementPos, out _placementRot))
+                {
+                    _hasValidPlacementPose = true;
+                    _highlighter.UpdatePlacementGhost(heldProp, true, _placementPos, _placementRot);
+                }
+                else
+                {
+                    _hasValidPlacementPose = false;
+                    _highlighter.ClearPlacementGhost();
+                }
+                return;
+            }
+
+            _hasValidPlacementPose = false;
+            _highlighter.ClearPlacementGhost();
+
+            // Crisp white silhouette outline when hovering pickable/breakable items (porcelain, keys, notes, switches)
+            GameObject outlineTarget = null;
+            if (_hoveredInteractable is Component comp)
+            {
+                if (_hoveredInteractable is MansionBreakableProp ||
+                    _hoveredInteractable is MansionPickupItem ||
+                    _hoveredInteractable is MansionDocument ||
+                    _hoveredInteractable is MansionPowerSwitch)
+                {
+                    outlineTarget = comp.gameObject;
+                }
+            }
+            _highlighter.SetHighlightedTarget(outlineTarget);
         }
 
         private void UpdateCaughtStabSequence(float unscaledDt)
@@ -1110,7 +1367,7 @@ namespace ThePencilRoom.Mansion
             if (_showAiDebugHud && _trackedDoctor != null)
             {
                 float panelW = 330f;
-                float panelH = 114f;
+                float panelH = 132f;
                 float x = Screen.width - panelW - 18f;
                 GUI.color = new Color(0.10f, 0.11f, 0.15f, 0.88f);
                 GUI.Box(new Rect(x, 16f, panelW, panelH), "");
@@ -1130,7 +1387,8 @@ namespace ThePencilRoom.Mansion
                 GUI.Label(new Rect(x + 12f, 44f, panelW - 24f, 20f), $"Chi tiết: {_trackedDoctor.StateDetailText}", _smallLabel);
                 GUI.Label(new Rect(x + 12f, 64f, panelW - 24f, 20f), $"Thị giác: {(see ? "NHÌN THẤY" : "Mất dấu")} | Phát hiện: {detPct:F0}%", _smallLabel);
                 GUI.Label(new Rect(x + 12f, 84f, panelW - 24f, 20f), $"Âm thanh nghe gần nhất: {soundStr}", _smallLabel);
-                GUI.Label(new Rect(x + 12f, 104f, panelW - 24f, 18f), "[G] Rơi đồ | [T] Đồng hồ | [H] Ẩn bảng | [R] Reset", _smallLabel);
+                GUI.Label(new Rect(x + 12f, 104f, panelW - 24f, 20f), $"Tâm ngắm: {_debugAimHitText}", _smallLabel);
+                GUI.Label(new Rect(x + 12f, 124f, panelW - 24f, 18f), "[G] Rơi đồ | [T] Đồng hồ | [H] Ẩn bảng | [R] Reset", _smallLabel);
             }
 
             // 2. Bottom-Left Compact Key Inventory
@@ -1181,15 +1439,35 @@ namespace ThePencilRoom.Mansion
                     "TRUE ENDING PREVIEW — BẠN ĐÃ THOÁT KHỎI KHU NHÀ GIÁO SƯ!\n(#08 – PENDING)", _centeredBold);
             }
 
-            // 5. Contextual Interaction Prompt
-            if (_hoveredInteractable != null)
+            // 5. Contextual Interaction Prompt & Held Breakable Prop HUD
+            var activeHeld = MansionBreakableProp.ActiveHeldProp;
+            bool showHover = _hoveredInteractable != null &&
+                             (activeHeld == null || _hoveredInteractable is MansionCabinetPart || _hoveredInteractable is MansionDoor);
+            if (showHover)
             {
                 string prompt = _hoveredInteractable.GetInteractPrompt(this);
-                float w = 520f;
-                GUI.color = new Color(0.07f, 0.08f, 0.10f, 0.90f);
-                GUI.Box(new Rect((Screen.width - w) * 0.5f, Screen.height - 76f, w, 36f), "");
+                if (!string.IsNullOrEmpty(prompt))
+                {
+                    float w = 520f;
+                    float y = activeHeld != null ? Screen.height - 118f : Screen.height - 76f;
+                    GUI.color = new Color(0.07f, 0.08f, 0.10f, 0.90f);
+                    GUI.Box(new Rect((Screen.width - w) * 0.5f, y, w, 36f), "");
+                    GUI.color = Color.white;
+                    GUI.Label(new Rect((Screen.width - w) * 0.5f, y, w, 36f), prompt, _centeredBold);
+                }
+            }
+
+            if (activeHeld != null)
+            {
+                float hw = 740f;
+                GUI.color = new Color(0.10f, 0.08f, 0.06f, 0.92f);
+                GUI.Box(new Rect((Screen.width - hw) * 0.5f, Screen.height - 74f, hw, 36f), "");
+                GUI.color = _hasValidPlacementPose ? new Color(0.86f, 0.98f, 0.88f) : new Color(0.98f, 0.90f, 0.62f);
+                string heldBarText = _hasValidPlacementPose
+                    ? $"Đang cầm: {activeHeld.PropName}  |  [E]/[Chuột phải] Đặt xuống  |  [Q] Thả rơi  |  [G]/[Chuột trái] Ném vỡ"
+                    : $"Đang cầm: {activeHeld.PropName}  |  [Q]/[E] Thả rơi  |  [G]/[Chuột trái] Ném vỡ";
+                GUI.Label(new Rect((Screen.width - hw) * 0.5f, Screen.height - 74f, hw, 36f), heldBarText, _centeredBold);
                 GUI.color = Color.white;
-                GUI.Label(new Rect((Screen.width - w) * 0.5f, Screen.height - 76f, w, 36f), prompt, _centeredBold);
             }
 
             // 6. Toast Banner

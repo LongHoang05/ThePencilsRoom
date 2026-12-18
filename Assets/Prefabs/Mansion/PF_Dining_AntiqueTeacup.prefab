@@ -1,0 +1,208 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &4083344700253380410
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1314245440366716867}
+  m_Layer: 0
+  m_Name: ModelOffset
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1314245440366716867
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4083344700253380410}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.01990676, y: 0.0470951, z: -0}
+  m_LocalScale: {x: 0.25871888, y: 0.25871888, z: 0.25871888}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 8020080419776544199}
+  m_Father: {fileID: 1167489270122209745}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &7438581303077092803
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1167489270122209745}
+  - component: {fileID: 468807472210839391}
+  - component: {fileID: 1088357653545836510}
+  - component: {fileID: 786248618370119950}
+  m_Layer: 0
+  m_Name: PF_Dining_AntiqueTeacup
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1167489270122209745
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7438581303077092803}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1314245440366716867}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &468807472210839391
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7438581303077092803}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.18442225, y: 0.09500001, z: 0.14460883}
+  m_Center: {x: 0, y: 0.047500007, z: 0}
+--- !u!54 &1088357653545836510
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7438581303077092803}
+  serializedVersion: 5
+  m_Mass: 0.35
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 1
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 3
+--- !u!114 &786248618370119950
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7438581303077092803}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1f9e1111c7e95d4ab462b653c076034, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ThePencilRoom.Mansion.MansionBreakableProp
+  PropName: "T\xE1ch Tr\xE0 S\u1EE9 C\u1ED5"
+  HoldLocalOffset: {x: 0.2, y: -0.15, z: 0.48}
+  HoldLocalEuler: {x: 5, y: -18, z: 0}
+  HoldFollowSpeed: 18
+  ThrowSpeed: 5.4
+  DropGentleSpeed: 0.55
+  BreakImpactSpeed: 1.85
+  BreakNoiseRadius: 14.5
+  ShardCount: 8
+  ShardLifetime: 12
+  FallbackShardColor: {r: 0.86, g: 0.83, b: 0.76, a: 1}
+  HiddenSceneObject: {fileID: 0}
+  HiddenPrefabToSpawn: {fileID: 0}
+  RevealOnPickup: 0
+  PlayRattleHintWhenHidden: 1
+  HiddenRevealToast: "C\xF3 v\u1EADt g\xEC \u0111\xF3 r\u01A1i ra t\u1EEB \u0111\u1ED1ng m\u1EA3nh s\u1EE9 v\u1EE1!"
+  RattleHintToast: "Nghe c\xF3 ti\u1EBFng l\xE1ch c\xE1ch b\xEAn trong... (Th\u1EA3 r\u01A1i [Q]/[E] ho\u1EB7c n\xE9m v\u1EE1 [G]/Chu\u1ED9t tr\xE1i)"
+--- !u!1001 &3189383744686958991
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1314245440366716867}
+    m_Modifications:
+    - target: {fileID: -4391014891970882488, guid: 9965327daccafb8469d964c704a967f6, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4391014891970882488, guid: 9965327daccafb8469d964c704a967f6, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4391014891970882488, guid: 9965327daccafb8469d964c704a967f6, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4391014891970882488, guid: 9965327daccafb8469d964c704a967f6, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -4391014891970882488, guid: 9965327daccafb8469d964c704a967f6, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4391014891970882488, guid: 9965327daccafb8469d964c704a967f6, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4391014891970882488, guid: 9965327daccafb8469d964c704a967f6, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4391014891970882488, guid: 9965327daccafb8469d964c704a967f6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4391014891970882488, guid: 9965327daccafb8469d964c704a967f6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4391014891970882488, guid: 9965327daccafb8469d964c704a967f6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -444027289594984898, guid: 9965327daccafb8469d964c704a967f6, type: 3}
+      propertyPath: m_Name
+      value: AntiqueTeacup
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: -4161369568681901532, guid: 9965327daccafb8469d964c704a967f6, type: 3}
+--- !u!4 &8020080419776544199 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -4391014891970882488, guid: 9965327daccafb8469d964c704a967f6, type: 3}
+  m_PrefabInstance: {fileID: 3189383744686958991}
+  m_PrefabAsset: {fileID: 0}

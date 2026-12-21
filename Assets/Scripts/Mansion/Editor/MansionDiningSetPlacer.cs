@@ -28,6 +28,12 @@ namespace ThePencilRoom.Mansion.Editor
         private const string CutleryGlbPath    = "Assets/Art/Mansion/Models/Dining/Cutlery.glb";
         private const string WineGlassGlbPath  = "Assets/Art/Mansion/Models/Dining/WineGlass.glb";
         private const string WineGlassFbxPath  = "Assets/Art/Mansion/Models/Dining/WineGlass.fbx";
+        private const string TrolleyFbxPath    = "Assets/Art/Mansion/Models/Dining/ServingTrolley.fbx";
+        private const string TrolleyTexDir     = "Assets/Art/Mansion/Models/Dining/Textures/ServingTrolley";
+        private const string TrolleyWoodMatPath   = "Assets/Art/Mansion/M_Mansion_TrolleyWood.mat";
+        private const string TrolleyBrassMatPath  = "Assets/Art/Mansion/M_Mansion_TrolleyBrass.mat";
+        private const string TrolleyWheelMatPath  = "Assets/Art/Mansion/M_Mansion_TrolleyWheels.mat";
+        private const string TrolleyHandleMatPath = "Assets/Art/Mansion/M_Mansion_TrolleyHandle.mat";
 
         private const string PrefabDir = "Assets/Prefabs/Mansion";
         private const string TablePrefabPath = PrefabDir + "/PF_Dining_WalnutTable.prefab";
@@ -41,6 +47,13 @@ namespace ThePencilRoom.Mansion.Editor
         private const string KnifePrefabPath      = PrefabDir + "/PF_Dining_CutleryKnife.prefab";
         private const string SpoonPrefabPath      = PrefabDir + "/PF_Dining_CutlerySpoon.prefab";
         private const string PlatePrefabPath      = PrefabDir + "/PF_Dining_AntiquePlate.prefab";
+        private const string TeapotPrefabPath     = PrefabDir + "/PF_Dining_AntiqueTeapot.prefab";
+        private const string TeacupPrefabPath     = PrefabDir + "/PF_Dining_AntiqueTeacup.prefab";
+        private const string TrolleyPrefabPath    = PrefabDir + "/PF_Dining_ServingTrolley.prefab";
+        private const string TrolleyInstanceName  = "Prop_Dining_ServingTrolley";
+        private const string TrolleyDecorGroupName = "ServingTrolley_Decor";
+
+        private const float TrolleyTargetHeight = 1.12f; // Grand 1950s mansion serving trolley (handle ~1.12m, upper serving tray ~0.86m!)
 
         private const string ClothMatPath    = "Assets/Art/Mansion/M_Mansion_DiningTablecloth.mat";
         private const string WineBottleGlassMatPath  = "Assets/Art/Mansion/M_Mansion_WineBottleGlass.mat";
@@ -510,6 +523,693 @@ namespace ThePencilRoom.Mansion.Editor
                 ? "used custom WineGlass model"
                 : "generated smooth 3D Crystal Goblet (WineGlass.fbx was empty 4KB — re-export from Blender anytime and re-run!)";
             Debug.Log($"[MansionDiningSetPlacer] DONE! Decorated Dining Table with {placed} items (6 place settings: Plates, Forks, Knives, Spoons, Crystal Wine Glasses + 3 Vintage Wine Bottles) | {glassNote} | Baked {bakedProbes} probes.");
+        }
+
+        /// <summary>
+        /// 1-click tool: imports ServingTrolley.fbx with extracted PBR textures, normalizes to authentic 0.88m height,
+        /// auto-detects the exact wooden top & bottom tray elevations (wood_table_001) to add open-shelf colliders,
+        /// places Prop_Dining_ServingTrolley beside the Kitchen <-> Dining Room doorway in MansionMap.unity,
+        /// decorates BOTH shelves with interactive tea & wine service (Teapot, Teacups, Plates, Wine Bottles, Crystal Glasses, Spoon),
+        /// and rebuilds NavMesh + Reflection Probes.
+        /// </summary>
+        [MenuItem("Tools/The Pencil Room/Place & Decorate Serving Trolley (MansionMap)")]
+        public static void PlaceAndDecorateServingTrolley()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                EditorUtility.DisplayDialog("Stop Play Mode First",
+                    "Hãy tắt Play Mode trước khi đặt xe đẩy phục vụ vào Phòng Ăn để lưu scene sạch sẽ.", "OK");
+                return;
+            }
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+            EnsureFolder(PrefabDir);
+
+            // 1. Extract embedded textures, build 4 authentic URP PBR materials & remap them onto ServingTrolley.fbx!
+            ConfigureServingTrolleyFbxImport(
+                out Material trolleyWoodMat,
+                out Material trolleyBrassMat,
+                out Material trolleyWheelMat,
+                out Material trolleyHandleMat);
+
+            // 2. Build upright, textured Serving Trolley prefab & auto-detect exact horizontal upper & lower wooden trays!
+            GameObject trolleyPrefab = BuildServingTrolleyPrefab(
+                trolleyWoodMat, trolleyBrassMat, trolleyWheelMat, trolleyHandleMat,
+                out Bounds topTrayBounds,
+                out bool hasLowerTray,
+                out Bounds lowerTrayBounds);
+
+            if (trolleyPrefab == null)
+            {
+                Debug.LogError("[MansionDiningSetPlacer] Không tìm thấy ServingTrolley.fbx tại " + TrolleyFbxPath);
+                return;
+            }
+
+            // 3. Open MansionMap.unity if not active
+            var scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != ScenePath)
+            {
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    return;
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
+
+            // 4. Place cleanly in North-West Dining Room right beside the Kitchen <-> Dining Room doorway (X=-15, Z=+5)
+            //    with generous walkways around the Dining Rug, Table, and Kitchen Door!
+            Transform propsF1 = GameObject.Find("Props_F1")?.transform ?? GameObject.Find("MansionMap_Root")?.transform;
+            GameObject existing = GameObject.Find(TrolleyInstanceName);
+            if (existing != null) UnityEngine.Object.DestroyImmediate(existing);
+
+            GameObject trolleyInst = (GameObject)PrefabUtility.InstantiatePrefab(trolleyPrefab, propsF1);
+            trolleyInst.name = TrolleyInstanceName;
+            trolleyInst.transform.position = new Vector3(-17.35f, FloorTopY, 4.05f);
+            trolleyInst.transform.rotation = Quaternion.Euler(0f, 152f, 0f); // angled naturally toward the Dining Table!
+            trolleyInst.transform.localScale = Vector3.one;
+            EditorUtility.SetDirty(trolleyInst);
+
+            // 5. Decorate the Serving Trolley shelves with interactive antique tea & wine service!
+            int decorCount = DecorateServingTrolleyShelves(trolleyInst, topTrayBounds, hasLowerTray, lowerTrayBounds);
+
+            // 6. Rebuild NavMesh so Doctor AI navigates cleanly around the trolley
+            var navSurface = Object.FindAnyObjectByType<NavMeshSurface>();
+            if (navSurface != null)
+                navSurface.BuildNavMesh();
+
+            // 7. Re-bake Reflection Probes & save scene
+            int bakedProbes = ReBakeReflectionProbes();
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+
+            Debug.Log($"[MansionDiningSetPlacer] DONE! Placed {TrolleyInstanceName} beside Kitchen doorway with {decorCount} interactive tea & wine props (topShelfY={topTrayBounds.max.y:F3}m, lowerShelf={(hasLowerTray ? lowerTrayBounds.max.y.ToString("F3") + "m" : "none")}) | NavMesh rebuilt | Baked {bakedProbes} probes.");
+        }
+
+        private static void ConfigureServingTrolleyFbxImport(
+            out Material woodMat,
+            out Material brassMat,
+            out Material wheelMat,
+            out Material handleMat)
+        {
+            woodMat = brassMat = wheelMat = handleMat = null;
+
+            var mi = AssetImporter.GetAtPath(TrolleyFbxPath) as ModelImporter;
+            if (mi == null) return;
+
+            EnsureFolder(TrolleyTexDir);
+            mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+            mi.materialLocation = ModelImporterMaterialLocation.InPrefab;
+            mi.importCameras = false;
+            mi.importLights = false;
+            mi.importAnimation = false;
+            mi.addCollider = false;
+            mi.normalCalculationMode = ModelImporterNormalCalculationMode.AreaAndAngleWeighted;
+
+            try { mi.ExtractTextures(TrolleyTexDir); } catch { /* textures already extracted */ }
+            mi.SaveAndReimport();
+
+            // Configure extracted textures (NormalMap on *_nor*, linear on *_rough*, crisp 2K cap!)
+            string fullTexDir = Path.GetFullPath(TrolleyTexDir);
+            if (Directory.Exists(fullTexDir))
+            {
+                foreach (var f in Directory.GetFiles(fullTexDir))
+                {
+                    if (f.EndsWith(".meta")) continue;
+                    string lower = Path.GetFileName(f).ToLowerInvariant();
+                    string assetPath = TrolleyTexDir + "/" + Path.GetFileName(f);
+                    var ti = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+                    if (ti == null) continue;
+
+                    bool dirty = false;
+                    if (lower.Contains("_nor") || lower.Contains("normal"))
+                    {
+                        if (ti.textureType != TextureImporterType.NormalMap)
+                        {
+                            ti.textureType = TextureImporterType.NormalMap;
+                            dirty = true;
+                        }
+                    }
+                    else if (lower.Contains("_rough") || lower.Contains("roughness"))
+                    {
+                        if (ti.sRGBTexture)
+                        {
+                            ti.sRGBTexture = false;
+                            dirty = true;
+                        }
+                    }
+                    if (ti.maxTextureSize > 2048) { ti.maxTextureSize = 2048; dirty = true; }
+                    if (ti.anisoLevel < 8) { ti.anisoLevel = 8; dirty = true; }
+                    if (dirty) ti.SaveAndReimport();
+                }
+            }
+
+            // Build explicit URP Lit PBR materials wired directly to the 4 extracted texture sets
+            Texture2D woodDiff  = LoadFirstTextureMatching(TrolleyTexDir, "wood_table_001_diff");
+            Texture2D woodNor   = LoadFirstTextureMatching(TrolleyTexDir, "wood_table_001_nor");
+            Texture2D brassTex  = LoadFirstTextureMatching(TrolleyTexDir, "9fa2cb39b3f58842");
+            Texture2D wheelTex  = LoadFirstTextureMatching(TrolleyTexDir, "a332c87cc5c8c79b");
+            Texture2D handleTex = LoadFirstTextureMatching(TrolleyTexDir, "656ee0fd4c7e993c");
+
+            woodMat   = CreateOrUpdateTrolleyMaterial(TrolleyWoodMatPath,   woodDiff,  woodNor, new Color(0.84f, 0.78f, 0.72f, 1f), metallic: 0.0f,  smoothness: 0.44f, bumpScale: 1.15f);
+            brassMat  = CreateOrUpdateTrolleyMaterial(TrolleyBrassMatPath,  brassTex,  null,    new Color(0.95f, 0.90f, 0.80f, 1f), metallic: 0.76f, smoothness: 0.58f, bumpScale: 1.0f);
+            wheelMat  = CreateOrUpdateTrolleyMaterial(TrolleyWheelMatPath,  wheelTex,  null,    Color.white,                        metallic: 0.22f, smoothness: 0.36f, bumpScale: 1.0f);
+            handleMat = CreateOrUpdateTrolleyMaterial(TrolleyHandleMatPath, handleTex, null,    Color.white,                        metallic: 0.28f, smoothness: 0.48f, bumpScale: 1.0f);
+
+            // Remap all 4 material slots directly on ServingTrolley.fbx
+            mi = AssetImporter.GetAtPath(TrolleyFbxPath) as ModelImporter;
+            if (mi != null)
+            {
+                if (woodMat != null)   mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "wood_table_001"), woodMat);
+                if (brassMat != null)  mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Mat_Xedong"),     brassMat);
+                if (wheelMat != null)  mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "banhxe"),         wheelMat);
+                if (handleMat != null) mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "CanTayCam"),      handleMat);
+                mi.SaveAndReimport();
+            }
+        }
+
+        private static Texture2D LoadFirstTextureMatching(string assetDir, string substring)
+        {
+            string fullDir = Path.GetFullPath(assetDir);
+            if (!Directory.Exists(fullDir)) return null;
+            foreach (var f in Directory.GetFiles(fullDir))
+            {
+                if (f.EndsWith(".meta")) continue;
+                string name = Path.GetFileName(f);
+                if (name.IndexOf(substring, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(assetDir + "/" + name);
+                    if (tex != null) return tex;
+                }
+            }
+            return null;
+        }
+
+        private static Material CreateOrUpdateTrolleyMaterial(
+            string matPath,
+            Texture2D albedo,
+            Texture2D normalMap,
+            Color tint,
+            float metallic,
+            float smoothness,
+            float bumpScale)
+        {
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(urpLit);
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            else if (mat.shader != urpLit) mat.shader = urpLit;
+
+            mat.SetColor("_BaseColor", tint);
+            if (albedo != null)
+            {
+                mat.SetTexture("_BaseMap", albedo);
+                mat.SetTextureScale("_BaseMap", Vector2.one);
+                mat.SetTextureOffset("_BaseMap", Vector2.zero);
+            }
+            if (normalMap != null)
+            {
+                mat.SetTexture("_BumpMap", normalMap);
+                mat.SetFloat("_BumpScale", bumpScale);
+                mat.EnableKeyword("_NORMALMAP");
+            }
+            mat.SetFloat("_Metallic", metallic);
+            mat.SetFloat("_Smoothness", smoothness);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static GameObject BuildServingTrolleyPrefab(
+            Material woodMat,
+            Material brassMat,
+            Material wheelMat,
+            Material handleMat,
+            out Bounds topTrayBounds,
+            out bool hasLowerTray,
+            out Bounds lowerTrayBounds)
+        {
+            topTrayBounds = new Bounds(new Vector3(0f, 0.72f, 0f), new Vector3(0.55f, 0.02f, 0.85f));
+            hasLowerTray = false;
+            lowerTrayBounds = new Bounds();
+
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(TrolleyFbxPath);
+            if (fbx == null) return null;
+
+            GameObject root = new GameObject("PF_Dining_ServingTrolley");
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+            model.transform.SetParent(holder, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            StripColliders(model);
+
+            // 1. Auto-detect TRUE upright axis directly from the 4 wheels (Wheel_Rear* & Caster_Wheel_*) -> trolley center!
+            //    Fixes Blender Z-up sideways FBX orientation 100% automatically so all 4 wheels sit on the floor & shelves lie flat!
+            Bounds rawAll = MeasureBounds(root);
+            Bounds wheelsB = new Bounds();
+            bool hasWheels = false;
+            foreach (var mf in model.GetComponentsInChildren<MeshFilter>(true))
+            {
+                string n = mf.gameObject.name.ToLowerInvariant();
+                if (n.Contains("wheel") || n.Contains("caster"))
+                {
+                    Bounds wb = MeasureSingleMeshWorldBounds(mf);
+                    if (wb.size.sqrMagnitude > 1e-6f)
+                    {
+                        if (!hasWheels) { wheelsB = wb; hasWheels = true; }
+                        else wheelsB.Encapsulate(wb);
+                    }
+                }
+            }
+            if (hasWheels)
+            {
+                Vector3 rawUp = rawAll.center - wheelsB.center;
+                Vector3 cardinalUp = DominantCardinalAxis(rawUp);
+                if (Vector3.Dot(cardinalUp, Vector3.up) < 0.99f)
+                {
+                    holder.localRotation = Quaternion.FromToRotation(cardinalUp, Vector3.up);
+                }
+            }
+
+            // 2. Align cart length cleanly along Z while preserving exact upright orientation!
+            Bounds uprightB = MeasureBounds(root);
+            if (uprightB.size.x > uprightB.size.z * 1.05f)
+                holder.localRotation = Quaternion.Euler(0f, 90f, 0f) * holder.localRotation;
+
+            // 3. Uniform scale to authentic 0.88m 1950s serving trolley height
+            Bounds oriented = MeasureBounds(root);
+            float scale = TrolleyTargetHeight / Mathf.Max(0.01f, oriented.size.y);
+            holder.localScale = Vector3.one * scale;
+
+            // 4. Pivot cleanly at bottom-center (Y = 0 right where all 4 wheels touch the wooden floor!)
+            Bounds scaled = MeasureBounds(root);
+            holder.localPosition = new Vector3(-scaled.center.x, -scaled.min.y, -scaled.center.z);
+
+            // 5. Explicitly bind our 4 URP PBR materials on every MeshRenderer (guarantees zero white fallback materials!)
+            foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = mr.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string mn = mats[i] != null ? mats[i].name.ToLowerInvariant() : "";
+                    if (mn.Contains("wood") && woodMat != null) { mats[i] = woodMat; changed = true; }
+                    else if ((mn.Contains("xedong") || mn.Contains("brass")) && brassMat != null) { mats[i] = brassMat; changed = true; }
+                    else if ((mn.Contains("banhxe") || mn.Contains("wheel")) && wheelMat != null) { mats[i] = wheelMat; changed = true; }
+                    else if ((mn.Contains("taycam") || mn.Contains("handle")) && handleMat != null) { mats[i] = handleMat; changed = true; }
+                }
+                if (changed) mr.sharedMaterials = mats;
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+            }
+
+            // 6. Auto-detect exact horizontal upper & lower wooden shelf trays from the wood submesh!
+            DetectTrolleyWoodenTrays(root, out topTrayBounds, out hasLowerTray, out lowerTrayBounds);
+
+            // Add clean open-shelf colliders so Player & Doctor AI don't walk through the cart,
+            // while BOTH shelves stay 100% open to [E] pickups AND catch placed/dropped dishes accurately!
+            Bounds fullB = MeasureBounds(root);
+            GameObject colGo = new GameObject("TrolleyColliders");
+            colGo.transform.SetParent(root.transform, false);
+            colGo.transform.localPosition = Vector3.zero;
+            colGo.transform.localRotation = Quaternion.identity;
+            colGo.transform.localScale = Vector3.one;
+
+            // Top wooden tray collider
+            var topCol = colGo.AddComponent<BoxCollider>();
+            float topThick = Mathf.Clamp(topTrayBounds.size.y, 0.016f, 0.045f);
+            topCol.center = new Vector3(topTrayBounds.center.x, topTrayBounds.max.y - topThick * 0.5f, topTrayBounds.center.z);
+            topCol.size = new Vector3(topTrayBounds.size.x, topThick, topTrayBounds.size.z);
+
+            if (hasLowerTray)
+            {
+                var lowCol = colGo.AddComponent<BoxCollider>();
+                float lowThick = Mathf.Clamp(lowerTrayBounds.size.y, 0.016f, 0.045f);
+                lowCol.center = new Vector3(lowerTrayBounds.center.x, lowerTrayBounds.max.y - lowThick * 0.5f, lowerTrayBounds.center.z);
+                lowCol.size = new Vector3(lowerTrayBounds.size.x, lowThick, lowerTrayBounds.size.z);
+            }
+
+            // Thin wheel/base collider at bottom for solid NavMesh & player foot collision without enclosing the shelves
+            var baseCol = colGo.AddComponent<BoxCollider>();
+            float baseH = hasLowerTray ? Mathf.Max(0.12f, lowerTrayBounds.min.y) : 0.24f;
+            baseCol.center = new Vector3(fullB.center.x, baseH * 0.5f, fullB.center.z);
+            baseCol.size = new Vector3(fullB.size.x * 0.88f, baseH, fullB.size.z * 0.88f);
+
+            MarkStaticVisual(holder.gameObject);
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, TrolleyPrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        /// <summary>
+        /// Uses an area-weighted Y histogram of flat upward-facing wooden triangles (normal.y > 0.92)
+        /// so the TWO largest horizontal surface peaks are ALWAYS the true upper & lower wooden trays
+        /// (100% immune to small turned-wood decorative rings on the corner posts!).
+        /// </summary>
+        private static void DetectTrolleyWoodenTrays(
+            GameObject root,
+            out Bounds topTray,
+            out bool hasLower,
+            out Bounds lowerTray)
+        {
+            Bounds fullB = MeasureBounds(root);
+            float h = Mathf.Max(0.2f, fullB.size.y);
+
+            const int numBins = 220; // ~5mm vertical resolution on a 1.12m trolley
+            float[] binArea = new float[numBins];
+            var flatTris = new List<(Vector3 a, Vector3 b, Vector3 c, float y, float area)>();
+
+            // Collect upward-facing horizontal triangles from the wood submesh first
+            CollectUpwardTrayTriangles(root, woodOnly: true, fullB, binArea, flatTris);
+            if (flatTris.Count < 8)
+            {
+                System.Array.Clear(binArea, 0, binArea.Length);
+                flatTris.Clear();
+                CollectUpwardTrayTriangles(root, woodOnly: false, fullB, binArea, flatTris);
+            }
+
+            if (flatTris.Count < 4)
+            {
+                topTray = new Bounds(new Vector3(fullB.center.x, fullB.min.y + h * 0.76f, fullB.center.z),
+                    new Vector3(fullB.size.x * 0.78f, 0.025f, fullB.size.z * 0.74f));
+                hasLower = true;
+                lowerTray = new Bounds(new Vector3(fullB.center.x, fullB.min.y + h * 0.24f, fullB.center.z),
+                    new Vector3(fullB.size.x * 0.76f, 0.025f, fullB.size.z * 0.72f));
+                return;
+            }
+
+            // Smooth bins slightly with neighbor +/-1 so tiny mesh Y variance merges into one clean tray peak
+            float[] smoothArea = new float[numBins];
+            for (int i = 0; i < numBins; i++)
+            {
+                float s = binArea[i];
+                if (i > 0) s += binArea[i - 1] * 0.5f;
+                if (i < numBins - 1) s += binArea[i + 1] * 0.5f;
+                smoothArea[i] = s;
+            }
+
+            // Peak 1: largest horizontal wooden area overall
+            int peak1 = -1;
+            float peak1Val = 0f;
+            for (int i = 0; i < numBins; i++)
+            {
+                if (smoothArea[i] > peak1Val) { peak1Val = smoothArea[i]; peak1 = i; }
+            }
+
+            // Peak 2: largest horizontal wooden area at least 22% of trolley height away from Peak 1
+            int minSepBins = Mathf.Max(20, Mathf.RoundToInt(numBins * 0.22f));
+            int peak2 = -1;
+            float peak2Val = 0f;
+            for (int i = 0; i < numBins; i++)
+            {
+                if (Mathf.Abs(i - peak1) < minSepBins) continue;
+                if (smoothArea[i] > peak2Val) { peak2Val = smoothArea[i]; peak2 = i; }
+            }
+
+            bool foundSecond = peak2 >= 0 && peak2Val >= peak1Val * 0.22f;
+            int topBin = peak1;
+            int lowBin = peak2;
+            if (foundSecond && lowBin > topBin)
+            {
+                int tmp = topBin; topBin = lowBin; lowBin = tmp;
+            }
+
+            float topTargetY = fullB.min.y + ((topBin + 0.5f) / numBins) * h;
+            topTray = ComputeTrayBoundsNearY(flatTris, topTargetY, 0.018f, fullB);
+
+            if (foundSecond)
+            {
+                float lowTargetY = fullB.min.y + ((lowBin + 0.5f) / numBins) * h;
+                lowerTray = ComputeTrayBoundsNearY(flatTris, lowTargetY, 0.018f, fullB);
+                hasLower = lowerTray.size.x > 0.18f && lowerTray.size.z > 0.18f;
+            }
+            else
+            {
+                hasLower = false;
+                lowerTray = new Bounds();
+            }
+        }
+
+        private static void CollectUpwardTrayTriangles(
+            GameObject root,
+            bool woodOnly,
+            Bounds fullB,
+            float[] binArea,
+            List<(Vector3 a, Vector3 b, Vector3 c, float y, float area)> outTris)
+        {
+            float h = Mathf.Max(0.2f, fullB.size.y);
+            int numBins = binArea.Length;
+
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh m = mf.sharedMesh;
+                var mr = mf.GetComponent<MeshRenderer>();
+                if (m == null || mr == null) continue;
+
+                var mats = mr.sharedMaterials;
+                var verts = m.vertices;
+                Transform t = mf.transform;
+
+                for (int sm = 0; sm < m.subMeshCount; sm++)
+                {
+                    if (woodOnly)
+                    {
+                        string mName = (sm < mats.Length && mats[sm] != null) ? mats[sm].name.ToLowerInvariant() : "";
+                        if (!mName.Contains("wood")) continue;
+                    }
+
+                    int[] tris = m.GetTriangles(sm);
+                    for (int i = 0; i + 2 < tris.Length; i += 3)
+                    {
+                        Vector3 a = t.TransformPoint(verts[tris[i]]);
+                        Vector3 b = t.TransformPoint(verts[tris[i + 1]]);
+                        Vector3 c = t.TransformPoint(verts[tris[i + 2]]);
+                        Vector3 cross = Vector3.Cross(b - a, c - a);
+                        float mag = cross.magnitude;
+                        if (mag < 1e-7f) continue;
+
+                        Vector3 n = cross / mag;
+                        if (n.y < 0.92f) continue; // strictly flat horizontal upward-facing shelf tops!
+
+                        float cy = (a.y + b.y + c.y) / 3f;
+                        float normY = (cy - fullB.min.y) / h;
+                        if (normY < 0.10f || normY > 0.92f) continue;
+
+                        float area = mag * 0.5f;
+                        int bin = Mathf.Clamp(Mathf.FloorToInt(normY * numBins), 0, numBins - 1);
+                        binArea[bin] += area;
+                        outTris.Add((a, b, c, cy, area));
+                    }
+                }
+            }
+        }
+
+        private static Bounds ComputeTrayBoundsNearY(
+            List<(Vector3 a, Vector3 b, Vector3 c, float y, float area)> flatTris,
+            float targetY,
+            float toleranceY,
+            Bounds fallbackB)
+        {
+            bool init = false;
+            Bounds res = new Bounds();
+            double weightedY = 0.0, totalArea = 0.0;
+
+            for (int i = 0; i < flatTris.Count; i++)
+            {
+                var tr = flatTris[i];
+                if (Mathf.Abs(tr.y - targetY) > toleranceY) continue;
+                weightedY += tr.y * tr.area;
+                totalArea += tr.area;
+                if (!init) { res = new Bounds(tr.a, Vector3.zero); init = true; }
+                else res.Encapsulate(tr.a);
+                res.Encapsulate(tr.b);
+                res.Encapsulate(tr.c);
+            }
+
+            if (!init)
+                return new Bounds(new Vector3(fallbackB.center.x, targetY, fallbackB.center.z),
+                    new Vector3(fallbackB.size.x * 0.75f, 0.02f, fallbackB.size.z * 0.72f));
+
+            // Use the exact area-weighted flat tray plane Y as max.y so no raised rim lip skews item height!
+            float exactSurfaceY = totalArea > 1e-6 ? (float)(weightedY / totalArea) : targetY;
+            Vector3 min = res.min;
+            Vector3 max = res.max;
+            max.y = exactSurfaceY;
+            min.y = exactSurfaceY - 0.022f;
+            res.SetMinMax(min, max);
+            return res;
+        }
+
+        private static int DecorateServingTrolleyShelves(
+            GameObject trolleyInst,
+            Bounds topTrayLocal,
+            bool hasLowerTray,
+            Bounds lowerTrayLocal)
+        {
+            if (trolleyInst == null) return 0;
+
+            // Load (or build if missing) our existing interactive antique tea & wine prefabs!
+            Material bottleGlassMat  = GetOrCreateWineBottleGlassMaterial();
+            Material crystalGlassMat = GetOrCreateCrystalWineGlassMaterial();
+            Material redWineMat      = GetOrCreateRedWineLiquidMaterial();
+
+            GameObject bottlePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(WineBottlePrefabPath) ?? BuildWineBottlePrefab(bottleGlassMat, redWineMat);
+            GameObject glassPrefab  = AssetDatabase.LoadAssetAtPath<GameObject>(WineGlassPrefabPath)  ?? BuildWineGlassPrefab(crystalGlassMat, out _);
+            GameObject teapotPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(TeapotPrefabPath);
+            GameObject teacupPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(TeacupPrefabPath);
+            GameObject platePrefab  = AssetDatabase.LoadAssetAtPath<GameObject>(PlatePrefabPath);
+            GameObject spoonPrefab  = AssetDatabase.LoadAssetAtPath<GameObject>(SpoonPrefabPath) ?? BuildCutleryPiecePrefab("Cutlery_Spoon", SpoonPrefabPath, "PF_Dining_CutlerySpoon", "Thìa Bạc Cổ", 0.19f, flipFaceUp: true);
+
+            Transform oldGroup = trolleyInst.transform.Find(TrolleyDecorGroupName);
+            if (oldGroup != null) UnityEngine.Object.DestroyImmediate(oldGroup.gameObject);
+
+            Transform decorRoot = new GameObject(TrolleyDecorGroupName).transform;
+            decorRoot.SetParent(trolleyInst.transform, false);
+            decorRoot.localPosition = Vector3.zero;
+            decorRoot.localRotation = Quaternion.identity;
+            decorRoot.localScale = Vector3.one;
+
+            int count = 0;
+
+            // ===================== UPPER TRAY: Afternoon Tea & Wine Service (clean spacious layout, zero overlap!) =====================
+            float topY = topTrayLocal.max.y;
+            float tx = topTrayLocal.center.x;
+            float tz = topTrayLocal.center.z;
+            float halfW = Mathf.Max(0.18f, topTrayLocal.extents.x - 0.10f);
+            float halfL = Mathf.Max(0.24f, topTrayLocal.extents.z - 0.11f);
+
+            // 1. Hero Antique Teapot + 2 well-spaced Teacups + Silver Spoon on the front half of the upper tray
+            if (teapotPrefab != null)
+            {
+                count += SpawnOnTrolleyTray(teapotPrefab, decorRoot, trolleyInst.transform, "Trolley_Top_Teapot",
+                    new Vector3(tx - halfW * 0.34f, topY, tz + halfL * 0.42f), Quaternion.Euler(0f, -38f, 0f), topY);
+            }
+            if (teacupPrefab != null)
+            {
+                count += SpawnOnTrolleyTray(teacupPrefab, decorRoot, trolleyInst.transform, "Trolley_Top_Teacup_1",
+                    new Vector3(tx + halfW * 0.52f, topY, tz + halfL * 0.62f), Quaternion.Euler(0f, 32f, 0f), topY);
+                count += SpawnOnTrolleyTray(teacupPrefab, decorRoot, trolleyInst.transform, "Trolley_Top_Teacup_2",
+                    new Vector3(tx + halfW * 0.56f, topY, tz + halfL * 0.04f), Quaternion.Euler(0f, -65f, 0f), topY);
+            }
+            if (spoonPrefab != null)
+            {
+                count += SpawnOnTrolleyTray(spoonPrefab, decorRoot, trolleyInst.transform, "Trolley_Top_Spoon",
+                    new Vector3(tx + halfW * 0.08f, topY, tz + halfL * 0.78f), Quaternion.Euler(0f, 76f, 0f), topY);
+            }
+
+            // 2. Vintage Bordeaux Wine Bottle (with sloshing wine!) + 2 Crystal Wine Glasses on the back half of the upper tray
+            if (bottlePrefab != null)
+            {
+                count += SpawnOnTrolleyTray(bottlePrefab, decorRoot, trolleyInst.transform, "Trolley_Top_WineBottle",
+                    new Vector3(tx - halfW * 0.52f, topY, tz - halfL * 0.48f), Quaternion.Euler(0f, 24f, 0f), topY);
+            }
+            if (glassPrefab != null)
+            {
+                GameObject g1 = SpawnOnTrolleyTrayReturn(glassPrefab, decorRoot, trolleyInst.transform, "Trolley_Top_WineGlass_1",
+                    new Vector3(tx + halfW * 0.14f, topY, tz - halfL * 0.40f), Quaternion.Euler(0f, 15f, 0f), topY);
+                if (g1 != null)
+                {
+                    count++;
+                    if (redWineMat != null) AddWineLiquidToGlass(g1, redWineMat);
+                }
+
+                GameObject g2 = SpawnOnTrolleyTrayReturn(glassPrefab, decorRoot, trolleyInst.transform, "Trolley_Top_WineGlass_2",
+                    new Vector3(tx + halfW * 0.54f, topY, tz - halfL * 0.66f), Quaternion.Euler(0f, -42f, 0f), topY);
+                if (g2 != null) count++;
+            }
+
+            // ===================== LOWER TRAY: Spare Wine Reserve & Stacked Plates =====================
+            if (hasLowerTray)
+            {
+                float lowY = lowerTrayLocal.max.y;
+                float lx = lowerTrayLocal.center.x;
+                float lz = lowerTrayLocal.center.z;
+                float lHalfW = Mathf.Max(0.16f, lowerTrayLocal.extents.x - 0.10f);
+                float lHalfL = Mathf.Max(0.22f, lowerTrayLocal.extents.z - 0.11f);
+                float headroom = topTrayLocal.min.y - lowY;
+
+                // Spare Bordeaux Wine Bottles (stand upright cleanly when headroom >= 0.34m, + 1 laid horizontally!)
+                if (bottlePrefab != null)
+                {
+                    bool canStandBottle = headroom >= 0.34f;
+                    count += SpawnOnTrolleyTray(bottlePrefab, decorRoot, trolleyInst.transform, "Trolley_Low_WineBottle_1",
+                        new Vector3(lx - lHalfW * 0.52f, lowY, lz - lHalfL * 0.44f),
+                        canStandBottle ? Quaternion.Euler(0f, 55f, 0f) : Quaternion.Euler(0f, 18f, 88f), lowY);
+
+                    count += SpawnOnTrolleyTray(bottlePrefab, decorRoot, trolleyInst.transform, "Trolley_Low_WineBottle_2",
+                        new Vector3(lx + lHalfW * 0.18f, lowY, lz - lHalfL * 0.50f),
+                        Quaternion.Euler(0f, 78f, 88f), lowY);
+                }
+
+                // Stack of 3 Antique Porcelain Plates + 1 Teacup spaced cleanly beside them
+                if (platePrefab != null)
+                {
+                    float plateStep = 0.0115f;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float py = lowY + i * plateStep;
+                        count += SpawnOnTrolleyTray(platePrefab, decorRoot, trolleyInst.transform, $"Trolley_Low_PlateStack_{i + 1}",
+                            new Vector3(lx + lHalfW * 0.30f, py, lz + lHalfL * 0.42f), Quaternion.Euler(0f, i * 19f, 0f), py);
+                    }
+                }
+                if (teacupPrefab != null)
+                {
+                    count += SpawnOnTrolleyTray(teacupPrefab, decorRoot, trolleyInst.transform, "Trolley_Low_Teacup",
+                        new Vector3(lx - lHalfW * 0.52f, lowY, lz + lHalfL * 0.48f), Quaternion.Euler(0f, -25f, 0f), lowY);
+                }
+            }
+
+            EditorUtility.SetDirty(decorRoot.gameObject);
+            return count;
+        }
+
+        private static int SpawnOnTrolleyTray(GameObject prefab, Transform parent, Transform trolleyRoot, string name, Vector3 localPos, Quaternion localRot, float trayLocalY)
+        {
+            return SpawnOnTrolleyTrayReturn(prefab, parent, trolleyRoot, name, localPos, localRot, trayLocalY) != null ? 1 : 0;
+        }
+
+        private static GameObject SpawnOnTrolleyTrayReturn(GameObject prefab, Transform parent, Transform trolleyRoot, string name, Vector3 localPos, Quaternion localRot, float trayLocalY)
+        {
+            if (prefab == null) return null;
+            GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            inst.name = name;
+            inst.transform.localPosition = localPos;
+            inst.transform.localRotation = localRot;
+            inst.transform.localScale = Vector3.one;
+
+            // Snap lowest rendered vertex in trolley local space cleanly onto trayLocalY + 1mm!
+            float minLocalY = float.PositiveInfinity;
+            foreach (var mf in inst.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh m = mf.sharedMesh;
+                if (m == null) continue;
+                Transform t = mf.transform;
+                foreach (var v in m.vertices)
+                {
+                    Vector3 lp = trolleyRoot.InverseTransformPoint(t.TransformPoint(v));
+                    if (lp.y < minLocalY) minLocalY = lp.y;
+                }
+            }
+            if (!float.IsInfinity(minLocalY))
+            {
+                Vector3 lp = inst.transform.localPosition;
+                lp.y += (trayLocalY + 0.001f) - minLocalY;
+                inst.transform.localPosition = lp;
+            }
+
+            EditorUtility.SetDirty(inst);
+            return inst;
+        }
+
+        private static Vector3 DominantCardinalAxis(Vector3 v)
+        {
+            float ax = Mathf.Abs(v.x), ay = Mathf.Abs(v.y), az = Mathf.Abs(v.z);
+            if (ay >= ax && ay >= az) return v.y >= 0f ? Vector3.up : Vector3.down;
+            if (ax >= ay && ax >= az) return v.x >= 0f ? Vector3.right : Vector3.left;
+            return v.z >= 0f ? Vector3.forward : Vector3.back;
         }
 
         private static GameObject BuildWineBottlePrefab(Material bottleGlassMat, Material redWineMat)

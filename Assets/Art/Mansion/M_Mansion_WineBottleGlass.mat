@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_Mansion_WineBottleGlass
+  m_Shader: {fileID: 4800000, guid: 96e804c5f01c8664f8cd09f5a622eff8, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _AbsorptionStrength: 0.84
+    - _BodyDensity: 0.56
+    - _ChromaticDispersion: 0.0008
+    - _DustAmount: 0.14
+    - _EdgeDarkening: 0.55
+    - _EdgeStrength: 0.8
+    - _EnvReflectStrength: 0.3
+    - _FresnelF0: 0.06
+    - _FresnelPower: 2.3
+    - _GlossPower: 280
+    - _GlossPrimary: 220
+    - _GlossSecondary: 24
+    - _MaxAlpha: 0.96
+    - _MinAlpha: 0.76
+    - _RefractionStrength: 0.032
+    - _SpecStrength: 2.4
+    m_Colors:
+    - _AbsorptionColor: {r: 0.04, g: 0.24, b: 0.06, a: 1}
+    - _EdgeColor: {r: 0.05, g: 0.07, b: 0.02, a: 1}
+    - _GlassColor: {r: 0.24, g: 0.29, b: 0.08, a: 1}
+    - _RimColor: {r: 0.28, g: 0.56, b: 0.25, a: 0.95}
+    - _RimTint: {r: 0.45, g: 0.72, b: 0.42, a: 1}
+    - _SpecColor: {r: 1, g: 0.97, b: 0.88, a: 1}
+    - _TintColor: {r: 0.05, g: 0.2, b: 0.07, a: 0.78}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

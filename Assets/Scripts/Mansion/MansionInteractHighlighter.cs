@@ -114,6 +114,7 @@ namespace ThePencilRoom.Mansion
             {
                 MeshFilter srcMf = filters[i];
                 if (srcMf == null || srcMf.sharedMesh == null) continue;
+                if (srcMf.GetComponent<MansionLiquidWobble>() != null) continue;
                 var srcMr = srcMf.GetComponent<MeshRenderer>();
                 if (srcMr == null || !srcMr.enabled) continue;
 
@@ -200,6 +201,7 @@ namespace ThePencilRoom.Mansion
             {
                 MeshFilter srcMf = filters[i];
                 if (srcMf == null || srcMf.sharedMesh == null) continue;
+                if (srcMf.GetComponent<MansionLiquidWobble>() != null) continue;
                 var srcMr = srcMf.GetComponent<MeshRenderer>();
                 if (srcMr == null || !srcMr.enabled) continue;
 

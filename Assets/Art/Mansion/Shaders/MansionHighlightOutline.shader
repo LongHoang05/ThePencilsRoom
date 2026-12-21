@@ -12,7 +12,7 @@ Shader "Mansion/HighlightOutline"
         {
             "RenderType" = "Opaque"
             "RenderPipeline" = "UniversalPipeline"
-            "Queue" = "Geometry+20"
+            "Queue" = "Transparent+25"
         }
 
         Pass

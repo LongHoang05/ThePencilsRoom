@@ -21,9 +21,13 @@ namespace ThePencilRoom.Mansion
         public Vector3 HoldLocalEuler = new Vector3(5f, -18f, 0f);
         public float HoldFollowSpeed = 18f;
         [Tooltip("Khoảng cách tối đa có thể đặt nhẹ đồ sứ xuống bàn, kệ tủ hoặc sàn nhà.")]
-        public float MaxPlaceDistance = 2.75f;
+        public float MaxPlaceDistance = 1.95f;
 
         [Header("Rơi Vỡ & Vật Lý (Physics & Shatter)")]
+        [Tooltip("Bật cho đồ sứ/thủy tinh (rơi mạnh sẽ vỡ). Tắt cho đồ kim loại như dao, nĩa, thìa bạc (ném kêu leng keng thu hút Giáo sư mà không vỡ!).")]
+        public bool CanBreak = true;
+        [Tooltip("Phát âm thanh kim loại leng keng thay vì tiếng sứ (dành cho dao, nĩa, thìa bạc).")]
+        public bool UseMetallicSound = false;
         [Tooltip("Lực ném khi bấm [G] hoặc Chuột trái.")]
         public float ThrowSpeed = 5.4f;
         [Tooltip("Lực thả nhẹ khi bấm [Q] hoặc [E].")]
@@ -72,9 +76,18 @@ namespace ThePencilRoom.Mansion
         private Quaternion _placeTargetRot;
         private const float PlaceGlideDuration = 0.11f;
 
+        // First-person held hand sway inertia (gives tactile weight & drives realistic wine sloshing!)
+        private float _lastCamYaw;
+        private Vector3 _lastCamPos;
+        private float _swayRoll;
+        private float _swayPitch;
+        private float _bobPhase;
+        private bool _hasHoldSample;
+
         private static AudioClip _sharedShatterClip;
         private static AudioClip _sharedClinkClip;
         private static AudioClip _sharedRattleClip;
+        private static AudioClip _sharedMetalClangClip;
         private static BoxCollider _syncedTableCollider;
 
         private void Awake()
@@ -167,6 +180,9 @@ namespace ThePencilRoom.Mansion
             _isHeld = true;
             _isPlacingGlide = false;
             _armedForBreak = false;
+            _hasHoldSample = false;
+            _swayRoll = 0f;
+            _swayPitch = 0f;
 
             // Detach from cabinet shelf hierarchy so opening/closing cabinet doors never affects the held item
             if (transform.parent != null)
@@ -203,7 +219,7 @@ namespace ThePencilRoom.Mansion
             }
             else
             {
-                PlaySoundAt(GetOrCreateClinkClip(), transform.position, 0.45f);
+                PlaySoundAt(UseMetallicSound ? GetOrCreateMetalClangClip() : GetOrCreateClinkClip(), transform.position, UseMetallicSound ? 0.35f : 0.45f);
             }
         }
 
@@ -288,7 +304,8 @@ namespace ThePencilRoom.Mansion
             if (cam == null || !_isHeld || _isBroken) return false;
 
             Ray ray = new Ray(cam.position, cam.forward);
-            var hits = Physics.RaycastAll(ray, MaxPlaceDistance, ~0, QueryTriggerInteraction.Ignore);
+            float placeRange = Mathf.Clamp(MaxPlaceDistance, 1.0f, 1.95f);
+            var hits = Physics.RaycastAll(ray, placeRange, ~0, QueryTriggerInteraction.Ignore);
             if (hits == null || hits.Length == 0) return false;
 
             // Sort nearest hit first
@@ -376,7 +393,7 @@ namespace ThePencilRoom.Mansion
             _placeTargetRot = targetRot;
 
             SetCollidersEnabled(true);
-            PlaySoundAt(GetOrCreateClinkClip(), targetPos, 0.55f);
+            PlaySoundAt(UseMetallicSound ? GetOrCreateMetalClangClip() : GetOrCreateClinkClip(), targetPos, UseMetallicSound ? 0.40f : 0.55f);
         }
 
         private void LateUpdate()
@@ -400,7 +417,41 @@ namespace ThePencilRoom.Mansion
                 : (Camera.main != null ? Camera.main.transform : null);
             if (cam == null) return;
 
-            Vector3 desiredPos = cam.TransformPoint(HoldLocalOffset);
+            float dt = Mathf.Clamp(Time.deltaTime, 0.0001f, 0.05f);
+            float camYaw = cam.eulerAngles.y;
+            float camPitch = Mathf.DeltaAngle(0f, cam.eulerAngles.x);
+
+            if (!_hasHoldSample)
+            {
+                _lastCamYaw = camYaw;
+                _lastCamPos = cam.position;
+                _hasHoldSample = true;
+            }
+
+            // Compute natural wrist sway from mouse turn speed & player walking movement
+            float yawRate = Mathf.DeltaAngle(_lastCamYaw, camYaw) / dt;
+            Vector3 camVel = (cam.position - _lastCamPos) / dt;
+            _lastCamYaw = camYaw;
+            _lastCamPos = cam.position;
+
+            float horizSpeed = new Vector2(camVel.x, camVel.z).magnitude;
+            if (horizSpeed > 0.15f)
+                _bobPhase += dt * (horizSpeed * 2.35f);
+
+            float lateralSpeed = Vector3.Dot(camVel, cam.right);
+            float forwardSpeed = Vector3.Dot(camVel, new Vector3(cam.forward.x, 0f, cam.forward.z).normalized);
+
+            float targetRoll = Mathf.Clamp(-yawRate * 0.09f - lateralSpeed * 2.4f + Mathf.Sin(_bobPhase) * Mathf.Clamp01(horizSpeed * 0.25f) * 2.6f, -15f, 15f);
+            float targetPitch = Mathf.Clamp(forwardSpeed * 1.4f + Mathf.Cos(_bobPhase * 2f) * Mathf.Clamp01(horizSpeed * 0.25f) * 1.6f, -10f, 10f);
+            _swayRoll = Mathf.Lerp(_swayRoll, targetRoll, 1f - Mathf.Exp(-9f * dt));
+            _swayPitch = Mathf.Lerp(_swayPitch, targetPitch, 1f - Mathf.Exp(-9f * dt));
+
+            Vector3 bobOffset = new Vector3(
+                Mathf.Sin(_bobPhase) * 0.007f * Mathf.Clamp01(horizSpeed * 0.35f),
+                Mathf.Abs(Mathf.Cos(_bobPhase)) * -0.009f * Mathf.Clamp01(horizSpeed * 0.35f),
+                0f);
+
+            Vector3 desiredPos = cam.TransformPoint(HoldLocalOffset + bobOffset);
             Vector3 fromEye = desiredPos - cam.position;
             float dist = fromEye.magnitude;
             if (dist > 0.05f && Physics.Raycast(cam.position, fromEye / dist, out RaycastHit hit, dist + 0.10f, ~0, QueryTriggerInteraction.Ignore))
@@ -408,10 +459,15 @@ namespace ThePencilRoom.Mansion
                 desiredPos = cam.position + (fromEye / dist) * Mathf.Max(0.26f, hit.distance - 0.10f);
             }
 
-            Quaternion desiredRot = cam.rotation * Quaternion.Euler(HoldLocalEuler);
-            float t = 1f - Mathf.Exp(-HoldFollowSpeed * Time.deltaTime);
+            // Keep held vessels naturally upright with gravity (only gentle 22% camera pitch + realistic hand sway!)
+            Quaternion uprightHold = Quaternion.Euler(
+                Mathf.Clamp(camPitch * 0.22f, -14f, 14f) + HoldLocalEuler.x + _swayPitch,
+                camYaw + HoldLocalEuler.y,
+                HoldLocalEuler.z + _swayRoll);
+
+            float t = 1f - Mathf.Exp(-HoldFollowSpeed * dt);
             transform.position = Vector3.Lerp(transform.position, desiredPos, t);
-            transform.rotation = Quaternion.Slerp(transform.rotation, desiredRot, t);
+            transform.rotation = Quaternion.Slerp(transform.rotation, uprightHold, t);
         }
 
         private void OnCollisionEnter(Collision collision)
@@ -427,14 +483,28 @@ namespace ThePencilRoom.Mansion
             Vector3 contactPos = collision.contactCount > 0 ? collision.GetContact(0).point : transform.position;
             Vector3 contactNormal = collision.contactCount > 0 ? collision.GetContact(0).normal : Vector3.up;
 
-            if (impactSpeed >= BreakImpactSpeed)
+            if (CanBreak && impactSpeed >= BreakImpactSpeed)
             {
                 Shatter(contactPos, contactNormal);
             }
-            else if (impactSpeed >= 0.45f && Time.time - _lastClinkTime > 0.25f)
+            else if (impactSpeed >= 0.45f && Time.time - _lastClinkTime > 0.22f)
             {
                 _lastClinkTime = Time.time;
-                PlaySoundAt(GetOrCreateClinkClip(), contactPos, Mathf.Clamp01(impactSpeed / BreakImpactSpeed) * 0.65f);
+                if (UseMetallicSound)
+                {
+                    float vol = Mathf.Clamp(impactSpeed / 3.5f, 0.25f, 0.92f);
+                    PlaySoundAt(GetOrCreateMetalClangClip(), contactPos, vol);
+                    if (impactSpeed >= 1.5f)
+                    {
+                        MansionNoiseBus.ObjectDrop(contactPos, gameObject, BreakNoiseRadius);
+                        if (MansionGameState.Instance != null)
+                            MansionGameState.Instance.EmitNoise(contactPos, BreakNoiseRadius);
+                    }
+                }
+                else
+                {
+                    PlaySoundAt(GetOrCreateClinkClip(), contactPos, Mathf.Clamp01(impactSpeed / BreakImpactSpeed) * 0.65f);
+                }
             }
         }
 
@@ -737,6 +807,38 @@ namespace ThePencilRoom.Mansion
             _sharedRattleClip = AudioClip.Create("ProceduralHiddenRattle", samples, 1, sampleRate, false);
             _sharedRattleClip.SetData(data, 0);
             return _sharedRattleClip;
+        }
+
+        private static AudioClip GetOrCreateMetalClangClip()
+        {
+            if (_sharedMetalClangClip != null) return _sharedMetalClangClip;
+
+            const int sampleRate = 22050;
+            const float duration = 0.42f;
+            int samples = Mathf.RoundToInt(sampleRate * duration);
+            float[] data = new float[samples];
+            float[] freqs = { 1840f, 3290f, 4870f, 6420f };
+            float[] decays = { 10f, 14f, 19f, 26f };
+            float[] bounces = { 0f, 0.085f, 0.165f };
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = (float)i / sampleRate;
+                float sig = 0f;
+                for (int b = 0; b < bounces.Length; b++)
+                {
+                    float dt = t - bounces[b];
+                    if (dt < 0f) continue;
+                    float amp = b == 0 ? 1.0f : (b == 1 ? 0.52f : 0.24f);
+                    for (int m = 0; m < freqs.Length; m++)
+                        sig += Mathf.Sin(2f * Mathf.PI * freqs[m] * dt) * Mathf.Exp(-dt * decays[m]) * (0.24f * amp);
+                }
+                data[i] = Mathf.Clamp(sig * 0.85f, -1f, 1f);
+            }
+
+            _sharedMetalClangClip = AudioClip.Create("ProceduralSilverwareClatter", samples, 1, sampleRate, false);
+            _sharedMetalClangClip.SetData(data, 0);
+            return _sharedMetalClangClip;
         }
     }
 }

@@ -27,7 +27,9 @@ namespace ThePencilRoom.Mansion
         public float StandCamY = 0.72f;
         public float CrouchCamY = 0.28f;
         public float MouseSensitivity = 0.14f;
-        public float InteractRange = 2.85f;
+        public float InteractRange = 2.35f;
+        [Tooltip("Tầm với tay để nhặt đồ nhỏ (đồ sứ, chìa khóa, tài liệu) — gần và thực tế hơn tầm mở cửa.")]
+        public float ItemPickupRange = 1.85f;
 
         [Header("Footstep Noise Intervals")]
         public float WalkStepInterval = 0.54f;
@@ -736,21 +738,22 @@ namespace ThePencilRoom.Mansion
             var activeHeldPrompt = MansionBreakableProp.ActiveHeldProp;
             if (activeHeldPrompt != null)
             {
+                string throwLabel = activeHeldPrompt.CanBreak ? "Ném vỡ" : "Ném";
                 if (_hoveredInteractable is MansionCabinetPart || _hoveredInteractable is MansionDoor)
                 {
                     string doorPrompt = _hoveredInteractable.GetInteractPrompt(this);
                     UIManager.GetOrCreate().ShowInteractPrompt(
-                        $"{doorPrompt}  |  [Q] Thả rơi  |  [G]/[Chuột trái] Ném vỡ");
+                        $"{doorPrompt}  |  [Q] Thả rơi  |  [G]/[Chuột trái] {throwLabel}");
                 }
                 else if (_hasValidPlacementPose)
                 {
                     UIManager.GetOrCreate().ShowInteractPrompt(
-                        $"Đang cầm: {activeHeldPrompt.PropName}  |  [E]/[Chuột phải] Đặt xuống  |  [Q] Thả rơi  |  [G]/[Chuột trái] Ném vỡ");
+                        $"Đang cầm: {activeHeldPrompt.PropName}  |  [E]/[Chuột phải] Đặt xuống  |  [Q] Thả rơi  |  [G]/[Chuột trái] {throwLabel}");
                 }
                 else
                 {
                     UIManager.GetOrCreate().ShowInteractPrompt(
-                        $"Đang cầm: {activeHeldPrompt.PropName}  |  [Q]/[E] Thả rơi  |  [G]/[Chuột trái] Ném vỡ");
+                        $"Đang cầm: {activeHeldPrompt.PropName}  |  [Q]/[E] Thả rơi  |  [G]/[Chuột trái] {throwLabel}");
                 }
             }
             else if (_hoveredInteractable != null)
@@ -802,12 +805,13 @@ namespace ThePencilRoom.Mansion
             if (CameraTransform == null) return null;
 
             Ray ray = new Ray(CameraTransform.position, CameraTransform.forward);
-            float maxDist = Mathf.Max(InteractRange, 3.1f);
+            float doorMaxDist = Mathf.Clamp(InteractRange, 1.5f, 2.45f);
+            float itemMaxDist = Mathf.Clamp(ItemPickupRange, 1.2f, doorMaxDist);
 
             // 1. Multi-hit center raycast sorted by distance:
             //    skips player self-colliders & non-interactable triggers (like room Zone triggers!)
             //    so invisible triggers can NEVER block picking up items on shelves.
-            var directHits = Physics.RaycastAll(ray, maxDist, ~0, QueryTriggerInteraction.Collide);
+            var directHits = Physics.RaycastAll(ray, doorMaxDist, ~0, QueryTriggerInteraction.Collide);
             if (directHits != null && directHits.Length > 0)
             {
                 System.Array.Sort(directHits, (a, b) => a.distance.CompareTo(b.distance));
@@ -829,16 +833,23 @@ namespace ThePencilRoom.Mansion
                     _debugAimHitText = $"{c.gameObject.name} ({directHits[i].distance:F2}m)";
 
                     if (inter != null)
+                    {
+                        bool isSmallItem = inter is MansionBreakableProp ||
+                                           inter is MansionPickupItem ||
+                                           inter is MansionDocument;
+                        if (isSmallItem && directHits[i].distance > itemMaxDist)
+                            return null; // Too far to pick up by hand — walk closer!
                         return inter;
+                    }
 
                     // Hit a solid non-interactable surface (e.g. wooden shelf or cabinet backwall); fall through to aim-assist!
                     break;
                 }
             }
 
-            // 2. Generous magnetic SphereCast aim-assist for small props (teacups, thin plates, teapots, keys, notes)
-            //    so players never have to pixel-hunt thin rims inside the China Cabinet!
-            var sphereHits = Physics.SphereCastAll(ray, 0.14f, maxDist, ~0, QueryTriggerInteraction.Collide);
+            // 2. Magnetic SphereCast aim-assist for small props (teacups, thin plates, teapots, keys, notes)
+            //    strictly within arm's-length ItemPickupRange!
+            var sphereHits = Physics.SphereCastAll(ray, 0.10f, itemMaxDist, ~0, QueryTriggerInteraction.Collide);
             if (sphereHits == null || sphereHits.Length == 0) return null;
 
             IMansionInteractable best = null;
@@ -864,10 +875,10 @@ namespace ThePencilRoom.Mansion
                 Vector3 targetCenter = col.bounds.center;
                 Vector3 toTarget = targetCenter - ray.origin;
                 float dist = toTarget.magnitude;
-                if (dist > maxDist || dist < 0.05f) continue;
+                if (dist > itemMaxDist || dist < 0.05f) continue;
 
                 float angle = Vector3.Angle(ray.direction, toTarget / dist);
-                if (angle > 11.5f) continue;
+                if (angle > 9.5f) continue;
 
                 // Clean line-of-sight check: blocks grabbing through closed cabinet doors or solid walls,
                 // while ignoring triggers, player capsule, thin shelf lips, and neighboring cups.

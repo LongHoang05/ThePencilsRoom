@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using Unity.AI.Navigation;
 using UnityEditor;
@@ -22,16 +23,45 @@ namespace ThePencilRoom.Mansion.Editor
         private const string ChairGlbPath = "Assets/Art/Mansion/Models/Dining/DiningChair_Walnut.glb";
         private const string RugGlbPath   = "Assets/Art/Mansion/Models/Dining/VintagePersianRug.glb";
         private const string ClothFbxPath = "Assets/Art/Mansion/Models/Dining/Tablecloth.fbx";
+        private const string CandelabraGlbPath = "Assets/Art/Mansion/Models/Dining/Candelabra.glb";
+        private const string WineBottleGlbPath = "Assets/Art/Mansion/Models/Dining/WineBottle.glb";
+        private const string CutleryGlbPath    = "Assets/Art/Mansion/Models/Dining/Cutlery.glb";
+        private const string WineGlassGlbPath  = "Assets/Art/Mansion/Models/Dining/WineGlass.glb";
+        private const string WineGlassFbxPath  = "Assets/Art/Mansion/Models/Dining/WineGlass.fbx";
 
         private const string PrefabDir = "Assets/Prefabs/Mansion";
         private const string TablePrefabPath = PrefabDir + "/PF_Dining_WalnutTable.prefab";
         private const string ChairPrefabPath = PrefabDir + "/PF_Dining_WalnutChair.prefab";
         private const string RugPrefabPath   = PrefabDir + "/PF_Dining_PersianRug.prefab";
         private const string ClothPrefabPath = PrefabDir + "/PF_Dining_Tablecloth.prefab";
+        private const string CandelabraPrefabPath = PrefabDir + "/PF_Dining_Candelabra.prefab";
+        private const string WineBottlePrefabPath = PrefabDir + "/PF_Dining_WineBottle.prefab";
+        private const string WineGlassPrefabPath  = PrefabDir + "/PF_Dining_WineGlass.prefab";
+        private const string ForkPrefabPath       = PrefabDir + "/PF_Dining_CutleryFork.prefab";
+        private const string KnifePrefabPath      = PrefabDir + "/PF_Dining_CutleryKnife.prefab";
+        private const string SpoonPrefabPath      = PrefabDir + "/PF_Dining_CutlerySpoon.prefab";
+        private const string PlatePrefabPath      = PrefabDir + "/PF_Dining_AntiquePlate.prefab";
+
         private const string ClothMatPath    = "Assets/Art/Mansion/M_Mansion_DiningTablecloth.mat";
+        private const string WineBottleGlassMatPath  = "Assets/Art/Mansion/M_Mansion_WineBottleGlass.mat";
+        private const string CrystalWineGlassMatPath = "Assets/Art/Mansion/M_Mansion_CrystalWineGlass.mat";
+        private const string RedWineLiquidMatPath     = "Assets/Art/Mansion/M_Mansion_RedWineLiquid.mat";
+        private const string CrystalWineGlassMeshPath = "Assets/Art/Mansion/Models/Dining/Mesh_Mansion_CrystalWineGlass.asset";
+        private const string RedWineLiquidMeshPath    = "Assets/Art/Mansion/Models/Dining/Mesh_Mansion_RedWineLiquid.asset";
+        private const string BottleWineLiquidMeshPath = "Assets/Art/Mansion/Models/Dining/Mesh_Mansion_BottleWineLiquid.asset";
+        private const string BanquetGroupName = "DiningTable_BanquetDecor";
+        private const string CandleWaxMatPath  = "Assets/Art/Mansion/M_Mansion_CandleWax.mat";
+        private const string CandleWickMatPath = "Assets/Art/Mansion/M_Mansion_CandleWick.mat";
+        private const string CandleFlameMatPath = "Assets/Art/Mansion/M_Mansion_CandleFlame.mat";
+        private const string CandleHaloMatPath  = "Assets/Art/Mansion/M_Mansion_CandleHalo.mat";
+        private const string CandleHaloTexPath  = "Assets/Art/Mansion/TexturesPBR/T_CandleHalo_Soft.png";
+        private const string CandleFlameMeshPath = "Assets/Art/Mansion/Models/Dining/Mesh_Mansion_CandleFlame.asset";
         private const string ClothExtractedTexDir = "Assets/Art/Mansion/Models/Dining/Textures";
         private const string DiningSetRootName = "DiningRoom_CenterSet";
         private const string ClothInstanceName = "Prop_Dining_Tablecloth";
+        private const string CandelabraInstanceName = "Prop_Dining_Candelabra";
+
+        private const float CandelabraTargetHeight = 0.58f; // Grand 1950s dining centerpiece (~58cm tall including center candle!)
 
         private const float ClothTopLift = 0.010f; // sits 1cm cleanly over walnut tabletop -> zero Z-fighting!
 
@@ -144,6 +174,9 @@ namespace ThePencilRoom.Mansion.Editor
             // 6. Snap existing tabletop gameplay items (Key_Mother & Radio_50s_Dining) cleanly ON TOP of the tablecloth!
             SnapTabletopItems(tableTopWorldY + ClothTopLift + 0.005f);
 
+            // 6b. Place lit 7-candle Antique Brass Candelabra on the center of the Dining Table if Candelabra.glb exists
+            PlaceCandelabraInstance(setRoot, new Vector3(SetCenterXZ.x, tableTopWorldY + ClothTopLift + 0.001f, SetCenterXZ.z + 0.16f));
+
             // 7. Rebuild NavMesh around the new walnut table & 6 chairs
             var navSurface = Object.FindAnyObjectByType<NavMeshSurface>();
             if (navSurface != null)
@@ -230,6 +263,1341 @@ namespace ThePencilRoom.Mansion.Editor
             EditorSceneManager.SaveScene(scene, ScenePath);
 
             Debug.Log($"[MansionDiningSetPlacer] DONE! Draped aged 1950s Tablecloth ({fitWidthX:F2}x{fitLengthZ:F2}m) at {clothTopPos:F2} | Baked {bakedProbes} probes.");
+        }
+
+        /// <summary>
+        /// Standalone 1-click tool: builds PF_Dining_Candelabra.prefab from Candelabra.glb with aged beeswax candles,
+        /// 7 animated 3D URP teardrop flames + soft billboard halos + 1 shared Perlin-flickering warm Point Light
+        /// (with [E] blow-out / relight & Doctor-draft flutter!), and places it flush on top of the Dining Tablecloth.
+        /// </summary>
+        [MenuItem("Tools/The Pencil Room/Place Lit Candelabra on Dining Table (MansionMap)")]
+        public static void PlaceLitCandelabraOnDiningTable()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                EditorUtility.DisplayDialog("Stop Play Mode First",
+                    "Hãy tắt Play Mode trước khi đặt chân nến vào Phòng Ăn để lưu scene sạch sẽ.", "OK");
+                return;
+            }
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+            EnsureFolder(PrefabDir);
+
+            var scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != ScenePath)
+            {
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    return;
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
+
+            // Detect exact live Dining Table / Tablecloth top surface so Candelabra sits 100% flush on the cloth!
+            GameObject tableGo = GameObject.Find("Prop_Dining_WalnutTable");
+            GameObject clothGo = GameObject.Find(ClothInstanceName);
+            Transform parent = GameObject.Find(DiningSetRootName)?.transform
+                               ?? tableGo?.transform.parent
+                               ?? GameObject.Find("Props_F1")?.transform;
+
+            Vector3 placePos = new Vector3(SetCenterXZ.x, FloorTopY + RugThickness + TableHeightY + ClothTopLift + 0.001f, SetCenterXZ.z + 0.16f);
+            if (tableGo != null)
+            {
+                Bounds tb = MeasureBounds(tableGo);
+                float topY = tb.max.y + ClothTopLift;
+                if (clothGo != null)
+                {
+                    Bounds cb = MeasureBounds(clothGo);
+                    if (cb.size.sqrMagnitude > 1e-4f)
+                        topY = Mathf.Max(tb.max.y, cb.max.y);
+                }
+                placePos = new Vector3(tb.center.x, topY + 0.001f, tb.center.z + 0.16f);
+            }
+
+            int flameCount = PlaceCandelabraInstance(parent, placePos);
+            if (flameCount <= 0)
+            {
+                Debug.LogError("[MansionDiningSetPlacer] Không tìm thấy Candelabra.glb tại " + CandelabraGlbPath);
+                return;
+            }
+
+            int bakedProbes = ReBakeReflectionProbes();
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+
+            Debug.Log($"[MansionDiningSetPlacer] DONE! Placed {CandelabraInstanceName} with {flameCount} animated 3D candle flames + soft halos + warm flickering Point Light at {placePos:F2} | Baked {bakedProbes} probes.");
+        }
+
+        /// <summary>
+        /// 1-click Dining Room banquet decorator:
+        /// - Creates realistic URP Forward+ Fresnel glass materials for WineBottle.glb (dark emerald Bordeaux glass, preserving label & cap)
+        ///   and Crystal Wine Glasses (auto-uses WineGlass.glb/.fbx if non-empty, otherwise generates a smooth lathe-turned 3D crystal goblet!)
+        /// - Splits Cutlery.glb into flat-laid Antique Silver Fork, Knife & Spoon prefabs
+        /// - Stages 6 full 1950s abandoned dinner place settings (Plates, Forks, Knives, Spoons, Crystal Wine Glasses with red wine, 3 Wine Bottles —
+        ///   with 1 tipped wine glass & 1 tipped bottle for horror storytelling!) flush on top of the Dining Tablecloth.
+        /// </summary>
+        [MenuItem("Tools/The Pencil Room/Decorate Dining Table (Wine, Glasses, Cutlery & Plates)")]
+        public static void DecorateDiningTableBanquet()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                EditorUtility.DisplayDialog("Stop Play Mode First",
+                    "Hãy tắt Play Mode trước khi trang trí bàn ăn để lưu scene sạch sẽ.", "OK");
+                return;
+            }
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+            EnsureFolder(PrefabDir);
+
+            var scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != ScenePath)
+            {
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    return;
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
+
+            Material bottleGlassMat  = GetOrCreateWineBottleGlassMaterial();
+            Material crystalGlassMat = GetOrCreateCrystalWineGlassMaterial();
+            Material redWineMat      = GetOrCreateRedWineLiquidMaterial();
+
+            GameObject bottlePrefab = BuildWineBottlePrefab(bottleGlassMat, redWineMat);
+            GameObject glassPrefab  = BuildWineGlassPrefab(crystalGlassMat, out bool usedCustomGlassModel);
+            GameObject forkPrefab   = BuildCutleryPiecePrefab("Cutlery_Fork",  ForkPrefabPath,  "PF_Dining_CutleryFork",  "Nĩa Bạc Cổ",  0.20f, flipFaceUp: true);
+            GameObject knifePrefab  = BuildCutleryPiecePrefab("Cutlery_Knife", KnifePrefabPath, "PF_Dining_CutleryKnife", "Dao Bạc Cổ",  0.23f, flipFaceUp: false);
+            GameObject spoonPrefab  = BuildCutleryPiecePrefab("Cutlery_Spoon", SpoonPrefabPath, "PF_Dining_CutlerySpoon", "Thìa Bạc Cổ", 0.19f, flipFaceUp: true);
+            GameObject platePrefab  = AssetDatabase.LoadAssetAtPath<GameObject>(PlatePrefabPath);
+
+            // Detect live Dining Table + Tablecloth exact center & top Y
+            GameObject tableGo = GameObject.Find("Prop_Dining_WalnutTable");
+            GameObject clothGo = GameObject.Find(ClothInstanceName);
+            Transform parent = GameObject.Find(DiningSetRootName)?.transform
+                               ?? tableGo?.transform.parent
+                               ?? GameObject.Find("Props_F1")?.transform;
+
+            Vector3 tableCenter = SetCenterXZ;
+            float surfaceY = FloorTopY + RugThickness + TableHeightY + ClothTopLift;
+            if (tableGo != null)
+            {
+                Bounds tb = MeasureBounds(tableGo);
+                tableCenter = new Vector3(tb.center.x, 0f, tb.center.z);
+                surfaceY = tb.max.y + ClothTopLift;
+                if (clothGo != null)
+                {
+                    Bounds cb = MeasureBounds(clothGo);
+                    if (cb.size.sqrMagnitude > 1e-4f)
+                        surfaceY = Mathf.Max(tb.max.y, cb.max.y);
+                }
+            }
+
+            GameObject existing = GameObject.Find(BanquetGroupName);
+            if (existing != null) UnityEngine.Object.DestroyImmediate(existing);
+
+            Transform banquetRoot = new GameObject(BanquetGroupName).transform;
+            if (parent != null) banquetRoot.SetParent(parent, false);
+            banquetRoot.position = Vector3.zero;
+            banquetRoot.rotation = Quaternion.identity;
+            banquetRoot.localScale = Vector3.one;
+
+            // Keep Key_Mother slightly tucked between center and plate so it never overlaps plates or candelabra
+            GameObject keyMother = GameObject.Find("Key_Mother");
+            if (keyMother != null)
+            {
+                keyMother.transform.position = new Vector3(tableCenter.x - 0.14f, surfaceY + 0.035f, tableCenter.z - 0.12f);
+                EditorUtility.SetDirty(keyMother.transform);
+            }
+
+            int placed = 0;
+            float[] zSlots = { -0.92f, 0.00f, +0.92f };
+            float seatOffsetX = 0.42f; // comfortably near table edge (half-width = 0.67m)
+
+            // 1. Six full 1950s dining place settings (3 West side facing East, 3 East side facing West)
+            for (int side = 0; side < 2; side++)
+            {
+                bool isWest = side == 0;
+                float dirX = isWest ? -1f : 1f;
+                // Guest facing direction into the table: West guest faces +X (yaw +90), East guest faces -X (yaw -90)
+                float guestYaw = isWest ? 90f : -90f;
+                // Guest's RIGHT vector along the table Z axis: West guest's right is -Z, East guest's right is +Z
+                float rightZ = isWest ? -1f : 1f;
+
+                for (int i = 0; i < zSlots.Length; i++)
+                {
+                    string seatTag = (isWest ? "W" : "E") + i;
+                    float sx = tableCenter.x + dirX * seatOffsetX;
+                    float sz = tableCenter.z + zSlots[i];
+                    bool isAbandonedSeat = isWest && i == 1; // Matches the hastily pulled-out chair ChairW_1!
+
+                    // A) Antique Porcelain Plate (breakable!)
+                    if (platePrefab != null)
+                    {
+                        float plateNudge = isAbandonedSeat ? 0.03f : 0f;
+                        placed += SpawnOnTableSurface(platePrefab, banquetRoot, $"Banquet_Plate_{seatTag}",
+                            new Vector3(sx + dirX * plateNudge, surfaceY, sz),
+                            Quaternion.Euler(0f, guestYaw + (i * 11f - 9f), 0f), surfaceY);
+                    }
+
+                    // B) Antique Silver Fork (to the guest's LEFT of the plate)
+                    if (forkPrefab != null)
+                    {
+                        float forkTwist = isAbandonedSeat ? 14f : (i - 1) * 2.5f;
+                        placed += SpawnOnTableSurface(forkPrefab, banquetRoot, $"Banquet_Fork_{seatTag}",
+                            new Vector3(sx, surfaceY, sz - rightZ * 0.185f),
+                            Quaternion.Euler(0f, guestYaw + forkTwist, 0f), surfaceY);
+                    }
+
+                    // C) Antique Silver Knife (to the guest's RIGHT of the plate)
+                    if (knifePrefab != null)
+                    {
+                        float knifeTwist = isAbandonedSeat ? -18f : (1 - i) * 2f;
+                        placed += SpawnOnTableSurface(knifePrefab, banquetRoot, $"Banquet_Knife_{seatTag}",
+                            new Vector3(sx, surfaceY, sz + rightZ * 0.180f),
+                            Quaternion.Euler(0f, guestYaw + knifeTwist, 0f), surfaceY);
+                    }
+
+                    // D) Antique Silver Spoon (outside the knife on the guest's RIGHT)
+                    if (spoonPrefab != null)
+                    {
+                        placed += SpawnOnTableSurface(spoonPrefab, banquetRoot, $"Banquet_Spoon_{seatTag}",
+                            new Vector3(sx - dirX * 0.01f, surfaceY, sz + rightZ * 0.245f),
+                            Quaternion.Euler(0f, guestYaw + (i - 1) * 3f, 0f), surfaceY);
+                    }
+
+                    // E) Crystal Wine Glass (upper-right of the plate; tipped over naturally on its side at the abandoned seat!)
+                    if (glassPrefab != null)
+                    {
+                        Vector3 gPos = new Vector3(sx - dirX * 0.165f, surfaceY, sz + rightZ * 0.165f);
+                        Quaternion gRot = isAbandonedSeat
+                            ? Quaternion.Euler(0f, guestYaw + 38f, 79f) // natural resting angle where both foot edge & bowl rim touch cloth!
+                            : Quaternion.Euler(0f, guestYaw + i * 25f, 0f);
+                        GameObject glassInst = SpawnOnTableSurfaceReturn(glassPrefab, banquetRoot, $"Banquet_WineGlass_{seatTag}", gPos, gRot, surfaceY);
+                        if (glassInst != null)
+                        {
+                            placed++;
+                            // Add a creepy half-drunk measure of deep crimson red wine inside 3 upright glasses!
+                            if (!isAbandonedSeat && (i == 0 || (isWest && i == 2)) && redWineMat != null)
+                                AddWineLiquidToGlass(glassInst, redWineMat);
+                        }
+                    }
+                }
+            }
+
+            // 2. Three Vintage Bordeaux Wine Bottles (breakable & pickable!) flanking the Candelabra centerpiece
+            if (bottlePrefab != null)
+            {
+                // Upright bottle North-East of Candelabra
+                placed += SpawnOnTableSurface(bottlePrefab, banquetRoot, "Banquet_WineBottle_NE",
+                    new Vector3(tableCenter.x + 0.14f, surfaceY, tableCenter.z + 0.54f),
+                    Quaternion.Euler(0f, -35f, 0f), surfaceY);
+
+                // Upright bottle South-West of Candelabra
+                placed += SpawnOnTableSurface(bottlePrefab, banquetRoot, "Banquet_WineBottle_SW",
+                    new Vector3(tableCenter.x - 0.16f, surfaceY, tableCenter.z - 0.44f),
+                    Quaternion.Euler(0f, 118f, 0f), surfaceY);
+
+                // Tipped-over bottle near the South-East dining edge (subtle 1950s horror storytelling!)
+                placed += SpawnOnTableSurface(bottlePrefab, banquetRoot, "Banquet_WineBottle_Tipped",
+                    new Vector3(tableCenter.x + 0.10f, surfaceY, tableCenter.z - 0.68f),
+                    Quaternion.Euler(0f, 52f, 87f), surfaceY);
+            }
+
+            EditorUtility.SetDirty(banquetRoot.gameObject);
+            int bakedProbes = ReBakeReflectionProbes();
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+
+            string glassNote = usedCustomGlassModel
+                ? "used custom WineGlass model"
+                : "generated smooth 3D Crystal Goblet (WineGlass.fbx was empty 4KB — re-export from Blender anytime and re-run!)";
+            Debug.Log($"[MansionDiningSetPlacer] DONE! Decorated Dining Table with {placed} items (6 place settings: Plates, Forks, Knives, Spoons, Crystal Wine Glasses + 3 Vintage Wine Bottles) | {glassNote} | Baked {bakedProbes} probes.");
+        }
+
+        private static GameObject BuildWineBottlePrefab(Material bottleGlassMat, Material redWineMat)
+        {
+            GameObject glb = AssetDatabase.LoadAssetAtPath<GameObject>(WineBottleGlbPath);
+            if (glb == null)
+            {
+                Debug.LogWarning("[MansionDiningSetPlacer] WineBottle.glb not found at " + WineBottleGlbPath);
+                return null;
+            }
+
+            GameObject root = new GameObject("PF_Dining_WineBottle");
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(glb);
+            model.transform.SetParent(holder, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            // IMPORTANT: Do NOT overwrite model.transform.localScale — WineBottle.glb encodes bottle proportions in its root scale!
+            StripColliders(model);
+
+            // Uniform scale ONLY on parent holder to authentic 0.31m Bordeaux wine bottle height
+            Bounds rawB = MeasureBounds(root);
+            float scale = 0.31f / Mathf.Max(0.01f, rawB.size.y);
+            holder.localScale = Vector3.one * scale;
+
+            Bounds scaledB = MeasureBounds(root);
+            holder.localPosition = new Vector3(-scaledB.center.x, -scaledB.min.y, -scaledB.center.z);
+
+            // Replace ONLY the "Glass" material slot with realistic dark emerald-olive Fresnel wine bottle glass,
+            // preserving the vintage paper "labe" texture and deep red "Cap" capsule!
+            foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = mr.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string mName = mats[i] != null ? mats[i].name.ToLowerInvariant() : "";
+                    if (i == 0 || mName.Contains("glass"))
+                    {
+                        mats[i] = bottleGlassMat;
+                        changed = true;
+                    }
+                }
+                if (changed) mr.sharedMaterials = mats;
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+                mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            }
+
+            // Build exact inner bottle wine liquid mesh measured directly from WineBottle.glb's inner profile + slosh physics!
+            if (redWineMat != null)
+            {
+                Mesh bottleWineMesh = BuildConformingBottleLiquidMesh(root);
+                if (bottleWineMesh != null)
+                {
+                    GameObject wineGo = new GameObject("BottleWineLiquid");
+                    wineGo.transform.SetParent(root.transform, false);
+                    wineGo.transform.localPosition = Vector3.zero;
+                    wineGo.transform.localRotation = Quaternion.identity;
+                    wineGo.transform.localScale = Vector3.one;
+
+                    var wMf = wineGo.AddComponent<MeshFilter>();
+                    wMf.sharedMesh = bottleWineMesh;
+                    var wMr = wineGo.AddComponent<MeshRenderer>();
+                    wMr.sharedMaterial = redWineMat;
+                    wMr.shadowCastingMode = ShadowCastingMode.Off;
+                    wMr.receiveShadows = true;
+                    wMr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+
+                    var wobble = wineGo.AddComponent<MansionLiquidWobble>();
+                    wobble.LocalFillHeight = 0.215f;     // Classic Bordeaux fill line right at base of neck (like Photo 2!)
+                    wobble.LocalVolumeCenterY = 0.115f;  // Center of bottle body volume when tilted sideways
+                    wobble.MaxWobble = 0.42f;
+                    wobble.WobbleFrequency = 1.95f;
+                    wobble.RecoveryDamping = 2.15f;
+                    wobble.LinearImpulseGain = 3.0f;
+                    wobble.AngularImpulseGain = 0.90f;
+                }
+            }
+
+            Bounds finalB = MeasureBounds(root);
+            var box = root.AddComponent<BoxCollider>();
+            box.center = finalB.center;
+            box.size = new Vector3(Mathf.Max(0.07f, finalB.size.x), Mathf.Max(0.10f, finalB.size.y), Mathf.Max(0.07f, finalB.size.z));
+
+            var rb = root.AddComponent<Rigidbody>();
+            rb.mass = 0.85f;
+            rb.isKinematic = true;
+            rb.useGravity = true;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+
+            var prop = root.AddComponent<MansionBreakableProp>();
+            prop.PropName = "Chai Rượu Vang Cổ";
+            prop.HoldLocalOffset = new Vector3(0.22f, -0.17f, 0.54f);
+            prop.BreakImpactSpeed = 1.90f;
+            prop.BreakNoiseRadius = 17.5f;
+            prop.ShardCount = 12;
+            prop.FallbackShardColor = new Color(0.10f, 0.28f, 0.11f, 1f);
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, WineBottlePrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static GameObject BuildWineGlassPrefab(Material crystalGlassMat, out bool usedCustomModel)
+        {
+            usedCustomModel = false;
+            GameObject customAsset = AssetDatabase.LoadAssetAtPath<GameObject>(WineGlassGlbPath)
+                                     ?? AssetDatabase.LoadAssetAtPath<GameObject>(WineGlassFbxPath);
+
+            bool hasValidMesh = false;
+            if (customAsset != null)
+            {
+                foreach (var mf in customAsset.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (mf != null && mf.sharedMesh != null && mf.sharedMesh.vertexCount > 20)
+                    {
+                        hasValidMesh = true;
+                        break;
+                    }
+                }
+            }
+
+            GameObject root = new GameObject("PF_Dining_WineGlass");
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            if (hasValidMesh)
+            {
+                usedCustomModel = true;
+                GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(customAsset);
+                model.transform.SetParent(holder, false);
+                model.transform.localPosition = Vector3.zero;
+                model.transform.localRotation = Quaternion.identity;
+                StripColliders(model);
+
+                Bounds rawB = MeasureBounds(root);
+                float scale = 0.21f / Mathf.Max(0.01f, rawB.size.y);
+                holder.localScale = Vector3.one * scale;
+                Bounds scaledB = MeasureBounds(root);
+                holder.localPosition = new Vector3(-scaledB.center.x, -scaledB.min.y, -scaledB.center.z);
+
+                foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    var mats = new Material[Mathf.Max(1, mr.sharedMaterials.Length)];
+                    for (int i = 0; i < mats.Length; i++) mats[i] = crystalGlassMat;
+                    mr.sharedMaterials = mats;
+                    mr.shadowCastingMode = ShadowCastingMode.Off; // delicate clear crystal doesn't cast harsh opaque shadow
+                    mr.receiveShadows = false;
+                    mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                }
+            }
+            else
+            {
+                // Smooth lathe-turned 3D vintage crystal wine goblet (21cm tall) so Dining Room is ready immediately!
+                Mesh gobletMesh = GetOrCreateCrystalWineGlassMesh();
+                GameObject meshGo = new GameObject("CrystalGobletMesh");
+                meshGo.transform.SetParent(holder, false);
+                var mf = meshGo.AddComponent<MeshFilter>();
+                mf.sharedMesh = gobletMesh;
+                var mr = meshGo.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = crystalGlassMat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            }
+
+            Bounds finalB = MeasureBounds(root);
+            var box = root.AddComponent<BoxCollider>();
+            box.center = finalB.center;
+            box.size = new Vector3(Mathf.Max(0.075f, finalB.size.x), Mathf.Max(0.14f, finalB.size.y), Mathf.Max(0.075f, finalB.size.z));
+
+            var rb = root.AddComponent<Rigidbody>();
+            rb.mass = 0.28f;
+            rb.isKinematic = true;
+            rb.useGravity = true;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+
+            var prop = root.AddComponent<MansionBreakableProp>();
+            prop.PropName = "Ly Rượu Pha Lê";
+            prop.HoldLocalOffset = new Vector3(0.19f, -0.15f, 0.48f);
+            prop.BreakImpactSpeed = 1.70f;
+            prop.BreakNoiseRadius = 15.5f;
+            prop.ShardCount = 9;
+            prop.FallbackShardColor = new Color(0.88f, 0.94f, 0.92f, 1f);
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, WineGlassPrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static GameObject BuildCutleryPiecePrefab(string nodeName, string prefabPath, string rootName, string propDisplayName, float targetLength, bool flipFaceUp)
+        {
+            GameObject glb = AssetDatabase.LoadAssetAtPath<GameObject>(CutleryGlbPath);
+            if (glb == null)
+            {
+                Debug.LogWarning("[MansionDiningSetPlacer] Cutlery.glb not found at " + CutleryGlbPath);
+                return null;
+            }
+
+            // Instantiate temporarily, keep ONLY the requested cutlery node (Fork, Knife, or Spoon)
+            GameObject root = new GameObject(rootName);
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject tempModel = (GameObject)PrefabUtility.InstantiatePrefab(glb);
+            PrefabUtility.UnpackPrefabInstance(tempModel, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+
+            Transform foundNode = null;
+            foreach (var t in tempModel.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == nodeName)
+                {
+                    foundNode = t;
+                    break;
+                }
+            }
+
+            if (foundNode == null)
+            {
+                UnityEngine.Object.DestroyImmediate(tempModel);
+                UnityEngine.Object.DestroyImmediate(root);
+                return null;
+            }
+
+            foundNode.SetParent(holder, false);
+            foundNode.localPosition = Vector3.zero;
+            foundNode.localRotation = Quaternion.identity;
+            UnityEngine.Object.DestroyImmediate(tempModel);
+            StripColliders(foundNode.gameObject);
+
+            // Lay flat on table: Cutlery.glb pieces stand vertically along Y (length ~1.2..1.33m), so rotate +90 around X -> length along +Z!
+            Bounds rawB = MeasureBounds(root);
+            if (rawB.size.y > Mathf.Max(rawB.size.x, rawB.size.z) * 1.8f)
+            {
+                holder.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            }
+
+            // If after laying flat, width along X is thinner than thickness along Y (e.g. knife blade edge-up), roll 90 deg around Z so it lies flat!
+            Bounds flatCheck = MeasureBounds(root);
+            if (flatCheck.size.y > flatCheck.size.x * 1.35f)
+            {
+                holder.localRotation = Quaternion.Euler(0f, 0f, 90f) * holder.localRotation;
+            }
+
+            // Flip Fork & Spoon face-UP (180 deg roll around Z keeps tip pointing +Z while seating curved back snugly on the tablecloth!)
+            if (flipFaceUp)
+            {
+                holder.localRotation = Quaternion.Euler(0f, 0f, 180f) * holder.localRotation;
+            }
+
+            // Physically settle BOTH the front (bowl/tines/blade) AND back (handle tail) onto the exact same Y=0 plane
+            // so S-curved spoons & forks never have their handle sticking up in the air!
+            SettleTwoPointRestingPitch(root, holder);
+
+            Bounds oriented = MeasureBounds(root);
+            float maxHoriz = Mathf.Max(0.01f, Mathf.Max(oriented.size.x, oriented.size.z));
+            float scale = targetLength / maxHoriz;
+            holder.localScale = Vector3.one * scale;
+
+            Bounds scaled = MeasureBounds(root);
+            holder.localPosition = new Vector3(-scaled.center.x, -scaled.min.y, -scaled.center.z);
+
+            foreach (var mr in root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+            }
+
+            // Interactive silverware (Non-Static!): pick up [E], place down [E]/RMB, drop [Q], throw [G]/LMB (clatters metallically without breaking!)
+            Bounds finalB = MeasureBounds(root);
+            var box = root.AddComponent<BoxCollider>();
+            float colH = Mathf.Max(0.024f, finalB.size.y);
+            box.center = new Vector3(finalB.center.x, colH * 0.5f, finalB.center.z);
+            box.size = new Vector3(Mathf.Max(0.045f, finalB.size.x), colH, Mathf.Max(0.06f, finalB.size.z));
+
+            var rb = root.AddComponent<Rigidbody>();
+            rb.mass = 0.16f;
+            rb.isKinematic = true;
+            rb.useGravity = true;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+
+            var prop = root.AddComponent<MansionBreakableProp>();
+            prop.PropName = propDisplayName;
+            prop.CanBreak = false;
+            prop.UseMetallicSound = true;
+            prop.HoldLocalOffset = new Vector3(0.20f, -0.15f, 0.46f);
+            prop.HoldLocalEuler = new Vector3(8f, -25f, 0f);
+            prop.BreakNoiseRadius = 11.5f;
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static void AddWineLiquidToGlass(GameObject glassInst, Material redWineMat)
+        {
+            if (glassInst == null || redWineMat == null) return;
+
+            // Full inner-bowl wine volume mesh sliced dynamically by Mansion/LiquidWobble + MansionLiquidWobble.cs!
+            // Stays horizontal with gravity and sloshes organically inside the crystal goblet when carried/tilted/shaken!
+            Mesh wineMesh = GetOrCreateRedWineLiquidMesh();
+            if (wineMesh == null) return;
+
+            GameObject wineGo = new GameObject("RedWineLiquid");
+            wineGo.transform.SetParent(glassInst.transform, false);
+            wineGo.transform.localPosition = Vector3.zero;
+            wineGo.transform.localRotation = Quaternion.identity;
+            wineGo.transform.localScale = Vector3.one;
+
+            var mf = wineGo.AddComponent<MeshFilter>();
+            mf.sharedMesh = wineMesh;
+            var mr = wineGo.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = redWineMat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = true;
+            mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+
+            var wobble = wineGo.AddComponent<MansionLiquidWobble>();
+            wobble.LocalFillHeight = 0.150f;    // Half-drunk generous pour in the middle of the crystal bowl
+            wobble.LocalVolumeCenterY = 0.136f; // Gravity pivot center inside bowl
+            wobble.MaxWobble = 0.46f;
+            wobble.WobbleFrequency = 2.25f;
+            wobble.RecoveryDamping = 2.25f;
+            wobble.LinearImpulseGain = 3.5f;
+            wobble.AngularImpulseGain = 1.05f;
+        }
+
+        private static int SpawnOnTableSurface(GameObject prefab, Transform parent, string name, Vector3 pos, Quaternion rot, float surfaceY)
+        {
+            return SpawnOnTableSurfaceReturn(prefab, parent, name, pos, rot, surfaceY) != null ? 1 : 0;
+        }
+
+        private static GameObject SpawnOnTableSurfaceReturn(GameObject prefab, Transform parent, string name, Vector3 pos, Quaternion rot, float surfaceY)
+        {
+            if (prefab == null) return null;
+            GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            inst.name = name;
+            inst.transform.position = pos;
+            inst.transform.rotation = rot;
+            inst.transform.localScale = Vector3.one;
+
+            // Snap lowest rendered vertex (works for upright AND tipped-over glasses/bottles!) snug onto the soft linen cloth!
+            Bounds wb = MeasureBounds(inst);
+            if (wb.size.sqrMagnitude > 1e-6f)
+            {
+                Vector3 p = inst.transform.position;
+                p.y += (surfaceY - 0.0005f) - wb.min.y;
+                inst.transform.position = p;
+            }
+
+            EditorUtility.SetDirty(inst);
+            return inst;
+        }
+
+        /// <summary>
+        /// Computes the exact 2-point gravity resting pitch around X so BOTH the front (spoon bowl / fork neck)
+        /// and the back (handle tail) touch the exact same Y=0 tabletop plane — zero floating handle!
+        /// </summary>
+        private static void SettleTwoPointRestingPitch(GameObject root, Transform holder)
+        {
+            for (int iter = 0; iter < 3; iter++)
+            {
+                Bounds b = MeasureBounds(root);
+                float midZ = b.center.z;
+                float spanZ = Mathf.Max(0.01f, b.size.z);
+
+                float frontMinY = float.PositiveInfinity, frontZ = midZ;
+                float backMinY  = float.PositiveInfinity, backZ  = midZ;
+
+                foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    Mesh m = mf.sharedMesh;
+                    if (m == null) continue;
+                    Transform t = mf.transform;
+                    foreach (var v in m.vertices)
+                    {
+                        Vector3 wp = t.TransformPoint(v);
+                        // Split cleanly into front half (z > mid + 10% span) and back half (z < mid - 10% span)
+                        if (wp.z > midZ + spanZ * 0.08f)
+                        {
+                            if (wp.y < frontMinY) { frontMinY = wp.y; frontZ = wp.z; }
+                        }
+                        else if (wp.z < midZ - spanZ * 0.08f)
+                        {
+                            if (wp.y < backMinY) { backMinY = wp.y; backZ = wp.z; }
+                        }
+                    }
+                }
+
+                if (float.IsInfinity(frontMinY) || float.IsInfinity(backMinY)) break;
+                float dz = frontZ - backZ;
+                if (Mathf.Abs(dz) < 1e-4f) break;
+
+                float pitchDeg = Mathf.Atan2(frontMinY - backMinY, dz) * Mathf.Rad2Deg;
+                if (Mathf.Abs(pitchDeg) < 0.08f) break;
+
+                holder.localRotation = Quaternion.Euler(pitchDeg, 0f, 0f) * holder.localRotation;
+            }
+        }
+
+        private static Material GetOrCreateWineBottleGlassMaterial()
+        {
+            Shader glassShader = Shader.Find("Mansion/CrystalGlass") ?? Shader.Find("Universal Render Pipeline/Lit");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(WineBottleGlassMatPath);
+            if (mat == null)
+            {
+                mat = new Material(glassShader);
+                AssetDatabase.CreateAsset(mat, WineBottleGlassMatPath);
+            }
+            else if (mat.shader != glassShader) mat.shader = glassShader;
+
+            // Matches Reference Photo 2: rich antique olive-amber-green glass bottle, translucent enough to clearly see
+            // the sloshing dark red wine level inside the neck & shoulders + crisp vertical glossy reflection streaks & light dust!
+            mat.SetColor("_GlassColor", new Color(0.24f, 0.29f, 0.08f, 1.0f));
+            mat.SetColor("_EdgeColor", new Color(0.05f, 0.07f, 0.02f, 1.0f));
+            mat.SetColor("_SpecColor", new Color(1.0f, 0.97f, 0.88f, 1.0f));
+            mat.SetFloat("_BodyDensity", 0.56f);
+            mat.SetFloat("_EdgeStrength", 0.80f);
+            mat.SetFloat("_RefractionStrength", 0.032f);
+            mat.SetFloat("_ChromaticDispersion", 0.0008f);
+            mat.SetFloat("_FresnelPower", 2.3f);
+            mat.SetFloat("_GlossPrimary", 220f);
+            mat.SetFloat("_GlossSecondary", 24f);
+            mat.SetFloat("_SpecStrength", 2.4f);
+            mat.SetFloat("_DustAmount", 0.14f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material GetOrCreateCrystalWineGlassMaterial()
+        {
+            Shader glassShader = Shader.Find("Mansion/CrystalGlass") ?? Shader.Find("Universal Render Pipeline/Lit");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(CrystalWineGlassMatPath);
+            if (mat == null)
+            {
+                mat = new Material(glassShader);
+                AssetDatabase.CreateAsset(mat, CrystalWineGlassMatPath);
+            }
+            else if (mat.shader != glassShader) mat.shader = glassShader;
+
+            // Matches Reference Photo 3: crystal-clear refracted bowl center + unmistakable crisp dark grey/silver
+            // total-internal-reflection rim, stem & foot contours + gleaming candlelight specular highlights!
+            mat.SetColor("_GlassColor", new Color(0.92f, 0.95f, 0.94f, 1.0f));
+            mat.SetColor("_EdgeColor", new Color(0.16f, 0.18f, 0.20f, 1.0f));
+            mat.SetColor("_SpecColor", new Color(1.0f, 0.98f, 0.92f, 1.0f));
+            mat.SetFloat("_BodyDensity", 0.06f);
+            mat.SetFloat("_EdgeStrength", 0.78f);
+            mat.SetFloat("_RefractionStrength", 0.032f);
+            mat.SetFloat("_ChromaticDispersion", 0.0016f);
+            mat.SetFloat("_FresnelPower", 2.4f);
+            mat.SetFloat("_GlossPrimary", 280f);
+            mat.SetFloat("_GlossSecondary", 32f);
+            mat.SetFloat("_SpecStrength", 2.4f);
+            mat.SetFloat("_DustAmount", 0.0f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material GetOrCreateRedWineLiquidMaterial()
+        {
+            Shader liquidShader = Shader.Find("Mansion/LiquidWobble") ?? Shader.Find("Universal Render Pipeline/Lit");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(RedWineLiquidMatPath);
+            if (mat == null)
+            {
+                mat = new Material(liquidShader);
+                AssetDatabase.CreateAsset(mat, RedWineLiquidMatPath);
+            }
+            else if (mat.shader != liquidShader) mat.shader = liquidShader;
+
+            // Deep vintage ruby-garnet red wine with dynamic gravity-level cut plane, surface ripples & glowing crimson meniscus!
+            mat.SetColor("_SideColor", new Color(0.28f, 0.012f, 0.035f, 1f));
+            mat.SetColor("_SurfaceColor", new Color(0.46f, 0.025f, 0.06f, 1f));
+            mat.SetColor("_RimGlowColor", new Color(0.76f, 0.045f, 0.10f, 1f));
+            mat.SetColor("_MeniscusColor", new Color(0.88f, 0.14f, 0.20f, 1f));
+            mat.SetFloat("_MeniscusWidth", 0.0045f);
+            mat.SetFloat("_GlossPower", 128f);
+            mat.SetFloat("_SpecStrength", 1.45f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Mesh GetOrCreateCrystalWineGlassMesh()
+        {
+            // High-resolution silky-smooth blown crystal wine goblet (21cm tall, 40 radial slices, smooth curved bowl & flared foot!)
+            Vector2[] profile =
+            {
+                new Vector2(0.000f, 0.000f),
+                new Vector2(0.0355f, 0.000f),
+                new Vector2(0.0365f, 0.0020f),
+                new Vector2(0.0340f, 0.0042f),
+                new Vector2(0.0260f, 0.0068f),
+                new Vector2(0.0170f, 0.0102f),
+                new Vector2(0.0102f, 0.0148f),
+                new Vector2(0.0066f, 0.0215f),
+                new Vector2(0.0050f, 0.0320f),
+                new Vector2(0.0046f, 0.0560f),
+                new Vector2(0.0048f, 0.0800f),
+                new Vector2(0.0060f, 0.0940f),
+                new Vector2(0.0105f, 0.1015f),
+                new Vector2(0.0185f, 0.1080f),
+                new Vector2(0.0270f, 0.1160f),
+                new Vector2(0.0342f, 0.1255f),
+                new Vector2(0.0392f, 0.1365f),
+                new Vector2(0.0416f, 0.1485f),
+                new Vector2(0.0418f, 0.1610f),
+                new Vector2(0.0404f, 0.1740f),
+                new Vector2(0.0382f, 0.1870f),
+                new Vector2(0.0356f, 0.1995f),
+                new Vector2(0.0338f, 0.2090f),
+                new Vector2(0.0326f, 0.2102f), // thin smooth rim lip
+                new Vector2(0.0316f, 0.2088f),
+                new Vector2(0.0334f, 0.1992f),
+                new Vector2(0.0360f, 0.1865f),
+                new Vector2(0.0382f, 0.1735f),
+                new Vector2(0.0396f, 0.1605f),
+                new Vector2(0.0394f, 0.1485f),
+                new Vector2(0.0370f, 0.1368f),
+                new Vector2(0.0320f, 0.1262f),
+                new Vector2(0.0246f, 0.1174f),
+                new Vector2(0.0156f, 0.1112f),
+                new Vector2(0.0072f, 0.1082f),
+                new Vector2(0.000f,  0.1072f)
+            };
+
+            return BuildLatheMesh(profile, radialSegs: 40, "Mesh_Mansion_CrystalWineGlass", CrystalWineGlassMeshPath);
+        }
+
+        private static Mesh GetOrCreateRedWineLiquidMesh()
+        {
+            // Full inner-bowl volume (inset 1.5mm inside the crystal glass from bottom up to near the rim!)
+            // Mansion/LiquidWobble slices this volume dynamically along the gravity + slosh plane so wine can climb up
+            // the curved glass wall smoothly when tilted or shaken without EVER poking outside!
+            Vector2[] profile =
+            {
+                new Vector2(0.0000f, 0.1086f),
+                new Vector2(0.0068f, 0.1095f),
+                new Vector2(0.0145f, 0.1122f),
+                new Vector2(0.0232f, 0.1182f),
+                new Vector2(0.0305f, 0.1268f),
+                new Vector2(0.0354f, 0.1372f),
+                new Vector2(0.0378f, 0.1485f),
+                new Vector2(0.0380f, 0.1605f),
+                new Vector2(0.0366f, 0.1735f),
+                new Vector2(0.0344f, 0.1865f),
+                new Vector2(0.0318f, 0.1990f),
+                new Vector2(0.0300f, 0.2050f),
+                new Vector2(0.0000f, 0.2050f) // closed top cap (clipped away by LiquidWobble shader)
+            };
+
+            return BuildLatheMesh(profile, radialSegs: 40, "Mesh_Mansion_RedWineLiquid", RedWineLiquidMeshPath);
+        }
+
+        /// <summary>
+        /// Measures the exact radial profile of WineBottle.glb across 18 vertical slices, insets by 3.5mm for glass wall thickness,
+        /// and builds a smooth conforming inner liquid volume mesh so sloshing wine fills the bottle cleanly without ever poking out!
+        /// </summary>
+        private static Mesh BuildConformingBottleLiquidMesh(GameObject bottleRoot)
+        {
+            Bounds b = MeasureBounds(bottleRoot);
+            float minY = b.min.y + 0.014f; // above thick glass punt at bottom
+            float maxY = b.max.y - 0.048f; // up into the neck just below the red foil capsule!
+            if (maxY <= minY + 0.05f) return null;
+
+            const int slices = 18;
+            float[] maxRadii = new float[slices];
+            for (int i = 0; i < slices; i++) maxRadii[i] = 0f;
+
+            float cx = b.center.x, cz = b.center.z;
+            foreach (var mf in bottleRoot.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh m = mf.sharedMesh;
+                if (m == null) continue;
+                Transform t = mf.transform;
+                foreach (var v in m.vertices)
+                {
+                    Vector3 wp = t.TransformPoint(v);
+                    float ny = (wp.y - minY) / (maxY - minY);
+                    if (ny < -0.04f || ny > 1.04f) continue;
+                    int idx = Mathf.Clamp(Mathf.RoundToInt(ny * (slices - 1)), 0, slices - 1);
+                    float r = Mathf.Sqrt((wp.x - cx) * (wp.x - cx) + (wp.z - cz) * (wp.z - cz));
+                    if (r > maxRadii[idx]) maxRadii[idx] = r;
+                }
+            }
+
+            // Fill any empty slice by linear neighbor interpolation & inset by 3.8mm glass wall thickness
+            for (int i = 0; i < slices; i++)
+            {
+                if (maxRadii[i] < 0.005f)
+                {
+                    float prev = i > 0 ? maxRadii[i - 1] : 0.038f;
+                    float next = i < slices - 1 && maxRadii[i + 1] > 0.005f ? maxRadii[i + 1] : prev;
+                    maxRadii[i] = (prev + next) * 0.5f;
+                }
+            }
+
+            var profile = new List<Vector2>(slices + 2);
+            profile.Add(new Vector2(0f, minY));
+            for (int i = 0; i < slices; i++)
+            {
+                float y = Mathf.Lerp(minY, maxY, (float)i / (slices - 1));
+                float innerR = Mathf.Max(0.008f, maxRadii[i] - 0.0038f);
+                profile.Add(new Vector2(innerR, y));
+            }
+            profile.Add(new Vector2(0f, maxY));
+
+            return BuildLatheMesh(profile.ToArray(), radialSegs: 36, "Mesh_Mansion_BottleWineLiquid", BottleWineLiquidMeshPath);
+        }
+
+        private static Mesh BuildLatheMesh(Vector2[] profile, int radialSegs, string meshName, string assetPath)
+        {
+            int rings = profile.Length;
+            var verts = new List<Vector3>(rings * radialSegs);
+            var uvs   = new List<Vector2>(rings * radialSegs);
+            var tris  = new List<int>((rings - 1) * radialSegs * 6);
+
+            for (int r = 0; r < rings; r++)
+            {
+                float rad = profile[r].x;
+                float y   = profile[r].y;
+                float v   = (float)r / (rings - 1);
+                for (int s = 0; s < radialSegs; s++)
+                {
+                    float ang = (float)s / radialSegs * Mathf.PI * 2f;
+                    verts.Add(new Vector3(Mathf.Cos(ang) * rad, y, Mathf.Sin(ang) * rad));
+                    uvs.Add(new Vector2((float)s / radialSegs, v));
+                }
+            }
+
+            for (int r = 0; r < rings - 1; r++)
+            {
+                int rowA = r * radialSegs;
+                int rowB = (r + 1) * radialSegs;
+                for (int s = 0; s < radialSegs; s++)
+                {
+                    int next = (s + 1) % radialSegs;
+                    tris.Add(rowA + s);
+                    tris.Add(rowB + s);
+                    tris.Add(rowB + next);
+
+                    tris.Add(rowA + s);
+                    tris.Add(rowB + next);
+                    tris.Add(rowA + next);
+                }
+            }
+
+            Mesh mesh = new Mesh { name = meshName };
+            mesh.SetVertices(verts);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
+            if (existing != null)
+            {
+                EditorUtility.CopySerialized(mesh, existing);
+                UnityEngine.Object.DestroyImmediate(mesh);
+                EditorUtility.SetDirty(existing);
+                return existing;
+            }
+
+            AssetDatabase.CreateAsset(mesh, assetPath);
+            return mesh;
+        }
+
+        private static int PlaceCandelabraInstance(Transform parent, Vector3 worldPos)
+        {
+            GameObject prefab = BuildCandelabraPrefab(out int flameCount);
+            if (prefab == null) return 0;
+
+            GameObject existing = GameObject.Find(CandelabraInstanceName);
+            if (existing != null) UnityEngine.Object.DestroyImmediate(existing);
+
+            GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            inst.name = CandelabraInstanceName;
+            inst.transform.position = worldPos;
+            inst.transform.rotation = Quaternion.Euler(0f, 15f, 0f);
+            inst.transform.localScale = Vector3.one;
+            EditorUtility.SetDirty(inst);
+            return flameCount;
+        }
+
+        private static GameObject BuildCandelabraPrefab(out int flameCount)
+        {
+            flameCount = 0;
+            GameObject glb = AssetDatabase.LoadAssetAtPath<GameObject>(CandelabraGlbPath);
+            if (glb == null) return null;
+
+            Material waxMat   = GetOrCreateCandleWaxMaterial();
+            Material wickMat  = GetOrCreateCandleWickMaterial();
+            Material flameMat = GetOrCreateCandleFlameMaterial();
+            Material haloMat  = GetOrCreateCandleHaloMaterial();
+            Mesh flameMesh    = GetOrCreateTeardropFlameMesh();
+
+            GameObject root = new GameObject("PF_Dining_Candelabra");
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(glb);
+            model.transform.SetParent(holder, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            model.transform.localScale = Vector3.one;
+            StripColliders(model);
+
+            // Uniform scale to grand 0.58m antique dining centerpiece height, bottom-center pivot (Y = 0)
+            Bounds rawB = MeasureBounds(root);
+            float scale = CandelabraTargetHeight / Mathf.Max(0.01f, rawB.size.y);
+            holder.localScale = Vector3.one * scale;
+
+            Bounds scaledB = MeasureBounds(root);
+            holder.localPosition = new Vector3(-scaledB.center.x, -scaledB.min.y, -scaledB.center.z);
+
+            // Apply warm aged beeswax material to the 7 untextured candle meshes while preserving brass textures on stem/arms!
+            var candleMeshFilters = new List<MeshFilter>();
+            foreach (var mf in model.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var mr = mf.GetComponent<MeshRenderer>();
+                if (mr == null) continue;
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+
+                string n = mf.gameObject.name;
+                if (n == "Candle" || n.StartsWith("Candle."))
+                {
+                    candleMeshFilters.Add(mf);
+                    if (waxMat != null)
+                    {
+                        var mats = new Material[Mathf.Max(1, mr.sharedMaterials.Length)];
+                        for (int i = 0; i < mats.Length; i++) mats[i] = waxMat;
+                        mr.sharedMaterials = mats;
+                    }
+                }
+            }
+
+            // Build charred wick + animated 3D teardrop flame + soft billboard halo right on top of EVERY candle!
+            Transform flamesGroup = new GameObject("CandleFlames").transform;
+            flamesGroup.SetParent(root.transform, false);
+
+            var flameRenderers = new List<Renderer>();
+            var haloTransforms = new List<Transform>();
+            Vector3 flameCenterSum = Vector3.zero;
+            float maxFlameY = 0f;
+
+            for (int i = 0; i < candleMeshFilters.Count; i++)
+            {
+                MeshFilter cmf = candleMeshFilters[i];
+                Bounds cb = MeasureSingleMeshWorldBounds(cmf);
+                if (cb.size.sqrMagnitude < 1e-6f) continue;
+
+                bool isHeroCenter = cmf.gameObject.name == "Candle";
+                Vector3 tipPos = new Vector3(cb.center.x, cb.max.y, cb.center.z);
+
+                // 1. Charred candle wick poking out of wax
+                GameObject wickGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                wickGo.name = $"Wick_{cmf.gameObject.name}";
+                wickGo.transform.SetParent(flamesGroup, false);
+                wickGo.transform.localPosition = tipPos + Vector3.up * 0.0045f;
+                wickGo.transform.localScale = new Vector3(0.0026f, 0.0055f, 0.0026f);
+                UnityEngine.Object.DestroyImmediate(wickGo.GetComponent<Collider>());
+                var wMr = wickGo.GetComponent<MeshRenderer>();
+                if (wMr != null)
+                {
+                    if (wickMat != null) wMr.sharedMaterial = wickMat;
+                    wMr.shadowCastingMode = ShadowCastingMode.Off;
+                    wMr.receiveShadows = false;
+                }
+
+                // 2. Animated 3D Teardrop Flame (Mansion/CandleFlame URP shader)
+                GameObject flameGo = new GameObject($"Flame_{cmf.gameObject.name}");
+                flameGo.transform.SetParent(flamesGroup, false);
+                flameGo.transform.localPosition = tipPos + Vector3.up * 0.006f;
+                float fw = isHeroCenter ? 0.020f : 0.017f;
+                float fh = isHeroCenter ? 0.056f : 0.048f;
+                flameGo.transform.localScale = new Vector3(fw, fh, fw);
+
+                var fMf = flameGo.AddComponent<MeshFilter>();
+                fMf.sharedMesh = flameMesh;
+                var fMr = flameGo.AddComponent<MeshRenderer>();
+                if (flameMat != null) fMr.sharedMaterial = flameMat;
+                fMr.shadowCastingMode = ShadowCastingMode.Off;
+                fMr.receiveShadows = false;
+                fMr.lightProbeUsage = LightProbeUsage.Off;
+                fMr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                flameRenderers.Add(fMr);
+
+                // 3. Soft warm Additive Billboard Halo surrounding the flame core
+                GameObject haloGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                haloGo.name = $"Halo_{cmf.gameObject.name}";
+                haloGo.transform.SetParent(flamesGroup, false);
+                haloGo.transform.localPosition = tipPos + Vector3.up * (fh * 0.56f);
+                float hs = isHeroCenter ? 0.14f : 0.115f;
+                haloGo.transform.localScale = new Vector3(hs, hs, hs);
+                UnityEngine.Object.DestroyImmediate(haloGo.GetComponent<Collider>());
+                var hMr = haloGo.GetComponent<MeshRenderer>();
+                if (hMr != null)
+                {
+                    if (haloMat != null) hMr.sharedMaterial = haloMat;
+                    hMr.shadowCastingMode = ShadowCastingMode.Off;
+                    hMr.receiveShadows = false;
+                    hMr.lightProbeUsage = LightProbeUsage.Off;
+                    hMr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                }
+                haloTransforms.Add(haloGo.transform);
+
+                flameCenterSum += tipPos + Vector3.up * (fh * 0.6f);
+                if (tipPos.y + fh > maxFlameY) maxFlameY = tipPos.y + fh;
+                flameCount++;
+            }
+
+            // 4. Single shared warm flickering Point Light (high FPS + gorgeous dancing shadows across tablecloth & porcelain!)
+            GameObject lightGo = new GameObject("CandleClusterLight");
+            lightGo.transform.SetParent(root.transform, false);
+            Vector3 lightPos = flameCount > 0
+                ? new Vector3(flameCenterSum.x / flameCount, maxFlameY + 0.04f, flameCenterSum.z / flameCount)
+                : new Vector3(0f, CandelabraTargetHeight + 0.05f, 0f);
+            lightGo.transform.localPosition = lightPos;
+
+            Light lt = lightGo.AddComponent<Light>();
+            lt.type = LightType.Point;
+            lt.color = new Color(1.0f, 0.66f, 0.28f); // authentic 1950s warm amber candlelight
+            lt.intensity = 2.65f;
+            lt.range = 5.5f;
+            lt.shadows = LightShadows.Soft;
+            lt.shadowStrength = 0.78f;
+            lt.shadowResolution = LightShadowResolution.Low;
+            // Pure light-direction depth bias (normalBias = 0) prevents blackening on double-sided porcelain nearby!
+            lt.shadowBias = 0.05f;
+            lt.shadowNormalBias = 0.0f;
+            lt.shadowNearPlane = 0.16f;
+
+            // 5. Fitted BoxCollider + MansionCandleFlameRig ([E] blow out / relight + Perlin flicker + Doctor draft!)
+            Bounds finalB = MeasureBounds(root);
+            var box = root.AddComponent<BoxCollider>();
+            box.center = finalB.center;
+            box.size = new Vector3(finalB.size.x * 0.85f, finalB.size.y, finalB.size.z * 0.85f);
+
+            var rig = root.AddComponent<MansionCandleFlameRig>();
+            rig.PropLabel = "Chân Nến Đồng Cổ";
+            rig.IsLit = true;
+            rig.AllowToggleInteract = true;
+            rig.SharedPointLight = lt;
+            rig.BaseLightIntensity = 2.65f;
+            rig.FlickerAmplitude = 0.17f;
+            rig.FlickerSpeed = 5.6f;
+            rig.LightDriftMeters = 0.008f;
+            rig.FlameRenderers = flameRenderers.ToArray();
+            rig.HaloBillboards = haloTransforms.ToArray();
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, CandelabraPrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static Bounds MeasureSingleMeshWorldBounds(MeshFilter mf)
+        {
+            Bounds b = new Bounds();
+            if (mf == null || mf.sharedMesh == null) return b;
+            Transform t = mf.transform;
+            var verts = mf.sharedMesh.vertices;
+            bool init = false;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 wp = t.TransformPoint(verts[i]);
+                if (!init) { b = new Bounds(wp, Vector3.zero); init = true; }
+                else b.Encapsulate(wp);
+            }
+            return b;
+        }
+
+        private static Material GetOrCreateCandleWaxMaterial()
+        {
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(CandleWaxMatPath);
+            if (mat == null)
+            {
+                mat = new Material(urpLit);
+                AssetDatabase.CreateAsset(mat, CandleWaxMatPath);
+            }
+            else if (mat.shader != urpLit) mat.shader = urpLit;
+
+            mat.SetColor("_BaseColor", new Color(0.91f, 0.86f, 0.74f, 1f)); // warm aged ivory beeswax
+            mat.SetFloat("_Metallic", 0f);
+            mat.SetFloat("_Smoothness", 0.42f);
+            // Subtle warm inner wax glow (simulates light scattering through translucent beeswax!)
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", new Color(0.20f, 0.11f, 0.03f));
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material GetOrCreateCandleWickMaterial()
+        {
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(CandleWickMatPath);
+            if (mat == null)
+            {
+                mat = new Material(urpLit);
+                AssetDatabase.CreateAsset(mat, CandleWickMatPath);
+            }
+            else if (mat.shader != urpLit) mat.shader = urpLit;
+
+            mat.SetColor("_BaseColor", new Color(0.09f, 0.07f, 0.06f, 1f));
+            mat.SetFloat("_Metallic", 0f);
+            mat.SetFloat("_Smoothness", 0.08f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material GetOrCreateCandleFlameMaterial()
+        {
+            Shader flameShader = Shader.Find("Mansion/CandleFlame") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(CandleFlameMatPath);
+            if (mat == null)
+            {
+                mat = new Material(flameShader);
+                AssetDatabase.CreateAsset(mat, CandleFlameMatPath);
+            }
+            else if (mat.shader != flameShader) mat.shader = flameShader;
+
+            mat.SetColor("_BaseBlueColor", new Color(0.18f, 0.36f, 1.0f, 0.78f));
+            mat.SetColor("_CoreColor", new Color(2.8f, 2.35f, 1.55f, 1.0f));
+            mat.SetColor("_TipColor", new Color(2.1f, 0.72f, 0.10f, 0.92f));
+            mat.SetFloat("_FlickerSpeed", 5.2f);
+            mat.SetFloat("_SwayAmount", 0.14f);
+            mat.SetFloat("_StretchAmount", 0.08f);
+            mat.SetFloat("_Brightness", 1.0f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material GetOrCreateCandleHaloMaterial()
+        {
+            EnsureFolder("Assets/Art/Mansion/TexturesPBR");
+            GenerateSoftRadialHaloTexture(CandleHaloTexPath, 128);
+            Texture2D haloTex = AssetDatabase.LoadAssetAtPath<Texture2D>(CandleHaloTexPath);
+
+            Shader urpUnlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(CandleHaloMatPath);
+            if (mat == null)
+            {
+                mat = new Material(urpUnlit);
+                AssetDatabase.CreateAsset(mat, CandleHaloMatPath);
+            }
+            else if (mat.shader != urpUnlit) mat.shader = urpUnlit;
+
+            mat.SetFloat("_Surface", 1f); // Transparent
+            mat.SetFloat("_Blend", 2f);   // Additive glow
+            mat.SetFloat("_AlphaClip", 0f);
+            mat.SetFloat("_Cull", 0f);    // Off (double sided)
+            if (haloTex != null) mat.SetTexture("_BaseMap", haloTex);
+            mat.SetColor("_BaseColor", new Color(1.0f, 0.56f, 0.16f, 0.44f));
+
+            BaseShaderGUI.SetupMaterialBlendMode(mat);
+            mat.SetShaderPassEnabled("ShadowCaster", false);
+            mat.renderQueue = (int)RenderQueue.Transparent + 25;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static void GenerateSoftRadialHaloTexture(string assetPath, int size)
+        {
+            Color32[] px = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float dy = ((y + 0.5f) / size - 0.5f) * 2f;
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = ((x + 0.5f) / size - 0.5f) * 2f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    // Smooth double-layer Gaussian glow fading strictly to 0 before edge r=1 -> zero hard quad corners!
+                    float edgeKill = Mathf.Clamp01(1f - Mathf.InverseLerp(0.70f, 0.98f, r));
+                    float glow = (Mathf.Exp(-r * r * 6.5f) * 0.65f + Mathf.Exp(-r * r * 1.9f) * 0.35f) * edgeKill;
+                    byte a = (byte)Mathf.Clamp(Mathf.RoundToInt(glow * 255f), 0, 255);
+                    px[y * size + x] = new Color32(255, 224, 165, a);
+                }
+            }
+
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.SetPixels32(px);
+            tex.Apply();
+            File.WriteAllBytes(Path.GetFullPath(assetPath), tex.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(tex);
+
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+            var ti = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (ti != null)
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.sRGBTexture = true;
+                ti.alphaSource = TextureImporterAlphaSource.FromInput;
+                ti.alphaIsTransparency = true;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.maxTextureSize = 256;
+                ti.SaveAndReimport();
+            }
+        }
+
+        private static Mesh GetOrCreateTeardropFlameMesh()
+        {
+            const int radialSegs = 12;
+            const int heightRings = 10;
+
+            var verts = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var tris = new List<int>();
+
+            // Bottom center vertex at (0, 0, 0)
+            verts.Add(Vector3.zero);
+            uvs.Add(new Vector2(0.5f, 0f));
+
+            // Intermediate rings
+            for (int r = 1; r < heightRings; r++)
+            {
+                float v = (float)r / heightRings;
+                // Plump teardrop belly around v=0.30 tapering cleanly to a sharp flame tip at v=1.0
+                float rad = Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Pow(v, 0.72f)), 1.08f) * 0.50f;
+                for (int s = 0; s < radialSegs; s++)
+                {
+                    float ang = (float)s / radialSegs * Mathf.PI * 2f;
+                    verts.Add(new Vector3(Mathf.Cos(ang) * rad, v, Mathf.Sin(ang) * rad));
+                    uvs.Add(new Vector2((float)s / radialSegs, v));
+                }
+            }
+
+            // Sharp top tip vertex at (0, 1, 0)
+            int tipIdx = verts.Count;
+            verts.Add(new Vector3(0f, 1f, 0f));
+            uvs.Add(new Vector2(0.5f, 1f));
+
+            // Bottom cap triangles
+            for (int s = 0; s < radialSegs; s++)
+            {
+                int next = (s + 1) % radialSegs;
+                tris.Add(0);
+                tris.Add(1 + s);
+                tris.Add(1 + next);
+            }
+
+            // Body quads
+            for (int r = 0; r < heightRings - 2; r++)
+            {
+                int rowA = 1 + r * radialSegs;
+                int rowB = rowA + radialSegs;
+                for (int s = 0; s < radialSegs; s++)
+                {
+                    int next = (s + 1) % radialSegs;
+                    tris.Add(rowA + s);
+                    tris.Add(rowB + s);
+                    tris.Add(rowB + next);
+
+                    tris.Add(rowA + s);
+                    tris.Add(rowB + next);
+                    tris.Add(rowA + next);
+                }
+            }
+
+            // Top tip cone triangles
+            int lastRow = 1 + (heightRings - 2) * radialSegs;
+            for (int s = 0; s < radialSegs; s++)
+            {
+                int next = (s + 1) % radialSegs;
+                tris.Add(lastRow + s);
+                tris.Add(tipIdx);
+                tris.Add(lastRow + next);
+            }
+
+            Mesh mesh = new Mesh { name = "Mesh_Mansion_CandleFlame" };
+            mesh.SetVertices(verts);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(CandleFlameMeshPath);
+            if (existing != null)
+            {
+                EditorUtility.CopySerialized(mesh, existing);
+                UnityEngine.Object.DestroyImmediate(mesh);
+                EditorUtility.SetDirty(existing);
+                return existing;
+            }
+
+            AssetDatabase.CreateAsset(mesh, CandleFlameMeshPath);
+            return mesh;
         }
 
         private static void PlaceClothOnTable(GameObject clothPrefab, Transform parent, Vector3 topCenterPos, Quaternion rot)

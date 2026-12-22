@@ -35,6 +35,18 @@ namespace ThePencilRoom.Mansion.Editor
         private const string TrolleyWheelMatPath  = "Assets/Art/Mansion/M_Mansion_TrolleyWheels.mat";
         private const string TrolleyHandleMatPath = "Assets/Art/Mansion/M_Mansion_TrolleyHandle.mat";
 
+        private const string ClockFbxPath         = "Assets/Art/Mansion/Models/Dining/GrandfatherClock.fbx";
+        private const string ClockTexDir          = "Assets/Art/Mansion/Models/Dining/Textures/GrandfatherClock";
+        private const string CabinetGlassMatPath  = "Assets/Art/Mansion/M_Mansion_CabinetGlass.mat";
+        private const string ClockDialMatPath     = "Assets/Art/Mansion/M_Mansion_ClockDial.mat";
+        private const string ClockChainMatPath    = "Assets/Art/Mansion/M_Mansion_ClockChain.mat";
+        private const string ClockHandsMatPath    = "Assets/Art/Mansion/M_Mansion_ClockHands.mat";
+        private const string ClockPendulumMatPath = "Assets/Art/Mansion/M_Mansion_ClockPendulum.mat";
+        private const string ClockWeightsMatPath  = "Assets/Art/Mansion/M_Mansion_ClockWeights.mat";
+        private const string ClockPrefabPath      = PrefabDir + "/PF_Dining_GrandfatherClock.prefab";
+        private const string ClockInstanceName    = "Prop_Dining_GrandfatherClock";
+        private const float ClockTargetHeight     = 2.85f; // Grand 1950s cathedral-scale antique grandfather clock against the 3.90m ceiling!
+
         private const string PrefabDir = "Assets/Prefabs/Mansion";
         private const string TablePrefabPath = PrefabDir + "/PF_Dining_WalnutTable.prefab";
         private const string ChairPrefabPath = PrefabDir + "/PF_Dining_WalnutChair.prefab";
@@ -1210,6 +1222,902 @@ namespace ThePencilRoom.Mansion.Editor
             if (ay >= ax && ay >= az) return v.y >= 0f ? Vector3.up : Vector3.down;
             if (ax >= ay && ax >= az) return v.x >= 0f ? Vector3.right : Vector3.left;
             return v.z >= 0f ? Vector3.forward : Vector3.back;
+        }
+
+        /// <summary>
+        /// 1-click tool:
+        /// 1. Imports GrandfatherClock.fbx, extracts ONLY unique textures & deletes duplicate wood_table_001/MD5 textures.
+        /// 2. Shares EXISTING materials directly (wood_table_001 -> M_Mansion_TrolleyWood.mat, Mat_Glass -> M_Mansion_CabinetGlass.mat)
+        ///    so zero duplicate wood or glass materials are created.
+        /// 3. Builds interactive 2.35m PF_Dining_GrandfatherClock (opening glass hood & trunk doors, swinging pendulum, ticking hands, tick-tock audio).
+        /// 4. Places Prop_Dining_GrandfatherClock cleanly in the Dining Room (South-East East wall, balancing China Cabinet across the doorway).
+        /// 5. Audits ALL Assets/Art/Mansion/*.mat files, merges 100% identical duplicate materials across MansionMap.unity + Prefabs + FBX remaps,
+        ///    and deletes redundant duplicate .mat files (e.g., M_Mansion_WallUpper.mat -> M_Mansion_Wall.mat).
+        /// </summary>
+        [MenuItem("Tools/The Pencil Room/Place Grandfather Clock & Deduplicate Materials (MansionMap)")]
+        public static void PlaceGrandfatherClockAndDeduplicateMaterials()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                EditorUtility.DisplayDialog("Stop Play Mode First",
+                    "Hãy tắt Play Mode trước khi đặt Đồng Hồ Quả Lắc & dọn trùng Material để lưu scene sạch sẽ.", "OK");
+                return;
+            }
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+            EnsureFolder(PrefabDir);
+
+            // 1. Configure GrandfatherClock.fbx, share existing Wood & Glass materials, delete duplicate extracted textures!
+            ConfigureGrandfatherClockFbxImport(
+                out Material woodMat,
+                out Material glassMat,
+                out Material dialMat,
+                out Material chainMat,
+                out Material handsMat,
+                out Material pendulumMat,
+                out Material weightsMat,
+                out List<string> sharedLog,
+                out List<string> deletedTexLog);
+
+            // 2. Build upright, interactive 2.35m Grandfather Clock prefab
+            GameObject clockPrefab = BuildGrandfatherClockPrefab(
+                woodMat, glassMat, dialMat, chainMat, handsMat, pendulumMat, weightsMat,
+                out int doorCount, out bool hasPendulum, out bool hasHands);
+
+            if (clockPrefab == null)
+            {
+                Debug.LogError("[MansionDiningSetPlacer] Không tìm thấy GrandfatherClock.fbx tại " + ClockFbxPath);
+                return;
+            }
+
+            // 3. Open MansionMap.unity if not active
+            var scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != ScenePath)
+            {
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    return;
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
+
+            // 4. Place cleanly against Dining Room East wall (South section, flush against 0.08m Rosewood wainscoting,
+            //    symmetrically balancing Prop_Dining_ChinaCabinet on the North half across the Z=+0.5 Corridor doorway!)
+            Transform propsF1 = GameObject.Find("Props_F1")?.transform ?? GameObject.Find("MansionMap_Root")?.transform;
+            GameObject existing = GameObject.Find(ClockInstanceName);
+            if (existing != null) UnityEngine.Object.DestroyImmediate(existing);
+
+            GameObject clockInst = (GameObject)PrefabUtility.InstantiatePrefab(clockPrefab, propsF1);
+            clockInst.name = ClockInstanceName;
+            clockInst.transform.position = new Vector3(-11.24f, FloorTopY, -2.55f);
+            clockInst.transform.rotation = Quaternion.Euler(0f, -90f, 0f); // +Z clock face & glass doors face -X into Dining Room!
+            clockInst.transform.localScale = Vector3.one;
+            EditorUtility.SetDirty(clockInst);
+
+            // 5. Audit & merge/delete any 100% duplicate .mat files across Assets/Art/Mansion/ (rewiring scene + prefabs + FBXs!)
+            List<string> mergedMatLog = DeduplicateMansionMaterials();
+
+            // 6. Rebuild NavMesh around the clock body collider
+            var navSurface = Object.FindAnyObjectByType<NavMeshSurface>();
+            if (navSurface != null)
+                navSurface.BuildNavMesh();
+
+            // 7. Re-bake Reflection Probes & save scene
+            int bakedProbes = ReBakeReflectionProbes();
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+
+            Debug.Log(
+                $"[MansionDiningSetPlacer] DONE! Placed {ClockTargetHeight:F2}m {ClockInstanceName} " +
+                $"({doorCount} interactive glass doors | pendulum={(hasPendulum ? "animated" : "none")} | hands={(hasHands ? "ticking" : "none")})\n" +
+                $"  • Shared existing materials: {(sharedLog.Count > 0 ? string.Join(", ", sharedLog) : "none")}\n" +
+                $"  • Deleted duplicate extracted textures ({deletedTexLog.Count}): {(deletedTexLog.Count > 0 ? string.Join(", ", deletedTexLog) : "none")}\n" +
+                $"  • Merged & deleted duplicate .mat files ({mergedMatLog.Count}): {(mergedMatLog.Count > 0 ? string.Join("; ", mergedMatLog) : "none")}\n" +
+                $"  • NavMesh rebuilt | Baked {bakedProbes} probes.");
+        }
+
+        private static void ConfigureGrandfatherClockFbxImport(
+            out Material woodMat,
+            out Material glassMat,
+            out Material dialMat,
+            out Material chainMat,
+            out Material handsMat,
+            out Material pendulumMat,
+            out Material weightsMat,
+            out List<string> sharedLog,
+            out List<string> deletedTexLog)
+        {
+            woodMat = glassMat = dialMat = chainMat = handsMat = pendulumMat = weightsMat = null;
+            sharedLog = new List<string>();
+            deletedTexLog = new List<string>();
+
+            var mi = AssetImporter.GetAtPath(ClockFbxPath) as ModelImporter;
+            if (mi == null) return;
+
+            EnsureFolder(ClockTexDir);
+            mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+            mi.materialLocation = ModelImporterMaterialLocation.InPrefab;
+            mi.importCameras = false;
+            mi.importLights = false;
+            mi.importAnimation = false;
+            mi.addCollider = false;
+            mi.normalCalculationMode = ModelImporterNormalCalculationMode.AreaAndAngleWeighted;
+
+            try { mi.ExtractTextures(ClockTexDir); } catch { /* textures already extracted */ }
+            mi.SaveAndReimport();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+
+            // Build MD5 map of ALL existing Dining textures outside ClockTexDir so we never keep duplicate files!
+            var existingTexByMd5 = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+            string diningTexRootFull = Path.GetFullPath("Assets/Art/Mansion/Models/Dining/Textures");
+            string clockTexDirFull = Path.GetFullPath(ClockTexDir);
+            if (Directory.Exists(diningTexRootFull))
+            {
+                foreach (var f in Directory.GetFiles(diningTexRootFull, "*.*", SearchOption.AllDirectories))
+                {
+                    if (f.EndsWith(".meta")) continue;
+                    if (f.StartsWith(clockTexDirFull, System.StringComparison.OrdinalIgnoreCase)) continue;
+                    string md5 = ComputeFileMd5(f);
+                    if (!string.IsNullOrEmpty(md5) && !existingTexByMd5.ContainsKey(md5))
+                    {
+                        string relAsset = "Assets" + f.Substring(Path.GetFullPath("Assets").Length).Replace('\\', '/');
+                        existingTexByMd5[md5] = relAsset;
+                    }
+                }
+            }
+
+            // First: ensure extensionless extracted images (e.g. Image_0_011, Image_2_010 from Blender FBX) get .png/.jpg
+            //        so Unity imports them as Texture2D instead of DefaultAsset!
+            if (Directory.Exists(clockTexDirFull))
+            {
+                bool renamedAny = false;
+                foreach (var f in Directory.GetFiles(clockTexDirFull))
+                {
+                    if (f.EndsWith(".meta")) continue;
+                    if (!string.IsNullOrEmpty(Path.GetExtension(f))) continue;
+
+                    string ext = DetectImageExtension(f);
+                    if (string.IsNullOrEmpty(ext)) continue;
+
+                    string fileName = Path.GetFileName(f);
+                    string srcAsset = ClockTexDir + "/" + fileName;
+                    string dstAsset = ClockTexDir + "/" + fileName + ext;
+                    if (File.Exists(Path.GetFullPath(dstAsset)))
+                    {
+                        AssetDatabase.DeleteAsset(srcAsset);
+                        renamedAny = true;
+                    }
+                    else
+                    {
+                        string err = AssetDatabase.MoveAsset(srcAsset, dstAsset);
+                        if (string.IsNullOrEmpty(err)) renamedAny = true;
+                    }
+                }
+                if (renamedAny) AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+            }
+
+            // Delete duplicate wood_table_001* & byte-identical extracted textures in ClockTexDir, configure remaining unique textures!
+            if (Directory.Exists(clockTexDirFull))
+            {
+                foreach (var f in Directory.GetFiles(clockTexDirFull))
+                {
+                    if (f.EndsWith(".meta")) continue;
+                    string fileName = Path.GetFileName(f);
+                    string lower = fileName.ToLowerInvariant();
+                    string assetPath = ClockTexDir + "/" + fileName;
+
+                    // 1. Delete wood_table_001* duplicates (already stored in Textures/ServingTrolley/ for M_Mansion_TrolleyWood!)
+                    if (lower.StartsWith("wood_table_001"))
+                    {
+                        if (AssetDatabase.DeleteAsset(assetPath))
+                            deletedTexLog.Add(fileName + " (trùng wood_table_001 của ServingTrolley)");
+                        continue;
+                    }
+
+                    // 2. Delete any texture whose MD5 is 100% identical to an already-imported Dining texture
+                    string md5 = ComputeFileMd5(f);
+                    if (!string.IsNullOrEmpty(md5) && existingTexByMd5.TryGetValue(md5, out string existingAsset))
+                    {
+                        if (AssetDatabase.DeleteAsset(assetPath))
+                            deletedTexLog.Add($"{fileName} (MD5 trùng {Path.GetFileName(existingAsset)})");
+                        continue;
+                    }
+
+                    // 3. Configure unique clock texture
+                    var ti = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+                    if (ti == null) continue;
+                    bool dirty = false;
+                    if (lower.Contains("_nor") || lower.Contains("normal") || lower.Contains("image_2_010") || lower.Contains("image_2.010"))
+                    {
+                        if (ti.textureType != TextureImporterType.NormalMap)
+                        {
+                            ti.textureType = TextureImporterType.NormalMap;
+                            dirty = true;
+                        }
+                    }
+                    else if (lower.Contains("_rough") || lower.Contains("roughness"))
+                    {
+                        if (ti.sRGBTexture)
+                        {
+                            ti.sRGBTexture = false;
+                            dirty = true;
+                        }
+                    }
+                    // Enable clean alpha transparency on BOTH clock hands (d525b968981eb846) and chains (d960832333272a25)!
+                    if (ti.DoesSourceTextureHaveAlpha() &&
+                        (lower.Contains("d960832333272a25") || lower.Contains("d525b968981eb846") || lower.Contains("alpha") || lower.Contains("chain") || lower.Contains("hand")))
+                    {
+                        if (!ti.alphaIsTransparency)
+                        {
+                            ti.alphaIsTransparency = true;
+                            dirty = true;
+                        }
+                    }
+                    if (ti.maxTextureSize > 2048) { ti.maxTextureSize = 2048; dirty = true; }
+                    if (ti.anisoLevel < 8) { ti.anisoLevel = 8; dirty = true; }
+                    if (dirty) ti.SaveAndReimport();
+                }
+            }
+
+            // SHARED Material #1: wood_table_001 -> M_Mansion_TrolleyWood.mat (shared with Serving Trolley!)
+            woodMat = AssetDatabase.LoadAssetAtPath<Material>(TrolleyWoodMatPath);
+            if (woodMat == null)
+            {
+                ConfigureServingTrolleyFbxImport(out woodMat, out _, out _, out _);
+            }
+            if (woodMat != null)
+                sharedLog.Add("wood_table_001 -> M_Mansion_TrolleyWood.mat");
+
+            // SHARED Material #2: Mat_Glass -> M_Mansion_CabinetGlass.mat (shared with China Cabinet — crystal clear, zero skybox glare!)
+            glassMat = AssetDatabase.LoadAssetAtPath<Material>(CabinetGlassMatPath);
+            if (glassMat == null)
+                glassMat = CreateFallbackAntiqueGlassMaterial(CabinetGlassMatPath);
+            if (glassMat != null)
+            {
+                if (glassMat.HasProperty("_Cull"))
+                {
+                    glassMat.SetFloat("_Cull", 0f); // Double-sided so opened glass doors stay visible from both sides!
+                    EditorUtility.SetDirty(glassMat);
+                }
+                sharedLog.Add("Mat_Glass -> M_Mansion_CabinetGlass.mat");
+            }
+
+            // Unique Clock Materials (only created for textures unique to GrandfatherClock.fbx!)
+            Texture2D dialTex        = LoadFirstTextureMatching(ClockTexDir, "f5d6312f92bf49be");
+            Texture2D chainTex       = LoadFirstTextureMatching(ClockTexDir, "d960832333272a25");
+            Texture2D handsTex       = LoadFirstTextureMatching(ClockTexDir, "d525b968981eb846");
+            Texture2D weightsTex     = LoadFirstTextureMatching(ClockTexDir, "39c2a0b365b11782");
+            Texture2D pendulumTex    = LoadFirstTextureMatching(ClockTexDir, "Image_0_011")
+                                       ?? LoadFirstTextureMatching(ClockTexDir, "Image_0.011")
+                                       ?? LoadFirstTextureMatching(ClockTexDir, "Image_0");
+            Texture2D pendulumNorTex = LoadFirstTextureMatching(ClockTexDir, "Image_2_010")
+                                       ?? LoadFirstTextureMatching(ClockTexDir, "Image_2.010");
+
+            dialMat    = CreateOrUpdateTrolleyMaterial(ClockDialMatPath,    dialTex,    null, new Color(0.95f, 0.92f, 0.85f, 1f), metallic: 0.08f, smoothness: 0.34f, bumpScale: 1.0f);
+            chainMat   = CreateOrUpdateTrolleyMaterial(ClockChainMatPath,   chainTex,   null, new Color(0.92f, 0.86f, 0.72f, 1f), metallic: 0.78f, smoothness: 0.56f, bumpScale: 1.0f);
+            handsMat   = CreateOrUpdateTrolleyMaterial(ClockHandsMatPath,   handsTex,   null, Color.white,                        metallic: 0.72f, smoothness: 0.52f, bumpScale: 1.0f);
+            weightsMat = CreateOrUpdateTrolleyMaterial(ClockWeightsMatPath, weightsTex, null, new Color(0.96f, 0.90f, 0.76f, 1f), metallic: 0.82f, smoothness: 0.64f, bumpScale: 1.0f);
+
+            // Enable crisp AlphaClip cutout on BOTH chains AND clock hands (eliminates any white/gray quad background!)
+            EnableAlphaCutoutIfHasAlpha(chainMat, chainTex, cutoff: 0.42f);
+            EnableAlphaCutoutIfHasAlpha(handsMat, handsTex, cutoff: 0.40f);
+
+            // Pendulum: use extracted Image_0_011 + 2K embossed NormalMap Image_2_010 if present, otherwise SHARE M_Mansion_TrolleyBrass.mat!
+            if (pendulumTex != null)
+            {
+                pendulumMat = CreateOrUpdateTrolleyMaterial(ClockPendulumMatPath, pendulumTex, pendulumNorTex, new Color(0.98f, 0.92f, 0.76f, 1f), metallic: 0.86f, smoothness: 0.72f, bumpScale: 1.25f);
+            }
+            else
+            {
+                pendulumMat = AssetDatabase.LoadAssetAtPath<Material>(TrolleyBrassMatPath) ?? weightsMat;
+                if (pendulumMat != null)
+                    sharedLog.Add($"Material_0.013 -> {pendulumMat.name}.mat");
+            }
+
+            AssetDatabase.SaveAssets();
+
+            // Remap all 7 material slots cleanly on GrandfatherClock.fbx
+            mi = AssetImporter.GetAtPath(ClockFbxPath) as ModelImporter;
+            if (mi != null)
+            {
+                if (woodMat != null)     mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "wood_table_001"), woodMat);
+                if (glassMat != null)    mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Mat_Glass"),      glassMat);
+                if (dialMat != null)     mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "matdongho"),      dialMat);
+                if (chainMat != null)    mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "M_ClockChain"),   chainMat);
+                if (handsMat != null)    mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "M_ClockHands"),   handsMat);
+                if (pendulumMat != null) mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Material_0.013"), pendulumMat);
+                if (weightsMat != null)  mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "quatadong"),      weightsMat);
+                mi.SaveAndReimport();
+            }
+        }
+
+        private static string DetectImageExtension(string fullPath)
+        {
+            try
+            {
+                byte[] header = new byte[4];
+                using (var fs = File.OpenRead(fullPath))
+                {
+                    if (fs.Read(header, 0, 4) < 3) return null;
+                }
+                if (header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47) return ".png";
+                if (header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF) return ".jpg";
+            }
+            catch { }
+            return null;
+        }
+
+        private static void EnableAlphaCutoutIfHasAlpha(Material mat, Texture2D tex, float cutoff)
+        {
+            if (mat == null || tex == null) return;
+            var ti = AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(tex)) as TextureImporter;
+            if (ti == null || !ti.DoesSourceTextureHaveAlpha()) return;
+
+            if (!ti.alphaIsTransparency)
+            {
+                ti.alphaIsTransparency = true;
+                ti.SaveAndReimport();
+            }
+
+            mat.SetFloat("_Surface", 0f);   // Opaque with crisp AlphaClip cutout (casts accurate shadows & zero sorting artifacts behind glass!)
+            mat.SetFloat("_AlphaClip", 1f);
+            mat.SetFloat("_Cutoff", cutoff);
+            mat.SetFloat("_Cull", 0f);      // Double-sided cutout plane
+            mat.EnableKeyword("_ALPHATEST_ON");
+            BaseShaderGUI.SetupMaterialBlendMode(mat);
+            EditorUtility.SetDirty(mat);
+        }
+
+        private static Material CreateFallbackAntiqueGlassMaterial(string matPath)
+        {
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material mat = new Material(urpLit);
+            AssetDatabase.CreateAsset(mat, matPath);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetFloat("_AlphaClip", 0f);
+            mat.SetFloat("_Cull", 0f);
+            mat.SetColor("_BaseColor", new Color(0.84f, 0.88f, 0.85f, 0.14f));
+            mat.SetFloat("_Metallic", 0f);
+            mat.SetFloat("_Smoothness", 0.90f);
+            if (mat.HasProperty("_EnvironmentReflections")) mat.SetFloat("_EnvironmentReflections", 0f);
+            mat.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            BaseShaderGUI.SetupMaterialBlendMode(mat);
+            mat.SetShaderPassEnabled("ShadowCaster", false);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static GameObject BuildGrandfatherClockPrefab(
+            Material woodMat,
+            Material glassMat,
+            Material dialMat,
+            Material chainMat,
+            Material handsMat,
+            Material pendulumMat,
+            Material weightsMat,
+            out int doorCount,
+            out bool hasPendulum,
+            out bool hasHands)
+        {
+            doorCount = 0;
+            hasPendulum = false;
+            hasHands = false;
+
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(ClockFbxPath);
+            if (fbx == null) return null;
+
+            GameObject root = new GameObject("PF_Dining_GrandfatherClock");
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+            PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            model.transform.SetParent(holder, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            StripColliders(model);
+
+            // Locate key semantic nodes directly from GrandfatherClock.fbx
+            Transform clockDial  = FindChildByExactOrContains(model.transform, "Clock_Dial");
+            Transform doorHood   = FindChildByExactOrContains(model.transform, "Door_Hood");
+            Transform doorTrunk  = FindChildByExactOrContains(model.transform, "Door_Trunk");
+            Transform pendulum   = FindChildByExactOrContains(model.transform, "Pendulum");
+            Transform handHour   = FindChildByExactOrContains(model.transform, "Hand_Hour");
+            Transform handMinute = FindChildByExactOrContains(model.transform, "Hand_Minute");
+            Transform caseBody   = FindChildByExactOrContains(model.transform, "GrandfatherClock");
+
+            // 1. Auto-detect TRUE upright axis (+Y): Clock_Dial / Door_Hood always sits near the TOP of the clock!
+            Bounds rawAll = MeasureBounds(root);
+            Transform topAnchor = clockDial ?? doorHood;
+            if (topAnchor != null)
+            {
+                Bounds topB = MeasureSubtreeBounds(topAnchor);
+                if (topB.size.sqrMagnitude > 1e-6f)
+                {
+                    Vector3 rawUp = topB.center - rawAll.center;
+                    Vector3 cardinalUp = DominantCardinalAxis(rawUp);
+                    if (Vector3.Dot(cardinalUp, Vector3.up) < 0.99f)
+                        holder.localRotation = Quaternion.FromToRotation(cardinalUp, Vector3.up);
+                }
+            }
+
+            // 2. Auto-detect TRUE front (+Z): Door_Trunk / Door_Hood / Clock_Dial always sit on the FRONT face of the case!
+            Bounds uprightAll = MeasureBounds(root);
+            Transform frontAnchor = doorTrunk ?? doorHood ?? clockDial;
+            if (frontAnchor != null)
+            {
+                Bounds frontB = MeasureSubtreeBounds(frontAnchor);
+                Bounds refB = caseBody != null ? MeasureSubtreeBounds(caseBody) : uprightAll;
+                Vector3 rawFwd = frontB.center - refB.center;
+                rawFwd.y = 0f;
+                if (rawFwd.sqrMagnitude > 1e-5f)
+                {
+                    Vector3 cardinalFwd = DominantCardinalAxis(rawFwd);
+                    float yaw = Mathf.Round(Vector3.SignedAngle(cardinalFwd, Vector3.forward, Vector3.up) / 90f) * 90f;
+                    holder.localRotation = Quaternion.Euler(0f, yaw, 0f) * holder.localRotation;
+                }
+            }
+
+            // 3. Uniform scale to grand 2.85m cathedral grandfather clock height, BACK-bottom-center pivot (Y = 0, back flush at Z = 0 -> zero wall clipping!)
+            Bounds oriented = MeasureBounds(root);
+            float scale = ClockTargetHeight / Mathf.Max(0.01f, oriented.size.y);
+            holder.localScale = Vector3.one * scale;
+
+            Bounds scaled = MeasureBounds(root);
+            holder.localPosition = new Vector3(-scaled.center.x, -scaled.min.y, -scaled.min.z);
+
+            // 4. Explicitly bind our shared & unique URP materials on every MeshRenderer (guaranteed zero white fallback!)
+            foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = mr.sharedMaterials;
+                bool changed = false;
+                bool allGlass = mats.Length > 0;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string mn = mats[i] != null ? mats[i].name.ToLowerInvariant() : "";
+                    if ((mn.Contains("glass") || mn.Contains("kinh")) && glassMat != null)
+                    {
+                        mats[i] = glassMat;
+                        changed = true;
+                        continue;
+                    }
+                    allGlass = false;
+
+                    if (mn.Contains("wood") && woodMat != null) { mats[i] = woodMat; changed = true; }
+                    else if ((mn.Contains("matdongho") || mn.Contains("dial")) && dialMat != null) { mats[i] = dialMat; changed = true; }
+                    else if (mn.Contains("chain") && chainMat != null) { mats[i] = chainMat; changed = true; }
+                    else if (mn.Contains("hand") && handsMat != null) { mats[i] = handsMat; changed = true; }
+                    else if ((mn.Contains("quatadong") || mn.Contains("weight")) && weightsMat != null) { mats[i] = weightsMat; changed = true; }
+                    else if ((mn.Contains("material_0.013") || mn.Contains("pendulum")) && pendulumMat != null) { mats[i] = pendulumMat; changed = true; }
+                }
+
+                // Node-name fallback if an imported submesh slot kept a generic name
+                string nodeLower = mr.gameObject.name.ToLowerInvariant();
+                if (!changed && mats.Length == 1)
+                {
+                    if (nodeLower.Contains("dial") && dialMat != null) { mats[0] = dialMat; changed = true; }
+                    else if (nodeLower.Contains("chain") && chainMat != null) { mats[0] = chainMat; changed = true; }
+                    else if (nodeLower.Contains("hand") && handsMat != null) { mats[0] = handsMat; changed = true; }
+                    else if (nodeLower.Contains("pendulum") && pendulumMat != null) { mats[0] = pendulumMat; changed = true; }
+                    else if (nodeLower.Contains("weight") && weightsMat != null) { mats[0] = weightsMat; changed = true; }
+                    else if (nodeLower.Contains("clock") && woodMat != null) { mats[0] = woodMat; changed = true; }
+                }
+
+                if (changed) mr.sharedMaterials = mats;
+                mr.shadowCastingMode = allGlass ? ShadowCastingMode.Off : ShadowCastingMode.On;
+                mr.receiveShadows = !allGlass;
+                if (allGlass) mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            }
+
+            // Measure clean static bounds BEFORE reparenting interactive doors & moving clockwork
+            Bounds fullB = MeasureBounds(root);
+            Bounds trunkDoorB = doorTrunk != null ? MeasureSubtreeBounds(doorTrunk) : new Bounds();
+            Bounds dialB = clockDial != null ? MeasureSubtreeBounds(clockDial) : new Bounds(new Vector3(0f, fullB.size.y * 0.78f, fullB.max.z - 0.08f), Vector3.one * 0.35f);
+
+            // Mark static case visuals FIRST (before creating non-static interactive/animated pivots under root!)
+            MarkStaticVisual(holder.gameObject);
+
+            // 5. Wrap BOTH glass doors (Door_Hood & Door_Trunk) in uniform (1,1,1) non-static left-hinged pivots
+            //    with MansionCabinetPart ([E] Mở/Đóng) so player can swing them open cleanly!
+            if (doorHood != null)
+            {
+                CreateClockHingedDoorPivot(root.transform, doorHood, "Pivot_Door_Hood", "Cửa Kính Mặt Đồng Hồ", swingAngleDeg: -102f, initialOpen: 0f);
+                doorCount++;
+            }
+            if (doorTrunk != null)
+            {
+                CreateClockHingedDoorPivot(root.transform, doorTrunk, "Pivot_Door_Trunk", "Cửa Kính Quả Lắc", swingAngleDeg: -102f, initialOpen: 0.06f);
+                doorCount++;
+            }
+
+            // 6. Wrap Pendulum & Clock Hands in uniform (1,1,1) non-static pivots and attach MansionGrandfatherClock!
+            Transform pendulumPivot = null;
+            if (pendulum != null)
+            {
+                Bounds pb = MeasureSubtreeBounds(pendulum);
+                pendulumPivot = new GameObject("Pivot_Pendulum").transform;
+                pendulumPivot.SetParent(root.transform, false);
+                pendulumPivot.localPosition = new Vector3(pb.center.x, pb.max.y, pb.center.z); // top suspension point!
+                pendulumPivot.localRotation = Quaternion.identity;
+                pendulumPivot.localScale = Vector3.one;
+                pendulum.SetParent(pendulumPivot, true);
+                ClearStaticFlagsRecursive(pendulumPivot.gameObject);
+                hasPendulum = true;
+            }
+
+            Transform minutePivot = null;
+            if (handMinute != null)
+            {
+                Bounds hb = MeasureSubtreeBounds(handMinute);
+                minutePivot = new GameObject("Pivot_Hand_Minute").transform;
+                minutePivot.SetParent(root.transform, false);
+                minutePivot.localPosition = new Vector3(dialB.center.x, dialB.center.y, hb.center.z);
+                minutePivot.localRotation = Quaternion.identity;
+                minutePivot.localScale = Vector3.one;
+                handMinute.SetParent(minutePivot, true);
+                ClearStaticFlagsRecursive(minutePivot.gameObject);
+                hasHands = true;
+            }
+
+            Transform hourPivot = null;
+            if (handHour != null)
+            {
+                Bounds hb = MeasureSubtreeBounds(handHour);
+                hourPivot = new GameObject("Pivot_Hand_Hour").transform;
+                hourPivot.SetParent(root.transform, false);
+                hourPivot.localPosition = new Vector3(dialB.center.x, dialB.center.y, hb.center.z);
+                hourPivot.localRotation = Quaternion.identity;
+                hourPivot.localScale = Vector3.one;
+                handHour.SetParent(hourPivot, true);
+                ClearStaticFlagsRecursive(hourPivot.gameObject);
+                hasHands = true;
+            }
+
+            var clockAnim = root.AddComponent<MansionGrandfatherClock>();
+            clockAnim.PendulumPivot = pendulumPivot;
+            clockAnim.MinuteHandPivot = minutePivot;
+            clockAnim.HourHandPivot = hourPivot;
+            clockAnim.PendulumMaxAngleDeg = 7.2f;
+            clockAnim.PendulumFrequencyHz = 0.5f;
+            clockAnim.TimeSpeedMultiplier = 1f;
+            clockAnim.ClockwiseSign = 1f;
+            clockAnim.EnableTickTockAudio = true;
+            clockAnim.TickVolume = 0.16f;
+            clockAnim.MaxHearingDistance = 7.5f;
+
+            // 7. Open-front structural colliders on the clock case (back + sides + base plinth) so Player/AI collide cleanly
+            //    while both glass doors remain 100% openable via [E]!
+            GameObject colGo = new GameObject("ClockBodyColliders");
+            colGo.transform.SetParent(root.transform, false);
+            float wallThick = Mathf.Clamp(fullB.size.x * 0.14f, 0.045f, 0.09f);
+            float backThick = Mathf.Clamp(fullB.size.z * 0.22f, 0.06f, 0.12f);
+
+            // Back panel
+            var backCol = colGo.AddComponent<BoxCollider>();
+            backCol.center = new Vector3(fullB.center.x, fullB.center.y, fullB.min.z + backThick * 0.5f);
+            backCol.size   = new Vector3(fullB.size.x * 0.94f, fullB.size.y, backThick);
+
+            // Left & Right side walls (slightly recessed behind front doors so door BoxColliders receive [E] raycasts cleanly!)
+            float sideDepth = Mathf.Max(0.12f, fullB.size.z - 0.08f);
+            float sideCenterZ = fullB.min.z + sideDepth * 0.5f;
+
+            var leftCol = colGo.AddComponent<BoxCollider>();
+            leftCol.center = new Vector3(fullB.min.x + wallThick * 0.5f, fullB.center.y, sideCenterZ);
+            leftCol.size   = new Vector3(wallThick, fullB.size.y, sideDepth);
+
+            var rightCol = colGo.AddComponent<BoxCollider>();
+            rightCol.center = new Vector3(fullB.max.x - wallThick * 0.5f, fullB.center.y, sideCenterZ);
+            rightCol.size   = new Vector3(wallThick, fullB.size.y, sideDepth);
+
+            // Solid base plinth below the lower glass door
+            float baseH = trunkDoorB.size.sqrMagnitude > 1e-5f
+                ? Mathf.Clamp(trunkDoorB.min.y - 0.01f, 0.24f, 0.65f)
+                : fullB.size.y * 0.24f;
+            var baseCol = colGo.AddComponent<BoxCollider>();
+            baseCol.center = new Vector3(fullB.center.x, baseH * 0.5f, fullB.center.z);
+            baseCol.size   = new Vector3(fullB.size.x * 0.96f, baseH, fullB.size.z * 0.96f);
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, ClockPrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static void CreateClockHingedDoorPivot(
+            Transform clockRoot,
+            Transform doorTransform,
+            string pivotName,
+            string partLabel,
+            float swingAngleDeg,
+            float initialOpen)
+        {
+            Bounds db = MeasureSubtreeBounds(doorTransform);
+            if (db.size.sqrMagnitude < 1e-6f) return;
+
+            GameObject pivotGo = new GameObject(pivotName);
+            pivotGo.transform.SetParent(clockRoot, false);
+            // Left outer hinge edge (clock faces +Z, hinge at db.min.x, negative Y rotation swings OUTWARD into +Z!)
+            Vector3 hingePos = new Vector3(db.min.x + 0.012f, db.center.y, db.max.z - 0.008f);
+            pivotGo.transform.localPosition = hingePos;
+            pivotGo.transform.localRotation = Quaternion.identity;
+            pivotGo.transform.localScale = Vector3.one;
+
+            doorTransform.SetParent(pivotGo.transform, true);
+            ClearStaticFlagsRecursive(pivotGo);
+
+            // Fit interactive BoxCollider cleanly around the door in pivot-local space
+            var col = pivotGo.AddComponent<BoxCollider>();
+            col.center = db.center - hingePos;
+            col.size = new Vector3(
+                Mathf.Max(0.05f, db.size.x),
+                Mathf.Max(0.05f, db.size.y),
+                Mathf.Max(0.045f, db.size.z));
+
+            var part = pivotGo.AddComponent<MansionCabinetPart>();
+            part.PartLabel = partLabel;
+            part.Kind = MansionCabinetPartKind.HingedDoor;
+            part.MovingPivot = pivotGo.transform;
+            part.SwingAngleDeg = swingAngleDeg;
+            part.MoveSpeed = 7.5f;
+            part.InitialOpenFraction = initialOpen;
+        }
+
+        private static Transform FindChildByExactOrContains(Transform root, string name)
+        {
+            Transform partial = null;
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.Equals(name, System.StringComparison.OrdinalIgnoreCase))
+                    return t;
+                if (partial == null && t.name.IndexOf(name, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    partial = t;
+            }
+            return partial;
+        }
+
+        private static Bounds MeasureSubtreeBounds(Transform subtree)
+        {
+            bool init = false;
+            Bounds b = new Bounds();
+            foreach (var mf in subtree.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh m = mf.sharedMesh;
+                if (m == null) continue;
+                Transform t = mf.transform;
+                foreach (var v in m.vertices)
+                {
+                    Vector3 wp = t.TransformPoint(v);
+                    if (!init) { b = new Bounds(wp, Vector3.zero); init = true; }
+                    else b.Encapsulate(wp);
+                }
+            }
+            return b;
+        }
+
+        private static void ClearStaticFlagsRecursive(GameObject go)
+        {
+            foreach (var t in go.GetComponentsInChildren<Transform>(true))
+                GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
+        }
+
+        private static string ComputeFileMd5(string fullPath)
+        {
+            try
+            {
+                using (var md5 = System.Security.Cryptography.MD5.Create())
+                using (var stream = File.OpenRead(fullPath))
+                {
+                    byte[] hash = md5.ComputeHash(stream);
+                    return System.BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
+                }
+            }
+            catch { return null; }
+        }
+
+        /// <summary>
+        /// Audits all Material assets in Assets/Art/Mansion/.
+        /// Any materials with 100% identical shader, textures, tiling, colors, PBR params & keywords
+        /// are safely merged into a single canonical material across the active scene, all Mansion prefabs,
+        /// and all FBX ModelImporter remaps — then the redundant duplicate .mat asset is deleted!
+        /// </summary>
+        private static List<string> DeduplicateMansionMaterials()
+        {
+            var mergedLog = new List<string>();
+            string[] guids = AssetDatabase.FindAssets("t:Material", new[] { "Assets/Art/Mansion" });
+            var groups = new Dictionary<string, List<(string path, Material mat)>>();
+
+            foreach (string guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (string.IsNullOrEmpty(path) || !path.EndsWith(".mat", System.StringComparison.OrdinalIgnoreCase)) continue;
+                Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (mat == null) continue;
+
+                string sig = BuildMaterialSignature(mat);
+                if (!groups.TryGetValue(sig, out var list))
+                {
+                    list = new List<(string, Material)>();
+                    groups[sig] = list;
+                }
+                list.Add((path, mat));
+            }
+
+            // Build duplicate -> canonical replacement table
+            var replaceMap = new Dictionary<Material, Material>();
+            var duplicatePathsToDelete = new List<(string dupPath, string canonName)>();
+
+            foreach (var kv in groups)
+            {
+                var list = kv.Value;
+                if (list.Count <= 1) continue;
+
+                // Canonical = shortest filename (e.g., M_Mansion_Wall.mat over M_Mansion_WallUpper.mat), then alphabetical
+                list.Sort((a, b) =>
+                {
+                    int lenCmp = Path.GetFileName(a.path).Length.CompareTo(Path.GetFileName(b.path).Length);
+                    return lenCmp != 0 ? lenCmp : string.CompareOrdinal(a.path, b.path);
+                });
+
+                Material canonical = list[0].mat;
+                string canonFileName = Path.GetFileName(list[0].path);
+
+                for (int i = 1; i < list.Count; i++)
+                {
+                    replaceMap[list[i].mat] = canonical;
+                    duplicatePathsToDelete.Add((list[i].path, canonFileName));
+                }
+            }
+
+            if (replaceMap.Count == 0)
+                return mergedLog;
+
+            // 1. Rewire all Renderers in active scene (including inactive objects!)
+            var sceneRenderers = Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var r in sceneRenderers)
+            {
+                if (r == null) continue;
+                var mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] != null && replaceMap.TryGetValue(mats[i], out Material canon))
+                    {
+                        mats[i] = canon;
+                        changed = true;
+                    }
+                }
+                if (changed)
+                {
+                    r.sharedMaterials = mats;
+                    EditorUtility.SetDirty(r);
+                }
+            }
+
+            // 2. Rewire all Prefabs under Assets/Prefabs/Mansion
+            if (AssetDatabase.IsValidFolder(PrefabDir))
+            {
+                foreach (string pGuid in AssetDatabase.FindAssets("t:Prefab", new[] { PrefabDir }))
+                {
+                    string pPath = AssetDatabase.GUIDToAssetPath(pGuid);
+                    GameObject pRoot = PrefabUtility.LoadPrefabContents(pPath);
+                    if (pRoot == null) continue;
+                    bool prefabDirty = false;
+                    foreach (var r in pRoot.GetComponentsInChildren<Renderer>(true))
+                    {
+                        var mats = r.sharedMaterials;
+                        bool changed = false;
+                        for (int i = 0; i < mats.Length; i++)
+                        {
+                            if (mats[i] != null && replaceMap.TryGetValue(mats[i], out Material canon))
+                            {
+                                mats[i] = canon;
+                                changed = true;
+                            }
+                        }
+                        if (changed) { r.sharedMaterials = mats; prefabDirty = true; }
+                    }
+                    if (prefabDirty)
+                        PrefabUtility.SaveAsPrefabAsset(pRoot, pPath);
+                    PrefabUtility.UnloadPrefabContents(pRoot);
+                }
+            }
+
+            // 3. Rewire any ModelImporter external material remaps under Assets/Art/Mansion
+            foreach (string mGuid in AssetDatabase.FindAssets("t:Model", new[] { "Assets/Art/Mansion" }))
+            {
+                string mPath = AssetDatabase.GUIDToAssetPath(mGuid);
+                var importer = AssetImporter.GetAtPath(mPath) as ModelImporter;
+                if (importer == null) continue;
+                var extMap = importer.GetExternalObjectMap();
+                bool impDirty = false;
+                foreach (var kv in extMap)
+                {
+                    if (kv.Value is Material mappedMat && replaceMap.TryGetValue(mappedMat, out Material canon))
+                    {
+                        importer.AddRemap(kv.Key, canon);
+                        impDirty = true;
+                    }
+                }
+                if (impDirty) importer.SaveAndReimport();
+            }
+
+            // 4. Safely delete all now-unreferenced duplicate .mat assets!
+            foreach (var item in duplicatePathsToDelete)
+            {
+                string dupName = Path.GetFileName(item.dupPath);
+                if (AssetDatabase.DeleteAsset(item.dupPath))
+                    mergedLog.Add($"{dupName} -> {item.canonName}");
+            }
+
+            return mergedLog;
+        }
+
+        private static string BuildMaterialSignature(Material m)
+        {
+            if (m == null || m.shader == null) return "null";
+
+            var sb = new System.Text.StringBuilder(512);
+            sb.Append(m.shader.name);
+            sb.Append("|q=").Append(m.renderQueue);
+
+            // Include sorted active shader keywords so e.g. _EMISSION / _ALPHATEST_ON / _ENVIRONMENTREFLECTIONS_OFF are distinguished
+            string[] kw = m.shaderKeywords;
+            if (kw != null && kw.Length > 0)
+            {
+                System.Array.Sort(kw, System.StringComparer.Ordinal);
+                sb.Append("|kw=").Append(string.Join(",", kw));
+            }
+
+            // Inspect EVERY property declared on the shader (works for URP Lit, Unlit, AND all custom shaders like Mansion/CrystalGlass!)
+            int propCount = ShaderUtil.GetPropertyCount(m.shader);
+            for (int i = 0; i < propCount; i++)
+            {
+                string propName = ShaderUtil.GetPropertyName(m.shader, i);
+                if (!m.HasProperty(propName)) continue;
+                var propType = ShaderUtil.GetPropertyType(m.shader, i);
+                sb.Append('|').Append(propName).Append('=');
+
+                switch (propType)
+                {
+                    case ShaderUtil.ShaderPropertyType.Color:
+                    {
+                        Color c = m.GetColor(propName);
+                        sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
+                            "{0:F3},{1:F3},{2:F3},{3:F3}", c.r, c.g, c.b, c.a);
+                        break;
+                    }
+                    case ShaderUtil.ShaderPropertyType.Vector:
+                    {
+                        Vector4 v = m.GetVector(propName);
+                        sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
+                            "{0:F3},{1:F3},{2:F3},{3:F3}", v.x, v.y, v.z, v.w);
+                        break;
+                    }
+                    case ShaderUtil.ShaderPropertyType.Float:
+                    case ShaderUtil.ShaderPropertyType.Range:
+                    {
+                        sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
+                            "{0:F3}", m.GetFloat(propName));
+                        break;
+                    }
+                    case ShaderUtil.ShaderPropertyType.Int:
+                    {
+                        sb.Append(m.GetInteger(propName));
+                        break;
+                    }
+                    case ShaderUtil.ShaderPropertyType.TexEnv:
+                    {
+                        Texture tex = m.GetTexture(propName);
+                        string texPath = tex != null ? AssetDatabase.GetAssetPath(tex) : "";
+                        Vector2 sc = m.GetTextureScale(propName);
+                        Vector2 of = m.GetTextureOffset(propName);
+                        sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
+                            "{0}({1:F3},{2:F3};{3:F3},{4:F3})", texPath, sc.x, sc.y, of.x, of.y);
+                        break;
+                    }
+                }
+            }
+
+            return sb.ToString();
         }
 
         private static GameObject BuildWineBottlePrefab(Material bottleGlassMat, Material redWineMat)

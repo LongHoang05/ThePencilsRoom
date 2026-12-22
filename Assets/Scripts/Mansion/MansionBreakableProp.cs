@@ -16,6 +16,8 @@ namespace ThePencilRoom.Mansion
 
         [Header("Thông Tin Đồ Sứ (Porcelain Info)")]
         public string PropName = "Đồ Sứ Cổ";
+        [Tooltip("Tùy chọn: Mã vật phẩm giải đố (vd: 'ClockBrassWeight') nếu món đồ cầm tay này có thể lắp vào cơ quan giải đố.")]
+        public string PuzzleItemId = "";
         [Tooltip("Vị trí món đồ khi cầm trên tay (theo tọa độ camera góc nhìn thứ nhất).")]
         public Vector3 HoldLocalOffset = new Vector3(0.22f, -0.17f, 0.56f);
         public Vector3 HoldLocalEuler = new Vector3(5f, -18f, 0f);
@@ -221,6 +223,21 @@ namespace ThePencilRoom.Mansion
             {
                 PlaySoundAt(UseMetallicSound ? GetOrCreateMetalClangClip() : GetOrCreateClinkClip(), transform.position, UseMetallicSound ? 0.35f : 0.45f);
             }
+        }
+
+        /// <summary>
+        /// Cleanly consumes this held prop when installed into a puzzle mechanism (e.g., hanging the Brass Weight in the Grandfather Clock).
+        /// </summary>
+        public void ConsumeFromHand()
+        {
+            if (ActiveHeldProp == this)
+                ActiveHeldProp = null;
+            _isHeld = false;
+            _isPlacingGlide = false;
+            _armedForBreak = false;
+            _holder = null;
+            SetCollidersEnabled(false);
+            gameObject.SetActive(false);
         }
 
         /// <summary>

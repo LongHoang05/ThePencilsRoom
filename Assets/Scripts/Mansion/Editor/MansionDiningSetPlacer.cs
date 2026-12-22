@@ -47,6 +47,22 @@ namespace ThePencilRoom.Mansion.Editor
         private const string ClockInstanceName    = "Prop_Dining_GrandfatherClock";
         private const float ClockTargetHeight     = 2.85f; // Grand 1950s cathedral-scale antique grandfather clock against the 3.90m ceiling!
 
+        private const string PaintingFbxPath         = "Assets/Art/Mansion/Models/Dining/AntiquePainting_Dining.fbx";
+        private const string PaintingTexDir          = "Assets/Art/Mansion/Models/Dining/Textures/AntiquePainting";
+        private const string PaintingFrameMatPath    = "Assets/Art/Mansion/M_Mansion_PaintingFrameGold.mat";
+        private const string PaintingCanvasMatPath   = "Assets/Art/Mansion/M_Mansion_DiningOilPainting.mat";
+        private const string PaintingPrefabPath      = PrefabDir + "/PF_Dining_AntiquePainting.prefab";
+        private const string PaintingInstanceName    = "Prop_Dining_AntiquePainting";
+
+        private const string NotebookGlbPath         = "Assets/Art/Mansion/Models/Dining/SmallNoteBook.glb";
+        private const string NotebookPrefabPath      = PrefabDir + "/PF_Dining_ButlerNotebook.prefab";
+        private const string NotebookInstanceName    = "Doc_Dining_ButlerMenu";
+
+        private const string AntiqueKeyGlbPath       = "Assets/Art/Mansion/Models/Dining/AntiqueKey.glb";
+        private const string AntiqueKeyPrefabPath    = PrefabDir + "/PF_Dining_AntiqueKey.prefab";
+        private const string BrassWeightPrefabPath   = PrefabDir + "/PF_Dining_BrassWeightPickup.prefab";
+        private const string BrassWeightInstanceName = "Item_ClockBrassWeight";
+
         private const string PrefabDir = "Assets/Prefabs/Mansion";
         private const string TablePrefabPath = PrefabDir + "/PF_Dining_WalnutTable.prefab";
         private const string ChairPrefabPath = PrefabDir + "/PF_Dining_WalnutChair.prefab";
@@ -1621,6 +1637,7 @@ namespace ThePencilRoom.Mansion.Editor
             Transform clockDial  = FindChildByExactOrContains(model.transform, "Clock_Dial");
             Transform doorHood   = FindChildByExactOrContains(model.transform, "Door_Hood");
             Transform doorTrunk  = FindChildByExactOrContains(model.transform, "Door_Trunk");
+            Transform secretDoor = FindChildByExactOrContains(model.transform, "Secret_Door");
             Transform pendulum   = FindChildByExactOrContains(model.transform, "Pendulum");
             Transform handHour   = FindChildByExactOrContains(model.transform, "Hand_Hour");
             Transform handMinute = FindChildByExactOrContains(model.transform, "Hand_Minute");
@@ -1717,17 +1734,73 @@ namespace ThePencilRoom.Mansion.Editor
             // Mark static case visuals FIRST (before creating non-static interactive/animated pivots under root!)
             MarkStaticVisual(holder.gameObject);
 
-            // 5. Wrap BOTH glass doors (Door_Hood & Door_Trunk) in uniform (1,1,1) non-static left-hinged pivots
-            //    with MansionCabinetPart ([E] Mở/Đóng) so player can swing them open cleanly!
+            // 5. Wrap BOTH glass doors (Door_Hood & Door_Trunk) in uniform (1,1,1) non-static LEFT-hinged pivots
+            //    (matching the FBX's Blender hinge at +X = viewer's LEFT when facing the clock, swinging +102° OUTWARD into +Z!)
+            MansionCabinetPart hoodDoorPart = null;
+            MansionCabinetPart trunkDoorPart = null;
             if (doorHood != null)
             {
-                CreateClockHingedDoorPivot(root.transform, doorHood, "Pivot_Door_Hood", "Cửa Kính Mặt Đồng Hồ", swingAngleDeg: -102f, initialOpen: 0f);
+                hoodDoorPart = CreateClockHingedDoorPivot(root.transform, doorHood, "Pivot_Door_Hood", "Cửa Kính Mặt Đồng Hồ", swingMagnitudeDeg: 102f, initialOpen: 0f);
                 doorCount++;
             }
             if (doorTrunk != null)
             {
-                CreateClockHingedDoorPivot(root.transform, doorTrunk, "Pivot_Door_Trunk", "Cửa Kính Quả Lắc", swingAngleDeg: -102f, initialOpen: 0.06f);
+                trunkDoorPart = CreateClockHingedDoorPivot(root.transform, doorTrunk, "Pivot_Door_Trunk", "Cửa Kính Quả Lắc", swingMagnitudeDeg: 102f, initialOpen: 0.06f);
                 doorCount++;
+            }
+
+            // 5b. Auto-detect the CENTER brass weight among Brass_Weight / Brass_Weight.001 / Brass_Weight.002
+            Transform centerWeight = null;
+            Bounds centerWeightB = new Bounds();
+            float bestWeightDistX = float.PositiveInfinity;
+            foreach (var t in model.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.IndexOf("Brass_Weight", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                Bounds wb = MeasureSubtreeBounds(t);
+                if (wb.size.sqrMagnitude < 1e-6f) continue;
+                float distX = Mathf.Abs(wb.center.x - fullB.center.x);
+                if (distX < bestWeightDistX)
+                {
+                    bestWeightDistX = distX;
+                    centerWeight = t;
+                    centerWeightB = wb;
+                }
+            }
+            if (centerWeight != null)
+                ClearStaticFlagsRecursive(centerWeight.gameObject);
+
+            // 5c. Wrap Secret_Door (bottom secret compartment door!) in a uniform (1,1,1) non-static hinged pivot
+            Transform secretDoorPivot = null;
+            float secretDoorOpenAngle = 105f;
+            Bounds secretDoorB = new Bounds();
+            if (secretDoor != null)
+            {
+                secretDoorB = MeasureSubtreeBounds(secretDoor);
+                if (secretDoorB.size.sqrMagnitude > 1e-6f)
+                {
+                    Vector3 sOrigin = root.transform.InverseTransformPoint(secretDoor.position);
+                    bool sHingeLeft = sOrigin.x >= secretDoorB.center.x - 0.02f;
+                    float sHingeX = sHingeLeft ? (secretDoorB.max.x - 0.010f) : (secretDoorB.min.x + 0.010f);
+                    secretDoorOpenAngle = sHingeLeft ? 105f : -105f;
+
+                    GameObject sPivotGo = new GameObject("Pivot_Secret_Door");
+                    sPivotGo.transform.SetParent(root.transform, false);
+                    Vector3 sHingePos = new Vector3(sHingeX, secretDoorB.center.y, secretDoorB.max.z - 0.008f);
+                    sPivotGo.transform.localPosition = sHingePos;
+                    sPivotGo.transform.localRotation = Quaternion.identity;
+                    sPivotGo.transform.localScale = Vector3.one;
+                    secretDoor.SetParent(sPivotGo.transform, true);
+                    ClearStaticFlagsRecursive(sPivotGo);
+
+                    var sCol = sPivotGo.AddComponent<BoxCollider>();
+                    sCol.center = secretDoorB.center - sHingePos;
+                    sCol.size = new Vector3(
+                        Mathf.Max(0.05f, secretDoorB.size.x),
+                        Mathf.Max(0.05f, secretDoorB.size.y),
+                        Mathf.Max(0.04f, secretDoorB.size.z));
+
+                    secretDoorPivot = sPivotGo.transform;
+                }
             }
 
             // 6. Wrap Pendulum & Clock Hands in uniform (1,1,1) non-static pivots and attach MansionGrandfatherClock!
@@ -1745,16 +1818,19 @@ namespace ThePencilRoom.Mansion.Editor
                 hasPendulum = true;
             }
 
+            // Place BOTH hand pivots at their EXACT Blender spindle origin (the white center dot of the Roman circle —
+            // NOT dialB.center which is pulled upward by the Moon Phase arch!) and align UV +V straight UP to 12:00 (XII)!
             Transform minutePivot = null;
             if (handMinute != null)
             {
-                Bounds hb = MeasureSubtreeBounds(handMinute);
+                Vector3 spindleLocal = root.transform.InverseTransformPoint(handMinute.position);
                 minutePivot = new GameObject("Pivot_Hand_Minute").transform;
                 minutePivot.SetParent(root.transform, false);
-                minutePivot.localPosition = new Vector3(dialB.center.x, dialB.center.y, hb.center.z);
+                minutePivot.localPosition = spindleLocal;
                 minutePivot.localRotation = Quaternion.identity;
                 minutePivot.localScale = Vector3.one;
                 handMinute.SetParent(minutePivot, true);
+                ZeroClockHandToTwelveOClock(minutePivot, handMinute);
                 ClearStaticFlagsRecursive(minutePivot.gameObject);
                 hasHands = true;
             }
@@ -1762,31 +1838,106 @@ namespace ThePencilRoom.Mansion.Editor
             Transform hourPivot = null;
             if (handHour != null)
             {
-                Bounds hb = MeasureSubtreeBounds(handHour);
+                Vector3 spindleLocal = root.transform.InverseTransformPoint(handHour.position);
                 hourPivot = new GameObject("Pivot_Hand_Hour").transform;
                 hourPivot.SetParent(root.transform, false);
-                hourPivot.localPosition = new Vector3(dialB.center.x, dialB.center.y, hb.center.z);
+                hourPivot.localPosition = spindleLocal;
                 hourPivot.localRotation = Quaternion.identity;
                 hourPivot.localScale = Vector3.one;
                 handHour.SetParent(hourPivot, true);
+                ZeroClockHandToTwelveOClock(hourPivot, handHour);
                 ClearStaticFlagsRecursive(hourPivot.gameObject);
                 hasHands = true;
             }
+
+            // True center of the circular Roman dial = spindle pin (falls back to dialB.center if hands missing)
+            Vector3 trueDialCenter = hourPivot != null
+                ? new Vector3(hourPivot.localPosition.x, hourPivot.localPosition.y, dialB.max.z)
+                : (minutePivot != null
+                    ? new Vector3(minutePivot.localPosition.x, minutePivot.localPosition.y, dialB.max.z)
+                    : new Vector3(dialB.center.x, dialB.center.y, dialB.max.z));
 
             var clockAnim = root.AddComponent<MansionGrandfatherClock>();
             clockAnim.PendulumPivot = pendulumPivot;
             clockAnim.MinuteHandPivot = minutePivot;
             clockAnim.HourHandPivot = hourPivot;
+            clockAnim.CenterBrassWeight = centerWeight != null ? centerWeight.gameObject : null;
+            clockAnim.SecretDoorPivot = secretDoorPivot;
+            clockAnim.SecretDoorOpenAngleDeg = secretDoorOpenAngle;
+            clockAnim.HoodDoorPart = hoodDoorPart;
+            clockAnim.TrunkDoorPart = trunkDoorPart;
+            clockAnim.EnablePuzzleMode = true;
+            clockAnim.InitialHourStep = 4;   // 04:50 eerie stuck time
+            clockAnim.InitialMinuteStep = 10;
+            clockAnim.TargetHourStep = 9;    // 09:20 (IX & IV)
+            clockAnim.TargetMinuteStep = 4;
             clockAnim.PendulumMaxAngleDeg = 7.2f;
             clockAnim.PendulumFrequencyHz = 0.5f;
             clockAnim.TimeSpeedMultiplier = 1f;
             clockAnim.ClockwiseSign = 1f;
             clockAnim.EnableTickTockAudio = true;
             clockAnim.TickVolume = 0.16f;
-            clockAnim.MaxHearingDistance = 7.5f;
+            clockAnim.MaxHearingDistance = 8.0f;
 
-            // 7. Open-front structural colliders on the clock case (back + sides + base plinth) so Player/AI collide cleanly
-            //    while both glass doors remain 100% openable via [E]!
+            // 6b. Dial Focus Anchor + Interactive Dial Trigger centered on the true Roman dial spindle!
+            GameObject dialAnchorGo = new GameObject("DialFocusAnchor");
+            dialAnchorGo.transform.SetParent(root.transform, false);
+            dialAnchorGo.transform.localPosition = trueDialCenter + new Vector3(0f, 0f, 0.015f);
+            clockAnim.DialFocusAnchor = dialAnchorGo.transform;
+
+            GameObject dialInteractGo = new GameObject("ClockDialInteract");
+            dialInteractGo.transform.SetParent(root.transform, false);
+            dialInteractGo.transform.localPosition = new Vector3(trueDialCenter.x, trueDialCenter.y, dialB.center.z + 0.01f);
+            var dialBox = dialInteractGo.AddComponent<BoxCollider>();
+            dialBox.size = new Vector3(Mathf.Max(0.24f, dialB.size.x * 0.92f), Mathf.Max(0.24f, dialB.size.y * 0.92f), 0.06f);
+            var dialInteract = dialInteractGo.AddComponent<MansionClockDialInteract>();
+            dialInteract.Clock = clockAnim;
+
+            // 6c. Generous Center Weight Hook Trigger inside open Door_Trunk cavity (recessed behind closed Door_Trunk!)
+            //     The moment Door_Trunk swings open, aiming ANYWHERE inside the trunk cavity highlights [E] Treo Quả Tạ Đồng!
+            GameObject hookGo = new GameObject("ClockWeightHookInteract");
+            hookGo.transform.SetParent(root.transform, false);
+            float hookCenterZ = trunkDoorB.size.sqrMagnitude > 1e-6f
+                ? (trunkDoorB.min.z - 0.11f)
+                : (fullB.center.z + fullB.size.z * 0.10f);
+            Vector3 hookPos = trunkDoorB.size.sqrMagnitude > 1e-6f
+                ? new Vector3(trunkDoorB.center.x, trunkDoorB.center.y + 0.08f, hookCenterZ)
+                : (centerWeightB.size.sqrMagnitude > 1e-6f
+                    ? centerWeightB.center
+                    : new Vector3(fullB.center.x, fullB.size.y * 0.50f, hookCenterZ));
+            hookGo.transform.localPosition = hookPos;
+            var hookBox = hookGo.AddComponent<BoxCollider>();
+            hookBox.isTrigger = true;
+            hookBox.size = new Vector3(
+                trunkDoorB.size.sqrMagnitude > 1e-6f ? Mathf.Max(0.36f, trunkDoorB.size.x * 0.88f) : 0.36f,
+                trunkDoorB.size.sqrMagnitude > 1e-6f ? Mathf.Max(1.06f, trunkDoorB.size.y * 0.96f) : 1.06f,
+                0.24f);
+            var hookInteract = hookGo.AddComponent<MansionClockWeightHook>();
+            hookInteract.Clock = clockAnim;
+
+            // 6d. Secret Compartment Key Anchor + Subtle Warm Glint Light inside the tall, shallow Secret_Door niche (~4.5cm deep!)
+            Vector3 nichePos = secretDoorB.size.sqrMagnitude > 1e-6f
+                ? new Vector3(secretDoorB.center.x, secretDoorB.center.y, secretDoorB.min.z - 0.022f)
+                : new Vector3(fullB.center.x, 0.42f, fullB.max.z - 0.05f);
+
+            GameObject keyAnchorGo = new GameObject("SecretKeyAnchor");
+            keyAnchorGo.transform.SetParent(root.transform, false);
+            keyAnchorGo.transform.localPosition = nichePos;
+
+            GameObject glintGo = new GameObject("SecretNicheGlintLight");
+            glintGo.transform.SetParent(root.transform, false);
+            glintGo.transform.localPosition = nichePos + new Vector3(0f, 0.03f, 0.045f);
+            Light glintLight = glintGo.AddComponent<Light>();
+            glintLight.type = LightType.Point;
+            glintLight.color = new Color(1.0f, 0.80f, 0.42f);
+            glintLight.intensity = 0.55f;
+            glintLight.range = 0.90f;
+            glintLight.shadows = LightShadows.None;
+            glintLight.enabled = false;
+            clockAnim.SecretNicheGlintLight = glintLight;
+
+            // 7. Open-front structural colliders on the clock case (back + sides + bottom floor plinth) so Player/AI collide cleanly
+            //    while glass doors AND the bottom Secret_Door compartment remain 100% openable & reachable via [E]!
             GameObject colGo = new GameObject("ClockBodyColliders");
             colGo.transform.SetParent(root.transform, false);
             float wallThick = Mathf.Clamp(fullB.size.x * 0.14f, 0.045f, 0.09f);
@@ -1809,10 +1960,12 @@ namespace ThePencilRoom.Mansion.Editor
             rightCol.center = new Vector3(fullB.max.x - wallThick * 0.5f, fullB.center.y, sideCenterZ);
             rightCol.size   = new Vector3(wallThick, fullB.size.y, sideDepth);
 
-            // Solid base plinth below the lower glass door
-            float baseH = trunkDoorB.size.sqrMagnitude > 1e-5f
-                ? Mathf.Clamp(trunkDoorB.min.y - 0.01f, 0.24f, 0.65f)
-                : fullB.size.y * 0.24f;
+            // Solid bottom plinth ONLY below Secret_Door (if Secret_Door exists, keep the secret compartment niche completely hollow for [E] key pickup!)
+            float baseH = secretDoorPivot != null
+                ? Mathf.Clamp(secretDoorB.min.y - 0.005f, 0.05f, 0.28f)
+                : (trunkDoorB.size.sqrMagnitude > 1e-5f
+                    ? Mathf.Clamp(trunkDoorB.min.y - 0.01f, 0.24f, 0.65f)
+                    : fullB.size.y * 0.24f);
             var baseCol = colGo.AddComponent<BoxCollider>();
             baseCol.center = new Vector3(fullB.center.x, baseH * 0.5f, fullB.center.z);
             baseCol.size   = new Vector3(fullB.size.x * 0.96f, baseH, fullB.size.z * 0.96f);
@@ -1822,21 +1975,29 @@ namespace ThePencilRoom.Mansion.Editor
             return prefab;
         }
 
-        private static void CreateClockHingedDoorPivot(
+        private static MansionCabinetPart CreateClockHingedDoorPivot(
             Transform clockRoot,
             Transform doorTransform,
             string pivotName,
             string partLabel,
-            float swingAngleDeg,
+            float swingMagnitudeDeg,
             float initialOpen)
         {
             Bounds db = MeasureSubtreeBounds(doorTransform);
-            if (db.size.sqrMagnitude < 1e-6f) return;
+            if (db.size.sqrMagnitude < 1e-6f) return null;
+
+            // Clock faces +Z. Standing in front of the clock looking toward -Z:
+            //   +X (db.max.x) = viewer's LEFT edge (where GrandfatherClock.fbx has its exact Blender door hinge!), swings +Y OUTWARD toward +Z.
+            //   -X (db.min.x) = viewer's RIGHT edge, swings -Y OUTWARD toward +Z.
+            Vector3 doorOriginInClock = clockRoot.InverseTransformPoint(doorTransform.position);
+            bool hingeOnViewerLeft = doorOriginInClock.x >= db.center.x - 0.02f;
+
+            float hingeX = hingeOnViewerLeft ? (db.max.x - 0.012f) : (db.min.x + 0.012f);
+            float swingAngleDeg = hingeOnViewerLeft ? Mathf.Abs(swingMagnitudeDeg) : -Mathf.Abs(swingMagnitudeDeg);
 
             GameObject pivotGo = new GameObject(pivotName);
             pivotGo.transform.SetParent(clockRoot, false);
-            // Left outer hinge edge (clock faces +Z, hinge at db.min.x, negative Y rotation swings OUTWARD into +Z!)
-            Vector3 hingePos = new Vector3(db.min.x + 0.012f, db.center.y, db.max.z - 0.008f);
+            Vector3 hingePos = new Vector3(hingeX, db.center.y, db.max.z - 0.008f);
             pivotGo.transform.localPosition = hingePos;
             pivotGo.transform.localRotation = Quaternion.identity;
             pivotGo.transform.localScale = Vector3.one;
@@ -1859,6 +2020,718 @@ namespace ThePencilRoom.Mansion.Editor
             part.SwingAngleDeg = swingAngleDeg;
             part.MoveSpeed = 7.5f;
             part.InitialOpenFraction = initialOpen;
+            return part;
+        }
+
+        /// <summary>
+        /// Uses the hand quad's UV +V axis (spindle ring sits at bottom V, pointed tip sits at top V in the alpha PNG!)
+        /// to pre-rotate the child hand mesh around its exact spindle pivot so handPivot.localRotation == identity
+        /// ALWAYS points dead-straight UP at 12:00 (XII) with zero corner-skew!
+        /// </summary>
+        private static void ZeroClockHandToTwelveOClock(Transform handPivot, Transform handMesh)
+        {
+            if (handPivot == null || handMesh == null) return;
+
+            Vector3 pivotPos = handPivot.position;
+            float minV = float.PositiveInfinity, maxV = float.NegativeInfinity;
+
+            // First pass: find UV V range on this hand mesh
+            foreach (var mf in handMesh.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh m = mf.sharedMesh;
+                if (m == null || m.uv == null || m.uv.Length != m.vertexCount) continue;
+                var uvs = m.uv;
+                for (int i = 0; i < uvs.Length; i++)
+                {
+                    if (uvs[i].y < minV) minV = uvs[i].y;
+                    if (uvs[i].y > maxV) maxV = uvs[i].y;
+                }
+            }
+
+            Vector3 baseSum = Vector3.zero, tipSum = Vector3.zero;
+            int baseCount = 0, tipCount = 0;
+            bool hasUvSpan = !float.IsInfinity(minV) && (maxV - minV) > 0.01f;
+            float vMid = 0.5f * (minV + maxV);
+
+            if (hasUvSpan)
+            {
+                foreach (var mf in handMesh.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    Mesh m = mf.sharedMesh;
+                    if (m == null || m.uv == null || m.uv.Length != m.vertexCount) continue;
+                    var verts = m.vertices;
+                    var uvs = m.uv;
+                    Transform t = mf.transform;
+                    for (int i = 0; i < verts.Length; i++)
+                    {
+                        Vector3 wp = t.TransformPoint(verts[i]);
+                        if (uvs[i].y >= vMid) { tipSum += wp; tipCount++; }
+                        else { baseSum += wp; baseCount++; }
+                    }
+                }
+            }
+
+            if (tipCount == 0 || baseCount == 0) return;
+
+            Vector3 tipCenter = tipSum / tipCount;
+            Vector3 baseCenter = baseSum / baseCount;
+            Vector3 dir3 = new Vector3(tipCenter.x - baseCenter.x, tipCenter.y - baseCenter.y, 0f);
+            if (dir3.sqrMagnitude < 1e-6f) return;
+
+            float angleToTwelve = Vector3.SignedAngle(dir3.normalized, Vector3.up, Vector3.forward);
+            if (Mathf.Abs(angleToTwelve) > 0.25f)
+            {
+                handMesh.RotateAround(pivotPos, Vector3.forward, angleToTwelve);
+            }
+        }
+
+        /// <summary>
+        /// 1-click Complete Resident Evil 09:20 Dining Room Puzzle Installer:
+        /// 1. Rebuilds interactive 2.85m Grandfather Clock (auto-zeroed 12:00 hands, hidden center Brass Weight,
+        ///    Dial & Hook triggers, locked Secret_Door with warm glint light, 3-chime Doctor AI Audio Lure).
+        /// 2. Hides the missing Center Brass Weight pickup (cloned from GrandfatherClock.fbx!) under the Dining Table.
+        /// 3. Places the open Butler's Diary (SmallNoteBook.glb) on the Dining Tablecloth with red-ink "chín" & "hai mươi" clues.
+        /// 4. Hangs AntiquePainting_Dining.fbx on the North-East Dining wall with scratched "IX — IV" clue.
+        /// 5. Upgrades Key_Mother with 3D AntiqueKey.glb and locks it inside the clock's Secret_Door compartment!
+        /// 6. Runs full-shader Material Deduplication, rebuilds NavMesh & Reflection Probes, and saves MansionMap.unity.
+        /// </summary>
+        [MenuItem("Tools/The Pencil Room/Setup Dining Room 09:20 Clock Puzzle & Props (MansionMap)")]
+        public static void SetupDiningClockPuzzleAndProps()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                EditorUtility.DisplayDialog("Stop Play Mode First",
+                    "Hãy tắt Play Mode trước khi lắp câu đố Đồng Hồ 09:20 & các prop phòng ăn để lưu scene sạch sẽ.", "OK");
+                return;
+            }
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+            EnsureFolder(PrefabDir);
+
+            // 1. Configure & build upgraded Grandfather Clock prefab (with 09:20 puzzle triggers & auto-zeroed 12:00 hands)
+            ConfigureGrandfatherClockFbxImport(
+                out Material woodMat,
+                out Material glassMat,
+                out Material dialMat,
+                out Material chainMat,
+                out Material handsMat,
+                out Material pendulumMat,
+                out Material weightsMat,
+                out List<string> sharedLog,
+                out List<string> deletedTexLog);
+
+            // Give brass weights a crisp golden flashlight sheen so the hidden weight glints under the dining table!
+            if (weightsMat != null)
+            {
+                weightsMat.SetFloat("_Metallic", 0.86f);
+                weightsMat.SetFloat("_Smoothness", 0.72f);
+                EditorUtility.SetDirty(weightsMat);
+            }
+
+            GameObject clockPrefab    = BuildGrandfatherClockPrefab(woodMat, glassMat, dialMat, chainMat, handsMat, pendulumMat, weightsMat, out int doorCount, out bool hasPendulum, out bool hasHands);
+            GameObject weightPrefab   = BuildBrassWeightPickupPrefab(weightsMat);
+            GameObject paintingPrefab = BuildAntiquePaintingPrefab();
+            GameObject notebookPrefab = BuildButlerNotebookPrefab();
+            GameObject keyPrefab      = BuildAntiqueKeyPrefab();
+
+            if (clockPrefab == null)
+            {
+                Debug.LogError("[MansionDiningSetPlacer] Thiếu GrandfatherClock.fbx tại " + ClockFbxPath);
+                return;
+            }
+
+            // 2. Open MansionMap.unity if not active
+            var scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != ScenePath)
+            {
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    return;
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
+
+            Transform propsF1 = GameObject.Find("Props_F1")?.transform ?? GameObject.Find("MansionMap_Root")?.transform;
+            Transform gameplayRoot = GameObject.Find("Gameplay_Mansion")?.transform ?? propsF1;
+
+            // 3. Place Prop_Dining_GrandfatherClock flush against Dining East wall (South section)
+            GameObject oldClock = GameObject.Find(ClockInstanceName);
+            if (oldClock != null) UnityEngine.Object.DestroyImmediate(oldClock);
+
+            GameObject clockInst = (GameObject)PrefabUtility.InstantiatePrefab(clockPrefab, propsF1);
+            clockInst.name = ClockInstanceName;
+            clockInst.transform.position = new Vector3(-11.24f, FloorTopY, -2.55f);
+            clockInst.transform.rotation = Quaternion.Euler(0f, -90f, 0f);
+            clockInst.transform.localScale = Vector3.one;
+            EditorUtility.SetDirty(clockInst);
+
+            // 4. Upgrade Key_Mother with 3D AntiqueKey.glb & lock it INSIDE the clock's Secret_Door compartment!
+            MansionGrandfatherClock clockComp = clockInst.GetComponent<MansionGrandfatherClock>();
+            Transform secretKeyAnchor = FindChildByExactOrContains(clockInst.transform, "SecretKeyAnchor");
+            if (keyPrefab != null && secretKeyAnchor != null)
+            {
+                GameObject oldKey = GameObject.Find("Key_Mother");
+                if (oldKey != null) UnityEngine.Object.DestroyImmediate(oldKey);
+
+                GameObject keyInst = (GameObject)PrefabUtility.InstantiatePrefab(keyPrefab, clockInst.transform);
+                keyInst.name = "Key_Mother";
+                keyInst.transform.position = secretKeyAnchor.position;
+                // Hang flat & upright facing directly out of the tall narrow Secret_Door niche!
+                keyInst.transform.rotation = clockInst.transform.rotation;
+                keyInst.transform.localScale = Vector3.one;
+
+                var keyPickup = keyInst.GetComponent<MansionPickupItem>();
+                if (clockComp != null && keyPickup != null)
+                {
+                    clockComp.SecretKeyPickup = keyPickup;
+                    EditorUtility.SetDirty(clockComp);
+                }
+                EditorUtility.SetDirty(keyInst);
+            }
+
+            // 5. Place Missing Brass Weight pickup cleanly INSIDE the empty lower wooden cupboard of Prop_Dining_ChinaCabinet!
+            //    (Sits right behind DoorPivot_cuatu01 at local z=0.56m — completely clear of the back collider at z<=0.37m so [E] grabs it effortlessly once the wooden door is opened!)
+            if (weightPrefab != null)
+            {
+                GameObject oldWeight = GameObject.Find(BrassWeightInstanceName);
+                if (oldWeight != null) UnityEngine.Object.DestroyImmediate(oldWeight);
+
+                GameObject cabinetObj = GameObject.Find("Prop_Dining_ChinaCabinet");
+                if (cabinetObj != null)
+                {
+                    float lowerShelfLocalY = DetectChinaCabinetLowerShelfY(cabinetObj);
+                    Vector3 localPos = new Vector3(-0.22f, lowerShelfLocalY + 0.003f, 0.56f);
+
+                    GameObject weightInst = (GameObject)PrefabUtility.InstantiatePrefab(weightPrefab, gameplayRoot);
+                    weightInst.name = BrassWeightInstanceName;
+                    weightInst.transform.position = cabinetObj.transform.TransformPoint(localPos);
+                    weightInst.transform.rotation = cabinetObj.transform.rotation * Quaternion.Euler(0f, 64f, 0f);
+                    weightInst.transform.localScale = Vector3.one;
+                    EditorUtility.SetDirty(weightInst);
+                }
+                else
+                {
+                    // Fallback beside the China Cabinet if not yet placed
+                    GameObject weightInst = (GameObject)PrefabUtility.InstantiatePrefab(weightPrefab, gameplayRoot);
+                    weightInst.name = BrassWeightInstanceName;
+                    weightInst.transform.position = new Vector3(-12.2f, FloorTopY + 0.003f, 3.10f);
+                    weightInst.transform.rotation = Quaternion.Euler(0f, 34f, 0f);
+                    weightInst.transform.localScale = Vector3.one;
+                    EditorUtility.SetDirty(weightInst);
+                }
+            }
+
+            // 6. Place open Butler's Diary / Dinner Menu (SmallNoteBook.glb) cleanly on top of the Dining Tablecloth!
+            if (notebookPrefab != null)
+            {
+                GameObject oldBook = GameObject.Find(NotebookInstanceName);
+                if (oldBook != null) UnityEngine.Object.DestroyImmediate(oldBook);
+
+                float tableSurfaceY = FloorTopY + RugThickness + TableHeightY + ClothTopLift;
+                GameObject clothObj = GameObject.Find(ClothInstanceName);
+                if (clothObj != null)
+                {
+                    Bounds cb = MeasureBounds(clothObj);
+                    if (cb.size.sqrMagnitude > 0.01f) tableSurfaceY = cb.max.y + 0.002f;
+                }
+
+                GameObject bookInst = (GameObject)PrefabUtility.InstantiatePrefab(notebookPrefab, gameplayRoot);
+                bookInst.name = NotebookInstanceName;
+                // Placed near the South-West pulled-out seat on the tablecloth, clear of plates & candelabra!
+                bookInst.transform.position = new Vector3(SetCenterXZ.x - 0.24f, tableSurfaceY, SetCenterXZ.z - 0.96f);
+                bookInst.transform.rotation = Quaternion.Euler(0f, 112f, 0f);
+                bookInst.transform.localScale = Vector3.one;
+                EditorUtility.SetDirty(bookInst);
+            }
+
+            // 7. Hang AntiquePainting_Dining.fbx cleanly on the North-East Dining wall (facing -Z across the table!)
+            if (paintingPrefab != null)
+            {
+                GameObject oldPaint = GameObject.Find(PaintingInstanceName);
+                if (oldPaint != null) UnityEngine.Object.DestroyImmediate(oldPaint);
+
+                GameObject paintInst = (GameObject)PrefabUtility.InstantiatePrefab(paintingPrefab, propsF1);
+                paintInst.name = PaintingInstanceName;
+                // North wall inner face is Z ~ +4.88; center Y=2.28 sits cleanly above 1.20m Rosewood wainscoting!
+                paintInst.transform.position = new Vector3(-12.95f, 2.28f, 4.865f);
+                paintInst.transform.rotation = Quaternion.Euler(0f, 180f, 0f); // +Z front faces -Z into the Dining Room!
+                paintInst.transform.localScale = Vector3.one;
+                EditorUtility.SetDirty(paintInst);
+            }
+
+            // 8. Deduplicate materials safely (full shader-property signature), rebuild NavMesh & Reflection Probes!
+            List<string> mergedMatLog = DeduplicateMansionMaterials();
+
+            var navSurface = Object.FindAnyObjectByType<NavMeshSurface>();
+            if (navSurface != null)
+                navSurface.BuildNavMesh();
+
+            int bakedProbes = ReBakeReflectionProbes();
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+
+            Debug.Log(
+                $"[MansionDiningSetPlacer] DONE! Installed Complete 09:20 Dining Room Clock Puzzle!\n" +
+                $"  • Clock: {ClockInstanceName} ({ClockTargetHeight:F2}m, {doorCount} glass doors, Secret_Door, 12-step auto-zeroed hands, 3-chime Doctor Audio Lure)\n" +
+                $"  • Missing Weight: {(weightPrefab != null ? BrassWeightInstanceName + " hidden inside lower China Cabinet cupboard" : "MISSING")}\n" +
+                $"  • Butler Diary Clue: {(notebookPrefab != null ? NotebookInstanceName + " on Dining Table" : "MISSING")}\n" +
+                $"  • Oil Painting Clue: {(paintingPrefab != null ? PaintingInstanceName + " on North-East Dining wall" : "MISSING")}\n" +
+                $"  • Secret Key: {(keyPrefab != null ? "Key_Mother upgraded with AntiqueKey.glb inside Secret_Door!" : "MISSING")}\n" +
+                $"  • Shared mats: {(sharedLog.Count > 0 ? string.Join(", ", sharedLog) : "none")} | Deleted dup tex: {deletedTexLog.Count} | Merged dup mats: {mergedMatLog.Count} | Baked {bakedProbes} probes.");
+        }
+
+        /// <summary>
+        /// Scans upward-facing horizontal wooden triangles inside the lower center cupboard of Prop_Dining_ChinaCabinet
+        /// (localX in [-0.46..+0.46], localZ in [0.40..0.74], localY in [0.06..0.72]) to find the exact shelf/floor height!
+        /// </summary>
+        private static float DetectChinaCabinetLowerShelfY(GameObject cabinetObj)
+        {
+            if (cabinetObj == null) return 0.16f;
+            Transform cabTr = cabinetObj.transform;
+            Transform bodyTr = cabTr.Find("ModelOffset") ?? cabTr;
+
+            const int numBins = 40;
+            float[] binArea = new float[numBins];
+            double[] binWeightedY = new double[numBins];
+
+            foreach (var mf in bodyTr.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh m = mf.sharedMesh;
+                if (m == null) continue;
+                var verts = m.vertices;
+                Transform t = mf.transform;
+                for (int sm = 0; sm < m.subMeshCount; sm++)
+                {
+                    int[] tris = m.GetTriangles(sm);
+                    for (int i = 0; i + 2 < tris.Length; i += 3)
+                    {
+                        Vector3 a = cabTr.InverseTransformPoint(t.TransformPoint(verts[tris[i]]));
+                        Vector3 b = cabTr.InverseTransformPoint(t.TransformPoint(verts[tris[i + 1]]));
+                        Vector3 c = cabTr.InverseTransformPoint(t.TransformPoint(verts[tris[i + 2]]));
+
+                        Vector3 cross = Vector3.Cross(b - a, c - a);
+                        float mag = cross.magnitude;
+                        if (mag < 1e-7f) continue;
+                        if ((cross / mag).y < 0.90f) continue; // flat upward-facing wooden surface
+
+                        Vector3 center = (a + b + c) / 3f;
+                        if (center.x < -0.46f || center.x > 0.46f) continue;
+                        if (center.z < 0.38f || center.z > 0.76f) continue;
+                        if (center.y < 0.05f || center.y > 0.74f) continue;
+
+                        float area = mag * 0.5f;
+                        int bin = Mathf.Clamp(Mathf.FloorToInt(((center.y - 0.05f) / 0.69f) * numBins), 0, numBins - 1);
+                        binArea[bin] += area;
+                        binWeightedY[bin] += center.y * area;
+                    }
+                }
+            }
+
+            // Pick the strongest flat wooden floor/shelf bin inside the lower cupboard (preferring middle shelf if substantial, else cupboard floor)
+            int bestBin = -1;
+            float bestArea = 0.01f;
+            for (int b = 0; b < numBins; b++)
+            {
+                if (binArea[b] > bestArea)
+                {
+                    bestArea = binArea[b];
+                    bestBin = b;
+                }
+            }
+
+            if (bestBin >= 0 && binArea[bestBin] > 1e-5f)
+                return (float)(binWeightedY[bestBin] / binArea[bestBin]);
+
+            return 0.16f;
+        }
+
+        private static GameObject BuildBrassWeightPickupPrefab(Material weightsMat)
+        {
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(ClockFbxPath);
+            if (fbx == null) return null;
+
+            // Measure the exact scale factor used on the 2.85m Grandfather Clock so the pickup weight matches 1:1!
+            GameObject tempClock = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+            PrefabUtility.UnpackPrefabInstance(tempClock, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            Bounds clockRaw = MeasureBounds(tempClock);
+            float maxRawDim = Mathf.Max(clockRaw.size.x, Mathf.Max(clockRaw.size.y, clockRaw.size.z));
+            float clockScale = ClockTargetHeight / Mathf.Max(0.01f, maxRawDim);
+
+            // Find the Brass_Weight mesh node
+            MeshFilter weightMf = null;
+            foreach (var mf in tempClock.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.gameObject.name.IndexOf("Brass_Weight", System.StringComparison.OrdinalIgnoreCase) >= 0 && mf.sharedMesh != null)
+                {
+                    weightMf = mf;
+                    break;
+                }
+            }
+
+            if (weightMf == null)
+            {
+                UnityEngine.Object.DestroyImmediate(tempClock);
+                return null;
+            }
+
+            GameObject root = new GameObject("PF_Dining_BrassWeightPickup");
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject meshGo = new GameObject("BrassWeightMesh");
+            meshGo.transform.SetParent(holder, false);
+            var dstMf = meshGo.AddComponent<MeshFilter>();
+            dstMf.sharedMesh = weightMf.sharedMesh;
+            var dstMr = meshGo.AddComponent<MeshRenderer>();
+            if (weightsMat != null) dstMr.sharedMaterial = weightsMat;
+            else
+            {
+                var srcMr = weightMf.GetComponent<MeshRenderer>();
+                if (srcMr != null) dstMr.sharedMaterials = srcMr.sharedMaterials;
+            }
+            dstMr.shadowCastingMode = ShadowCastingMode.On;
+            dstMr.receiveShadows = true;
+
+            // Match the weight's lossy orientation/scale from the FBX, then scale to match the 2.85m clock!
+            meshGo.transform.localScale = weightMf.transform.lossyScale * clockScale;
+            UnityEngine.Object.DestroyImmediate(tempClock);
+
+            // Lay the cylindrical brass weight naturally ON ITS SIDE (longest axis horizontal along Z!)
+            Bounds b0 = MeasureBounds(root);
+            if (b0.size.y >= b0.size.x && b0.size.y >= b0.size.z)
+                holder.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            else if (b0.size.x >= b0.size.y && b0.size.x >= b0.size.z)
+                holder.localRotation = Quaternion.Euler(0f, 90f, 0f);
+
+            // Ensure reasonable physical size (~24cm long brass cylinder) in case FBX node scale differed
+            Bounds b1 = MeasureBounds(root);
+            float longest = Mathf.Max(b1.size.x, Mathf.Max(b1.size.y, b1.size.z));
+            if (longest < 0.14f || longest > 0.36f)
+            {
+                float fix = 0.24f / Mathf.Max(0.001f, longest);
+                holder.localScale = Vector3.one * fix;
+            }
+
+            Bounds finalB = MeasureBounds(root);
+            holder.localPosition = new Vector3(-finalB.center.x, -finalB.min.y, -finalB.center.z);
+            finalB = MeasureBounds(root);
+
+            var col = root.AddComponent<BoxCollider>();
+            col.center = finalB.center;
+            col.size = new Vector3(
+                Mathf.Max(0.09f, finalB.size.x * 1.25f),
+                Mathf.Max(0.09f, finalB.size.y * 1.25f),
+                Mathf.Max(0.14f, finalB.size.z * 1.15f));
+
+            // Use MansionBreakableProp (CanBreak = false, metallic sound!) so player PHYSICALLY HOLDS the brass weight
+            // visibly in their right hand (with white hover outline, bobbing/sway, place/drop/throw, AND hangs straight onto the clock hook with [E]!)
+            var rb = root.AddComponent<Rigidbody>();
+            rb.isKinematic = true;
+            rb.useGravity = true;
+            rb.mass = 1.45f;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+
+            var holdProp = root.AddComponent<MansionBreakableProp>();
+            holdProp.PropName = "Quả Tạ Đồng Cổ";
+            holdProp.PuzzleItemId = "ClockBrassWeight";
+            holdProp.CanBreak = false;
+            holdProp.UseMetallicSound = true;
+            holdProp.BreakNoiseRadius = 15.0f;
+            holdProp.HoldLocalOffset = new Vector3(0.24f, -0.18f, 0.54f);
+            holdProp.HoldLocalEuler = new Vector3(-106f, -12f, 8f); // Held upright with the hanging ring loop cleanly at the TOP!
+            holdProp.MaxPlaceDistance = 1.95f;
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, BrassWeightPrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static GameObject BuildAntiquePaintingPrefab()
+        {
+            var mi = AssetImporter.GetAtPath(PaintingFbxPath) as ModelImporter;
+            if (mi == null) return null;
+
+            EnsureFolder(PaintingTexDir);
+            mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+            mi.materialLocation = ModelImporterMaterialLocation.InPrefab;
+            mi.importCameras = false;
+            mi.importLights = false;
+            mi.importAnimation = false;
+            mi.addCollider = false;
+            mi.normalCalculationMode = ModelImporterNormalCalculationMode.AreaAndAngleWeighted;
+
+            try { mi.ExtractTextures(PaintingTexDir); } catch { }
+            mi.SaveAndReimport();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+
+            // Configure extracted textures (2K cap, aniso 8)
+            string fullDir = Path.GetFullPath(PaintingTexDir);
+            if (Directory.Exists(fullDir))
+            {
+                foreach (var f in Directory.GetFiles(fullDir))
+                {
+                    if (f.EndsWith(".meta")) continue;
+                    string ap = PaintingTexDir + "/" + Path.GetFileName(f);
+                    var ti = AssetImporter.GetAtPath(ap) as TextureImporter;
+                    if (ti == null) continue;
+                    bool dirty = false;
+                    if (ti.maxTextureSize > 2048) { ti.maxTextureSize = 2048; dirty = true; }
+                    if (ti.anisoLevel < 8) { ti.anisoLevel = 8; dirty = true; }
+                    if (dirty) ti.SaveAndReimport();
+                }
+            }
+
+            // Identify which of the 2 extracted textures belongs to the ornate gold frame vs the oil painting canvas
+            Texture2D texA = LoadFirstTextureMatching(PaintingTexDir, "e051b24e9dd63a21");
+            Texture2D texB = LoadFirstTextureMatching(PaintingTexDir, "d00a9085c6ff8013");
+
+            // Check embedded FBX material assignment order (M_FrameGold -> first texture, M_OilPainting -> second texture)
+            Material frameMat  = CreateOrUpdateTrolleyMaterial(PaintingFrameMatPath,  texA, null, new Color(0.95f, 0.88f, 0.72f, 1f), metallic: 0.72f, smoothness: 0.56f, bumpScale: 1.0f);
+            Material canvasMat = CreateOrUpdateTrolleyMaterial(PaintingCanvasMatPath, texB, null, new Color(0.92f, 0.90f, 0.86f, 1f), metallic: 0.0f,  smoothness: 0.24f, bumpScale: 1.0f);
+
+            mi = AssetImporter.GetAtPath(PaintingFbxPath) as ModelImporter;
+            if (mi != null)
+            {
+                if (frameMat != null)  mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "M_FrameGold"),   frameMat);
+                if (canvasMat != null) mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "M_OilPainting"), canvasMat);
+                mi.SaveAndReimport();
+            }
+
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(PaintingFbxPath);
+            if (fbx == null) return null;
+
+            GameObject root = new GameObject("PF_Dining_AntiquePainting");
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+            model.transform.SetParent(holder, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            StripColliders(model);
+
+            // Auto-orient flat painting upright with thinnest axis (frame depth) along Z and widest horizontal axis along X!
+            Bounds raw = MeasureBounds(root);
+            if (raw.size.y <= raw.size.x && raw.size.y <= raw.size.z)
+            {
+                // Lying flat -> stand upright around X
+                holder.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            }
+            else if (raw.size.x <= raw.size.y && raw.size.x <= raw.size.z)
+            {
+                // Thin along X -> rotate 90 around Y so thin depth runs along Z!
+                holder.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            }
+
+            // Ensure canvas normals face +Z (front of painting points +Z into the room!)
+            Bounds oriented = MeasureBounds(root);
+            float avgCanvasNormalZ = MeasureSubmeshAverageNormalZ(root, "oilpainting", "canvas");
+            if (avgCanvasNormalZ < -0.1f)
+                holder.localRotation = Quaternion.Euler(0f, 180f, 0f) * holder.localRotation;
+
+            // Uniform scale to grand 1.48m gallery painting width, BACK-center pivot (min.z = 0 flush against wall!)
+            oriented = MeasureBounds(root);
+            float targetWidth = 1.48f;
+            float scale = targetWidth / Mathf.Max(0.01f, oriented.size.x);
+            holder.localScale = Vector3.one * scale;
+
+            Bounds scaled = MeasureBounds(root);
+            holder.localPosition = new Vector3(-scaled.center.x, -scaled.center.y, -scaled.min.z);
+
+            foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = mr.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string mn = mats[i] != null ? mats[i].name.ToLowerInvariant() : "";
+                    if (mn.Contains("frame") && frameMat != null) { mats[i] = frameMat; changed = true; }
+                    else if ((mn.Contains("oil") || mn.Contains("painting") || mn.Contains("canvas")) && canvasMat != null) { mats[i] = canvasMat; changed = true; }
+                }
+                if (changed) mr.sharedMaterials = mats;
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+            }
+
+            Bounds finalB = MeasureBounds(root);
+            var col = root.AddComponent<BoxCollider>();
+            col.center = finalB.center;
+            col.size = new Vector3(finalB.size.x, finalB.size.y, Mathf.Max(0.08f, finalB.size.z));
+
+            var doc = root.AddComponent<MansionDocument>();
+            doc.DocumentTitle = "Tranh Sơn Dầu Phòng Ăn";
+            doc.InteractVerb = "Quan sát kỹ";
+            doc.BodyText =
+                "Một bức tranh sơn dầu cổ treo trang trọng trên tường Phòng Ăn.\n\n" +
+                "Khi soi đèn pin thật sát vào góc dưới khung tranh mạ vàng, bạn nhận ra ai đó đã dùng móng tay cào nguệch ngoạc hai chữ số La Mã dính vệt mực đỏ sẫm:\n\n" +
+                "        <color=#C62828><b><u>IX</u></b></color>    —    <color=#C62828><b><u>IV</u></b></color>\n\n" +
+                "Vết cào vẫn còn mới, như thể người đó muốn nhắc lại thời khắc bữa tối bị cắt ngang...";
+
+            MarkStaticVisual(root);
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PaintingPrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static float MeasureSubmeshAverageNormalZ(GameObject root, string matKey1, string matKey2)
+        {
+            double nzSum = 0.0;
+            int count = 0;
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh m = mf.sharedMesh;
+                var mr = mf.GetComponent<MeshRenderer>();
+                if (m == null || mr == null) continue;
+                var verts = m.vertices;
+                var mats = mr.sharedMaterials;
+                Transform t = mf.transform;
+                for (int sm = 0; sm < m.subMeshCount; sm++)
+                {
+                    string mn = (sm < mats.Length && mats[sm] != null) ? mats[sm].name.ToLowerInvariant() : "";
+                    if (!mn.Contains(matKey1) && !mn.Contains(matKey2)) continue;
+                    int[] tris = m.GetTriangles(sm);
+                    for (int i = 0; i + 2 < tris.Length; i += 3)
+                    {
+                        Vector3 a = t.TransformPoint(verts[tris[i]]);
+                        Vector3 b = t.TransformPoint(verts[tris[i + 1]]);
+                        Vector3 c = t.TransformPoint(verts[tris[i + 2]]);
+                        Vector3 n = Vector3.Cross(b - a, c - a);
+                        if (n.sqrMagnitude > 1e-10f)
+                        {
+                            nzSum += n.normalized.z;
+                            count++;
+                        }
+                    }
+                }
+            }
+            return count > 0 ? (float)(nzSum / count) : 1f;
+        }
+
+        private static GameObject BuildButlerNotebookPrefab()
+        {
+            GameObject glb = AssetDatabase.LoadAssetAtPath<GameObject>(NotebookGlbPath);
+            if (glb == null) return null;
+
+            GameObject root = new GameObject("PF_Dining_ButlerNotebook");
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(glb);
+            PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            model.transform.SetParent(holder, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            StripColliders(model);
+
+            // Keep ONLY SmallNotebook_Open visible (hide SmallNotebook_Closed!) so the Butler's Diary lies invitingly open on the table!
+            Transform closedNode = FindChildByExactOrContains(model.transform, "SmallNotebook_Closed");
+            if (closedNode != null)
+                UnityEngine.Object.DestroyImmediate(closedNode.gameObject);
+
+            // Ensure the open notebook lies flat (thinnest axis = Y)
+            Bounds raw = MeasureBounds(root);
+            if (raw.size.z <= raw.size.x && raw.size.z <= raw.size.y)
+                holder.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            else if (raw.size.x <= raw.size.y && raw.size.x <= raw.size.z)
+                holder.localRotation = Quaternion.Euler(0f, 0f, 90f);
+
+            // Uniform scale to authentic 0.28m open vintage diary width, bottom-center pivot (Y = 0)
+            Bounds flat = MeasureBounds(root);
+            float maxHoriz = Mathf.Max(flat.size.x, flat.size.z);
+            float scale = 0.28f / Mathf.Max(0.01f, maxHoriz);
+            holder.localScale = Vector3.one * scale;
+
+            Bounds scaled = MeasureBounds(root);
+            holder.localPosition = new Vector3(-scaled.center.x, -scaled.min.y, -scaled.center.z);
+
+            foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+            }
+
+            Bounds finalB = MeasureBounds(root);
+            var col = root.AddComponent<BoxCollider>();
+            col.center = finalB.center;
+            col.size = new Vector3(
+                Mathf.Max(0.24f, finalB.size.x * 1.1f),
+                Mathf.Max(0.06f, finalB.size.y * 1.4f),
+                Mathf.Max(0.20f, finalB.size.z * 1.1f));
+
+            var doc = root.AddComponent<MansionDocument>();
+            doc.DocumentTitle = "Nhật Ký Quản Gia — Thực Đơn Bữa Tối (1954)";
+            doc.InteractVerb = "Đọc";
+            doc.BodyText =
+                "\"Tiếng chuông thứ <color=#C62828><b><u>chín</u></b></color> vừa dứt, bữa tối bắt đầu.\n" +
+                "Nhưng chỉ <color=#C62828><b><u>hai mươi</u></b></color> phút sau, chẳng còn ai ngồi lại quanh chiếc bàn này nữa.\"\n\n" +
+                "— Ghi chú vội bằng mực đỏ ở mép giấy —\n" +
+                "Chiếc đồng hồ quả lắc góc phòng ăn đã ngừng chạy sau khi <color=#F0C869><b>quả tạ đồng ở giữa</b></color> rơi tuột ra trong cơn hỗn loạn.\n" +
+                "Ta đã vội cất giấu nó vào trong ngăn tủ gỗ phía dưới của chiếc tủ bát đĩa lớn...";
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, NotebookPrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static GameObject BuildAntiqueKeyPrefab()
+        {
+            GameObject glb = AssetDatabase.LoadAssetAtPath<GameObject>(AntiqueKeyGlbPath);
+            if (glb == null) return null;
+
+            GameObject root = new GameObject("PF_Dining_AntiqueKey");
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(glb);
+            model.transform.SetParent(holder, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            StripColliders(model);
+
+            // Orient key VERTICALLY (longest axis along +Y, thinnest thickness along Z, bow/teeth facing straight out +Z!)
+            // so it hangs cleanly inside the tall, narrow, shallow Secret_Door niche without clipping any wall!
+            Bounds raw = MeasureBounds(root);
+            // Step 1: put longest axis along Y
+            if (raw.size.x >= raw.size.y && raw.size.x >= raw.size.z)
+                holder.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            else if (raw.size.z >= raw.size.y && raw.size.z >= raw.size.x)
+                holder.localRotation = Quaternion.Euler(90f, 0f, 0f);
+
+            // Step 2: put thinnest horizontal axis (key flat thickness) along Z so wide bow faces +Z outward!
+            Bounds tall = MeasureBounds(root);
+            if (tall.size.x < tall.size.z)
+                holder.localRotation = Quaternion.Euler(0f, 90f, 0f) * holder.localRotation;
+
+            // Uniform scale to realistic 0.18m antique brass skeleton key height, dead-centered pivot (0,0,0)
+            Bounds oriented = MeasureBounds(root);
+            float scale = 0.18f / Mathf.Max(0.005f, oriented.size.y);
+            holder.localScale = Vector3.one * scale;
+
+            Bounds scaled = MeasureBounds(root);
+            holder.localPosition = new Vector3(-scaled.center.x, -scaled.center.y, -scaled.center.z);
+
+            foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+            }
+
+            Bounds finalB = MeasureBounds(root);
+            var col = root.AddComponent<BoxCollider>();
+            col.center = finalB.center;
+            col.size = new Vector3(
+                Mathf.Max(0.09f, finalB.size.x * 1.4f),
+                Mathf.Max(0.19f, finalB.size.y * 1.15f),
+                Mathf.Max(0.08f, finalB.size.z * 2.2f));
+
+            var pickup = root.AddComponent<MansionPickupItem>();
+            pickup.ItemId = "MotherKey";
+            pickup.DisplayName = "Chìa khóa Phòng Mẹ";
+            pickup.PickupToast = "Đã lấy được Chìa khóa Phòng Mẹ từ ngăn bí mật đồng hồ! Mau ẩn nấp trước khi Giáo sư tới!";
+            pickup.AnimateHover = false;
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, AntiqueKeyPrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
         }
 
         private static Transform FindChildByExactOrContains(Transform root, string name)
@@ -3691,13 +4564,30 @@ namespace ThePencilRoom.Mansion.Editor
         {
             string probeDir = "Assets/Art/Mansion/ReflectionProbes";
             if (!Directory.Exists(probeDir)) Directory.CreateDirectory(probeDir);
+            EditorUtility.UnloadUnusedAssetsImmediate();
+
             var probes = Object.FindObjectsByType<ReflectionProbe>(FindObjectsSortMode.None);
             int baked = 0;
             foreach (var p in probes)
             {
-                string exr = probeDir + "/" + p.gameObject.name + ".exr";
-                if (Lightmapping.BakeReflectionProbe(p, exr))
-                    baked++;
+                if (p == null) continue;
+                // Only re-bake the Floor 1 West Wing / Dining probe when editing Dining Room props
+                // (avoids touching Floor 2 .exr files and prevents transient Windows user-mapped file-lock popups!)
+                string pn = p.gameObject.name;
+                if (pn.IndexOf("WestWing", System.StringComparison.OrdinalIgnoreCase) < 0 &&
+                    pn.IndexOf("Dining", System.StringComparison.OrdinalIgnoreCase) < 0)
+                    continue;
+
+                string exr = probeDir + "/" + pn + ".exr";
+                try
+                {
+                    if (Lightmapping.BakeReflectionProbe(p, exr))
+                        baked++;
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogWarning($"[MansionDiningSetPlacer] Skipped locked probe {pn}: {e.Message}");
+                }
             }
             return baked;
         }

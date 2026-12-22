@@ -61,8 +61,10 @@ namespace ThePencilRoom.Mansion
         public bool IsSlamModifierHeld { get; private set; }
         public bool IsHidden => CurrentHidingSpot != null;
         public bool IsReadingDocument { get; private set; }
+        public bool IsInClockPuzzle => _activeClockPuzzle != null;
         public bool IsFlashlightOn { get; private set; }
         public MansionHidingSpot CurrentHidingSpot { get; private set; }
+        private MansionGrandfatherClock _activeClockPuzzle;
 
         private CharacterController _cc;
         private Camera _playerCam;
@@ -219,6 +221,40 @@ namespace ThePencilRoom.Mansion
             {
                 _keys[keyId] = string.IsNullOrEmpty(displayName) ? keyId : displayName;
                 _keyOrder.Add(keyId);
+            }
+        }
+
+        public bool RemoveKey(string keyId)
+        {
+            if (string.IsNullOrEmpty(keyId) || !_keys.ContainsKey(keyId)) return false;
+            _keys.Remove(keyId);
+            _keyOrder.Remove(keyId);
+            return true;
+        }
+
+        public void EnterClockPuzzle(MansionGrandfatherClock clock)
+        {
+            if (clock == null || _isCaught || IsHidden) return;
+            if (MansionBreakableProp.ActiveHeldProp != null)
+                MansionBreakableProp.ActiveHeldProp.ReleaseFromHand(throwHard: false);
+            IsReadingDocument = false;
+            _activeClockPuzzle = clock;
+            IsSprinting = false;
+            SetCursorLocked(true);
+        }
+
+        public void ExitClockPuzzle()
+        {
+            if (_activeClockPuzzle == null) return;
+            var prev = _activeClockPuzzle;
+            _activeClockPuzzle = null;
+            prev.OnExitPuzzleFocus();
+
+            // Immediately restore first-person camera so player can spin around and flee in 0ms!
+            if (CameraTransform != null)
+            {
+                CameraTransform.localPosition = new Vector3(0f, IsCrouching ? CrouchCamY : StandCamY, 0f);
+                CameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
             }
         }
 
@@ -401,6 +437,7 @@ namespace ThePencilRoom.Mansion
             if (MansionBreakableProp.ActiveHeldProp != null)
                 MansionBreakableProp.ActiveHeldProp.ReleaseFromHand(throwHard: false);
 
+            ExitClockPuzzle();
             IsReadingDocument = false;
             _trackedDoctor = doctor;
             _isCaught = true;
@@ -473,6 +510,7 @@ namespace ThePencilRoom.Mansion
                 CurrentHidingSpot = null;
             }
 
+            ExitClockPuzzle();
             RestoreGlobalTimeAndAudio();
 
             _isCaught = false;
@@ -554,9 +592,38 @@ namespace ThePencilRoom.Mansion
                 return;
             }
 
-            if (kb != null && kb.rKey.wasPressedThisFrame && !IsReadingDocument)
+            if (kb != null && kb.rKey.wasPressedThisFrame && !IsReadingDocument && _activeClockPuzzle == null)
             {
                 RespawnPlayerAndDoctor();
+                return;
+            }
+
+            // Real-time Grandfather Clock dial focus mode (NO time freeze — Doctor AI keeps moving!)
+            if (_activeClockPuzzle != null)
+            {
+                if (_highlighter != null)
+                {
+                    _highlighter.ClearHighlight();
+                    _highlighter.ClearPlacementGhost();
+                }
+                UIManager.Instance?.HideInteractPrompt();
+
+                // Allow [F] flashlight toggle even while inspecting the dial in the dark!
+                if (kb != null && kb.fKey.wasPressedThisFrame && Flashlight != null)
+                {
+                    IsFlashlightOn = !IsFlashlightOn;
+                    Flashlight.enabled = IsFlashlightOn;
+                }
+
+                // Smoothly frame camera onto the oblique close-up of Clock_Dial
+                if (CameraTransform != null)
+                {
+                    _activeClockPuzzle.GetPuzzleCameraPose(out Vector3 targetCamPos, out Quaternion targetCamRot);
+                    CameraTransform.position = Vector3.Lerp(CameraTransform.position, targetCamPos, Time.deltaTime * 11f);
+                    CameraTransform.rotation = Quaternion.Slerp(CameraTransform.rotation, targetCamRot, Time.deltaTime * 11f);
+                }
+
+                _activeClockPuzzle.UpdatePuzzleInput(kb, mouse);
                 return;
             }
 
@@ -734,16 +801,28 @@ namespace ThePencilRoom.Mansion
             // Update white outline hover highlight & live translucent placement ghost
             UpdateHoverOutlineAndPlacementGhost();
 
-            // Render unified interact prompt / held porcelain controls via central UIManager (1920x1080 Canvas)
+            // Render unified interact prompt / held prop controls via central UIManager (1920x1080 Canvas)
             var activeHeldPrompt = MansionBreakableProp.ActiveHeldProp;
             if (activeHeldPrompt != null)
             {
                 string throwLabel = activeHeldPrompt.CanBreak ? "Ném vỡ" : "Ném";
-                if (_hoveredInteractable is MansionCabinetPart || _hoveredInteractable is MansionDoor)
+                bool isDirectMechanism = _hoveredInteractable is MansionClockWeightHook ||
+                                         _hoveredInteractable is MansionClockDialInteract ||
+                                         _hoveredInteractable is MansionCabinetPart ||
+                                         _hoveredInteractable is MansionDoor;
+                if (isDirectMechanism)
                 {
-                    string doorPrompt = _hoveredInteractable.GetInteractPrompt(this);
-                    UIManager.GetOrCreate().ShowInteractPrompt(
-                        $"{doorPrompt}  |  [Q] Thả rơi  |  [G]/[Chuột trái] {throwLabel}");
+                    string mechPrompt = _hoveredInteractable.GetInteractPrompt(this);
+                    if (!string.IsNullOrEmpty(mechPrompt))
+                    {
+                        UIManager.GetOrCreate().ShowInteractPrompt(
+                            $"{mechPrompt}  |  [Q] Thả rơi  |  [G]/[Chuột trái] {throwLabel}");
+                    }
+                    else
+                    {
+                        UIManager.GetOrCreate().ShowInteractPrompt(
+                            $"Đang cầm: {activeHeldPrompt.PropName}  |  [Q] Thả rơi  |  [G]/[Chuột trái] {throwLabel}");
+                    }
                 }
                 else if (_hasValidPlacementPose)
                 {
@@ -774,11 +853,16 @@ namespace ThePencilRoom.Mansion
                 var heldProp = MansionBreakableProp.ActiveHeldProp;
                 if (heldProp != null)
                 {
-                    // While carrying a porcelain item, still allow [E] to open/close doors or cabinet doors;
-                    // otherwise [E] places cleanly on a flat surface (table/shelf/floor), or drops if aiming into midair!
-                    if (_hoveredInteractable is MansionCabinetPart || _hoveredInteractable is MansionDoor)
+                    // While carrying a prop (including Quả Tạ Đồng!), allow [E] to hang it on the clock hook,
+                    // open/close doors or cabinet doors; otherwise [E] places cleanly on a flat surface or drops gently!
+                    if (_hoveredInteractable is MansionClockWeightHook ||
+                        _hoveredInteractable is MansionClockDialInteract ||
+                        _hoveredInteractable is MansionCabinetPart ||
+                        _hoveredInteractable is MansionDoor)
                     {
                         _hoveredInteractable.Interact(this);
+                        _hasValidPlacementPose = false;
+                        if (_highlighter != null) _highlighter.ClearPlacementGhost();
                     }
                     else if (_hasValidPlacementPose)
                     {
@@ -1268,7 +1352,8 @@ namespace ThePencilRoom.Mansion
                 {
                     alignment = TextAnchor.UpperLeft,
                     wordWrap = true,
-                    fontSize = 14
+                    fontSize = 15,
+                    richText = true
                 };
             }
             if (_smallLabel == null)
@@ -1495,6 +1580,13 @@ namespace ThePencilRoom.Mansion
             }
 
             // Channels 1 (Interact Prompt) and 2 (Toast) are rendered centrally via UIManager (1920x1080 Canvas) — no OnGUI duplicates!
+
+            // 4B. Real-time Clock Puzzle subtle vignette & bottom control bar
+            if (_activeClockPuzzle != null)
+            {
+                _activeClockPuzzle.DrawPuzzleHud();
+                return;
+            }
 
             // 5. Subtle Center Crosshair Dot
             if (!IsHidden)

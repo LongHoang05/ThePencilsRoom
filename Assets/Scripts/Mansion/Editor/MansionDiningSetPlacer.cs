@@ -82,6 +82,34 @@ namespace ThePencilRoom.Mansion.Editor
         private const string TrolleyPrefabPath    = PrefabDir + "/PF_Dining_ServingTrolley.prefab";
         private const string TrolleyInstanceName  = "Prop_Dining_ServingTrolley";
         private const string TrolleyDecorGroupName = "ServingTrolley_Decor";
+        private const string ChandelierPrefabPath  = PrefabDir + "/PF_Mansion_Chandelier.prefab";
+        private const string SconcePrefabPath      = PrefabDir + "/PF_Mansion_WallSconce.prefab";
+        private const string DiningAtmosphereGroupName = "DiningRoom_AtmosphereDecor";
+
+        // Group 2 Hero 1950s Furniture & Props (sharing ONE Walnut + ONE Brass texture set across all 5 models!)
+        private const string SideboardFbxPath   = "Assets/Art/Mansion/Models/Dining/AntiqueSideboard.fbx";
+        private const string MirrorFbxPath      = "Assets/Art/Mansion/Models/Dining/AntiqueMirror.fbx";
+        private const string RadioFbxPath       = "Assets/Art/Mansion/Models/Dining/VintageRadio1950s.fbx";
+        private const string PedestalFbxPath    = "Assets/Art/Mansion/Models/Dining/PedestalStand.fbx";
+        private const string DriedVaseGlbPath   = "Assets/Art/Mansion/Models/Dining/DriedFlowerVase.glb";
+        private const string Shared1950sTexDir  = "Assets/Art/Mansion/Models/Dining/Textures/Shared1950s";
+
+        private const string DarkWalnutMatPath      = "Assets/Art/Mansion/M_Mansion_DarkWalnut.mat";
+        private const string WalnutInsetMatPath     = "Assets/Art/Mansion/M_Mansion_WalnutInset.mat";
+        private const string AntiqueBrassMatPath    = "Assets/Art/Mansion/M_Mansion_AntiqueBrass.mat";
+        private const string AgedMirrorMatPath      = "Assets/Art/Mansion/M_Mansion_AgedMirror.mat";
+        private const string RadioClothMatPath      = "Assets/Art/Mansion/M_Mansion_RadioSpeakerCloth.mat";
+        private const string RadioBakeliteMatPath   = "Assets/Art/Mansion/M_Mansion_RadioBakelite.mat";
+        private const string RadioDialGlowMatPath   = "Assets/Art/Mansion/M_Mansion_RadioDialGlow.mat";
+        private const string RadioNeedleMatPath     = "Assets/Art/Mansion/M_Mansion_RadioNeedle.mat";
+        private const string ExistingPropDarkMatPath = "Assets/Art/Mansion/M_Mansion_PropDark.mat";
+
+        private const string SideboardPrefabPath = PrefabDir + "/PF_Dining_AntiqueSideboard.prefab";
+        private const string MirrorPrefabPath    = PrefabDir + "/PF_Dining_AntiqueMirror.prefab";
+        private const string RadioPrefabPath     = PrefabDir + "/PF_Dining_VintageRadio1950s.prefab";
+        private const string PedestalPrefabPath  = PrefabDir + "/PF_Dining_PedestalStand.prefab";
+        private const string DriedVasePrefabPath = PrefabDir + "/PF_Dining_DriedFlowerVase.prefab";
+        private const string DiningGroup2RootName = "DiningRoom_Group2Furniture";
 
         private const float TrolleyTargetHeight = 1.12f; // Grand 1950s mansion serving trolley (handle ~1.12m, upper serving tray ~0.86m!)
 
@@ -125,7 +153,6 @@ namespace ThePencilRoom.Mansion.Editor
         // Centered cleanly in Dining Room with generous 1.6m..2.1m stealth loop clearance around China Cabinet & Hiding Closet
         private static readonly Vector3 SetCenterXZ = new Vector3(-15.25f, 0f, 0.35f);
 
-        [MenuItem("Tools/The Pencil Room/Replace Dining Table, 6 Chairs & Rug (MansionMap)")]
         public static void ReplaceDiningCenterSet()
         {
             if (EditorApplication.isPlaying)
@@ -238,7 +265,6 @@ namespace ThePencilRoom.Mansion.Editor
         /// Standalone 1-click tool: drapes Tablecloth.fbx (with aged 1950s linen PBR material) directly onto whichever
         /// Prop_Dining_WalnutTable is currently in MansionMap.unity — preserving any manual chair/table tweaks you made!
         /// </summary>
-        [MenuItem("Tools/The Pencil Room/Add Tablecloth to Dining Table (MansionMap)")]
         public static void AddTableclothOnly()
         {
             if (EditorApplication.isPlaying)
@@ -313,7 +339,6 @@ namespace ThePencilRoom.Mansion.Editor
         /// 7 animated 3D URP teardrop flames + soft billboard halos + 1 shared Perlin-flickering warm Point Light
         /// (with [E] blow-out / relight & Doctor-draft flutter!), and places it flush on top of the Dining Tablecloth.
         /// </summary>
-        [MenuItem("Tools/The Pencil Room/Place Lit Candelabra on Dining Table (MansionMap)")]
         public static void PlaceLitCandelabraOnDiningTable()
         {
             if (EditorApplication.isPlaying)
@@ -378,7 +403,6 @@ namespace ThePencilRoom.Mansion.Editor
         /// - Stages 6 full 1950s abandoned dinner place settings (Plates, Forks, Knives, Spoons, Crystal Wine Glasses with red wine, 3 Wine Bottles —
         ///   with 1 tipped wine glass & 1 tipped bottle for horror storytelling!) flush on top of the Dining Tablecloth.
         /// </summary>
-        [MenuItem("Tools/The Pencil Room/Decorate Dining Table (Wine, Glasses, Cutlery & Plates)")]
         public static void DecorateDiningTableBanquet()
         {
             if (EditorApplication.isPlaying)
@@ -562,7 +586,6 @@ namespace ThePencilRoom.Mansion.Editor
         /// decorates BOTH shelves with interactive tea & wine service (Teapot, Teacups, Plates, Wine Bottles, Crystal Glasses, Spoon),
         /// and rebuilds NavMesh + Reflection Probes.
         /// </summary>
-        [MenuItem("Tools/The Pencil Room/Place & Decorate Serving Trolley (MansionMap)")]
         public static void PlaceAndDecorateServingTrolley()
         {
             if (EditorApplication.isPlaying)
@@ -1252,7 +1275,6 @@ namespace ThePencilRoom.Mansion.Editor
         /// 5. Audits ALL Assets/Art/Mansion/*.mat files, merges 100% identical duplicate materials across MansionMap.unity + Prefabs + FBX remaps,
         ///    and deletes redundant duplicate .mat files (e.g., M_Mansion_WallUpper.mat -> M_Mansion_Wall.mat).
         /// </summary>
-        [MenuItem("Tools/The Pencil Room/Place Grandfather Clock & Deduplicate Materials (MansionMap)")]
         public static void PlaceGrandfatherClockAndDeduplicateMaterials()
         {
             if (EditorApplication.isPlaying)
@@ -2328,6 +2350,1252 @@ namespace ThePencilRoom.Mansion.Editor
         }
 
         /// <summary>
+        /// Group 1 Immediate Atmosphere Upgrade (zero new 3D models needed — reuses existing mansion prefabs!):
+        /// 1. Hangs an Antique Brass Chandelier directly over the Dining Table (zero-leak warm tungsten pool + ceiling fill).
+        /// 2. Mounts 3 Antique Brass Wall Sconces on the empty South & North-West Dining walls (1 with subtle horror flicker).
+        /// 3. Stages 09:20 panic storytelling: tips over Prop_Dining_ChairW_1 cleanly onto the Persian Rug beside a fallen
+        ///    wine glass, rolled Bordeaux bottle, and dropped porcelain plate (all interactive!).
+        /// 4. Hides the boxy old placeholder Radio_50s_Dining cube on the tabletop until a real 1950s radio model replaces it.
+        /// </summary>
+        [MenuItem("Tools/The Pencil Room/Furnish Dining Room Atmosphere (Chandelier, Sconces & Storytelling) (MansionMap)")]
+        public static void FurnishDiningRoomAtmosphere()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                EditorUtility.DisplayDialog("Stop Play Mode First",
+                    "Hãy tắt Play Mode trước khi lắp đèn & bối cảnh Phòng Ăn để lưu scene sạch sẽ.", "OK");
+                return;
+            }
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+
+            var scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != ScenePath)
+            {
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    return;
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
+
+            Transform decorParent = GameObject.Find("Mansion_1950s_Decor")?.transform
+                                    ?? GameObject.Find("Props_F1")?.transform
+                                    ?? GameObject.Find("MansionMap_Root")?.transform;
+
+            GameObject oldGroup = GameObject.Find(DiningAtmosphereGroupName);
+            if (oldGroup != null) UnityEngine.Object.DestroyImmediate(oldGroup);
+
+            Transform atmRoot = new GameObject(DiningAtmosphereGroupName).transform;
+            if (decorParent != null) atmRoot.SetParent(decorParent, false);
+            atmRoot.position = Vector3.zero;
+            atmRoot.rotation = Quaternion.identity;
+            atmRoot.localScale = Vector3.one;
+
+            // 1. Hang medium-scaled Antique Brass Chandelier directly above the Dining Table (Y = 3.895m ceiling, bottom ~2.65m!)
+            int chandelierPlaced = 0;
+            GameObject chandelierPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ChandelierPrefabPath);
+            if (chandelierPrefab != null)
+            {
+                GameObject chand = (GameObject)PrefabUtility.InstantiatePrefab(chandelierPrefab, atmRoot);
+                chand.name = "Chandelier_DiningRoom";
+                chand.transform.position = new Vector3(SetCenterXZ.x, 3.895f, SetCenterXZ.z);
+                chand.transform.rotation = Quaternion.Euler(0f, 30f, 0f);
+                chand.transform.localScale = Vector3.one * 0.84f; // ~1.24m drop -> hangs gracefully above the 7-candle candelabra!
+
+                // Soft zero-leak warm ambient PointLight inside chandelier center
+                GameObject ptGo = new GameObject("DiningChandelier_MainLight");
+                ptGo.transform.SetParent(chand.transform, false);
+                ptGo.transform.localPosition = new Vector3(0f, -1.05f, 0f);
+                Light pt = ptGo.AddComponent<Light>();
+                pt.type = LightType.Point;
+                pt.color = new Color(1.0f, 0.76f, 0.42f);
+                pt.intensity = 1.95f;
+                pt.range = 6.2f;
+                pt.shadows = LightShadows.Soft;
+                pt.shadowStrength = 0.72f;
+                pt.shadowResolution = LightShadowResolution.Low;
+                pt.shadowBias = 0.055f;
+                pt.shadowNormalBias = 0.0f;
+                pt.shadowNearPlane = 0.25f;
+
+                // Subtle eerie 1950s tungsten flicker on the dining chandelier
+                var flicker = ptGo.AddComponent<MansionFlickerLight>();
+                flicker.FlickerAmplitude = 0.14f;
+                flicker.FlickerSpeed = 3.2f;
+                flicker.OccasionalDipChance = 0.04f;
+
+                // Warm downward SpotLight casting a dramatic pool onto the damask tablecloth & silverware (zero wall bleed!)
+                GameObject spGo = new GameObject("DiningChandelier_TablePoolSpot");
+                spGo.transform.SetParent(chand.transform, false);
+                spGo.transform.localPosition = new Vector3(0f, -1.18f, 0f);
+                spGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                Light sp = spGo.AddComponent<Light>();
+                sp.type = LightType.Spot;
+                sp.color = new Color(1.0f, 0.78f, 0.46f);
+                sp.intensity = 2.65f;
+                sp.range = 4.4f;
+                sp.innerSpotAngle = 28f;
+                sp.spotAngle = 72f;
+                sp.shadows = LightShadows.None;
+
+                // Short upward brass canopy accent so the antique ceiling hardware glows gently (never bleeds to Floor 2!)
+                GameObject upGo = new GameObject("DiningChandelier_UpAccent");
+                upGo.transform.SetParent(chand.transform, false);
+                upGo.transform.localPosition = new Vector3(0f, -1.00f, 0f);
+                upGo.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                Light up = upGo.AddComponent<Light>();
+                up.type = LightType.Spot;
+                up.color = new Color(1.0f, 0.74f, 0.38f);
+                up.intensity = 1.35f;
+                up.range = 2.1f;
+                up.innerSpotAngle = 36f;
+                up.spotAngle = 98f;
+                up.shadows = LightShadows.None;
+
+                chandelierPlaced = 1;
+                EditorUtility.SetDirty(chand);
+            }
+
+            // 2. Mount 3 Antique Brass Wall Sconces on the empty South & North-West walls of the Dining Room
+            int sconcesPlaced = 0;
+            GameObject sconcePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SconcePrefabPath);
+            if (sconcePrefab != null)
+            {
+                var diningSconces = new (string name, Vector3 pos, float yaw, bool flicker)[]
+                {
+                    // South wall West (warms empty South-West corner near Servants' door!)
+                    ("Sconce_Dining_SouthW", new Vector3(-17.15f, 2.28f, -3.865f),   0f, false),
+                    // South wall East (warm amber glow right beside the Grandfather Clock!)
+                    ("Sconce_Dining_SouthE", new Vector3(-13.05f, 2.28f, -3.865f),   0f, false),
+                    // North wall West (balances the Oil Painting across Kitchen doorway, softly flickering over the Serving Trolley!)
+                    ("Sconce_Dining_NorthW", new Vector3(-17.15f, 2.28f,  4.865f), 180f, true)
+                };
+
+                foreach (var sc in diningSconces)
+                {
+                    GameObject sconce = (GameObject)PrefabUtility.InstantiatePrefab(sconcePrefab, atmRoot);
+                    sconce.name = sc.name;
+                    sconce.transform.position = sc.pos;
+                    sconce.transform.rotation = Quaternion.Euler(0f, sc.yaw, 0f);
+                    sconce.transform.localScale = Vector3.one;
+
+                    // Downward warm wall-wash SpotLight (zero leak through walls, crisp highlight on blue plaster & rosewood!)
+                    GameObject ltGo = new GameObject("SconceLight");
+                    ltGo.transform.SetParent(sconce.transform, false);
+                    ltGo.transform.localPosition = new Vector3(0f, -0.02f, 0.24f);
+                    ltGo.transform.localRotation = Quaternion.Euler(74f, 0f, 0f);
+                    Light lt = ltGo.AddComponent<Light>();
+                    lt.type = LightType.Spot;
+                    lt.color = new Color(1.0f, 0.72f, 0.36f);
+                    lt.intensity = 1.85f;
+                    lt.range = 4.3f;
+                    lt.innerSpotAngle = 22f;
+                    lt.spotAngle = 76f;
+                    lt.shadows = LightShadows.None;
+
+                    if (sc.flicker)
+                    {
+                        var fl = ltGo.AddComponent<MansionFlickerLight>();
+                        fl.FlickerAmplitude = 0.42f;
+                        fl.FlickerSpeed = 6.2f;
+                        fl.OccasionalDipChance = 0.12f;
+                    }
+
+                    // Soft close wall-glow fill so the brass backplate & wall directly around the bulb glow warmly
+                    GameObject glowGo = new GameObject("SconceWallGlow");
+                    glowGo.transform.SetParent(sconce.transform, false);
+                    glowGo.transform.localPosition = new Vector3(0f, 0.04f, 0.22f);
+                    Light gl = glowGo.AddComponent<Light>();
+                    gl.type = LightType.Point;
+                    gl.color = new Color(1.0f, 0.70f, 0.34f);
+                    gl.intensity = 0.55f;
+                    gl.range = 1.65f;
+                    gl.shadows = LightShadows.None;
+
+                    EditorUtility.SetDirty(sconce);
+                    sconcesPlaced++;
+                }
+            }
+
+            // 3. 09:20 Abandoned Dinner Storytelling: tip over Prop_Dining_ChairW_1 onto the Persian Rug
+            //    + drop a fallen wine glass, rolled Bordeaux bottle & dropped plate beside it (all interactive!)
+            float rugTopY = FloorTopY + RugThickness + 0.002f;
+            bool tippedChair = false;
+            GameObject chairW1 = GameObject.Find("Prop_Dining_ChairW_1");
+            if (chairW1 != null)
+            {
+                // Tip backward/sideways away from the dining table onto the West edge of the Persian Rug (clear of walking loop!)
+                chairW1.transform.position = new Vector3(SetCenterXZ.x - 1.38f, rugTopY + 0.35f, SetCenterXZ.z + 0.08f);
+                chairW1.transform.rotation = Quaternion.Euler(-84f, 114f, 8f);
+                SnapObjectLowestVertexToY(chairW1, rugTopY);
+                EditorUtility.SetDirty(chairW1);
+                tippedChair = true;
+            }
+
+            int storyPropsPlaced = 0;
+            GameObject glassPrefab  = AssetDatabase.LoadAssetAtPath<GameObject>(WineGlassPrefabPath);
+            GameObject bottlePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(WineBottlePrefabPath);
+            GameObject platePrefab  = AssetDatabase.LoadAssetAtPath<GameObject>(PlatePrefabPath);
+
+            if (glassPrefab != null)
+            {
+                GameObject fg = (GameObject)PrefabUtility.InstantiatePrefab(glassPrefab, atmRoot);
+                fg.name = "Story_Fallen_WineGlass";
+                fg.transform.position = new Vector3(SetCenterXZ.x - 1.05f, rugTopY + 0.10f, SetCenterXZ.z + 0.62f);
+                fg.transform.rotation = Quaternion.Euler(0f, 42f, 82f);
+                SnapObjectLowestVertexToY(fg, rugTopY);
+                EditorUtility.SetDirty(fg);
+                storyPropsPlaced++;
+            }
+
+            if (bottlePrefab != null)
+            {
+                GameObject fb = (GameObject)PrefabUtility.InstantiatePrefab(bottlePrefab, atmRoot);
+                fb.name = "Story_Fallen_WineBottle";
+                fb.transform.position = new Vector3(SetCenterXZ.x - 1.24f, rugTopY + 0.10f, SetCenterXZ.z - 0.56f);
+                fb.transform.rotation = Quaternion.Euler(0f, -28f, 88f);
+                SnapObjectLowestVertexToY(fb, rugTopY);
+                EditorUtility.SetDirty(fb);
+                storyPropsPlaced++;
+            }
+
+            if (platePrefab != null)
+            {
+                GameObject fp = (GameObject)PrefabUtility.InstantiatePrefab(platePrefab, atmRoot);
+                fp.name = "Story_Fallen_Plate";
+                fp.transform.position = new Vector3(SetCenterXZ.x - 1.10f, rugTopY + 0.05f, SetCenterXZ.z - 0.34f);
+                fp.transform.rotation = Quaternion.Euler(4f, 65f, -3f);
+                SnapObjectLowestVertexToY(fp, rugTopY);
+                EditorUtility.SetDirty(fp);
+                storyPropsPlaced++;
+            }
+
+            // 4. Clean up the old boxy black placeholder Radio_50s_Dining cube on the tablecloth
+            //    (deactivates cleanly until replaced with a real 1950s VintageRadio GLB!)
+            bool hidBoxyRadio = false;
+            GameObject oldRadio = GameObject.Find("Radio_50s_Dining");
+            if (oldRadio != null && oldRadio.activeSelf)
+            {
+                oldRadio.SetActive(false);
+                EditorUtility.SetDirty(oldRadio);
+                hidBoxyRadio = true;
+            }
+
+            EditorUtility.SetDirty(atmRoot.gameObject);
+
+            // 5. Rebuild NavMesh around the tipped chair, re-bake Floor 1 West Wing Reflection Probe & save!
+            var navSurface = Object.FindAnyObjectByType<NavMeshSurface>();
+            if (navSurface != null)
+                navSurface.BuildNavMesh();
+
+            int bakedProbes = ReBakeReflectionProbes();
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+
+            Debug.Log(
+                $"[MansionDiningSetPlacer] DONE! Furnished Dining Room Atmosphere (Group 1):\n" +
+                $"  • Chandelier: {chandelierPlaced} | Wall Sconces: {sconcesPlaced} (SouthW, SouthE, NorthW flicker)\n" +
+                $"  • 09:20 Storytelling: tippedChair={tippedChair}, fallen interactive props={storyPropsPlaced}, hid boxy placeholder Radio={hidBoxyRadio}\n" +
+                $"  • NavMesh rebuilt | Baked {bakedProbes} Floor 1 probe(s).");
+        }
+
+        private static void SnapObjectLowestVertexToY(GameObject go, float targetFloorY)
+        {
+            if (go == null) return;
+            float minY = float.PositiveInfinity;
+            foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh m = mf.sharedMesh;
+                if (m == null) continue;
+                Transform t = mf.transform;
+                foreach (var v in m.vertices)
+                {
+                    float wy = t.TransformPoint(v).y;
+                    if (wy < minY) minY = wy;
+                }
+            }
+            if (!float.IsInfinity(minY))
+            {
+                Vector3 p = go.transform.position;
+                p.y += targetFloorY - minY;
+                go.transform.position = p;
+            }
+        }
+
+        /// <summary>
+        /// 1-click Group 2 Dining Room Hero Furniture & Props Installer + Strict Material/Texture Deduplicator:
+        /// 1. Extracts shared WALNUT_IMG.png, Text_Dong.png, Text_Danluoi.png, Text_NhuaBakelite.png ONCE into Textures/Shared1950s/
+        ///    (zero duplicate extractions across Sideboard, Mirror, Radio, PedestalStand; deletes any *.001 or MD5-duplicate files!).
+        /// 2. Shares ONE DarkWalnut, ONE AntiqueBrass, EXISTING M_Mansion_CabinetGlass (Radio dial glass), and EXISTING M_Mansion_PropDark (keyholes)!
+        /// 3. Builds interactive PF_Dining_AntiqueSideboard (4 hinged doors + 3 sliding drawers), PF_Dining_AntiqueMirror,
+        ///    interactive PF_Dining_VintageRadio1950s (AM static lure + glowing vacuum-tube dial!), PF_Dining_PedestalStand, & PF_Dining_DriedFlowerVase.
+        /// 4. Furnishes South-West wall (Sideboard + Mirror + Radio + Vase, cleanly shifting Sconce_Dining_SouthW beside the Mirror),
+        ///    South-East & North-West corners (2 Pedestal Stands + Dried Rose Vases), runs full DeduplicateMansionMaterials(),
+        ///    rebuilds NavMesh & Floor 1 Reflection Probe (so the Antique Mirror reflects the real lit Dining Room!), and saves MansionMap.unity.
+        /// </summary>
+        [MenuItem("Tools/The Pencil Room/Place Group 2 Dining Furniture & Deduplicate (MansionMap)")]
+        public static void PlaceGroup2DiningFurnitureAndDeduplicate()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                EditorUtility.DisplayDialog("Stop Play Mode First",
+                    "Hãy tắt Play Mode trước khi lắp nội thất Nhóm 2 & dọn trùng Material để lưu scene sạch sẽ.", "OK");
+                return;
+            }
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+            EnsureFolder(PrefabDir);
+
+            // 1. Configure shared 1950s materials & remap ALL 4 FBXs cleanly (ZERO duplicate textures or materials!)
+            ConfigureShared1950sFurnitureMaterials(
+                out Material walnutMat,
+                out Material walnutInsetMat,
+                out Material brassMat,
+                out Material mirrorMat,
+                out Material radioClothMat,
+                out Material radioBakeliteMat,
+                out Material radioDialGlowMat,
+                out Material radioNeedleMat,
+                out Material glassMat,
+                out Material darkKeyholeMat,
+                out List<string> sharedLog,
+                out List<string> deletedTexLog);
+
+            // 2. Build all 5 normalized Prefabs
+            GameObject sideboardPrefab = BuildAntiqueSideboardPrefab(walnutMat, walnutInsetMat, brassMat, darkKeyholeMat, out int sbDoors, out int sbDrawers, out float sbTopY);
+            GameObject mirrorPrefab    = BuildAntiqueMirrorPrefab(walnutMat, brassMat, mirrorMat);
+            GameObject radioPrefab     = BuildVintageRadioPrefab(walnutMat, brassMat, radioClothMat, radioBakeliteMat, radioDialGlowMat, radioNeedleMat, glassMat);
+            GameObject pedestalPrefab  = BuildPedestalStandPrefab(walnutMat, walnutInsetMat, brassMat, out float pedestalTopY);
+            GameObject vasePrefab      = BuildDriedFlowerVasePrefab(brassMat);
+
+            // 3. Open MansionMap.unity if not active
+            var scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != ScenePath)
+            {
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    return;
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
+
+            Transform propsF1 = GameObject.Find("Props_F1")?.transform ?? GameObject.Find("MansionMap_Root")?.transform;
+            GameObject oldG2 = GameObject.Find(DiningGroup2RootName);
+            if (oldG2 != null) UnityEngine.Object.DestroyImmediate(oldG2);
+
+            Transform g2Root = new GameObject(DiningGroup2RootName).transform;
+            if (propsF1 != null) g2Root.SetParent(propsF1, false);
+            g2Root.position = Vector3.zero;
+            g2Root.rotation = Quaternion.identity;
+            g2Root.localScale = Vector3.one;
+
+            int placedCount = 0;
+
+            // A) South-West Wall Hero Arrangement (X = -17.28, flush against South wall wainscoting Z = -3.82, facing +Z!)
+            const float swX = -17.28f;
+            float counterTopWorldY = FloorTopY + sbTopY;
+            if (sideboardPrefab != null)
+            {
+                GameObject sb = (GameObject)PrefabUtility.InstantiatePrefab(sideboardPrefab, g2Root);
+                sb.name = "Prop_Dining_AntiqueSideboard";
+                sb.transform.position = new Vector3(swX, FloorTopY, -3.815f);
+                sb.transform.rotation = Quaternion.identity; // +Z front faces +Z into Dining Room!
+                sb.transform.localScale = Vector3.one;
+                EditorUtility.SetDirty(sb);
+                placedCount++;
+            }
+
+            if (mirrorPrefab != null)
+            {
+                GameObject mir = (GameObject)PrefabUtility.InstantiatePrefab(mirrorPrefab, g2Root);
+                mir.name = "Prop_Dining_AntiqueMirror";
+                mir.transform.position = new Vector3(swX, 2.22f, -3.865f);
+                mir.transform.rotation = Quaternion.identity; // +Z reflective face looks +Z into Dining Room!
+                mir.transform.localScale = Vector3.one;
+                EditorUtility.SetDirty(mir);
+                placedCount++;
+            }
+
+            // Shift Sconce_Dining_SouthW slightly East to flank the Antique Mirror cleanly (zero overlap!)
+            GameObject sconceSW = GameObject.Find("Sconce_Dining_SouthW");
+            if (sconceSW != null)
+            {
+                sconceSW.transform.position = new Vector3(-16.08f, 2.22f, -3.865f);
+                EditorUtility.SetDirty(sconceSW.transform);
+            }
+
+            // Interactive 1950s Vacuum-Tube Radio & Dried Rose Vase resting solidly on the Sideboard countertop!
+            if (radioPrefab != null)
+            {
+                GameObject radio = (GameObject)PrefabUtility.InstantiatePrefab(radioPrefab, g2Root);
+                radio.name = "Prop_Dining_VintageRadio1950s";
+                radio.transform.position = new Vector3(swX - 0.44f, counterTopWorldY + 0.002f, -3.52f);
+                radio.transform.rotation = Quaternion.Euler(0f, 14f, 0f);
+                radio.transform.localScale = Vector3.one;
+                EditorUtility.SetDirty(radio);
+                placedCount++;
+            }
+
+            if (vasePrefab != null)
+            {
+                GameObject sbVase = (GameObject)PrefabUtility.InstantiatePrefab(vasePrefab, g2Root);
+                sbVase.name = "Prop_Dining_SideboardVase";
+                sbVase.transform.position = new Vector3(swX + 0.56f, counterTopWorldY + 0.002f, -3.54f);
+                sbVase.transform.rotation = Quaternion.Euler(0f, -32f, 0f);
+                sbVase.transform.localScale = Vector3.one;
+                EditorUtility.SetDirty(sbVase);
+                placedCount++;
+            }
+
+            // B) South-East Wall Pedestal + Dried Flower Vase directly under Sconce_Dining_SouthE (between Servants' Door & Grandfather Clock!)
+            if (pedestalPrefab != null)
+            {
+                Vector3 pedSePos = new Vector3(-13.05f, FloorTopY, -3.46f);
+                GameObject pedSE = (GameObject)PrefabUtility.InstantiatePrefab(pedestalPrefab, g2Root);
+                pedSE.name = "Prop_Dining_PedestalStand_SE";
+                pedSE.transform.position = pedSePos;
+                pedSE.transform.rotation = Quaternion.Euler(0f, 0f, 0f);
+                pedSE.transform.localScale = Vector3.one;
+                EditorUtility.SetDirty(pedSE);
+                placedCount++;
+
+                if (vasePrefab != null)
+                {
+                    GameObject vaseSE = (GameObject)PrefabUtility.InstantiatePrefab(vasePrefab, g2Root);
+                    vaseSE.name = "Prop_Dining_PedestalVase_SE";
+                    vaseSE.transform.position = new Vector3(pedSePos.x, FloorTopY + pedestalTopY + 0.002f, pedSePos.z);
+                    vaseSE.transform.rotation = Quaternion.Euler(0f, 24f, 0f);
+                    vaseSE.transform.localScale = Vector3.one * 1.08f;
+                    EditorUtility.SetDirty(vaseSE);
+                    placedCount++;
+                }
+
+                // C) North-West Corner Pedestal + Dried Flower Vase (between Window Curtains & Serving Trolley!)
+                Vector3 pedNwPos = new Vector3(-18.38f, FloorTopY, 2.55f);
+                GameObject pedNW = (GameObject)PrefabUtility.InstantiatePrefab(pedestalPrefab, g2Root);
+                pedNW.name = "Prop_Dining_PedestalStand_NW";
+                pedNW.transform.position = pedNwPos;
+                pedNW.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+                pedNW.transform.localScale = Vector3.one;
+                EditorUtility.SetDirty(pedNW);
+                placedCount++;
+
+                if (vasePrefab != null)
+                {
+                    GameObject vaseNW = (GameObject)PrefabUtility.InstantiatePrefab(vasePrefab, g2Root);
+                    vaseNW.name = "Prop_Dining_PedestalVase_NW";
+                    vaseNW.transform.position = new Vector3(pedNwPos.x, FloorTopY + pedestalTopY + 0.002f, pedNwPos.z);
+                    vaseNW.transform.rotation = Quaternion.Euler(0f, 118f, 0f);
+                    vaseNW.transform.localScale = Vector3.one * 1.08f;
+                    EditorUtility.SetDirty(vaseNW);
+                    placedCount++;
+                }
+            }
+
+            // Permanently remove the old boxy ProBuilder Radio_50s_Dining & boxy Hide_F1_Dining closet!
+            GameObject oldBoxyRadio = GameObject.Find("Radio_50s_Dining");
+            if (oldBoxyRadio != null) UnityEngine.Object.DestroyImmediate(oldBoxyRadio);
+
+            GameObject oldBoxyDiningCloset = GameObject.Find("Hide_F1_Dining");
+            if (oldBoxyDiningCloset != null) UnityEngine.Object.DestroyImmediate(oldBoxyDiningCloset);
+
+            // D) Replace deleted boxy West-wall closet (X=-18.4, Z=-1.5) with symmetrical 1950s window-flanking vignette:
+            //    Pedestal Stand + flickering Brass Candelabra + spare Walnut Accent Chair + Brass Wall Sconce!
+            if (pedestalPrefab != null)
+            {
+                Vector3 pedSwPos = new Vector3(-18.40f, FloorTopY, -1.56f);
+                GameObject pedSW = (GameObject)PrefabUtility.InstantiatePrefab(pedestalPrefab, g2Root);
+                pedSW.name = "Prop_Dining_PedestalStand_SW";
+                pedSW.transform.position = pedSwPos;
+                pedSW.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+                pedSW.transform.localScale = Vector3.one;
+                EditorUtility.SetDirty(pedSW);
+                placedCount++;
+
+                GameObject candelabraPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CandelabraPrefabPath);
+                if (candelabraPrefab != null)
+                {
+                    GameObject pedCand = (GameObject)PrefabUtility.InstantiatePrefab(candelabraPrefab, g2Root);
+                    pedCand.name = "Prop_Dining_PedestalCandelabra_SW";
+                    pedCand.transform.position = new Vector3(pedSwPos.x, FloorTopY + pedestalTopY + 0.002f, pedSwPos.z);
+                    pedCand.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+                    pedCand.transform.localScale = Vector3.one * 0.96f;
+                    EditorUtility.SetDirty(pedCand);
+                    placedCount++;
+                }
+            }
+
+            GameObject chairPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ChairPrefabPath);
+            if (chairPrefab != null)
+            {
+                GameObject accentChair = (GameObject)PrefabUtility.InstantiatePrefab(chairPrefab, g2Root);
+                accentChair.name = "Prop_Dining_WestAccentChair";
+                accentChair.transform.position = new Vector3(-18.38f, FloorTopY, -2.44f);
+                accentChair.transform.rotation = Quaternion.Euler(0f, 68f, 0f);
+                accentChair.transform.localScale = Vector3.one;
+                EditorUtility.SetDirty(accentChair);
+                placedCount++;
+            }
+
+            GameObject sconcePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SconcePrefabPath);
+            if (sconcePrefab != null)
+            {
+                GameObject westSconce = (GameObject)PrefabUtility.InstantiatePrefab(sconcePrefab, g2Root);
+                westSconce.name = "Sconce_Dining_WestS";
+                westSconce.transform.position = new Vector3(-18.985f, 2.22f, -1.56f);
+                westSconce.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+                westSconce.transform.localScale = Vector3.one;
+
+                GameObject ltGo = new GameObject("SconceLight");
+                ltGo.transform.SetParent(westSconce.transform, false);
+                ltGo.transform.localPosition = new Vector3(0f, -0.02f, 0.24f);
+                ltGo.transform.localRotation = Quaternion.Euler(74f, 0f, 0f);
+                Light lt = ltGo.AddComponent<Light>();
+                lt.type = LightType.Spot;
+                lt.color = new Color(1.0f, 0.72f, 0.36f);
+                lt.intensity = 1.75f;
+                lt.range = 4.2f;
+                lt.innerSpotAngle = 22f;
+                lt.spotAngle = 76f;
+                lt.shadows = LightShadows.None;
+
+                GameObject glowGo = new GameObject("SconceWallGlow");
+                glowGo.transform.SetParent(westSconce.transform, false);
+                glowGo.transform.localPosition = new Vector3(0f, 0.08f, 0.20f);
+                Light glow = glowGo.AddComponent<Light>();
+                glow.type = LightType.Point;
+                glow.color = new Color(1.0f, 0.68f, 0.30f);
+                glow.intensity = 0.26f;
+                glow.range = 1.15f;
+                glow.shadows = LightShadows.None;
+
+                EditorUtility.SetDirty(westSconce);
+                placedCount++;
+            }
+
+            EditorUtility.SetDirty(g2Root.gameObject);
+
+            // 4. Run full-shader Material Deduplicator across Assets/Art/Mansion/ + rebuild NavMesh & Floor 1 Reflection Probe!
+            List<string> mergedMatLog = DeduplicateMansionMaterials();
+
+            var navSurface = Object.FindAnyObjectByType<NavMeshSurface>();
+            if (navSurface != null)
+                navSurface.BuildNavMesh();
+
+            int bakedProbes = ReBakeReflectionProbes();
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+
+            Debug.Log(
+                $"[MansionDiningSetPlacer] DONE! Installed Group 2 Dining Furniture ({placedCount} objects: Sideboard [{sbDoors} doors, {sbDrawers} drawers], Mirror, Interactive 1950s Radio, 2 Pedestals, 3 Dried Rose Vases)\n" +
+                $"  • Shared materials reused: {string.Join(", ", sharedLog)}\n" +
+                $"  • Deleted duplicate textures ({deletedTexLog.Count}): {(deletedTexLog.Count > 0 ? string.Join(", ", deletedTexLog) : "none")}\n" +
+                $"  • Merged & deleted duplicate .mat files ({mergedMatLog.Count}): {(mergedMatLog.Count > 0 ? string.Join("; ", mergedMatLog) : "none")}\n" +
+                $"  • NavMesh rebuilt | Baked {bakedProbes} Floor 1 probe(s) (Antique Mirror now reflects the Dining Room!).");
+        }
+
+        private static void ConfigureShared1950sFurnitureMaterials(
+            out Material walnutMat,
+            out Material walnutInsetMat,
+            out Material brassMat,
+            out Material mirrorMat,
+            out Material radioClothMat,
+            out Material radioBakeliteMat,
+            out Material radioDialGlowMat,
+            out Material radioNeedleMat,
+            out Material glassMat,
+            out Material darkKeyholeMat,
+            out List<string> sharedLog,
+            out List<string> deletedTexLog)
+        {
+            sharedLog = new List<string>();
+            deletedTexLog = new List<string>();
+            EnsureFolder(Shared1950sTexDir);
+
+            // Extract embedded textures ONLY from Sideboard (WALNUT_IMG, Text_Dong) and Radio (Text_Danluoi, Text_NhuaBakelite)
+            // — skipping duplicate extractions from PedestalStand & AntiqueMirror altogether!
+            string[] extractSources = { SideboardFbxPath, RadioFbxPath };
+            foreach (string fbxPath in extractSources)
+            {
+                var mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+                if (mi == null) continue;
+                mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+                mi.materialLocation = ModelImporterMaterialLocation.InPrefab;
+                mi.importCameras = false;
+                mi.importLights = false;
+                mi.importAnimation = false;
+                mi.addCollider = false;
+                mi.normalCalculationMode = ModelImporterNormalCalculationMode.AreaAndAngleWeighted;
+                try { mi.ExtractTextures(Shared1950sTexDir); } catch { }
+                mi.SaveAndReimport();
+            }
+
+            // Configure import settings on PedestalStand & AntiqueMirror WITHOUT extracting duplicate textures!
+            foreach (string fbxPath in new[] { PedestalFbxPath, MirrorFbxPath })
+            {
+                var mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+                if (mi == null) continue;
+                mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+                mi.materialLocation = ModelImporterMaterialLocation.InPrefab;
+                mi.importCameras = false;
+                mi.importLights = false;
+                mi.importAnimation = false;
+                mi.addCollider = false;
+                mi.normalCalculationMode = ModelImporterNormalCalculationMode.AreaAndAngleWeighted;
+                mi.SaveAndReimport();
+            }
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+
+            // Deduplicate textures in Shared1950sTexDir by filename suffix (*.001*) & MD5 against existing textures
+            string sharedFullDir = Path.GetFullPath(Shared1950sTexDir);
+            var seenMd5 = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+            string diningTexRoot = Path.GetFullPath("Assets/Art/Mansion/Models/Dining/Textures");
+            if (Directory.Exists(diningTexRoot))
+            {
+                foreach (var f in Directory.GetFiles(diningTexRoot, "*.*", SearchOption.AllDirectories))
+                {
+                    if (f.EndsWith(".meta")) continue;
+                    if (f.StartsWith(sharedFullDir, System.StringComparison.OrdinalIgnoreCase)) continue;
+                    string md5 = ComputeFileMd5(f);
+                    if (!string.IsNullOrEmpty(md5) && !seenMd5.ContainsKey(md5))
+                        seenMd5[md5] = Path.GetFileName(f);
+                }
+            }
+
+            if (Directory.Exists(sharedFullDir))
+            {
+                var files = Directory.GetFiles(sharedFullDir);
+                System.Array.Sort(files, (a, b) => Path.GetFileName(a).Length.CompareTo(Path.GetFileName(b).Length));
+                foreach (var f in files)
+                {
+                    if (f.EndsWith(".meta")) continue;
+                    string fn = Path.GetFileName(f);
+                    string ap = Shared1950sTexDir + "/" + fn;
+                    string md5 = ComputeFileMd5(f);
+
+                    if (fn.Contains(".001") || (!string.IsNullOrEmpty(md5) && seenMd5.TryGetValue(md5, out string origName)))
+                    {
+                        if (AssetDatabase.DeleteAsset(ap))
+                            deletedTexLog.Add(fn);
+                        continue;
+                    }
+                    if (!string.IsNullOrEmpty(md5)) seenMd5[md5] = fn;
+
+                    var ti = AssetImporter.GetAtPath(ap) as TextureImporter;
+                    if (ti != null)
+                    {
+                        bool dirty = false;
+                        if (ti.maxTextureSize > 2048) { ti.maxTextureSize = 2048; dirty = true; }
+                        if (ti.anisoLevel < 8) { ti.anisoLevel = 8; dirty = true; }
+                        if (dirty) ti.SaveAndReimport();
+                    }
+                }
+            }
+
+            Texture2D walnutTex   = LoadFirstTextureMatching(Shared1950sTexDir, "WALNUT_IMG");
+            Texture2D brassTex    = LoadFirstTextureMatching(Shared1950sTexDir, "Text_Dong");
+            Texture2D clothTex    = LoadFirstTextureMatching(Shared1950sTexDir, "Text_Danluoi");
+            Texture2D bakeliteTex = LoadFirstTextureMatching(Shared1950sTexDir, "Text_NhuaBakelite");
+
+            // Create ONE shared Walnut, ONE Inset Walnut (same texture!), ONE shared Brass
+            walnutMat      = CreateOrUpdateTrolleyMaterial(DarkWalnutMatPath,  walnutTex, null, new Color(0.84f, 0.78f, 0.72f, 1f), metallic: 0.0f,  smoothness: 0.42f, bumpScale: 1.0f);
+            walnutInsetMat = CreateOrUpdateTrolleyMaterial(WalnutInsetMatPath, walnutTex, null, new Color(0.62f, 0.56f, 0.50f, 1f), metallic: 0.0f,  smoothness: 0.34f, bumpScale: 1.0f);
+            brassMat       = CreateOrUpdateTrolleyMaterial(AntiqueBrassMatPath, brassTex, null, new Color(0.95f, 0.88f, 0.72f, 1f), metallic: 0.84f, smoothness: 0.64f, bumpScale: 1.0f);
+            sharedLog.Add("WALNUT_IMG -> M_Mansion_DarkWalnut (4 FBXs)");
+            sharedLog.Add("Text_Dong -> M_Mansion_AntiqueBrass (5 models)");
+
+            // REUSE existing M_Mansion_CabinetGlass.mat for Radio dial glass & M_Mansion_PropDark.mat for Sideboard keyholes!
+            glassMat = AssetDatabase.LoadAssetAtPath<Material>(CabinetGlassMatPath) ?? CreateFallbackAntiqueGlassMaterial(CabinetGlassMatPath);
+            darkKeyholeMat = AssetDatabase.LoadAssetAtPath<Material>(ExistingPropDarkMatPath)
+                             ?? CreateOrUpdateTrolleyMaterial(ExistingPropDarkMatPath, null, null, new Color(0.10f, 0.09f, 0.08f, 1f), metallic: 0.65f, smoothness: 0.38f, bumpScale: 1.0f);
+            sharedLog.Add("M_Radio_DialGlass -> M_Mansion_CabinetGlass.mat");
+            sharedLog.Add("M_Mansion_KeyholeDark -> M_Mansion_PropDark.mat");
+
+            // Create ONLY genuinely unique materials (Mirror, SpeakerCloth, Bakelite, RadioDialGlow, RedNeedle)
+            mirrorMat = CreateOrUpdateTrolleyMaterial(AgedMirrorMatPath, null, null, new Color(0.76f, 0.74f, 0.68f, 1f), metallic: 0.92f, smoothness: 0.86f, bumpScale: 1.0f);
+            radioClothMat = CreateOrUpdateTrolleyMaterial(RadioClothMatPath, clothTex, null, new Color(0.86f, 0.80f, 0.70f, 1f), metallic: 0.0f, smoothness: 0.14f, bumpScale: 1.0f);
+            radioBakeliteMat = CreateOrUpdateTrolleyMaterial(RadioBakeliteMatPath, bakeliteTex, null, new Color(0.92f, 0.88f, 0.84f, 1f), metallic: 0.05f, smoothness: 0.68f, bumpScale: 1.0f);
+            radioDialGlowMat = CreateOrUpdateTrolleyMaterial(RadioDialGlowMatPath, null, null, new Color(0.26f, 0.21f, 0.14f, 1f), metallic: 0.0f, smoothness: 0.35f, bumpScale: 1.0f);
+            if (radioDialGlowMat != null)
+            {
+                radioDialGlowMat.EnableKeyword("_EMISSION");
+                radioDialGlowMat.SetColor("_EmissionColor", Color.black); // Driven at runtime by MansionVintageRadio!
+                EditorUtility.SetDirty(radioDialGlowMat);
+            }
+            radioNeedleMat = CreateOrUpdateTrolleyMaterial(RadioNeedleMatPath, null, null, new Color(0.76f, 0.10f, 0.08f, 1f), metallic: 0.12f, smoothness: 0.45f, bumpScale: 1.0f);
+
+            AssetDatabase.SaveAssets();
+
+            // Remap all 4 FBXs directly to the shared URP materials!
+            RemapModelSlots(SideboardFbxPath, new Dictionary<string, Material>
+            {
+                { "M_Mansion_DarkWalnut",  walnutMat },
+                { "M_Mansion_WalnutInset", walnutInsetMat },
+                { "M_Mansion_AntiqueBrass", brassMat },
+                { "M_Mansion_KeyholeDark", darkKeyholeMat }
+            });
+            RemapModelSlots(PedestalFbxPath, new Dictionary<string, Material>
+            {
+                { "M_Mansion_DarkWalnut",  walnutMat },
+                { "M_Mansion_WalnutInset", walnutInsetMat },
+                { "M_Mansion_AntiqueBrass", brassMat }
+            });
+            RemapModelSlots(MirrorFbxPath, new Dictionary<string, Material>
+            {
+                { "M_Mansion_AntiqueBrass",  brassMat },
+                { "M_Mansion_AgedMirror",    mirrorMat },
+                { "M_Mansion_DarkWalnut",    walnutMat },
+                { "M_Mansion_DarkWalnut.001", walnutMat }
+            });
+            RemapModelSlots(RadioFbxPath, new Dictionary<string, Material>
+            {
+                { "M_Mansion_DarkWalnut",  walnutMat },
+                { "M_Mansion_AntiqueBrass", brassMat },
+                { "M_Radio_SpeakerCloth",  radioClothMat },
+                { "M_Radio_DialGlow",      radioDialGlowMat },
+                { "M_Radio_Bakelite",      radioBakeliteMat },
+                { "M_Radio_RedNeedle",     radioNeedleMat },
+                { "M_Radio_DialGlass",     glassMat }
+            });
+        }
+
+        private static void RemapModelSlots(string fbxPath, Dictionary<string, Material> slotMap)
+        {
+            var mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+            if (mi == null) return;
+            foreach (var kv in slotMap)
+            {
+                if (kv.Value != null)
+                    mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), kv.Key), kv.Value);
+            }
+            mi.SaveAndReimport();
+        }
+
+        private static GameObject BuildAntiqueSideboardPrefab(
+            Material walnutMat, Material walnutInsetMat, Material brassMat, Material darkKeyholeMat,
+            out int doorCount, out int drawerCount, out float topSurfaceY)
+        {
+            doorCount = 0; drawerCount = 0; topSurfaceY = 0.95f;
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(SideboardFbxPath);
+            if (fbx == null) return null;
+
+            GameObject root = new GameObject("PF_Dining_AntiqueSideboard");
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+            PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            model.transform.SetParent(holder, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            StripColliders(model);
+
+            // Locate doors & drawers
+            var doors = new List<Transform>();
+            var drawers = new List<Transform>();
+            Transform mainBody = null;
+            foreach (var t in model.GetComponentsInChildren<Transform>(true))
+            {
+                string n = t.name;
+                if (n.IndexOf("Sideboard_Door", System.StringComparison.OrdinalIgnoreCase) >= 0) doors.Add(t);
+                else if (n.IndexOf("Sideboard_Drawer", System.StringComparison.OrdinalIgnoreCase) >= 0) drawers.Add(t);
+                else if (n.IndexOf("AntiqueSideboard", System.StringComparison.OrdinalIgnoreCase) >= 0) mainBody = t;
+            }
+
+            // 1. Auto-upright (+Y): drawers sit ABOVE doors!
+            Bounds rawAll = MeasureBounds(root);
+            if (drawers.Count > 0 && doors.Count > 0)
+            {
+                Bounds drB = MeasureTransformListBounds(drawers);
+                Bounds doB = MeasureTransformListBounds(doors);
+                Vector3 cardinalUp = DominantCardinalAxis(drB.center - doB.center);
+                if (Vector3.Dot(cardinalUp, Vector3.up) < 0.99f)
+                    holder.localRotation = Quaternion.FromToRotation(cardinalUp, Vector3.up);
+            }
+
+            // 2. Auto-front (+Z): doors & drawers sit on the FRONT face relative to body center!
+            if (doors.Count > 0)
+            {
+                Bounds frontB = MeasureTransformListBounds(doors);
+                Bounds bodyB = mainBody != null ? MeasureSubtreeBounds(mainBody) : MeasureBounds(root);
+                Vector3 rawFwd = frontB.center - bodyB.center;
+                rawFwd.y = 0f;
+                if (rawFwd.sqrMagnitude > 1e-5f)
+                {
+                    Vector3 cardinalFwd = DominantCardinalAxis(rawFwd);
+                    float yaw = Mathf.Round(Vector3.SignedAngle(cardinalFwd, Vector3.forward, Vector3.up) / 90f) * 90f;
+                    holder.localRotation = Quaternion.Euler(0f, yaw, 0f) * holder.localRotation;
+                }
+            }
+
+            // 3. Uniform scale to grand 1.85m sideboard width, BACK-BOTTOM-CENTER pivot (Y=0, min.z=0 flush against wall!)
+            Bounds oriented = MeasureBounds(root);
+            float scale = 1.85f / Mathf.Max(0.01f, oriented.size.x);
+            holder.localScale = Vector3.one * scale;
+
+            Bounds scaled = MeasureBounds(root);
+            holder.localPosition = new Vector3(-scaled.center.x, -scaled.min.y, -scaled.min.z);
+
+            // Bind shared materials explicitly
+            foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = mr.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string mn = mats[i] != null ? mats[i].name.ToLowerInvariant() : "";
+                    if (mn.Contains("inset") && walnutInsetMat != null) { mats[i] = walnutInsetMat; changed = true; }
+                    else if (mn.Contains("walnut") && walnutMat != null) { mats[i] = walnutMat; changed = true; }
+                    else if (mn.Contains("brass") && brassMat != null) { mats[i] = brassMat; changed = true; }
+                    else if ((mn.Contains("keyhole") || mn.Contains("dark")) && darkKeyholeMat != null) { mats[i] = darkKeyholeMat; changed = true; }
+                }
+                if (changed) mr.sharedMaterials = mats;
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+            }
+
+            Bounds fullB = MeasureBounds(root);
+            // Measure the ACTUAL flat countertop surface (excluding the raised wooden backsplash lip at the rear!)
+            topSurfaceY = DetectLargestFlatTopSurfaceY(root, 0.68f, 1.00f, fullB.max.y);
+            MarkStaticVisual(holder.gameObject);
+
+            // 4. Interactive hinged doors (L1/R1 left-hinged, L2/R2 right-hinged — verified against Blender origin!)
+            foreach (var d in doors)
+            {
+                Bounds db = MeasureSubtreeBounds(d);
+                if (db.size.sqrMagnitude < 1e-6f) continue;
+
+                // Read each door's exact Blender hinge origin directly (+X edge -> viewer's LEFT +100°, -X edge -> viewer's RIGHT -100°!)
+                // Matches all 4 real brass hinges (L1 & L2 hinge LEFT outward, R1 & R2 hinge RIGHT outward)!
+                bool hingeLeft = root.transform.InverseTransformPoint(d.position).x >= db.center.x;
+
+                float hingeX = hingeLeft ? (db.max.x - 0.012f) : (db.min.x + 0.012f);
+                float swingDeg = hingeLeft ? 100f : -100f;
+
+                GameObject piv = new GameObject("Pivot_" + d.name);
+                piv.transform.SetParent(root.transform, false);
+                Vector3 hPos = new Vector3(hingeX, db.center.y, db.max.z - 0.010f);
+                piv.transform.localPosition = hPos;
+                piv.transform.localRotation = Quaternion.identity;
+                piv.transform.localScale = Vector3.one;
+                d.SetParent(piv.transform, true);
+                ClearStaticFlagsRecursive(piv);
+
+                var col = piv.AddComponent<BoxCollider>();
+                col.center = db.center - hPos;
+                col.size = new Vector3(Mathf.Max(0.05f, db.size.x), Mathf.Max(0.05f, db.size.y), Mathf.Max(0.045f, db.size.z));
+
+                var part = piv.AddComponent<MansionCabinetPart>();
+                part.PartLabel = "Cánh Tủ Búp-phê";
+                part.Kind = MansionCabinetPartKind.HingedDoor;
+                part.MovingPivot = piv.transform;
+                part.SwingAngleDeg = swingDeg;
+                part.MoveSpeed = 7.5f;
+                doorCount++;
+            }
+
+            // 5. Interactive sliding drawers (L, C, R — leave center drawer subtly ajar 14% for horror mood!)
+            foreach (var dr in drawers)
+            {
+                Bounds db = MeasureSubtreeBounds(dr);
+                if (db.size.sqrMagnitude < 1e-6f) continue;
+
+                GameObject piv = new GameObject("Pivot_" + dr.name);
+                piv.transform.SetParent(root.transform, false);
+                piv.transform.localPosition = db.center;
+                piv.transform.localRotation = Quaternion.identity;
+                piv.transform.localScale = Vector3.one;
+                dr.SetParent(piv.transform, true);
+                ClearStaticFlagsRecursive(piv);
+
+                var col = piv.AddComponent<BoxCollider>();
+                col.center = Vector3.zero;
+                col.size = new Vector3(Mathf.Max(0.08f, db.size.x), Mathf.Max(0.06f, db.size.y), Mathf.Max(0.08f, db.size.z));
+
+                var part = piv.AddComponent<MansionCabinetPart>();
+                part.PartLabel = "Ngăn Kéo Tủ Búp-phê";
+                part.Kind = MansionCabinetPartKind.SlidingDrawer;
+                part.MovingPivot = piv.transform;
+                part.SlideDistance = Mathf.Clamp(fullB.size.z * 0.58f, 0.24f, 0.36f);
+                part.MoveSpeed = 8.5f;
+                if (dr.name.EndsWith("_C", System.StringComparison.OrdinalIgnoreCase))
+                    part.InitialOpenFraction = 0.14f;
+                drawerCount++;
+            }
+
+            // 6. Solid top counter + back/side colliders (recessed behind doors/drawers so [E] works cleanly AND props rest solidly on top!)
+            GameObject colGo = new GameObject("SideboardBodyColliders");
+            colGo.transform.SetParent(root.transform, false);
+
+            var topCol = colGo.AddComponent<BoxCollider>();
+            topCol.center = new Vector3(fullB.center.x, topSurfaceY - 0.025f, fullB.center.z);
+            topCol.size   = new Vector3(fullB.size.x, 0.05f, fullB.size.z);
+
+            float backDepth = Mathf.Max(0.18f, fullB.size.z * 0.48f);
+            var backCol = colGo.AddComponent<BoxCollider>();
+            backCol.center = new Vector3(fullB.center.x, fullB.center.y, fullB.min.z + backDepth * 0.5f);
+            backCol.size   = new Vector3(fullB.size.x * 0.98f, fullB.size.y, backDepth);
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, SideboardPrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static GameObject BuildAntiqueMirrorPrefab(Material walnutMat, Material brassMat, Material mirrorMat)
+        {
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(MirrorFbxPath);
+            if (fbx == null) return null;
+
+            GameObject root = new GameObject("PF_Dining_AntiqueMirror");
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+            model.transform.SetParent(holder, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            StripColliders(model);
+
+            // Auto-orient flat mirror upright (thinnest axis = Z depth, face pointing +Z!)
+            Bounds raw = MeasureBounds(root);
+            if (raw.size.y <= raw.size.x && raw.size.y <= raw.size.z)
+                holder.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            else if (raw.size.x <= raw.size.y && raw.size.x <= raw.size.z)
+                holder.localRotation = Quaternion.Euler(0f, 90f, 0f);
+
+            float avgNormalZ = MeasureSubmeshAverageNormalZ(root, "mirror", "agedmirror");
+            if (avgNormalZ < -0.1f)
+                holder.localRotation = Quaternion.Euler(0f, 180f, 0f) * holder.localRotation;
+
+            // Ensure the ornate baroque crest sits proudly at the TOP (+Y), never upside-down at the bottom!
+            if (MeasureSubmeshBoundsY(root, "mirror", "agedmirror", out float mirMinY, out float mirMaxY, out float mirAvgY))
+            {
+                Bounds fullMirB = MeasureBounds(root);
+                float topCrestOverhang = fullMirB.max.y - mirMaxY;
+                float botCrestOverhang = mirMinY - fullMirB.min.y;
+                if (botCrestOverhang > topCrestOverhang + 0.005f)
+                {
+                    holder.localRotation = Quaternion.Euler(0f, 0f, 180f) * holder.localRotation;
+                }
+            }
+
+            // Uniform scale to grand 1.20m width, BACK-center pivot (min.z = 0 flush against wall!)
+            Bounds oriented = MeasureBounds(root);
+            float scale = 1.20f / Mathf.Max(0.01f, oriented.size.x);
+            holder.localScale = Vector3.one * scale;
+
+            Bounds scaled = MeasureBounds(root);
+            holder.localPosition = new Vector3(-scaled.center.x, -scaled.center.y, -scaled.min.z);
+
+            foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = mr.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string mn = mats[i] != null ? mats[i].name.ToLowerInvariant() : "";
+                    if (mn.Contains("mirror") && mirrorMat != null) { mats[i] = mirrorMat; changed = true; }
+                    else if (mn.Contains("brass") && brassMat != null) { mats[i] = brassMat; changed = true; }
+                    else if (mn.Contains("walnut") && walnutMat != null) { mats[i] = walnutMat; changed = true; }
+                }
+                if (changed) mr.sharedMaterials = mats;
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+                mr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+            }
+
+            Bounds finalB = MeasureBounds(root);
+            var col = root.AddComponent<BoxCollider>();
+            col.center = finalB.center;
+            col.size = new Vector3(finalB.size.x, finalB.size.y, Mathf.Max(0.06f, finalB.size.z));
+
+            MarkStaticVisual(root);
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, MirrorPrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static GameObject BuildVintageRadioPrefab(
+            Material walnutMat, Material brassMat, Material clothMat, Material bakeliteMat,
+            Material dialGlowMat, Material needleMat, Material glassMat)
+        {
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(RadioFbxPath);
+            if (fbx == null) return null;
+
+            GameObject root = new GameObject("PF_Dining_VintageRadio1950s");
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+            PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            model.transform.SetParent(holder, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            StripColliders(model);
+
+            Transform knobPower = FindChildByExactOrContains(model.transform, "Knob_Power");
+            Transform needle    = FindChildByExactOrContains(model.transform, "Radio_Needle");
+            Transform radioBody = FindChildByExactOrContains(model.transform, "VintageRadio");
+
+            var allKnobs = new List<Transform>();
+            foreach (Transform t in model.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.IndexOf("Knob", System.StringComparison.OrdinalIgnoreCase) >= 0 && t.GetComponentInChildren<Renderer>(true) != null)
+                    allKnobs.Add(t);
+            }
+            if (allKnobs.Count == 0 && knobPower != null)
+                allKnobs.Add(knobPower);
+
+            // 1. Auto-front (+Z): knobs protrude OUTSIDE the front face of the radio body (normalized offset ~1.0+ on front axis!)
+            if (allKnobs.Count > 0)
+            {
+                Bounds knobsB = MeasureTransformListBounds(allKnobs);
+                Bounds bodyB  = radioBody != null ? MeasureSubtreeBounds(radioBody) : MeasureBounds(root);
+                Vector3 rawDelta = knobsB.center - bodyB.center;
+                Vector3 normDelta = new Vector3(
+                    rawDelta.x / Mathf.Max(1e-4f, bodyB.extents.x),
+                    rawDelta.y / Mathf.Max(1e-4f, bodyB.extents.y),
+                    rawDelta.z / Mathf.Max(1e-4f, bodyB.extents.z));
+                Vector3 frontAxis = DominantCardinalAxis(normDelta);
+                if (Vector3.Dot(frontAxis, Vector3.forward) < -0.99f)
+                    holder.localRotation = Quaternion.Euler(0f, 180f, 0f) * holder.localRotation;
+                else if (Vector3.Dot(frontAxis, Vector3.forward) < 0.99f)
+                    holder.localRotation = Quaternion.FromToRotation(frontAxis, Vector3.forward) * holder.localRotation;
+
+                // 2. Roll around +Z so the 3 knobs form a HORIZONTAL row along X (never stacked vertically!)
+                knobsB = MeasureTransformListBounds(allKnobs);
+                if (knobsB.size.y > knobsB.size.x * 1.15f)
+                    holder.localRotation = Quaternion.Euler(0f, 0f, 90f) * holder.localRotation;
+
+                // 3. Ensure the horizontal knob row sits along the BOTTOM (-Y), with speaker grille & dial ABOVE (+Y)!
+                knobsB = MeasureTransformListBounds(allKnobs);
+                Bounds fullB = MeasureBounds(root);
+                if (knobsB.center.y > fullB.center.y)
+                    holder.localRotation = Quaternion.Euler(0f, 0f, 180f) * holder.localRotation;
+            }
+
+            // 4. Uniform scale to authentic 0.46m wide 1950s tabletop radio (~0.30m tall), bottom-center pivot (Y = 0)
+            Bounds oriented = MeasureBounds(root);
+            float scale = 0.46f / Mathf.Max(0.01f, oriented.size.x);
+            holder.localScale = Vector3.one * scale;
+
+            Bounds scaled = MeasureBounds(root);
+            holder.localPosition = new Vector3(-scaled.center.x, -scaled.min.y, -scaled.center.z);
+
+            Renderer dialGlowRend = null;
+            foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = mr.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string mn = mats[i] != null ? mats[i].name.ToLowerInvariant() : "";
+                    if (mn.Contains("walnut") && walnutMat != null) { mats[i] = walnutMat; changed = true; }
+                    else if (mn.Contains("brass") && brassMat != null) { mats[i] = brassMat; changed = true; }
+                    else if (mn.Contains("cloth") && clothMat != null) { mats[i] = clothMat; changed = true; }
+                    else if (mn.Contains("bakelite") && bakeliteMat != null) { mats[i] = bakeliteMat; changed = true; }
+                    else if (mn.Contains("dialglow") && dialGlowMat != null) { mats[i] = dialGlowMat; dialGlowRend = mr; changed = true; }
+                    else if (mn.Contains("needle") && needleMat != null) { mats[i] = needleMat; changed = true; }
+                    else if (mn.Contains("glass") && glassMat != null) { mats[i] = glassMat; changed = true; }
+                }
+                if (changed) mr.sharedMaterials = mats;
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+            }
+
+            // Wrap PowerKnob & TuningNeedle in clean uniform pivots for smooth runtime motion
+            Transform powerKnobPivot = null;
+            if (knobPower != null)
+            {
+                Bounds kb = MeasureSubtreeBounds(knobPower);
+                powerKnobPivot = new GameObject("Pivot_PowerKnob").transform;
+                powerKnobPivot.SetParent(root.transform, false);
+                powerKnobPivot.localPosition = kb.center;
+                knobPower.SetParent(powerKnobPivot, true);
+            }
+
+            Transform needlePivot = null;
+            if (needle != null)
+            {
+                Bounds nb = MeasureSubtreeBounds(needle);
+                needlePivot = new GameObject("Pivot_TuningNeedle").transform;
+                needlePivot.SetParent(root.transform, false);
+                needlePivot.localPosition = nb.center;
+                needle.SetParent(needlePivot, true);
+            }
+
+            // Tiny warm amber vacuum-tube dial glow light (enabled only when radio is ON!)
+            Bounds finalB = MeasureBounds(root);
+            GameObject glowLtGo = new GameObject("RadioDialGlowLight");
+            glowLtGo.transform.SetParent(root.transform, false);
+            glowLtGo.transform.localPosition = new Vector3(finalB.center.x, finalB.center.y + finalB.size.y * 0.14f, finalB.max.z + 0.05f);
+            Light glowLt = glowLtGo.AddComponent<Light>();
+            glowLt.type = LightType.Point;
+            glowLt.color = new Color(1.0f, 0.72f, 0.28f);
+            glowLt.intensity = 0.42f;
+            glowLt.range = 0.85f;
+            glowLt.shadows = LightShadows.None;
+            glowLt.enabled = false;
+
+            var col = root.AddComponent<BoxCollider>();
+            col.center = finalB.center;
+            col.size = finalB.size;
+
+            var radioComp = root.AddComponent<MansionVintageRadio>();
+            radioComp.PowerKnob = powerKnobPivot;
+            radioComp.TuningNeedle = needlePivot;
+            radioComp.DialGlowRenderer = dialGlowRend;
+            radioComp.DialGlowLight = glowLt;
+            radioComp.IsTurnedOn = false;
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, RadioPrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static GameObject BuildPedestalStandPrefab(
+            Material walnutMat, Material walnutInsetMat, Material brassMat, out float topSurfaceY)
+        {
+            topSurfaceY = 0.92f;
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(PedestalFbxPath);
+            if (fbx == null) return null;
+
+            GameObject root = new GameObject("PF_Dining_PedestalStand");
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+            model.transform.SetParent(holder, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            StripColliders(model);
+
+            // Auto-upright: tallest axis of pedestal column must be +Y!
+            Bounds raw = MeasureBounds(root);
+            if (raw.size.z >= raw.size.y && raw.size.z >= raw.size.x)
+                holder.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            else if (raw.size.x >= raw.size.y && raw.size.x >= raw.size.z)
+                holder.localRotation = Quaternion.Euler(0f, 0f, 90f);
+
+            // Uniform scale to authentic 0.92m tall antique pedestal stand, bottom-center pivot (Y = 0)
+            Bounds oriented = MeasureBounds(root);
+            float scale = 0.92f / Mathf.Max(0.01f, oriented.size.y);
+            holder.localScale = Vector3.one * scale;
+
+            Bounds scaled = MeasureBounds(root);
+            holder.localPosition = new Vector3(-scaled.center.x, -scaled.min.y, -scaled.center.z);
+
+            foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = mr.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string mn = mats[i] != null ? mats[i].name.ToLowerInvariant() : "";
+                    if (mn.Contains("inset") && walnutInsetMat != null) { mats[i] = walnutInsetMat; changed = true; }
+                    else if (mn.Contains("walnut") && walnutMat != null) { mats[i] = walnutMat; changed = true; }
+                    else if (mn.Contains("brass") && brassMat != null) { mats[i] = brassMat; changed = true; }
+                }
+                if (changed) mr.sharedMaterials = mats;
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+            }
+
+            Bounds finalB = MeasureBounds(root);
+            topSurfaceY = DetectLargestFlatTopSurfaceY(root, 0.78f, 1.00f, finalB.max.y);
+            var col = root.AddComponent<BoxCollider>();
+            col.center = new Vector3(finalB.center.x, topSurfaceY * 0.5f, finalB.center.z);
+            col.size = new Vector3(finalB.size.x * 0.92f, topSurfaceY, finalB.size.z * 0.92f);
+
+            MarkStaticVisual(root);
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PedestalPrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static GameObject BuildDriedFlowerVasePrefab(Material sharedBrassMat)
+        {
+            GameObject glb = AssetDatabase.LoadAssetAtPath<GameObject>(DriedVaseGlbPath);
+            if (glb == null) return null;
+
+            GameObject root = new GameObject("PF_Dining_DriedFlowerVase");
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(glb);
+            model.transform.SetParent(holder, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            StripColliders(model);
+
+            // Auto-upright: SM_DriedFlower_AlphaCards always sits ABOVE the porcelain vase!
+            Transform flowersTr = FindChildByExactOrContains(model.transform, "DriedFlower_Alpha");
+            Transform vaseTr    = FindChildByExactOrContains(model.transform, "DriedFlowerVase");
+            if (flowersTr != null && vaseTr != null)
+            {
+                Bounds fB = MeasureSubtreeBounds(flowersTr);
+                Bounds vB = MeasureSubtreeBounds(vaseTr);
+                Vector3 upDir = DominantCardinalAxis(fB.center - vB.center);
+                if (Vector3.Dot(upDir, Vector3.up) < 0.99f)
+                    holder.localRotation = Quaternion.FromToRotation(upDir, Vector3.up);
+            }
+
+            // Uniform scale to lush 0.68m tall dried bouquet in antique porcelain vase, bottom-center pivot (Y = 0)
+            Bounds oriented = MeasureBounds(root);
+            float scale = 0.68f / Mathf.Max(0.01f, oriented.size.y);
+            holder.localScale = Vector3.one * scale;
+
+            Bounds scaled = MeasureBounds(root);
+            holder.localPosition = new Vector3(-scaled.center.x, -scaled.min.y, -scaled.center.z);
+
+            foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                bool isAlphaCard = mr.gameObject.name.IndexOf("Alpha", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                if (sharedBrassMat != null)
+                {
+                    var mats = mr.sharedMaterials;
+                    bool changed = false;
+                    for (int i = 0; i < mats.Length; i++)
+                    {
+                        if (mats[i] != null && mats[i].name.IndexOf("AntiqueBrass", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            mats[i] = sharedBrassMat;
+                            changed = true;
+                        }
+                    }
+                    if (changed) mr.sharedMaterials = mats;
+                }
+                // Disable shadow casting on alpha-blended flower cards so dried stems never cast boxy quad shadows!
+                mr.shadowCastingMode = isAlphaCard ? ShadowCastingMode.Off : ShadowCastingMode.On;
+                mr.receiveShadows = true;
+            }
+
+            Bounds finalB = MeasureBounds(root);
+            var col = root.AddComponent<BoxCollider>();
+            col.center = new Vector3(finalB.center.x, finalB.size.y * 0.35f, finalB.center.z);
+            col.size = new Vector3(finalB.size.x * 0.65f, finalB.size.y * 0.70f, finalB.size.z * 0.65f);
+
+            MarkStaticVisual(root);
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, DriedVasePrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static Bounds MeasureTransformListBounds(List<Transform> list)
+        {
+            bool init = false;
+            Bounds res = new Bounds();
+            for (int i = 0; i < list.Count; i++)
+            {
+                Bounds b = MeasureSubtreeBounds(list[i]);
+                if (b.size.sqrMagnitude < 1e-6f) continue;
+                if (!init) { res = b; init = true; }
+                else res.Encapsulate(b);
+            }
+            return res;
+        }
+
+        /// <summary>
         /// Scans upward-facing horizontal wooden triangles inside the lower center cupboard of Prop_Dining_ChinaCabinet
         /// (localX in [-0.46..+0.46], localZ in [0.40..0.74], localY in [0.06..0.72]) to find the exact shelf/floor height!
         /// </summary>
@@ -2652,6 +3920,116 @@ namespace ThePencilRoom.Mansion.Editor
                 }
             }
             return count > 0 ? (float)(nzSum / count) : 1f;
+        }
+
+        private static bool MeasureSubmeshBoundsY(
+            GameObject root, string matKey1, string matKey2,
+            out float minY, out float maxY, out float avgY)
+        {
+            minY = float.MaxValue;
+            maxY = float.MinValue;
+            double sumY = 0.0;
+            int count = 0;
+
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh m = mf.sharedMesh;
+                var mr = mf.GetComponent<MeshRenderer>();
+                if (m == null || mr == null) continue;
+                var verts = m.vertices;
+                var mats = mr.sharedMaterials;
+                Transform t = mf.transform;
+                for (int sm = 0; sm < m.subMeshCount; sm++)
+                {
+                    string mn = (sm < mats.Length && mats[sm] != null) ? mats[sm].name.ToLowerInvariant() : "";
+                    if (!mn.Contains(matKey1) && !mn.Contains(matKey2)) continue;
+                    int[] tris = m.GetTriangles(sm);
+                    for (int i = 0; i < tris.Length; i++)
+                    {
+                        float y = t.TransformPoint(verts[tris[i]]).y;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                        sumY += y;
+                        count++;
+                    }
+                }
+            }
+
+            if (count <= 0)
+            {
+                minY = maxY = avgY = 0f;
+                return false;
+            }
+            avgY = (float)(sumY / count);
+            return true;
+        }
+
+        /// <summary>
+        /// Scans upward-facing horizontal triangles within [minFracY..maxFracY] of root's height and returns the
+        /// exact Y of the largest-area flat surface (e.g., sideboard countertop beneath a raised backsplash lip!).
+        /// </summary>
+        private static float DetectLargestFlatTopSurfaceY(GameObject root, float minFracY, float maxFracY, float fallbackY)
+        {
+            Bounds b = MeasureBounds(root);
+            float yLow  = b.min.y + b.size.y * minFracY;
+            float yHigh = b.min.y + b.size.y * maxFracY + 0.005f;
+            float span  = Mathf.Max(0.01f, yHigh - yLow);
+
+            const int numBins = 120;
+            float[] binArea = new float[numBins];
+            double[] binWeightedY = new double[numBins];
+            Transform rootTr = root.transform;
+
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh m = mf.sharedMesh;
+                if (m == null) continue;
+                var verts = m.vertices;
+                Transform t = mf.transform;
+                for (int sm = 0; sm < m.subMeshCount; sm++)
+                {
+                    int[] tris = m.GetTriangles(sm);
+                    for (int i = 0; i + 2 < tris.Length; i += 3)
+                    {
+                        Vector3 va = rootTr.InverseTransformPoint(t.TransformPoint(verts[tris[i]]));
+                        Vector3 vb = rootTr.InverseTransformPoint(t.TransformPoint(verts[tris[i + 1]]));
+                        Vector3 vc = rootTr.InverseTransformPoint(t.TransformPoint(verts[tris[i + 2]]));
+
+                        Vector3 cross = Vector3.Cross(vb - va, vc - va);
+                        float mag = cross.magnitude;
+                        if (mag < 1e-7f) continue;
+                        if ((cross / mag).y < 0.90f) continue;
+
+                        float cy = (va.y + vb.y + vc.y) / 3f;
+                        if (cy < yLow || cy > yHigh) continue;
+
+                        float area = mag * 0.5f;
+                        int bin = Mathf.Clamp(Mathf.FloorToInt(((cy - yLow) / span) * numBins), 0, numBins - 1);
+                        binArea[bin] += area;
+                        binWeightedY[bin] += cy * area;
+                    }
+                }
+            }
+
+            // Merge adjacent +/-1 bins when scoring so slightly faceted/sloped countertops accumulate smoothly
+            int bestBin = -1;
+            float bestScore = 0.005f;
+            for (int i = 0; i < numBins; i++)
+            {
+                float score = binArea[i]
+                    + (i > 0 ? binArea[i - 1] * 0.6f : 0f)
+                    + (i + 1 < numBins ? binArea[i + 1] * 0.6f : 0f);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestBin = i;
+                }
+            }
+
+            if (bestBin >= 0 && binArea[bestBin] > 1e-6f)
+                return (float)(binWeightedY[bestBin] / binArea[bestBin]);
+
+            return fallbackY;
         }
 
         private static GameObject BuildButlerNotebookPrefab()

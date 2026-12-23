@@ -100,8 +100,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ThePencilRoom.Mansion.MansionDocument
   DocumentTitle: "Tranh S\u01A1n D\u1EA7u Ph\xF2ng \u0102n"
-  BodyText: "M\u1ED9t b\u1EE9c tranh s\u01A1n d\u1EA7u c\u1ED5 treo trang tr\u1ECDng tr\xEAn t\u01B0\u1EDDng Ph\xF2ng \u0102n.\n\nKhi soi \u0111\xE8n pin th\u1EADt s\xE1t v\xE0o g\xF3c d\u01B0\u1EDBi khung tranh m\u1EA1 v\xE0ng, b\u1EA1n nh\u1EADn ra ai \u0111\xF3 \u0111\xE3 d\xF9ng m\xF3ng tay c\xE0o ngu\u1EC7ch ngo\u1EA1c hai ch\u1EEF s\u1ED1 La M\xE3 d\xEDnh v\u1EC7t m\u1EF1c \u0111\u1ECF s\u1EABm:\n\n        <color=#C62828><b><u>IX</u></b></color>    \u2014    <color=#C62828><b><u>IV</u></b></color>\n\nV\u1EBFt c\xE0o v\u1EABn c\xF2n m\u1EDBi, nh\u01B0 th\u1EC3 ng\u01B0\u1EDDi \u0111\xF3 mu\u1ED1n nh\u1EAFc l\u1EA1i th\u1EDDi kh\u1EAFc b\u1EEFa t\u1ED1i b\u1ECB c\u1EAFt ngang..."
-  InteractVerb: "Quan s\xE1t k\u1EF9"
+  BodyText: 
+  InteractVerb: "Quan s\xE1t"
+  VisualZoomOnly: 1
+  VisualInspectDistance: 1.12
+  HoldInHandWhileReading: 0
+  HoldLocalOffset: {x: 0, y: -0.15, z: 0.42}
+  HoldLocalEuler: {x: 58, y: 180, z: 0}
 --- !u!1001 &6578325332289511687
 PrefabInstance:
   m_ObjectHideFlags: 0

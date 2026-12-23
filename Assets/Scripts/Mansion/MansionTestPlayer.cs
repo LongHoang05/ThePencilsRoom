@@ -62,9 +62,12 @@ namespace ThePencilRoom.Mansion
         public bool IsHidden => CurrentHidingSpot != null;
         public bool IsReadingDocument { get; private set; }
         public bool IsInClockPuzzle => _activeClockPuzzle != null;
+        public bool IsInspectingVisual => _activeVisualInspect != null;
         public bool IsFlashlightOn { get; private set; }
         public MansionHidingSpot CurrentHidingSpot { get; private set; }
         private MansionGrandfatherClock _activeClockPuzzle;
+        private MansionDocument _activeVisualInspect;
+        private MansionDocument _activeHeldDocument;
 
         private CharacterController _cc;
         private Camera _playerCam;
@@ -83,6 +86,7 @@ namespace ThePencilRoom.Mansion
 
         private string _docTitle = "";
         private string _docBody = "";
+        private bool _showHeldDocTranscript = false;
 
         private readonly Dictionary<string, string> _keys = new Dictionary<string, string>();
         private readonly List<string> _keyOrder = new List<string>();
@@ -282,8 +286,17 @@ namespace ThePencilRoom.Mansion
             UIManager.GetOrCreate().ShowSubtitle(text, sec, speaker);
         }
 
-        public void OpenDocument(string title, string body)
+        public void OpenDocument(string title, string body, MansionDocument heldDoc = null)
         {
+            ExitVisualInspect();
+            if (_activeHeldDocument != null && _activeHeldDocument != heldDoc)
+                _activeHeldDocument.EndHoldInHand();
+
+            if (heldDoc != null && MansionBreakableProp.ActiveHeldProp != null)
+                MansionBreakableProp.ActiveHeldProp.ReleaseFromHand(throwHard: false);
+
+            _activeHeldDocument = heldDoc;
+            _showHeldDocTranscript = false;
             _docTitle = title;
             _docBody = body;
             IsReadingDocument = true;
@@ -291,7 +304,33 @@ namespace ThePencilRoom.Mansion
 
         public void CloseDocument()
         {
+            if (_activeHeldDocument != null)
+            {
+                _activeHeldDocument.EndHoldInHand();
+                _activeHeldDocument = null;
+            }
             IsReadingDocument = false;
+        }
+
+        public void EnterVisualInspect(MansionDocument visualDoc)
+        {
+            if (visualDoc == null || _isCaught || IsHidden) return;
+            CloseDocument();
+            ExitClockPuzzle();
+            _activeVisualInspect = visualDoc;
+            IsSprinting = false;
+            SetCursorLocked(true);
+        }
+
+        public void ExitVisualInspect()
+        {
+            if (_activeVisualInspect == null) return;
+            _activeVisualInspect = null;
+            if (CameraTransform != null)
+            {
+                CameraTransform.localPosition = new Vector3(0f, IsCrouching ? CrouchCamY : StandCamY, 0f);
+                CameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            }
         }
 
         public void EnterHiding(MansionHidingSpot spot)
@@ -438,7 +477,8 @@ namespace ThePencilRoom.Mansion
                 MansionBreakableProp.ActiveHeldProp.ReleaseFromHand(throwHard: false);
 
             ExitClockPuzzle();
-            IsReadingDocument = false;
+            ExitVisualInspect();
+            CloseDocument();
             _trackedDoctor = doctor;
             _isCaught = true;
             _stabImpacted = false;
@@ -511,6 +551,8 @@ namespace ThePencilRoom.Mansion
             }
 
             ExitClockPuzzle();
+            ExitVisualInspect();
+            CloseDocument();
             RestoreGlobalTimeAndAudio();
 
             _isCaught = false;
@@ -592,9 +634,39 @@ namespace ThePencilRoom.Mansion
                 return;
             }
 
-            if (kb != null && kb.rKey.wasPressedThisFrame && !IsReadingDocument && _activeClockPuzzle == null)
+            if (kb != null && kb.rKey.wasPressedThisFrame && !IsReadingDocument && _activeClockPuzzle == null && _activeVisualInspect == null)
             {
                 RespawnPlayerAndDoctor();
+                return;
+            }
+
+            // Pure visual close-up inspection (e.g., Dining Oil Painting — NO text popup, player observes artwork themselves!)
+            if (_activeVisualInspect != null)
+            {
+                if (_highlighter != null)
+                {
+                    _highlighter.ClearHighlight();
+                    _highlighter.ClearPlacementGhost();
+                }
+                UIManager.Instance?.HideInteractPrompt();
+
+                if (kb != null && kb.fKey.wasPressedThisFrame && Flashlight != null)
+                {
+                    IsFlashlightOn = !IsFlashlightOn;
+                    Flashlight.enabled = IsFlashlightOn;
+                }
+
+                if (CameraTransform != null)
+                {
+                    _activeVisualInspect.GetVisualInspectCameraPose(out Vector3 targetCamPos, out Quaternion targetCamRot);
+                    CameraTransform.position = Vector3.Lerp(CameraTransform.position, targetCamPos, Time.deltaTime * 10f);
+                    CameraTransform.rotation = Quaternion.Slerp(CameraTransform.rotation, targetCamRot, Time.deltaTime * 10f);
+                }
+
+                bool exitInspect = (kb != null && (kb.eKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)) ||
+                                   (mouse != null && mouse.rightButton.wasPressedThisFrame);
+                if (exitInspect)
+                    ExitVisualInspect();
                 return;
             }
 
@@ -627,7 +699,7 @@ namespace ThePencilRoom.Mansion
                 return;
             }
 
-            // Reading document modal takes priority
+            // Reading document (supports holding physical 3D notebook in hand right in front of the camera!)
             if (IsReadingDocument)
             {
                 if (_highlighter != null)
@@ -636,7 +708,22 @@ namespace ThePencilRoom.Mansion
                     _highlighter.ClearPlacementGhost();
                 }
                 UIManager.Instance?.HideInteractPrompt();
-                if (kb != null && (kb.eKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
+
+                if (kb != null && kb.fKey.wasPressedThisFrame && Flashlight != null)
+                {
+                    IsFlashlightOn = !IsFlashlightOn;
+                    Flashlight.enabled = IsFlashlightOn;
+                }
+
+                if (_activeHeldDocument != null && kb != null && kb.tabKey.wasPressedThisFrame)
+                    _showHeldDocTranscript = !_showHeldDocTranscript;
+
+                if (_activeHeldDocument != null && CameraTransform != null)
+                    _activeHeldDocument.UpdateHeldTransform(CameraTransform, Time.deltaTime);
+
+                bool closeDoc = (kb != null && (kb.eKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)) ||
+                                (mouse != null && mouse.rightButton.wasPressedThisFrame);
+                if (closeDoc)
                     CloseDocument();
                 return;
             }
@@ -1548,22 +1635,65 @@ namespace ThePencilRoom.Mansion
                 }
             }
 
-            // 3. Document Reader Modal
+            // 3A. Pure Visual Close-Up Inspection (e.g., Oil Painting — ZERO spoiler text, only subtle bottom exit hint!)
+            if (_activeVisualInspect != null)
+            {
+                float hw = 360f;
+                float hx = (Screen.width - hw) * 0.5f;
+                float hy = Screen.height - 56f;
+                GUI.color = new Color(0.05f, 0.05f, 0.06f, 0.72f);
+                GUI.Box(new Rect(hx, hy, hw, 32f), "");
+                GUI.color = new Color(0.88f, 0.88f, 0.86f, 0.95f);
+                GUI.Label(new Rect(hx, hy + 4f, hw, 24f), "[F] Đèn pin   •   [E / Chuột phải / Esc] Rời mắt", _centeredBold);
+                GUI.color = Color.white;
+                return;
+            }
+
+            // 3B. Document Reader Modal (when holding physical 3D handwritten notebook, read directly off the 3D pages; [Tab] toggles optional plain-text transcript!)
             if (IsReadingDocument)
             {
-                float mw = Mathf.Min(640f, Screen.width - 80f);
-                float mh = Mathf.Min(420f, Screen.height - 100f);
-                float mx = (Screen.width - mw) * 0.5f;
-                float my = (Screen.height - mh) * 0.5f;
+                if (_activeHeldDocument != null)
+                {
+                    if (_showHeldDocTranscript)
+                    {
+                        float mw = Mathf.Min(660f, Screen.width - 70f);
+                        float mh = 236f;
+                        float mx = (Screen.width - mw) * 0.5f;
+                        float my = Screen.height - mh - 58f;
+
+                        GUI.color = new Color(0.06f, 0.05f, 0.04f, 0.86f);
+                        GUI.Box(new Rect(mx, my, mw, mh), "");
+                        GUI.color = new Color(0.95f, 0.87f, 0.64f);
+                        GUI.Label(new Rect(mx + 20f, my + 12f, mw - 40f, 28f), _docTitle, _docTitleStyle);
+                        GUI.color = new Color(0.93f, 0.91f, 0.86f);
+                        GUI.Label(new Rect(mx + 26f, my + 46f, mw - 52f, mh - 64f), _docBody, _docBodyStyle);
+                    }
+
+                    float hw = 520f;
+                    float hx = (Screen.width - hw) * 0.5f;
+                    float hy = Screen.height - 48f;
+                    GUI.color = new Color(0.05f, 0.05f, 0.06f, 0.74f);
+                    GUI.Box(new Rect(hx, hy, hw, 32f), "");
+                    GUI.color = new Color(0.88f, 0.88f, 0.86f, 0.95f);
+                    string tabHint = _showHeldDocTranscript ? "[Tab] Ẩn phụ đề" : "[Tab] Hiện phụ đề chữ";
+                    GUI.Label(new Rect(hx, hy + 4f, hw, 24f), $"[F] Đèn pin   •   {tabHint}   •   [E / Chuột phải / Esc] Đặt sổ xuống", _centeredBold);
+                    GUI.color = Color.white;
+                    return;
+                }
+
+                float dw = Mathf.Min(640f, Screen.width - 80f);
+                float dh = Mathf.Min(420f, Screen.height - 100f);
+                float dx = (Screen.width - dw) * 0.5f;
+                float dy = (Screen.height - dh) * 0.5f;
 
                 GUI.color = new Color(0.07f, 0.07f, 0.08f, 0.95f);
-                GUI.Box(new Rect(mx, my, mw, mh), "");
+                GUI.Box(new Rect(dx, dy, dw, dh), "");
                 GUI.color = new Color(0.96f, 0.86f, 0.56f);
-                GUI.Label(new Rect(mx + 20f, my + 16f, mw - 40f, 32f), _docTitle, _docTitleStyle);
+                GUI.Label(new Rect(dx + 20f, dy + 16f, dw - 40f, 32f), _docTitle, _docTitleStyle);
                 GUI.color = new Color(0.92f, 0.91f, 0.86f);
-                GUI.Label(new Rect(mx + 28f, my + 60f, mw - 56f, mh - 110f), _docBody, _docBodyStyle);
+                GUI.Label(new Rect(dx + 28f, dy + 60f, dw - 56f, dh - 110f), _docBody, _docBodyStyle);
                 GUI.color = new Color(0.75f, 0.78f, 0.82f);
-                GUI.Label(new Rect(mx + 20f, my + mh - 38f, mw - 40f, 26f), "[E] hoặc [Esc] để đóng tài liệu", _centeredBold);
+                GUI.Label(new Rect(dx + 20f, dy + dh - 38f, dw - 40f, 26f), "[E] hoặc [Esc] để đóng tài liệu", _centeredBold);
                 GUI.color = Color.white;
                 return;
             }

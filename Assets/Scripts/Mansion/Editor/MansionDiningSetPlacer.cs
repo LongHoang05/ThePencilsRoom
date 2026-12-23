@@ -55,6 +55,8 @@ namespace ThePencilRoom.Mansion.Editor
         private const string PaintingInstanceName    = "Prop_Dining_AntiquePainting";
 
         private const string NotebookGlbPath         = "Assets/Art/Mansion/Models/Dining/SmallNoteBook.glb";
+        private const string NotebookPagesTexPath    = "Assets/Art/Mansion/Models/Dining/Textures/T_ButlerNotebook_Pages_Written.png";
+        private const string NotebookPagesMatPath    = "Assets/Art/Mansion/M_Mansion_ButlerNotebookPages.mat";
         private const string NotebookPrefabPath      = PrefabDir + "/PF_Dining_ButlerNotebook.prefab";
         private const string NotebookInstanceName    = "Doc_Dining_ButlerMenu";
 
@@ -1915,7 +1917,7 @@ namespace ThePencilRoom.Mansion.Editor
             var hookInteract = hookGo.AddComponent<MansionClockWeightHook>();
             hookInteract.Clock = clockAnim;
 
-            // 6d. Secret Compartment Key Anchor + Subtle Warm Glint Light inside the tall, shallow Secret_Door niche (~4.5cm deep!)
+            // 6d. Secret Compartment Key Anchor inside the tall, shallow Secret_Door niche (~4.5cm deep, authentically dark — no artificial light!)
             Vector3 nichePos = secretDoorB.size.sqrMagnitude > 1e-6f
                 ? new Vector3(secretDoorB.center.x, secretDoorB.center.y, secretDoorB.min.z - 0.022f)
                 : new Vector3(fullB.center.x, 0.42f, fullB.max.z - 0.05f);
@@ -1923,33 +1925,23 @@ namespace ThePencilRoom.Mansion.Editor
             GameObject keyAnchorGo = new GameObject("SecretKeyAnchor");
             keyAnchorGo.transform.SetParent(root.transform, false);
             keyAnchorGo.transform.localPosition = nichePos;
-
-            GameObject glintGo = new GameObject("SecretNicheGlintLight");
-            glintGo.transform.SetParent(root.transform, false);
-            glintGo.transform.localPosition = nichePos + new Vector3(0f, 0.03f, 0.045f);
-            Light glintLight = glintGo.AddComponent<Light>();
-            glintLight.type = LightType.Point;
-            glintLight.color = new Color(1.0f, 0.80f, 0.42f);
-            glintLight.intensity = 0.55f;
-            glintLight.range = 0.90f;
-            glintLight.shadows = LightShadows.None;
-            glintLight.enabled = false;
-            clockAnim.SecretNicheGlintLight = glintLight;
+            clockAnim.SecretNicheGlintLight = null;
 
             // 7. Open-front structural colliders on the clock case (back + sides + bottom floor plinth) so Player/AI collide cleanly
             //    while glass doors AND the bottom Secret_Door compartment remain 100% openable & reachable via [E]!
             GameObject colGo = new GameObject("ClockBodyColliders");
             colGo.transform.SetParent(root.transform, false);
-            float wallThick = Mathf.Clamp(fullB.size.x * 0.14f, 0.045f, 0.09f);
-            float backThick = Mathf.Clamp(fullB.size.z * 0.22f, 0.06f, 0.12f);
+            Bounds hoodDoorB = doorHood != null ? MeasureSubtreeBounds(doorHood) : new Bounds();
+            float wallThick = Mathf.Clamp(fullB.size.x * 0.14f, 0.055f, 0.10f);
+            float backThick = Mathf.Clamp(fullB.size.z * 0.24f, 0.08f, 0.14f);
 
-            // Back panel
+            // 7a. Solid Back wall (full width & height)
             var backCol = colGo.AddComponent<BoxCollider>();
             backCol.center = new Vector3(fullB.center.x, fullB.center.y, fullB.min.z + backThick * 0.5f);
-            backCol.size   = new Vector3(fullB.size.x * 0.94f, fullB.size.y, backThick);
+            backCol.size   = new Vector3(fullB.size.x * 0.98f, fullB.size.y, backThick);
 
-            // Left & Right side walls (slightly recessed behind front doors so door BoxColliders receive [E] raycasts cleanly!)
-            float sideDepth = Mathf.Max(0.12f, fullB.size.z - 0.08f);
+            // 7b. Solid Left & Right full-depth outer side walls (recessed only 2.5cm behind front doors)
+            float sideDepth = Mathf.Max(0.16f, fullB.size.z - 0.03f);
             float sideCenterZ = fullB.min.z + sideDepth * 0.5f;
 
             var leftCol = colGo.AddComponent<BoxCollider>();
@@ -1960,15 +1952,71 @@ namespace ThePencilRoom.Mansion.Editor
             rightCol.center = new Vector3(fullB.max.x - wallThick * 0.5f, fullB.center.y, sideCenterZ);
             rightCol.size   = new Vector3(wallThick, fullB.size.y, sideDepth);
 
-            // Solid bottom plinth ONLY below Secret_Door (if Secret_Door exists, keep the secret compartment niche completely hollow for [E] key pickup!)
+            // 7c. Solid Bottom plinth base (below Secret_Door)
             float baseH = secretDoorPivot != null
-                ? Mathf.Clamp(secretDoorB.min.y - 0.005f, 0.05f, 0.28f)
+                ? Mathf.Clamp(secretDoorB.min.y - 0.004f, 0.05f, 0.28f)
                 : (trunkDoorB.size.sqrMagnitude > 1e-5f
                     ? Mathf.Clamp(trunkDoorB.min.y - 0.01f, 0.24f, 0.65f)
                     : fullB.size.y * 0.24f);
             var baseCol = colGo.AddComponent<BoxCollider>();
             baseCol.center = new Vector3(fullB.center.x, baseH * 0.5f, fullB.center.z);
-            baseCol.size   = new Vector3(fullB.size.x * 0.96f, baseH, fullB.size.z * 0.96f);
+            baseCol.size   = new Vector3(fullB.size.x * 0.98f, baseH, fullB.size.z * 0.98f);
+
+            // 7d. Solid Front Plinth body NEXT TO the narrow Secret_Door niche (closes the huge hollow base gap!)
+            float trunkFloorY = trunkDoorB.size.sqrMagnitude > 1e-5f ? trunkDoorB.min.y : fullB.size.y * 0.26f;
+            if (secretDoorPivot != null && secretDoorB.size.sqrMagnitude > 1e-5f)
+            {
+                float nicheMinX = secretDoorB.min.x - 0.012f;
+                float nicheMaxX = secretDoorB.max.x + 0.012f;
+                float plinthMidY0 = baseH;
+                float plinthMidY1 = Mathf.Max(baseH + 0.05f, secretDoorB.max.y);
+                float plinthMidH  = plinthMidY1 - plinthMidY0;
+
+                if (nicheMinX - fullB.min.x > 0.04f)
+                {
+                    var plinthLeft = colGo.AddComponent<BoxCollider>();
+                    plinthLeft.center = new Vector3((fullB.min.x + nicheMinX) * 0.5f, plinthMidY0 + plinthMidH * 0.5f, fullB.center.z);
+                    plinthLeft.size   = new Vector3(nicheMinX - fullB.min.x, plinthMidH, fullB.size.z * 0.96f);
+                }
+                if (fullB.max.x - nicheMaxX > 0.04f)
+                {
+                    var plinthRight = colGo.AddComponent<BoxCollider>();
+                    plinthRight.center = new Vector3((nicheMaxX + fullB.max.x) * 0.5f, plinthMidY0 + plinthMidH * 0.5f, fullB.center.z);
+                    plinthRight.size   = new Vector3(fullB.max.x - nicheMaxX, plinthMidH, fullB.size.z * 0.96f);
+                }
+                float nicheBackDepth = Mathf.Max(0.06f, (secretDoorB.min.z - 0.055f) - fullB.min.z);
+                var nicheBack = colGo.AddComponent<BoxCollider>();
+                nicheBack.center = new Vector3(secretDoorB.center.x, plinthMidY0 + plinthMidH * 0.5f, fullB.min.z + nicheBackDepth * 0.5f);
+                nicheBack.size   = new Vector3(secretDoorB.size.x + 0.04f, plinthMidH, nicheBackDepth);
+
+                if (trunkFloorY - plinthMidY1 > 0.02f)
+                {
+                    float shelfH = trunkFloorY - plinthMidY1;
+                    var trunkFloorCol = colGo.AddComponent<BoxCollider>();
+                    trunkFloorCol.center = new Vector3(fullB.center.x, plinthMidY1 + shelfH * 0.5f, fullB.center.z);
+                    trunkFloorCol.size   = new Vector3(fullB.size.x * 0.96f, shelfH, fullB.size.z * 0.94f);
+                }
+            }
+
+            // 7e. Solid horizontal wooden divider between Door_Trunk (top) and Door_Hood (bottom)
+            if (trunkDoorB.size.sqrMagnitude > 1e-5f && hoodDoorB.size.sqrMagnitude > 1e-5f)
+            {
+                float midY0 = trunkDoorB.max.y;
+                float midY1 = hoodDoorB.min.y;
+                float midH = Mathf.Max(0.05f, midY1 - midY0);
+                var midCol = colGo.AddComponent<BoxCollider>();
+                midCol.center = new Vector3(fullB.center.x, (midY0 + midY1) * 0.5f, fullB.center.z);
+                midCol.size   = new Vector3(fullB.size.x * 0.96f, midH, fullB.size.z * 0.94f);
+            }
+
+            // 7f. Solid Top Crown / Cornice cap above Door_Hood
+            if (hoodDoorB.size.sqrMagnitude > 1e-5f && fullB.max.y - hoodDoorB.max.y > 0.03f)
+            {
+                float topH = fullB.max.y - hoodDoorB.max.y;
+                var topCol = colGo.AddComponent<BoxCollider>();
+                topCol.center = new Vector3(fullB.center.x, hoodDoorB.max.y + topH * 0.5f, fullB.center.z);
+                topCol.size   = new Vector3(fullB.size.x * 0.96f, topH, fullB.size.z * 0.94f);
+            }
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, ClockPrefabPath);
             UnityEngine.Object.DestroyImmediate(root);
@@ -2235,9 +2283,9 @@ namespace ThePencilRoom.Mansion.Editor
 
                 GameObject bookInst = (GameObject)PrefabUtility.InstantiatePrefab(notebookPrefab, gameplayRoot);
                 bookInst.name = NotebookInstanceName;
-                // Placed near the South-West pulled-out seat on the tablecloth, clear of plates & candelabra!
-                bookInst.transform.position = new Vector3(SetCenterXZ.x - 0.24f, tableSurfaceY, SetCenterXZ.z - 0.96f);
-                bookInst.transform.rotation = Quaternion.Euler(0f, 112f, 0f);
+                // Placed cleanly on the wide-open North-center head of the Dining Tablecloth (ZERO overlap with plates, glasses, or radio!)
+                bookInst.transform.position = new Vector3(SetCenterXZ.x, tableSurfaceY, SetCenterXZ.z + 1.18f);
+                bookInst.transform.rotation = Quaternion.Euler(0f, 168f, 0f);
                 bookInst.transform.localScale = Vector3.one;
                 EditorUtility.SetDirty(bookInst);
             }
@@ -2557,14 +2605,14 @@ namespace ThePencilRoom.Mansion.Editor
             col.center = finalB.center;
             col.size = new Vector3(finalB.size.x, finalB.size.y, Mathf.Max(0.08f, finalB.size.z));
 
+            // Pure visual close-up inspection ONLY — NO text spoiler! Let the player observe the Grandfather Clock
+            // painted inside the artwork and deduce the time themselves!
             var doc = root.AddComponent<MansionDocument>();
             doc.DocumentTitle = "Tranh Sơn Dầu Phòng Ăn";
-            doc.InteractVerb = "Quan sát kỹ";
-            doc.BodyText =
-                "Một bức tranh sơn dầu cổ treo trang trọng trên tường Phòng Ăn.\n\n" +
-                "Khi soi đèn pin thật sát vào góc dưới khung tranh mạ vàng, bạn nhận ra ai đó đã dùng móng tay cào nguệch ngoạc hai chữ số La Mã dính vệt mực đỏ sẫm:\n\n" +
-                "        <color=#C62828><b><u>IX</u></b></color>    —    <color=#C62828><b><u>IV</u></b></color>\n\n" +
-                "Vết cào vẫn còn mới, như thể người đó muốn nhắc lại thời khắc bữa tối bị cắt ngang...";
+            doc.InteractVerb = "Quan sát";
+            doc.VisualZoomOnly = true;
+            doc.VisualInspectDistance = 1.12f;
+            doc.BodyText = "";
 
             MarkStaticVisual(root);
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PaintingPrefabPath);
@@ -2627,12 +2675,16 @@ namespace ThePencilRoom.Mansion.Editor
             if (closedNode != null)
                 UnityEngine.Object.DestroyImmediate(closedNode.gameObject);
 
-            // Ensure the open notebook lies flat (thinnest axis = Y)
+            // Ensure the open notebook lies flat (thinnest axis = Y) with the two open pages spread wide along X!
             Bounds raw = MeasureBounds(root);
             if (raw.size.z <= raw.size.x && raw.size.z <= raw.size.y)
                 holder.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             else if (raw.size.x <= raw.size.y && raw.size.x <= raw.size.z)
                 holder.localRotation = Quaternion.Euler(0f, 0f, 90f);
+
+            Bounds flatCheck = MeasureBounds(root);
+            if (flatCheck.size.z > flatCheck.size.x * 1.05f)
+                holder.localRotation = Quaternion.Euler(0f, 90f, 0f) * holder.localRotation;
 
             // Uniform scale to authentic 0.28m open vintage diary width, bottom-center pivot (Y = 0)
             Bounds flat = MeasureBounds(root);
@@ -2643,8 +2695,25 @@ namespace ThePencilRoom.Mansion.Editor
             Bounds scaled = MeasureBounds(root);
             holder.localPosition = new Vector3(-scaled.center.x, -scaled.min.y, -scaled.center.z);
 
+            // Configure & bind our crisp 2K handwritten 1954 Vietnamese journal texture onto M_Notebook_Pages!
+            Material writtenPagesMat = GetOrCreateButlerNotebookPagesMaterial();
             foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
             {
+                if (writtenPagesMat != null)
+                {
+                    var mats = mr.sharedMaterials;
+                    bool changed = false;
+                    for (int i = 0; i < mats.Length; i++)
+                    {
+                        string mn = mats[i] != null ? mats[i].name.ToLowerInvariant() : "";
+                        if (mn.Contains("notebook_pages") || mn == "m_notebook_pages")
+                        {
+                            mats[i] = writtenPagesMat;
+                            changed = true;
+                        }
+                    }
+                    if (changed) mr.sharedMaterials = mats;
+                }
                 mr.shadowCastingMode = ShadowCastingMode.On;
                 mr.receiveShadows = true;
             }
@@ -2657,19 +2726,58 @@ namespace ThePencilRoom.Mansion.Editor
                 Mathf.Max(0.06f, finalB.size.y * 1.4f),
                 Mathf.Max(0.20f, finalB.size.z * 1.1f));
 
+            // Physical Hold-in-Hand Reading: lifts the open 3D handwritten notebook RIGHT-SIDE-UP directly in front of the camera
+            // so the player reads the 1954 fountain-pen ink straight off the 3D pages (with optional [Tab] plain-text transcript)!
             var doc = root.AddComponent<MansionDocument>();
-            doc.DocumentTitle = "Nhật Ký Quản Gia — Thực Đơn Bữa Tối (1954)";
-            doc.InteractVerb = "Đọc";
+            doc.DocumentTitle = "Nhật Ký Quản Gia — 14/11/1954";
+            doc.InteractVerb = "Cầm đọc";
+            doc.HoldInHandWhileReading = true;
+            doc.HoldLocalOffset = new Vector3(0.0f, -0.015f, 0.30f);
+            doc.HoldLocalEuler = new Vector3(64f, 180f, 0f);
             doc.BodyText =
-                "\"Tiếng chuông thứ <color=#C62828><b><u>chín</u></b></color> vừa dứt, bữa tối bắt đầu.\n" +
-                "Nhưng chỉ <color=#C62828><b><u>hai mươi</u></b></color> phút sau, chẳng còn ai ngồi lại quanh chiếc bàn này nữa.\"\n\n" +
-                "— Ghi chú vội bằng mực đỏ ở mép giấy —\n" +
-                "Chiếc đồng hồ quả lắc góc phòng ăn đã ngừng chạy sau khi <color=#F0C869><b>quả tạ đồng ở giữa</b></color> rơi tuột ra trong cơn hỗn loạn.\n" +
-                "Ta đã vội cất giấu nó vào trong ngăn tủ gỗ phía dưới của chiếc tủ bát đĩa lớn...";
+                "\"Tiếng chuông thứ chín vừa dứt, bữa tối bắt đầu.\n" +
+                "Nhưng chỉ hai mươi phút sau, chẳng còn ai ngồi lại quanh chiếc bàn này nữa...\"\n\n" +
+                "Từ đêm ấy, chiếc đồng hồ quả lắc ở góc phòng ngừng chạy hẳn. " +
+                "Một quả tạ đồng đã bị tháo cất vào đâu đó trong căn phòng này để không ai động tới bộ máy nữa.\n" +
+                "Đừng nhìn quá lâu vào bức tranh treo trên tường... mọi thứ đều dừng lại ở đúng khoảnh khắc đó. — Quản gia";
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, NotebookPrefabPath);
             UnityEngine.Object.DestroyImmediate(root);
             return prefab;
+        }
+
+        private static Material GetOrCreateButlerNotebookPagesMaterial()
+        {
+            if (File.Exists(Path.GetFullPath(NotebookPagesTexPath)))
+            {
+                AssetDatabase.ImportAsset(NotebookPagesTexPath, ImportAssetOptions.ForceUpdate);
+                var ti = AssetImporter.GetAtPath(NotebookPagesTexPath) as TextureImporter;
+                if (ti != null)
+                {
+                    bool dirty = false;
+                    if (!ti.sRGBTexture) { ti.sRGBTexture = true; dirty = true; }
+                    if (ti.maxTextureSize < 2048) { ti.maxTextureSize = 2048; dirty = true; }
+                    if (ti.anisoLevel < 8) { ti.anisoLevel = 8; dirty = true; }
+                    if (ti.textureCompression != TextureImporterCompression.CompressedHQ)
+                    {
+                        ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                        dirty = true;
+                    }
+                    if (dirty) ti.SaveAndReimport();
+                }
+            }
+
+            Texture2D pagesTex = AssetDatabase.LoadAssetAtPath<Texture2D>(NotebookPagesTexPath);
+            if (pagesTex == null) return null;
+
+            return CreateOrUpdateTrolleyMaterial(
+                NotebookPagesMatPath,
+                pagesTex,
+                null,
+                Color.white,
+                metallic: 0.0f,
+                smoothness: 0.08f, // matte aged paper — zero plastic glare under flashlight!
+                bumpScale: 1.0f);
         }
 
         private static GameObject BuildAntiqueKeyPrefab()

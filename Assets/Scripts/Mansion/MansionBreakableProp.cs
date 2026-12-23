@@ -471,9 +471,25 @@ namespace ThePencilRoom.Mansion
             Vector3 desiredPos = cam.TransformPoint(HoldLocalOffset + bobOffset);
             Vector3 fromEye = desiredPos - cam.position;
             float dist = fromEye.magnitude;
-            if (dist > 0.05f && Physics.Raycast(cam.position, fromEye / dist, out RaycastHit hit, dist + 0.10f, ~0, QueryTriggerInteraction.Ignore))
+            if (dist > 0.05f)
             {
-                desiredPos = cam.position + (fromEye / dist) * Mathf.Max(0.26f, hit.distance - 0.10f);
+                Vector3 dir = fromEye / dist;
+                // SphereCast (radius 8.5cm) skipping player capsule & self so wide held items (bottles, teapots, brass weight)
+                // pull back cleanly BEFORE clipping into the Grandfather Clock, cabinets, or walls!
+                var hits = Physics.SphereCastAll(cam.position, 0.085f, dir, dist + 0.12f, ~0, QueryTriggerInteraction.Ignore);
+                float nearest = float.PositiveInfinity;
+                Transform playerRoot = _holder != null ? _holder.transform : null;
+                for (int i = 0; i < hits.Length; i++)
+                {
+                    Collider c = hits[i].collider;
+                    if (c == null) continue;
+                    Transform ct = c.transform;
+                    if (ct == transform || ct.IsChildOf(transform)) continue;
+                    if (playerRoot != null && (ct == playerRoot || ct.IsChildOf(playerRoot))) continue;
+                    if (hits[i].distance < nearest) nearest = hits[i].distance;
+                }
+                if (!float.IsInfinity(nearest))
+                    desiredPos = cam.position + dir * Mathf.Max(0.18f, nearest - 0.11f);
             }
 
             // Keep held vessels naturally upright with gravity (only gentle 22% camera pitch + realistic hand sway!)

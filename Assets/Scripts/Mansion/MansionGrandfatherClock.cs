@@ -62,9 +62,17 @@ namespace ThePencilRoom.Mansion
 
         [Header("Spatial Audio")]
         public bool EnableTickTockAudio = true;
-        [Range(0f, 1f)] public float TickVolume = 0.16f;
+        [Range(0f, 1f)] public float TickVolume = 0.48f;
         [Range(0f, 1f)] public float ChimeVolume = 0.82f;
-        public float MaxHearingDistance = 8.0f;
+        public float MaxHearingDistance = 14.0f;
+
+        [Header("Custom Audio Overrides (Kéo file .wav/.mp3 thật vào đây nếu có)")]
+        [Tooltip("File âm thanh tiếng mở cửa gỗ cọt kẹt thật (để trống sẽ tự dùng âm thanh mô phỏng vật lý).")]
+        public AudioClip CustomSecretDoorCreakClip;
+        [Tooltip("File âm thanh tiếng chuông đồng hồ thật (để trống sẽ tự dùng tiếng chuông tổng hợp).")]
+        public AudioClip CustomChimeClip;
+        public AudioClip CustomTickClip;
+        public AudioClip CustomTockClip;
 
         public bool WeightInstalled { get; private set; }
         public bool IsSolved { get; private set; }
@@ -98,6 +106,7 @@ namespace ThePencilRoom.Mansion
         private Renderer[] _hourRenderers;
         private Renderer[] _minuteRenderers;
         private MaterialPropertyBlock _highlightMpb;
+        private Light _dialInspectFillLight;
         private Texture2D _hudVignetteTex;
         private Texture2D _hudBarBgTex;
         private GUIStyle _hudTitleStyle;
@@ -105,12 +114,14 @@ namespace ThePencilRoom.Mansion
         private GUIStyle _hudHintStyle;
 
         private AudioSource _audioSource;
+        private AudioSource _tickAudioSource;
         private AudioClip _tickClip;
         private AudioClip _tockClip;
         private AudioClip _gearClickClip;
         private AudioClip _jammedClip;
         private AudioClip _weightClunkClip;
         private AudioClip _latchPopClip;
+        private AudioClip _secretCreakClip;
         private AudioClip _chimeClip;
 
         private void Awake()
@@ -175,7 +186,7 @@ namespace ThePencilRoom.Mansion
             }
 
             if (SecretNicheGlintLight != null)
-                SecretNicheGlintLight.enabled = !locked;
+                SecretNicheGlintLight.enabled = false; // Keep niche authentically dark — player sweeps their own flashlight after hearing the wood creak!
         }
 
         private float GetStepAngleDeg(int step)
@@ -196,10 +207,10 @@ namespace ThePencilRoom.Mansion
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
-            // 1. Secret bottom compartment door swing animation
+            // 1. Secret bottom compartment door eerie creaking swing animation
             if (SecretDoorPivot != null && Mathf.Abs(_secretDoorFraction - _secretDoorTarget) > 0.0005f)
             {
-                _secretDoorFraction = Mathf.Lerp(_secretDoorFraction, _secretDoorTarget, dt * 6.5f);
+                _secretDoorFraction = Mathf.Lerp(_secretDoorFraction, _secretDoorTarget, dt * 3.4f);
                 SecretDoorPivot.localRotation = Quaternion.Slerp(_secretDoorClosedRot, _secretDoorOpenRot, _secretDoorFraction);
             }
 
@@ -225,18 +236,21 @@ namespace ThePencilRoom.Mansion
                 if (PendulumPivot != null)
                     PendulumPivot.localRotation = _pendulumBaseRot * Quaternion.Euler(0f, 0f, swing);
 
-                // Subtle tick-tock once pendulum is swinging
-                if (EnableTickTockAudio && _audioSource != null && _pendulumEnergy > 0.35f)
+                // Crisp spatial tick-tock once pendulum is swinging (on dedicated AudioSource so chime pitch never interferes!)
+                if (EnableTickTockAudio && _tickAudioSource != null && _pendulumEnergy > 0.25f)
                 {
                     int halfBeat = Mathf.FloorToInt(_phase / Mathf.PI);
                     if (halfBeat != _lastHalfBeat)
                     {
                         _lastHalfBeat = halfBeat;
-                        AudioClip clip = (Mathf.Abs(halfBeat) % 2 == 0) ? _tickClip : _tockClip;
+                        bool isTick = Mathf.Abs(halfBeat) % 2 == 0;
+                        AudioClip clip = isTick
+                            ? (CustomTickClip != null ? CustomTickClip : _tickClip)
+                            : (CustomTockClip != null ? CustomTockClip : _tockClip);
                         if (clip != null)
                         {
-                            _audioSource.pitch = Random.Range(0.985f, 1.015f);
-                            _audioSource.PlayOneShot(clip, TickVolume * _pendulumEnergy);
+                            _tickAudioSource.pitch = Random.Range(0.985f, 1.015f);
+                            _tickAudioSource.PlayOneShot(clip, Mathf.Max(0.32f, TickVolume) * _pendulumEnergy);
                         }
                     }
                 }
@@ -346,9 +360,9 @@ namespace ThePencilRoom.Mansion
         public string GetDialPrompt(MansionTestPlayer player)
         {
             if (!EnablePuzzleMode) return "";
-            if (IsSolved) return "Đồng hồ đã khớp 09:20 (Ngăn bí mật đã mở)";
+            if (IsSolved) return "Đồng hồ đã mở khóa ngăn bí mật phía dưới";
             if (!WeightInstalled) return "[E] Kiểm tra mặt đồng hồ (Kim bị kẹt)";
-            return "[E] Chỉnh kim đồng hồ (09:20?)";
+            return "[E] Chỉnh kim đồng hồ";
         }
 
         public void InteractDial(MansionTestPlayer player)
@@ -378,6 +392,7 @@ namespace ThePencilRoom.Mansion
             _idleSinceLastStep = 0f;
             _autoCheckArmed = false;
 
+            EnsureDialInspectFillLight(true);
             player.EnterClockPuzzle(this);
             UpdateActiveHandHighlight();
         }
@@ -387,13 +402,39 @@ namespace ThePencilRoom.Mansion
             IsInFocus = false;
             _activePlayer = null;
             _autoCheckArmed = false;
+            EnsureDialInspectFillLight(false);
             ClearHandHighlight(_hourRenderers);
             ClearHandHighlight(_minuteRenderers);
         }
 
+        private void EnsureDialInspectFillLight(bool active)
+        {
+            if (active && _dialInspectFillLight == null)
+            {
+                Vector3 dialWorld = DialFocusAnchor != null
+                    ? DialFocusAnchor.position
+                    : (HourHandPivot != null ? HourHandPivot.position : transform.position + Vector3.up * 2.25f + transform.forward * 0.45f);
+
+                GameObject fillGo = new GameObject("DialInspectFillLight");
+                fillGo.transform.SetParent(transform, true);
+                // Placed straight in front of the dial (clear of left-hinged Door_Hood!) with NO shadows -> even warm lighting over all 12 Roman numerals!
+                fillGo.transform.position = dialWorld + transform.forward * 0.36f - transform.right * 0.03f;
+
+                _dialInspectFillLight = fillGo.AddComponent<Light>();
+                _dialInspectFillLight.type = LightType.Point;
+                _dialInspectFillLight.color = new Color(1.0f, 0.90f, 0.72f);
+                _dialInspectFillLight.intensity = 0.72f;
+                _dialInspectFillLight.range = 1.50f;
+                _dialInspectFillLight.shadows = LightShadows.None;
+            }
+
+            if (_dialInspectFillLight != null)
+                _dialInspectFillLight.enabled = active;
+        }
+
         /// <summary>
-        /// Computes an oblique (~15 deg right-offset) real-time camera pose focused on the Roman dial
-        /// so the player sees the hands crisply while still feeling the darkened room periphery!
+        /// Computes a clean, unobstructed real-time camera pose focused squarely on the Roman dial
+        /// (shifted slightly AWAY from the left-hinged Door_Hood so the open wooden door frame never blocks or shadows the dial!).
         /// </summary>
         public void GetPuzzleCameraPose(out Vector3 camPos, out Quaternion camRot)
         {
@@ -401,10 +442,10 @@ namespace ThePencilRoom.Mansion
                 ? DialFocusAnchor.position
                 : (HourHandPivot != null ? HourHandPivot.position : transform.position + Vector3.up * 2.25f + transform.forward * 0.45f);
 
-            // Slightly oblique angle (0.64m forward, 0.14m to viewer's left, 0.04m down) -> cinematic RE tension framing!
+            // Clean straight-on close-up (0.74m forward, slight 5cm shift away from left-hinged Door_Hood!)
             Vector3 forward = transform.forward;
             Vector3 right = transform.right;
-            camPos = dialWorld + forward * 0.64f + right * 0.14f - Vector3.up * 0.04f;
+            camPos = dialWorld + forward * 0.74f - right * 0.05f;
             camRot = Quaternion.LookRotation((dialWorld - camPos).normalized, Vector3.up);
         }
 
@@ -503,9 +544,12 @@ namespace ThePencilRoom.Mansion
 
         private IEnumerator SolveClimaxRoutine(MansionTestPlayer solver)
         {
-            // Beat 1 (t = 0.0s): Heavy mechanical lock release + Chime #1 + Secret_Door pops open!
+            // Beat 1 (t = 0.0s): Heavy mechanical lock release + Chime #1 + organic wooden door creak as Secret_Door swings open!
             PlayOneShotSafe(_latchPopClip, 0.85f);
-            PlayOneShotSafe(_chimeClip, ChimeVolume, 1.0f);
+            AudioClip creakToPlay = CustomSecretDoorCreakClip != null ? CustomSecretDoorCreakClip : _secretCreakClip;
+            AudioClip chimeToPlay = CustomChimeClip != null ? CustomChimeClip : _chimeClip;
+            PlayOneShotSafe(creakToPlay, 0.82f);
+            PlayOneShotSafe(chimeToPlay, ChimeVolume, 1.0f);
             LockSecretCompartment(false);
 
             yield return new WaitForSeconds(0.45f);
@@ -514,7 +558,7 @@ namespace ThePencilRoom.Mansion
 
             // Beat 2 (t = ~1.22s): Chime #2 + Loud Audio Lure -> gives player fair 2.5-3s to snatch Key_Mother & hide/run!
             yield return new WaitForSeconds(Mathf.Max(0.2f, ChimeIntervalSeconds - 0.45f));
-            PlayOneShotSafe(_chimeClip, ChimeVolume, 0.992f);
+            PlayOneShotSafe(chimeToPlay, ChimeVolume, 0.992f);
 
             MansionNoiseBus.Emit(transform.position, MansionSoundType.PocketWatch, gameObject, radiusOverride: ChimeNoiseRadius);
             if (MansionGameState.Instance != null)
@@ -522,7 +566,7 @@ namespace ThePencilRoom.Mansion
 
             // Beat 3 (t = ~2.44s): Final deep chime resonance + reinforcement lure pulse
             yield return new WaitForSeconds(ChimeIntervalSeconds);
-            PlayOneShotSafe(_chimeClip, ChimeVolume * 0.92f, 0.985f);
+            PlayOneShotSafe(chimeToPlay, ChimeVolume * 0.92f, 0.985f);
             MansionNoiseBus.Emit(transform.position, MansionSoundType.PocketWatch, gameObject, radiusOverride: ChimeNoiseRadius * 0.8f);
         }
 
@@ -534,18 +578,18 @@ namespace ThePencilRoom.Mansion
             if (!IsInFocus) return;
             EnsureHudAssets();
 
-            // Soft darkened outer edge vignette (center & room periphery remain open — never blocks view!)
+            // Very light outer edge vignette (keeps the entire Roman dial & surrounding frame bright and legible!)
             if (_hudVignetteTex != null)
             {
-                GUI.color = new Color(1f, 1f, 1f, 0.55f);
+                GUI.color = new Color(1f, 1f, 1f, 0.28f);
                 GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _hudVignetteTex, ScaleMode.StretchToFill);
             }
 
-            // Sleek bottom control strip
-            float bw = Mathf.Min(680f, Screen.width - 48f);
-            float bh = 74f;
+            // Sleek bottom control strip lifted cleanly above bottom edge so neither line is ever clipped
+            float bw = Mathf.Min(720f, Screen.width - 40f);
+            float bh = 78f;
             float bx = (Screen.width - bw) * 0.5f;
-            float by = Screen.height - bh - 28f;
+            float by = Screen.height - bh - 48f;
 
             if (_hudBarBgTex != null)
             {
@@ -554,22 +598,22 @@ namespace ThePencilRoom.Mansion
             }
 
             string hourTag = EditingHourHand
-                ? $"<color=#F8D26A>▶ KIM GIỜ: {RomanNumerals[CurrentHourStep]}</color>"
+                ? $"<color=#FFD76A>▶ KIM GIỜ: {RomanNumerals[CurrentHourStep]}</color>"
                 : $"<color=#9EA4AE>KIM GIỜ: {RomanNumerals[CurrentHourStep]}</color>";
             string minTag = !EditingHourHand
-                ? $"<color=#F8D26A>▶ KIM PHÚT: {RomanNumerals[CurrentMinuteStep]}</color>"
+                ? $"<color=#FFD76A>▶ KIM PHÚT: {RomanNumerals[CurrentMinuteStep]}</color>"
                 : $"<color=#9EA4AE>KIM PHÚT: {RomanNumerals[CurrentMinuteStep]}</color>";
 
             int dispH = CurrentHourStep == 0 ? 12 : CurrentHourStep;
             int dispM = CurrentMinuteStep * 5;
-            string topLine = $"{hourTag}     |     {minTag}     <color=#D6C4A0>({dispH:00}:{dispM:00})</color>";
+            string topLine = $"{hourTag}     |     {minTag}     <color=#E6D6B4>({dispH:00}:{dispM:00})</color>";
 
             GUI.color = Color.white;
-            GUI.Label(new Rect(bx, by + 8f, bw, 30f), topLine, _hudTimeStyle);
+            GUI.Label(new Rect(bx, by + 10f, bw, 30f), topLine, _hudTimeStyle);
 
-            GUI.color = new Color(0.84f, 0.85f, 0.88f, 0.94f);
-            GUI.Label(new Rect(bx, by + 40f, bw, 24f),
-                "[A / D] Xoay kim (30°)   •   [W / S / Tab] Đổi kim   •   [Space] Xác nhận   •   [Chuột phải / Esc] Thoát ngay",
+            GUI.color = new Color(0.88f, 0.89f, 0.92f, 0.96f);
+            GUI.Label(new Rect(bx, by + 44f, bw, 24f),
+                "[A / D] Xoay kim (30°)   •   [W / S / Tab] Đổi kim   •   [Space] Xác nhận   •   [Chuột phải / Esc] Thoát",
                 _hudHintStyle);
             GUI.color = Color.white;
         }
@@ -634,13 +678,17 @@ namespace ThePencilRoom.Mansion
 
         private void UpdateActiveHandHighlight()
         {
-            float pulse = 0.65f + 0.35f * Mathf.Sin(Time.time * 5.2f);
-            Color activeGlow = new Color(0.75f, 0.52f, 0.12f) * pulse;
-            ApplyHandGlow(_hourRenderers, EditingHourHand ? activeGlow : Color.black);
-            ApplyHandGlow(_minuteRenderers, !EditingHourHand ? activeGlow : Color.black);
+            float pulse = 0.78f + 0.22f * Mathf.Sin(Time.time * 5.2f);
+            // Multiply _BaseColor ONLY via MaterialPropertyBlock (NEVER call r.material.EnableKeyword("_EMISSION") at runtime
+            // because URP's _ALPHATEST_ON + _EMISSION variant can trigger the cyan shader-compilation placeholder box!).
+            // Multiplying dark bronze hand RGB by warm HDR gold brightens ONLY the cutout hand silhouette while keeping alpha=0 invisible!
+            Color activeTint = new Color(4.6f * pulse, 3.3f * pulse, 1.05f * pulse, 1f);
+            Color inactiveTint = new Color(0.70f, 0.70f, 0.70f, 1f);
+            ApplyHandHighlight(_hourRenderers, EditingHourHand ? activeTint : inactiveTint);
+            ApplyHandHighlight(_minuteRenderers, !EditingHourHand ? activeTint : inactiveTint);
         }
 
-        private void ApplyHandGlow(Renderer[] renderers, Color emission)
+        private void ApplyHandHighlight(Renderer[] renderers, Color baseTint)
         {
             if (renderers == null) return;
             for (int i = 0; i < renderers.Length; i++)
@@ -648,10 +696,7 @@ namespace ThePencilRoom.Mansion
                 var r = renderers[i];
                 if (r == null) continue;
                 r.GetPropertyBlock(_highlightMpb);
-                _highlightMpb.SetColor("_EmissionColor", emission);
-                // Brighten base tint slightly when selected so the active hand stands out unmistakably
-                bool isGlow = emission.maxColorComponent > 0.01f;
-                _highlightMpb.SetColor("_BaseColor", isGlow ? new Color(1.35f, 1.18f, 0.72f, 1f) : Color.white);
+                _highlightMpb.SetColor("_BaseColor", baseTint);
                 r.SetPropertyBlock(_highlightMpb);
             }
         }
@@ -675,19 +720,35 @@ namespace ThePencilRoom.Mansion
             _audioSource.playOnAwake = false;
             _audioSource.loop = false;
             _audioSource.spatialBlend = 1f;
-            _audioSource.rolloffMode = AudioRolloffMode.Linear;
-            _audioSource.minDistance = 0.9f;
-            _audioSource.maxDistance = MaxHearingDistance;
+            _audioSource.rolloffMode = AudioRolloffMode.Logarithmic;
+            _audioSource.minDistance = 1.8f;
+            _audioSource.maxDistance = Mathf.Max(14f, MaxHearingDistance);
             _audioSource.volume = 1f;
             _audioSource.dopplerLevel = 0f;
 
-            _tickClip       = CreateClickClip("Clock_Tick",      1180f, 310f, 46f, 0.085f);
-            _tockClip       = CreateClickClip("Clock_Tock",       920f, 245f, 40f, 0.085f);
+            // Dedicated AudioSource positioned at Pendulum height (Y~1.3m) so tick-tock is crisp anywhere in the Dining Room
+            // and never gets pitch-shifted by chimes/creaks!
+            GameObject tickGo = new GameObject("ClockTickAudio");
+            tickGo.transform.SetParent(transform, false);
+            tickGo.transform.localPosition = PendulumPivot != null ? PendulumPivot.localPosition : new Vector3(0f, 1.45f, 0.30f);
+            _tickAudioSource = tickGo.AddComponent<AudioSource>();
+            _tickAudioSource.playOnAwake = false;
+            _tickAudioSource.loop = false;
+            _tickAudioSource.spatialBlend = 1f;
+            _tickAudioSource.rolloffMode = AudioRolloffMode.Logarithmic;
+            _tickAudioSource.minDistance = 1.6f;
+            _tickAudioSource.maxDistance = Mathf.Max(14f, MaxHearingDistance);
+            _tickAudioSource.volume = 1f;
+            _tickAudioSource.dopplerLevel = 0f;
+
+            _tickClip        = CreateClickClip("Clock_Tick",      1180f, 310f, 42f, 0.095f);
+            _tockClip        = CreateClickClip("Clock_Tock",       920f, 245f, 38f, 0.095f);
             _gearClickClip  = CreateClickClip("Clock_GearStep",  1650f, 520f, 58f, 0.070f);
             _jammedClip     = CreateClickClip("Clock_Jammed",     280f, 130f, 28f, 0.110f);
             _weightClunkClip = CreateClickClip("Clock_WeightClunk", 420f, 165f, 16f, 0.220f);
-            _latchPopClip   = CreateClickClip("Clock_LatchPop",   760f, 210f, 22f, 0.160f);
-            _chimeClip      = CreateCathedralChimeClip("Clock_Chime_Deep");
+            _latchPopClip    = CreateClickClip("Clock_LatchPop",    760f, 210f, 22f, 0.160f);
+            _secretCreakClip = CreateWoodCreakClip("Clock_SecretDoorCreak");
+            _chimeClip       = CreateCathedralChimeClip("Clock_Chime_Deep");
         }
 
         private void PlayOneShotSafe(AudioClip clip, float volume, float pitch = 1f)
@@ -754,6 +815,104 @@ namespace ThePencilRoom.Mansion
             return clip;
         }
 
+        /// <summary>
+        /// Physical stick-slip dry wood creak synthesizer:
+        /// Irregular micro-snaps (24..58 clicks/sec with organic timing jitter, ZERO musical sine oscillators!)
+        /// exciting three damped wooden-cabinet bandpass resonators (240 Hz, 680 Hz, 1650 Hz) + subtle wood stop thud.
+        /// </summary>
+        private static AudioClip CreateWoodCreakClip(string clipName)
+        {
+            const int sampleRate = 22050;
+            const float durSec = 0.88f;
+            int length = Mathf.RoundToInt(sampleRate * durSec);
+            float[] data = new float[length];
+
+            uint seed = 0x7A3C1954u;
+            System.Func<float> nextRand = () =>
+            {
+                seed = seed * 1664525u + 1013904223u;
+                return ((seed >> 8) & 0xFFFF) / 65535f;
+            };
+
+            // 1. Generate irregular dry wood stick-slip excitation pulse train (NO periodic synth buzz!)
+            float[] exc = new float[length];
+            int cursor = (int)(sampleRate * 0.05f);
+            while (cursor < length - (int)(sampleRate * 0.14f))
+            {
+                float u = (float)cursor / length;
+                // Natural two-burst hinge tension: initial slow stiff sticks -> tiny pause -> quicker trailing sticks
+                bool inPause = (u > 0.42f && u < 0.50f);
+                if (!inPause)
+                {
+                    float amp = (0.45f + 0.55f * nextRand()) * Mathf.Sin(Mathf.Clamp01(u / 0.86f) * Mathf.PI);
+                    float sign = nextRand() > 0.5f ? 1f : -1f;
+                    // Short 4-sample wooden micro-snap impulse
+                    for (int k = 0; k < 4 && cursor + k < length; k++)
+                        exc[cursor + k] += sign * amp * (1f - k * 0.25f);
+                }
+
+                // Organic jittered inter-click spacing (slow -> faster -> slower as door eases to open stop)
+                float baseRateHz = u < 0.45f
+                    ? Mathf.Lerp(26f, 44f, u / 0.45f)
+                    : Mathf.Lerp(56f, 22f, (u - 0.45f) / 0.55f);
+                float jitter = 0.72f + nextRand() * 0.62f;
+                int step = Mathf.Max(140, Mathf.RoundToInt((sampleRate / baseRateHz) * jitter));
+                cursor += step;
+            }
+
+            // Add subtle continuous dry wood rub noise + final muffled wooden door stop thud at u=0.88
+            int thudIdx = (int)(sampleRate * 0.78f);
+            for (int i = 0; i < length; i++)
+            {
+                float u = (float)i / length;
+                float rubEnv = Mathf.Sin(Mathf.Clamp01(u / 0.85f) * Mathf.PI);
+                exc[i] += (nextRand() * 2f - 1f) * 0.045f * rubEnv;
+                if (i >= thudIdx && i < thudIdx + 12)
+                    exc[i] += (1f - (i - thudIdx) / 12f) * 0.65f;
+            }
+
+            // 2. Push excitation through 3 physical resonant wood-body biquad bandpass filters (hollow cabinet modes!)
+            ApplyBandpassAccum(exc, data, sampleRate, freqHz: 245f,  q: 6.5f, gain: 0.72f); // hollow cabinet cavity
+            ApplyBandpassAccum(exc, data, sampleRate, freqHz: 690f,  q: 8.5f, gain: 0.58f); // dry hardwood grain resonance
+            ApplyBandpassAccum(exc, data, sampleRate, freqHz: 1620f, q: 5.5f, gain: 0.26f); // rusty pin scrape detail
+
+            // Normalize cleanly with soft headroom
+            float peak = 0.001f;
+            for (int i = 0; i < length; i++) peak = Mathf.Max(peak, Mathf.Abs(data[i]));
+            float norm = 0.85f / peak;
+            for (int i = 0; i < length; i++) data[i] = Mathf.Clamp(data[i] * norm, -1f, 1f);
+
+            AudioClip clip = AudioClip.Create(clipName, length, 1, sampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private static void ApplyBandpassAccum(float[] input, float[] output, int sampleRate, float freqHz, float q, float gain)
+        {
+            float w0 = 2f * Mathf.PI * freqHz / sampleRate;
+            float cosW0 = Mathf.Cos(w0);
+            float alpha = Mathf.Sin(w0) / (2f * q);
+
+            float b0 = alpha;
+            float b2 = -alpha;
+            float a0 = 1f + alpha;
+            float a1 = -2f * cosW0;
+            float a2 = 1f - alpha;
+
+            float invA0 = 1f / a0;
+            b0 *= invA0; b2 *= invA0; a1 *= invA0; a2 *= invA0;
+
+            float x1 = 0f, x2 = 0f, y1 = 0f, y2 = 0f;
+            for (int i = 0; i < input.Length; i++)
+            {
+                float x0 = input[i];
+                float y0 = b0 * x0 + b2 * x2 - a1 * y1 - a2 * y2;
+                x2 = x1; x1 = x0;
+                y2 = y1; y1 = y0;
+                output[i] += y0 * gain;
+            }
+        }
+
         private void OnDestroy()
         {
             if (_tickClip != null) Destroy(_tickClip);
@@ -762,6 +921,7 @@ namespace ThePencilRoom.Mansion
             if (_jammedClip != null) Destroy(_jammedClip);
             if (_weightClunkClip != null) Destroy(_weightClunkClip);
             if (_latchPopClip != null) Destroy(_latchPopClip);
+            if (_secretCreakClip != null) Destroy(_secretCreakClip);
             if (_chimeClip != null) Destroy(_chimeClip);
             if (_hudVignetteTex != null) Destroy(_hudVignetteTex);
             if (_hudBarBgTex != null) Destroy(_hudBarBgTex);

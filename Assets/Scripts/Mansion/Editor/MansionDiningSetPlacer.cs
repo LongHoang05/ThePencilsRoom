@@ -92,11 +92,17 @@ namespace ThePencilRoom.Mansion.Editor
         private const string RadioFbxPath       = "Assets/Art/Mansion/Models/Dining/VintageRadio1950s.fbx";
         private const string PedestalFbxPath    = "Assets/Art/Mansion/Models/Dining/PedestalStand.fbx";
         private const string DriedVaseGlbPath   = "Assets/Art/Mansion/Models/Dining/DriedFlowerVase.glb";
+        private const string StatueFbxPath      = "Assets/Art/Mansion/Models/Dining/SimplePhilosopherStatue.fbx";
+        private const string WindowFbxPath      = "Assets/Art/Mansion/Models/Window_DoubleCasement.fbx";
         private const string Shared1950sTexDir  = "Assets/Art/Mansion/Models/Dining/Textures/Shared1950s";
 
         private const string DarkWalnutMatPath      = "Assets/Art/Mansion/M_Mansion_DarkWalnut.mat";
         private const string WalnutInsetMatPath     = "Assets/Art/Mansion/M_Mansion_WalnutInset.mat";
         private const string AntiqueBrassMatPath    = "Assets/Art/Mansion/M_Mansion_AntiqueBrass.mat";
+        private const string GreenMarbleMatPath     = "Assets/Art/Mansion/M_Mansion_GreenMarble.mat";
+        private const string WindowWoodMatPath      = "Assets/Art/Mansion/M_Mansion_WindowWood.mat";
+        private const string WindowGlassMatPath     = "Assets/Art/Mansion/M_Mansion_AntiqueWindowGlass.mat";
+        private const string WindowBackdropMatPath  = "Assets/Art/Mansion/M_Mansion_WindowBackdrop.mat";
         private const string AgedMirrorMatPath      = "Assets/Art/Mansion/M_Mansion_AgedMirror.mat";
         private const string RadioClothMatPath      = "Assets/Art/Mansion/M_Mansion_RadioSpeakerCloth.mat";
         private const string RadioBakeliteMatPath   = "Assets/Art/Mansion/M_Mansion_RadioBakelite.mat";
@@ -109,6 +115,8 @@ namespace ThePencilRoom.Mansion.Editor
         private const string RadioPrefabPath     = PrefabDir + "/PF_Dining_VintageRadio1950s.prefab";
         private const string PedestalPrefabPath  = PrefabDir + "/PF_Dining_PedestalStand.prefab";
         private const string DriedVasePrefabPath = PrefabDir + "/PF_Dining_DriedFlowerVase.prefab";
+        private const string StatuePrefabPath    = PrefabDir + "/PF_Dining_PhilosopherStatue.prefab";
+        private const string WindowPrefabPath    = PrefabDir + "/PF_Mansion_WindowDoubleCasement.prefab";
         private const string DiningGroup2RootName = "DiningRoom_Group2Furniture";
 
         private const float TrolleyTargetHeight = 1.12f; // Grand 1950s mansion serving trolley (handle ~1.12m, upper serving tray ~0.86m!)
@@ -2646,11 +2654,15 @@ namespace ThePencilRoom.Mansion.Editor
             AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
             EnsureFolder(PrefabDir);
 
-            // 1. Configure shared 1950s materials & remap ALL 4 FBXs cleanly (ZERO duplicate textures or materials!)
+            // 1. Configure shared 1950s materials & remap ALL FBXs cleanly (ZERO duplicate textures or materials!)
             ConfigureShared1950sFurnitureMaterials(
                 out Material walnutMat,
                 out Material walnutInsetMat,
                 out Material brassMat,
+                out Material greenMarbleMat,
+                out Material windowWoodMat,
+                out Material windowGlassMat,
+                out Material windowBackdropMat,
                 out Material mirrorMat,
                 out Material radioClothMat,
                 out Material radioBakeliteMat,
@@ -2661,12 +2673,14 @@ namespace ThePencilRoom.Mansion.Editor
                 out List<string> sharedLog,
                 out List<string> deletedTexLog);
 
-            // 2. Build all 5 normalized Prefabs
+            // 2. Build all 7 normalized Prefabs
             GameObject sideboardPrefab = BuildAntiqueSideboardPrefab(walnutMat, walnutInsetMat, brassMat, darkKeyholeMat, out int sbDoors, out int sbDrawers, out float sbTopY);
             GameObject mirrorPrefab    = BuildAntiqueMirrorPrefab(walnutMat, brassMat, mirrorMat);
             GameObject radioPrefab     = BuildVintageRadioPrefab(walnutMat, brassMat, radioClothMat, radioBakeliteMat, radioDialGlowMat, radioNeedleMat, glassMat);
             GameObject pedestalPrefab  = BuildPedestalStandPrefab(walnutMat, walnutInsetMat, brassMat, out float pedestalTopY);
             GameObject vasePrefab      = BuildDriedFlowerVasePrefab(brassMat);
+            GameObject statuePrefab    = BuildPhilosopherStatuePrefab(brassMat, greenMarbleMat);
+            GameObject windowPrefab    = BuildDoubleCasementWindowPrefab(windowWoodMat, brassMat, windowGlassMat, windowBackdropMat);
 
             // 3. Open MansionMap.unity if not active
             var scene = EditorSceneManager.GetActiveScene();
@@ -2798,7 +2812,7 @@ namespace ThePencilRoom.Mansion.Editor
             if (oldBoxyDiningCloset != null) UnityEngine.Object.DestroyImmediate(oldBoxyDiningCloset);
 
             // D) Replace deleted boxy West-wall closet (X=-18.4, Z=-1.5) with symmetrical 1950s window-flanking vignette:
-            //    Pedestal Stand + flickering Brass Candelabra + spare Walnut Accent Chair + Brass Wall Sconce!
+            //    Pedestal Stand + Bronze Philosopher Statue on Green Marble Plinth + spare Walnut Accent Chair + Brass Wall Sconce!
             if (pedestalPrefab != null)
             {
                 Vector3 pedSwPos = new Vector3(-18.40f, FloorTopY, -1.56f);
@@ -2810,15 +2824,14 @@ namespace ThePencilRoom.Mansion.Editor
                 EditorUtility.SetDirty(pedSW);
                 placedCount++;
 
-                GameObject candelabraPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CandelabraPrefabPath);
-                if (candelabraPrefab != null)
+                if (statuePrefab != null)
                 {
-                    GameObject pedCand = (GameObject)PrefabUtility.InstantiatePrefab(candelabraPrefab, g2Root);
-                    pedCand.name = "Prop_Dining_PedestalCandelabra_SW";
-                    pedCand.transform.position = new Vector3(pedSwPos.x, FloorTopY + pedestalTopY + 0.002f, pedSwPos.z);
-                    pedCand.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
-                    pedCand.transform.localScale = Vector3.one * 0.96f;
-                    EditorUtility.SetDirty(pedCand);
+                    GameObject pedStatue = (GameObject)PrefabUtility.InstantiatePrefab(statuePrefab, g2Root);
+                    pedStatue.name = "Prop_Dining_PhilosopherStatue";
+                    pedStatue.transform.position = new Vector3(pedSwPos.x, FloorTopY + pedestalTopY + 0.002f, pedSwPos.z);
+                    pedStatue.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+                    pedStatue.transform.localScale = Vector3.one;
+                    EditorUtility.SetDirty(pedStatue);
                     placedCount++;
                 }
             }
@@ -2871,6 +2884,10 @@ namespace ThePencilRoom.Mansion.Editor
                 placedCount++;
             }
 
+            // E) Upgrade ALL Mansion windows (Window_F1_DiningWest + all other Window_* in Mansion_1950s_Decor)
+            //    with 3D Double-Casement windows & aged dusty frosted glass, keeping velvet curtains & moonlight untouched!
+            int windowsReplaced = ReplaceAllMansionWindows(windowPrefab);
+
             EditorUtility.SetDirty(g2Root.gameObject);
 
             // 4. Run full-shader Material Deduplicator across Assets/Art/Mansion/ + rebuild NavMesh & Floor 1 Reflection Probe!
@@ -2886,7 +2903,7 @@ namespace ThePencilRoom.Mansion.Editor
             EditorSceneManager.SaveScene(scene, ScenePath);
 
             Debug.Log(
-                $"[MansionDiningSetPlacer] DONE! Installed Group 2 Dining Furniture ({placedCount} objects: Sideboard [{sbDoors} doors, {sbDrawers} drawers], Mirror, Interactive 1950s Radio, 2 Pedestals, 3 Dried Rose Vases)\n" +
+                $"[MansionDiningSetPlacer] DONE! Installed Group 2 Dining Furniture ({placedCount} objects: Sideboard [{sbDoors} doors, {sbDrawers} drawers], Mirror, Interactive 1950s Radio, 3 Pedestals, 3 Dried Rose Vases, Philosopher Statue) + Upgraded {windowsReplaced} Double-Casement Windows!\n" +
                 $"  • Shared materials reused: {string.Join(", ", sharedLog)}\n" +
                 $"  • Deleted duplicate textures ({deletedTexLog.Count}): {(deletedTexLog.Count > 0 ? string.Join(", ", deletedTexLog) : "none")}\n" +
                 $"  • Merged & deleted duplicate .mat files ({mergedMatLog.Count}): {(mergedMatLog.Count > 0 ? string.Join("; ", mergedMatLog) : "none")}\n" +
@@ -2897,6 +2914,10 @@ namespace ThePencilRoom.Mansion.Editor
             out Material walnutMat,
             out Material walnutInsetMat,
             out Material brassMat,
+            out Material greenMarbleMat,
+            out Material windowWoodMat,
+            out Material windowGlassMat,
+            out Material windowBackdropMat,
             out Material mirrorMat,
             out Material radioClothMat,
             out Material radioBakeliteMat,
@@ -2912,7 +2933,7 @@ namespace ThePencilRoom.Mansion.Editor
             EnsureFolder(Shared1950sTexDir);
 
             // Extract embedded textures ONLY from Sideboard (WALNUT_IMG, Text_Dong) and Radio (Text_Danluoi, Text_NhuaBakelite)
-            // — skipping duplicate extractions from PedestalStand & AntiqueMirror altogether!
+            // — skipping duplicate extractions from PedestalStand, AntiqueMirror, SimplePhilosopherStatue & Window_DoubleCasement!
             string[] extractSources = { SideboardFbxPath, RadioFbxPath };
             foreach (string fbxPath in extractSources)
             {
@@ -2929,8 +2950,8 @@ namespace ThePencilRoom.Mansion.Editor
                 mi.SaveAndReimport();
             }
 
-            // Configure import settings on PedestalStand & AntiqueMirror WITHOUT extracting duplicate textures!
-            foreach (string fbxPath in new[] { PedestalFbxPath, MirrorFbxPath })
+            // Configure import settings on PedestalStand, AntiqueMirror, SimplePhilosopherStatue & Window_DoubleCasement WITHOUT extracting duplicate textures!
+            foreach (string fbxPath in new[] { PedestalFbxPath, MirrorFbxPath, StatueFbxPath, WindowFbxPath })
             {
                 var mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
                 if (mi == null) continue;
@@ -2992,17 +3013,27 @@ namespace ThePencilRoom.Mansion.Editor
                 }
             }
 
-            Texture2D walnutTex   = LoadFirstTextureMatching(Shared1950sTexDir, "WALNUT_IMG");
-            Texture2D brassTex    = LoadFirstTextureMatching(Shared1950sTexDir, "Text_Dong");
-            Texture2D clothTex    = LoadFirstTextureMatching(Shared1950sTexDir, "Text_Danluoi");
-            Texture2D bakeliteTex = LoadFirstTextureMatching(Shared1950sTexDir, "Text_NhuaBakelite");
+            Texture2D walnutTex      = LoadFirstTextureMatching(Shared1950sTexDir, "WALNUT_IMG");
+            Texture2D brassTex       = LoadFirstTextureMatching(Shared1950sTexDir, "Text_Dong");
+            Texture2D clothTex       = LoadFirstTextureMatching(Shared1950sTexDir, "Text_Danluoi");
+            Texture2D bakeliteTex    = LoadFirstTextureMatching(Shared1950sTexDir, "Text_NhuaBakelite");
+            Texture2D greenMarbleTex = LoadFirstTextureMatching(Shared1950sTexDir, "Text_GreenMarble");
+            Texture2D windowWoodTex  = LoadFirstTextureMatching(Shared1950sTexDir, "Text_WindowWood");
+            Texture2D skyBackdropTex = LoadFirstTextureMatching(Shared1950sTexDir, "T_Window_MoonlitBackdrop");
 
-            // Create ONE shared Walnut, ONE Inset Walnut (same texture!), ONE shared Brass
+            // Create ONE shared Walnut, ONE Inset Walnut (same texture!), ONE shared Brass, ONE shared Green Marble, ONE shared Window Wood
             walnutMat      = CreateOrUpdateTrolleyMaterial(DarkWalnutMatPath,  walnutTex, null, new Color(0.84f, 0.78f, 0.72f, 1f), metallic: 0.0f,  smoothness: 0.42f, bumpScale: 1.0f);
             walnutInsetMat = CreateOrUpdateTrolleyMaterial(WalnutInsetMatPath, walnutTex, null, new Color(0.62f, 0.56f, 0.50f, 1f), metallic: 0.0f,  smoothness: 0.34f, bumpScale: 1.0f);
             brassMat       = CreateOrUpdateTrolleyMaterial(AntiqueBrassMatPath, brassTex, null, new Color(0.95f, 0.88f, 0.72f, 1f), metallic: 0.84f, smoothness: 0.64f, bumpScale: 1.0f);
+            greenMarbleMat = CreateOrUpdateTrolleyMaterial(GreenMarbleMatPath, greenMarbleTex, null, new Color(0.90f, 0.92f, 0.90f, 1f), metallic: 0.04f, smoothness: 0.72f, bumpScale: 1.0f);
+            windowWoodMat  = CreateOrUpdateTrolleyMaterial(WindowWoodMatPath,  windowWoodTex,  null, new Color(0.86f, 0.82f, 0.78f, 1f), metallic: 0.0f,  smoothness: 0.32f, bumpScale: 1.0f);
+            windowGlassMat = CreateOrUpdateAntiqueWindowGlassMaterial(WindowGlassMatPath);
+            windowBackdropMat = CreateOrUpdateWindowBackdropMaterial(WindowBackdropMatPath, skyBackdropTex);
+
             sharedLog.Add("WALNUT_IMG -> M_Mansion_DarkWalnut (4 FBXs)");
-            sharedLog.Add("Text_Dong -> M_Mansion_AntiqueBrass (5 models)");
+            sharedLog.Add("Text_Dong -> M_Mansion_AntiqueBrass (7 models incl. Statue & Window)");
+            sharedLog.Add("Text_GreenMarble -> M_Mansion_GreenMarble (unique)");
+            sharedLog.Add("Text_WindowWood -> M_Mansion_WindowWood (unique)");
 
             // REUSE existing M_Mansion_CabinetGlass.mat for Radio dial glass & M_Mansion_PropDark.mat for Sideboard keyholes!
             glassMat = AssetDatabase.LoadAssetAtPath<Material>(CabinetGlassMatPath) ?? CreateFallbackAntiqueGlassMaterial(CabinetGlassMatPath);
@@ -3056,6 +3087,17 @@ namespace ThePencilRoom.Mansion.Editor
                 { "M_Radio_Bakelite",      radioBakeliteMat },
                 { "M_Radio_RedNeedle",     radioNeedleMat },
                 { "M_Radio_DialGlass",     glassMat }
+            });
+            RemapModelSlots(StatueFbxPath, new Dictionary<string, Material>
+            {
+                { "M_SimpleBronze", brassMat },
+                { "M_GreenMarble",  greenMarbleMat }
+            });
+            RemapModelSlots(WindowFbxPath, new Dictionary<string, Material>
+            {
+                { "M_Mansion_WindowWood",    windowWoodMat },
+                { "M_AntiqueBrass_Hardware", brassMat },
+                { "M_WindowGlass",           windowGlassMat }
             });
         }
 
@@ -3579,6 +3621,352 @@ namespace ThePencilRoom.Mansion.Editor
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, DriedVasePrefabPath);
             UnityEngine.Object.DestroyImmediate(root);
             return prefab;
+        }
+
+        private static GameObject BuildPhilosopherStatuePrefab(Material sharedBrassMat, Material greenMarbleMat)
+        {
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(StatueFbxPath);
+            if (fbx == null) return null;
+
+            GameObject root = new GameObject("PF_Dining_PhilosopherStatue");
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+            model.transform.SetParent(holder, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            StripColliders(model);
+
+            // Bind shared M_Mansion_AntiqueBrass (reusing Shared1950s/Text_Dong.png!) & M_Mansion_GreenMarble
+            foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = mr.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string mn = mats[i] != null ? mats[i].name.ToLowerInvariant() : "";
+                    if ((mn.Contains("bronze") || mn.Contains("brass")) && sharedBrassMat != null)
+                    {
+                        mats[i] = sharedBrassMat;
+                        changed = true;
+                    }
+                    else if (mn.Contains("marble") && greenMarbleMat != null)
+                    {
+                        mats[i] = greenMarbleMat;
+                        changed = true;
+                    }
+                }
+                if (changed) mr.sharedMaterials = mats;
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+            }
+
+            // Standard artist Blender Z-up -> Unity Y-up front (+Z) orientation (matches Sideboard, Mirror, Radio, Pedestal!)
+            Bounds raw = MeasureBounds(root);
+            if (raw.size.z >= raw.size.y && raw.size.z >= raw.size.x)
+                holder.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            else if (raw.size.x >= raw.size.y && raw.size.x >= raw.size.z)
+                holder.localRotation = Quaternion.Euler(0f, 0f, 90f);
+
+            // Verify bronze philosopher sits ABOVE the green marble plinth; flip upright if inverted!
+            if (MeasureSubmeshBoundsY(root, "brass", "bronze", out _, out _, out float bronzeAvgY) &&
+                MeasureSubmeshBoundsY(root, "marble", "greenmarble", out _, out _, out float marbleAvgY) &&
+                bronzeAvgY < marbleAvgY - 0.005f)
+            {
+                holder.localRotation = Quaternion.Euler(180f, 0f, 0f) * holder.localRotation;
+            }
+
+            // Uniform scale to stately 0.56m tall bust/statue (keeping plinth neatly inside the 0.38m Pedestal top!), bottom-center pivot (Y = 0)
+            Bounds oriented = MeasureBounds(root);
+            float scale = 0.56f / Mathf.Max(0.01f, oriented.size.y);
+            float maxFootprint = Mathf.Max(oriented.size.x, oriented.size.z) * scale;
+            if (maxFootprint > 0.30f)
+                scale *= 0.30f / maxFootprint;
+            holder.localScale = Vector3.one * scale;
+
+            Bounds scaled = MeasureBounds(root);
+            holder.localPosition = new Vector3(-scaled.center.x, -scaled.min.y, -scaled.center.z);
+
+            Bounds finalB = MeasureBounds(root);
+            var col = root.AddComponent<BoxCollider>();
+            col.center = finalB.center;
+            col.size = new Vector3(finalB.size.x * 0.88f, finalB.size.y, finalB.size.z * 0.88f);
+
+            MarkStaticVisual(root);
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, StatuePrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static Material CreateOrUpdateAntiqueWindowGlassMaterial(string matPath)
+        {
+            Shader sh = Shader.Find("Mansion/AntiqueWindowGlass");
+            if (sh == null)
+            {
+                Debug.LogWarning("[MansionDiningSetPlacer] Shader 'Mansion/AntiqueWindowGlass' not found yet; falling back to URP Lit transparent.");
+                return CreateFallbackAntiqueGlassMaterial(matPath);
+            }
+
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(sh);
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            else if (mat.shader != sh)
+            {
+                mat.shader = sh;
+            }
+
+            // Tuned directly against the Blender aged double-casement reference image:
+            // dusty frosted pane edges + misty translucent center + subtle hand-blown glass reflection sheen!
+            mat.SetColor("_GlassTint", new Color(0.46f, 0.52f, 0.56f, 1f));
+            mat.SetColor("_DustColor", new Color(0.58f, 0.55f, 0.49f, 1f));
+            mat.SetColor("_SpecColor", new Color(0.95f, 0.97f, 1.0f, 1f));
+            mat.SetFloat("_ClearOpacity", 0.22f);
+            mat.SetFloat("_DustOpacity", 0.68f);
+            mat.SetFloat("_EdgeFrostWidth", 0.24f);
+            mat.SetFloat("_EdgeFrostStrength", 0.94f);
+            mat.SetFloat("_CloudGrimeStrength", 0.56f);
+            mat.SetFloat("_RippleStrength", 0.026f);
+            mat.SetFloat("_ReflectionStrength", 0.80f);
+            mat.SetFloat("_FresnelPower", 2.75f);
+            mat.SetFloat("_GlossClear", 165f);
+            mat.SetFloat("_SpecStrength", 1.35f);
+            mat.renderQueue = 3005;
+
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material CreateOrUpdateWindowBackdropMaterial(string matPath, Texture2D skyTex)
+        {
+            Shader sh = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Texture");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(sh);
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            else if (mat.shader != sh)
+            {
+                mat.shader = sh;
+            }
+
+            if (skyTex != null)
+            {
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", skyTex);
+                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", skyTex);
+            }
+            // Moody overcast silver-slate night moonlight behind the dusty glass (matches reference without washing out dark horror mood!)
+            Color tint = new Color(0.76f, 0.80f, 0.86f, 1f);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", tint);
+
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static GameObject BuildDoubleCasementWindowPrefab(
+            Material windowWoodMat, Material sharedBrassMat, Material windowGlassMat, Material backdropMat)
+        {
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(WindowFbxPath);
+            if (fbx == null) return null;
+
+            GameObject root = new GameObject("PF_Mansion_WindowDoubleCasement");
+            Transform holder = new GameObject("ModelOffset").transform;
+            holder.SetParent(root.transform, false);
+
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+            model.transform.SetParent(holder, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            StripColliders(model);
+
+            // Bind shared materials explicitly (WindowWood + shared AntiqueBrass + custom AntiqueWindowGlass!)
+            foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = mr.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string mn = mats[i] != null ? mats[i].name.ToLowerInvariant() : "";
+                    if ((mn.Contains("glass") || mn.Contains("windowglass")) && windowGlassMat != null)
+                    {
+                        mats[i] = windowGlassMat;
+                        changed = true;
+                    }
+                    else if ((mn.Contains("brass") || mn.Contains("hardware")) && sharedBrassMat != null)
+                    {
+                        mats[i] = sharedBrassMat;
+                        changed = true;
+                    }
+                    else if ((mn.Contains("wood") || mn.Contains("window")) && windowWoodMat != null)
+                    {
+                        mats[i] = windowWoodMat;
+                        changed = true;
+                    }
+                }
+                if (changed) mr.sharedMaterials = mats;
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+                mr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+            }
+
+            // 1. Auto-upright: thinnest axis = Z depth, tallest axis = Y height!
+            Bounds raw = MeasureBounds(root);
+            if (raw.size.y <= raw.size.x && raw.size.y <= raw.size.z)
+                holder.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            else if (raw.size.x <= raw.size.y && raw.size.x <= raw.size.z)
+                holder.localRotation = Quaternion.Euler(0f, 90f, 0f);
+
+            // Ensure height (Y) > width (X) for a tall double-casement window
+            Bounds rotB = MeasureBounds(root);
+            if (rotB.size.x > rotB.size.y * 1.05f)
+                holder.localRotation = Quaternion.Euler(0f, 0f, 90f) * holder.localRotation;
+
+            // 2. Ensure the 2 lower casement sashes (Sash_Left / Sash_Right) sit BELOW the top transom!
+            var sashes = new List<Transform>();
+            foreach (Transform t in model.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.IndexOf("Sash", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    sashes.Add(t);
+            }
+            if (sashes.Count > 0)
+            {
+                Bounds sashB = MeasureTransformListBounds(sashes);
+                Bounds fullCheck = MeasureBounds(root);
+                if (sashB.center.y > fullCheck.center.y + 0.01f)
+                    holder.localRotation = Quaternion.Euler(0f, 0f, 180f) * holder.localRotation;
+            }
+
+            // 3. Ensure interior brass hardware (handle & hinges) sits on the +Z FRONT side of the glass panes
+            //    (compare against glassAvgZ rather than full frame center, because the deep interior sill projects far forward!)
+            if (MeasureSubmeshBoundsZ(root, "brass", "hardware", out _, out _, out float brassAvgZ) &&
+                MeasureSubmeshBoundsZ(root, "glass", "windowglass", out _, out _, out float glassAvgZ))
+            {
+                if (brassAvgZ < glassAvgZ - 0.001f)
+                    holder.localRotation = Quaternion.Euler(0f, 180f, 0f) * holder.localRotation;
+            }
+
+            // 4. Scale cleanly to fit ALL 8 Mansion windows behind the velvet curtains (2.02m W x 2.56m H, depth <= 0.19m!)
+            Bounds oriented = MeasureBounds(root);
+            float sx = 2.02f / Mathf.Max(0.01f, oriented.size.x);
+            float sy = 2.56f / Mathf.Max(0.01f, oriented.size.y);
+            float sz = Mathf.Min(sx, 0.19f / Mathf.Max(0.01f, oriented.size.z));
+            holder.localScale = new Vector3(sx, sy, sz);
+
+            // BACK-CENTER pivot (min.z = 0 flush against interior wall!)
+            Bounds scaled = MeasureBounds(root);
+            holder.localPosition = new Vector3(-scaled.center.x, -scaled.center.y, -scaled.min.z);
+
+            // 5. Opaque moonlit stormy night-sky backing tucked cleanly inside the back of the frame behind the glass panes
+            //    (prevents the solid mansion wall from bleeding through transparent glass AND creates real 3D parallax!)
+            Bounds finalB = MeasureBounds(root);
+            GameObject backdrop = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            backdrop.name = "WindowNightBackdrop";
+            var bdCol = backdrop.GetComponent<Collider>();
+            if (bdCol != null) UnityEngine.Object.DestroyImmediate(bdCol);
+            backdrop.transform.SetParent(root.transform, false);
+            backdrop.transform.localPosition = new Vector3(0f, 0.01f, 0.014f);
+            backdrop.transform.localRotation = Quaternion.Euler(0f, 180f, 0f); // Unity Quad faces -Z -> flip to face +Z!
+            backdrop.transform.localScale = new Vector3(finalB.size.x * 0.83f, finalB.size.y * 0.86f, 1f);
+            var bdMr = backdrop.GetComponent<MeshRenderer>();
+            if (bdMr != null)
+            {
+                if (backdropMat != null) bdMr.sharedMaterial = backdropMat;
+                bdMr.shadowCastingMode = ShadowCastingMode.Off;
+                bdMr.receiveShadows = false;
+            }
+
+            var col = root.AddComponent<BoxCollider>();
+            col.center = finalB.center;
+            col.size = new Vector3(finalB.size.x, finalB.size.y, Mathf.Max(0.08f, finalB.size.z));
+
+            MarkStaticVisual(root);
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, WindowPrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static int ReplaceAllMansionWindows(GameObject windowPrefab)
+        {
+            if (windowPrefab == null) return 0;
+            GameObject decor = GameObject.Find("Mansion_1950s_Decor");
+            if (decor == null) return 0;
+
+            int count = 0;
+            foreach (Transform win in decor.transform)
+            {
+                if (win == null || !win.name.StartsWith("Window_")) continue;
+
+                // Destroy ONLY the old boxy window frame/glass/mullions (preserve velvet curtains, brass rod & MoonlightSpill!)
+                for (int i = win.childCount - 1; i >= 0; i--)
+                {
+                    Transform ch = win.GetChild(i);
+                    string cn = ch.name;
+                    if (cn == "GlassPane" || cn == "FrameTop" || cn == "FrameBot" ||
+                        cn == "FrameL" || cn == "FrameR" || cn == "MullionV" ||
+                        cn == "MullionH1" || cn == "MullionH2" || cn == "WindowDoubleCasement_3D")
+                    {
+                        UnityEngine.Object.DestroyImmediate(ch.gameObject);
+                    }
+                }
+
+                GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(windowPrefab, win);
+                inst.name = "WindowDoubleCasement_3D";
+                inst.transform.localPosition = new Vector3(0f, 0.04f, -0.015f);
+                inst.transform.localRotation = Quaternion.identity;
+                inst.transform.localScale = Vector3.one;
+                EditorUtility.SetDirty(inst);
+                count++;
+            }
+
+            return count;
+        }
+
+        private static bool MeasureSubmeshBoundsZ(
+            GameObject root, string matKey1, string matKey2,
+            out float minZ, out float maxZ, out float avgZ)
+        {
+            minZ = float.MaxValue;
+            maxZ = float.MinValue;
+            double sumZ = 0.0;
+            int count = 0;
+            Transform rootTr = root.transform;
+
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh m = mf.sharedMesh;
+                var mr = mf.GetComponent<MeshRenderer>();
+                if (m == null || mr == null) continue;
+                var verts = m.vertices;
+                var mats = mr.sharedMaterials;
+                Transform t = mf.transform;
+                for (int sm = 0; sm < m.subMeshCount; sm++)
+                {
+                    string mn = (sm < mats.Length && mats[sm] != null) ? mats[sm].name.ToLowerInvariant() : "";
+                    if (!mn.Contains(matKey1) && !mn.Contains(matKey2)) continue;
+                    int[] tris = m.GetTriangles(sm);
+                    for (int i = 0; i < tris.Length; i++)
+                    {
+                        float z = rootTr.InverseTransformPoint(t.TransformPoint(verts[tris[i]])).z;
+                        if (z < minZ) minZ = z;
+                        if (z > maxZ) maxZ = z;
+                        sumZ += z;
+                        count++;
+                    }
+                }
+            }
+
+            if (count <= 0)
+            {
+                minZ = maxZ = avgZ = 0f;
+                return false;
+            }
+            avgZ = (float)(sumZ / count);
+            return true;
         }
 
         private static Bounds MeasureTransformListBounds(List<Transform> list)

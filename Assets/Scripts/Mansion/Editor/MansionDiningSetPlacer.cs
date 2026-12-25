@@ -4,6 +4,7 @@ using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.Rendering;
 
 namespace ThePencilRoom.Mansion.Editor
@@ -94,6 +95,8 @@ namespace ThePencilRoom.Mansion.Editor
         private const string DriedVaseGlbPath   = "Assets/Art/Mansion/Models/Dining/DriedFlowerVase.glb";
         private const string StatueFbxPath      = "Assets/Art/Mansion/Models/Dining/SimplePhilosopherStatue.fbx";
         private const string WindowFbxPath      = "Assets/Art/Mansion/Models/Window_DoubleCasement.fbx";
+        private const string SingleDoorGlbPath  = "Assets/Art/Mansion/Models/SingleDoor.glb";
+        private const string DoubleDoorGlbPath  = "Assets/Art/Mansion/Models/DoubleDoor.glb";
         private const string Shared1950sTexDir  = "Assets/Art/Mansion/Models/Dining/Textures/Shared1950s";
 
         private const string DarkWalnutMatPath      = "Assets/Art/Mansion/M_Mansion_DarkWalnut.mat";
@@ -103,6 +106,7 @@ namespace ThePencilRoom.Mansion.Editor
         private const string WindowWoodMatPath      = "Assets/Art/Mansion/M_Mansion_WindowWood.mat";
         private const string WindowGlassMatPath     = "Assets/Art/Mansion/M_Mansion_AntiqueWindowGlass.mat";
         private const string WindowBackdropMatPath  = "Assets/Art/Mansion/M_Mansion_WindowBackdrop.mat";
+        private const string DoorLockPlateMatPath   = "Assets/Art/Mansion/M_Mansion_DoorLockPlate.mat";
         private const string AgedMirrorMatPath      = "Assets/Art/Mansion/M_Mansion_AgedMirror.mat";
         private const string RadioClothMatPath      = "Assets/Art/Mansion/M_Mansion_RadioSpeakerCloth.mat";
         private const string RadioBakeliteMatPath   = "Assets/Art/Mansion/M_Mansion_RadioBakelite.mat";
@@ -2663,6 +2667,7 @@ namespace ThePencilRoom.Mansion.Editor
                 out Material windowWoodMat,
                 out Material windowGlassMat,
                 out Material windowBackdropMat,
+                out Material doorLockPlateMat,
                 out Material mirrorMat,
                 out Material radioClothMat,
                 out Material radioBakeliteMat,
@@ -2888,6 +2893,10 @@ namespace ThePencilRoom.Mansion.Editor
             //    with 3D Double-Casement windows & aged dusty frosted glass, keeping velvet curtains & moonlight untouched!
             int windowsReplaced = ReplaceAllMansionWindows(windowPrefab);
 
+            // F) Upgrade ALL interactive MansionDoors (SingleDoor.glb for single doors, DoubleDoor.glb for double exit gates)
+            //    reusing shared WindowWood, AntiqueBrass, AntiqueWindowGlass, WindowBackdrop, and alpha-cutout DoorLockPlate!
+            int doorsReplaced = ReplaceAllMansionDoors(windowWoodMat, brassMat, doorLockPlateMat, windowGlassMat, windowBackdropMat);
+
             EditorUtility.SetDirty(g2Root.gameObject);
 
             // 4. Run full-shader Material Deduplicator across Assets/Art/Mansion/ + rebuild NavMesh & Floor 1 Reflection Probe!
@@ -2903,7 +2912,7 @@ namespace ThePencilRoom.Mansion.Editor
             EditorSceneManager.SaveScene(scene, ScenePath);
 
             Debug.Log(
-                $"[MansionDiningSetPlacer] DONE! Installed Group 2 Dining Furniture ({placedCount} objects: Sideboard [{sbDoors} doors, {sbDrawers} drawers], Mirror, Interactive 1950s Radio, 3 Pedestals, 3 Dried Rose Vases, Philosopher Statue) + Upgraded {windowsReplaced} Double-Casement Windows!\n" +
+                $"[MansionDiningSetPlacer] DONE! Installed Group 2 Dining Furniture ({placedCount} objects: Sideboard [{sbDoors} doors, {sbDrawers} drawers], Mirror, Interactive 1950s Radio, 3 Pedestals, 3 Dried Rose Vases, Philosopher Statue) + Upgraded {windowsReplaced} Windows + {doorsReplaced} Interactive 3D Doors!\n" +
                 $"  • Shared materials reused: {string.Join(", ", sharedLog)}\n" +
                 $"  • Deleted duplicate textures ({deletedTexLog.Count}): {(deletedTexLog.Count > 0 ? string.Join(", ", deletedTexLog) : "none")}\n" +
                 $"  • Merged & deleted duplicate .mat files ({mergedMatLog.Count}): {(mergedMatLog.Count > 0 ? string.Join("; ", mergedMatLog) : "none")}\n" +
@@ -2918,6 +2927,7 @@ namespace ThePencilRoom.Mansion.Editor
             out Material windowWoodMat,
             out Material windowGlassMat,
             out Material windowBackdropMat,
+            out Material doorLockPlateMat,
             out Material mirrorMat,
             out Material radioClothMat,
             out Material radioBakeliteMat,
@@ -3020,8 +3030,9 @@ namespace ThePencilRoom.Mansion.Editor
             Texture2D greenMarbleTex = LoadFirstTextureMatching(Shared1950sTexDir, "Text_GreenMarble");
             Texture2D windowWoodTex  = LoadFirstTextureMatching(Shared1950sTexDir, "Text_WindowWood");
             Texture2D skyBackdropTex = LoadFirstTextureMatching(Shared1950sTexDir, "T_Window_MoonlitBackdrop");
+            Texture2D doorLockTex    = LoadFirstTextureMatching(Shared1950sTexDir, "Text_DoorDetail");
 
-            // Create ONE shared Walnut, ONE Inset Walnut (same texture!), ONE shared Brass, ONE shared Green Marble, ONE shared Window Wood
+            // Create ONE shared Walnut, ONE Inset Walnut (same texture!), ONE shared Brass, ONE shared Green Marble, ONE shared Window/Door Wood
             walnutMat      = CreateOrUpdateTrolleyMaterial(DarkWalnutMatPath,  walnutTex, null, new Color(0.84f, 0.78f, 0.72f, 1f), metallic: 0.0f,  smoothness: 0.42f, bumpScale: 1.0f);
             walnutInsetMat = CreateOrUpdateTrolleyMaterial(WalnutInsetMatPath, walnutTex, null, new Color(0.62f, 0.56f, 0.50f, 1f), metallic: 0.0f,  smoothness: 0.34f, bumpScale: 1.0f);
             brassMat       = CreateOrUpdateTrolleyMaterial(AntiqueBrassMatPath, brassTex, null, new Color(0.95f, 0.88f, 0.72f, 1f), metallic: 0.84f, smoothness: 0.64f, bumpScale: 1.0f);
@@ -3029,11 +3040,13 @@ namespace ThePencilRoom.Mansion.Editor
             windowWoodMat  = CreateOrUpdateTrolleyMaterial(WindowWoodMatPath,  windowWoodTex,  null, new Color(0.86f, 0.82f, 0.78f, 1f), metallic: 0.0f,  smoothness: 0.32f, bumpScale: 1.0f);
             windowGlassMat = CreateOrUpdateAntiqueWindowGlassMaterial(WindowGlassMatPath);
             windowBackdropMat = CreateOrUpdateWindowBackdropMaterial(WindowBackdropMatPath, skyBackdropTex);
+            doorLockPlateMat  = CreateOrUpdateDoorLockPlateMaterial(DoorLockPlateMatPath, doorLockTex);
 
             sharedLog.Add("WALNUT_IMG -> M_Mansion_DarkWalnut (4 FBXs)");
-            sharedLog.Add("Text_Dong -> M_Mansion_AntiqueBrass (7 models incl. Statue & Window)");
+            sharedLog.Add("Text_Dong -> M_Mansion_AntiqueBrass (9 models incl. Statue, Window, SingleDoor, DoubleDoor)");
             sharedLog.Add("Text_GreenMarble -> M_Mansion_GreenMarble (unique)");
-            sharedLog.Add("Text_WindowWood -> M_Mansion_WindowWood (unique)");
+            sharedLog.Add("Text_WindowWood -> M_Mansion_WindowWood (shared by Window + SingleDoor + DoubleDoor!)");
+            sharedLog.Add("Text_DoorDetail -> M_Mansion_DoorLockPlate (alpha cutout shared by SingleDoor + DoubleDoor!)");
 
             // REUSE existing M_Mansion_CabinetGlass.mat for Radio dial glass & M_Mansion_PropDark.mat for Sideboard keyholes!
             glassMat = AssetDatabase.LoadAssetAtPath<Material>(CabinetGlassMatPath) ?? CreateFallbackAntiqueGlassMaterial(CabinetGlassMatPath);
@@ -3924,6 +3937,441 @@ namespace ThePencilRoom.Mansion.Editor
             }
 
             return count;
+        }
+
+        private static Material CreateOrUpdateDoorLockPlateMaterial(string matPath, Texture2D lockPlateTex)
+        {
+            // Ensure alpha cutout is imported cleanly on Text_DoorDetail.png
+            if (lockPlateTex != null)
+            {
+                string texPath = AssetDatabase.GetAssetPath(lockPlateTex);
+                var ti = AssetImporter.GetAtPath(texPath) as TextureImporter;
+                if (ti != null && !ti.alphaIsTransparency)
+                {
+                    ti.alphaIsTransparency = true;
+                    ti.SaveAndReimport();
+                    lockPlateTex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+                }
+            }
+
+            Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(sh);
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            else if (mat.shader != sh)
+            {
+                mat.shader = sh;
+            }
+
+            if (lockPlateTex != null)
+            {
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", lockPlateTex);
+                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", lockPlateTex);
+            }
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.95f, 0.90f, 0.80f, 1f));
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.84f);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.54f);
+            if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 1f);
+            if (mat.HasProperty("_Cutoff")) mat.SetFloat("_Cutoff", 0.45f);
+            if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f); // Double-sided lockplate
+            mat.EnableKeyword("_ALPHATEST_ON");
+            mat.SetOverrideTag("RenderType", "TransparentCutout");
+            mat.renderQueue = (int)RenderQueue.AlphaTest;
+
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static void ApplyDoorMaterials(
+            GameObject root, Material doorWoodMat, Material brassMat, Material lockPlateMat, Material transomGlassMat)
+        {
+            foreach (var mr in root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                bool isLockPlateObj = mr.gameObject.name.IndexOf("LockPlate", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                var mats = mr.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string mn = mats[i] != null ? mats[i].name.ToLowerInvariant() : "";
+                    if ((isLockPlateObj || mn.Contains("material.005") || mn.Contains("lockplate")) && lockPlateMat != null)
+                    {
+                        mats[i] = lockPlateMat;
+                        changed = true;
+                    }
+                    else if ((mn.Contains("glass") || mn.Contains("transom")) && transomGlassMat != null)
+                    {
+                        mats[i] = transomGlassMat;
+                        changed = true;
+                    }
+                    else if ((mn.Contains("brass") || mn.Contains("hardware")) && brassMat != null)
+                    {
+                        mats[i] = brassMat;
+                        changed = true;
+                    }
+                    else if ((mn.Contains("wood") || mn.Contains("walnut") || mn.Contains("door")) && doorWoodMat != null)
+                    {
+                        mats[i] = doorWoodMat;
+                        changed = true;
+                    }
+                }
+                if (changed) mr.sharedMaterials = mats;
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+                mr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+            }
+        }
+
+        private static int ReplaceAllMansionDoors(
+            Material doorWoodMat, Material brassMat, Material lockPlateMat, Material transomGlassMat, Material backdropMat)
+        {
+            GameObject singleGlb = AssetDatabase.LoadAssetAtPath<GameObject>(SingleDoorGlbPath);
+            GameObject doubleGlb = AssetDatabase.LoadAssetAtPath<GameObject>(DoubleDoorGlbPath);
+            if (singleGlb == null && doubleGlb == null) return 0;
+
+            var allDoors = Object.FindObjectsByType<MansionDoor>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            if (allDoors == null || allDoors.Length == 0) return 0;
+
+            // Remove old boxy Rosewood_DoorCasings generated by MansionWainscotingPlacer so there is NEVER a double frame!
+            GameObject oldRosewoodCasings = GameObject.Find("Rosewood_DoorCasings");
+            if (oldRosewoodCasings != null)
+                UnityEngine.Object.DestroyImmediate(oldRosewoodCasings);
+
+            int replaced = 0;
+
+            foreach (var door in allDoors)
+            {
+                if (door == null) continue;
+                bool isDouble = door.HingePivotRight != null || door.IsEmergencyExit;
+                GameObject srcGlb = isDouble ? (doubleGlb ?? singleGlb) : (singleGlb ?? doubleGlb);
+                if (srcGlb == null) continue;
+
+                // Ensure HingePivot exists
+                if (door.HingePivot == null)
+                {
+                    var hp = new GameObject("HingePivot").transform;
+                    hp.SetParent(door.transform, false);
+                    door.HingePivot = hp;
+                }
+
+                // For the Grand South Emergency Exit Double Door, raise F1_Outer_South_Lintel* from 2.90m -> 3.86m
+                // (sealing 3.86..4.20m under the Floor 2 slab) so the monumental 1950s Double Door reaches ~3.88m cleanly
+                // toward the 3.90m Foyer ceiling instead of looking squashed!
+                if (isDouble && door.IsEmergencyExit)
+                {
+                    foreach (var mf in Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                    {
+                        if (mf == null || !mf.gameObject.name.StartsWith("F1_Outer_South_Lintel")) continue;
+                        if (mf.sharedMesh == null) continue;
+                        float origH = Mathf.Max(0.1f, mf.sharedMesh.bounds.size.y);
+                        float newH = 0.34f; // Spans Y = 3.86m .. 4.20m cleanly!
+                        mf.transform.localScale = new Vector3(1f, newH / origH, 1f);
+                        Vector3 lp = mf.transform.position;
+                        mf.transform.position = new Vector3(lp.x, 3.86f + newH * 0.5f, lp.z);
+                        EditorUtility.SetDirty(mf.transform);
+                    }
+                }
+
+                // Exact MansionMap doorway opening dimensions (1.40x2.45m interior single doors; 2.80x3.86m grand double exit gate!)
+                float openW = isDouble ? 2.80f : 1.40f;
+                float openH = isDouble ? (door.IsEmergencyExit ? 3.86f : 2.90f) : 2.45f;
+                // - Interior single doors (0.24m wall + 0.075m wainscoting each side): 0.44m frame depth centered at Z=0.
+                // - Exterior South Double Exit Gate (1.00m thick South wall, interior wall at localZ=+0.50m, wainscoting at +0.58m):
+                //   mount cleanly at realistic 0.56m depth shifted forward to localZ=+0.44m so vertical pilasters sit at +0.622m
+                //   (+4.2cm IN FRONT OF wainscoting & +12cm IN FRONT OF grey stone wall) without stretching the frame 3.7x deep!
+                float targetDepth = isDouble ? (door.IsEmergencyExit ? 0.56f : 0.44f) : 0.44f;
+                float doorLocalOffsetZ = (isDouble && door.IsEmergencyExit) ? 0.44f : 0f;
+
+                // 1. Instantiate & unpack GLB at world origin for clean, glTFast-invariant measurement
+                GameObject tempRoot = new GameObject("TempDoorBuild");
+                tempRoot.transform.position = Vector3.zero;
+                tempRoot.transform.rotation = Quaternion.identity;
+                tempRoot.transform.localScale = Vector3.one;
+
+                GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(srcGlb);
+                PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                model.transform.SetParent(tempRoot.transform, false);
+                model.transform.localPosition = Vector3.zero;
+                model.transform.localRotation = Quaternion.identity;
+                StripColliders(model);
+                ApplyDoorMaterials(model, doorWoodMat, brassMat, lockPlateMat, transomGlassMat);
+
+                // Fix DoubleDoor.glb missing front-left handle (Node 0 wasn't parented to Door_LockPlate.001 in Blender export)
+                if (isDouble)
+                {
+                    Transform srcHandle = null;
+                    Transform emptyPlate = null;
+                    foreach (Transform t in model.GetComponentsInChildren<Transform>(true))
+                    {
+                        if (srcHandle == null && t.name.IndexOf("LeverHandle", System.StringComparison.OrdinalIgnoreCase) >= 0 && t.localPosition.z > 0f)
+                            srcHandle = t;
+                        if (emptyPlate == null && t.name.IndexOf("LockPlate", System.StringComparison.OrdinalIgnoreCase) >= 0 && t.childCount == 0)
+                            emptyPlate = t;
+                    }
+                    if (emptyPlate != null && srcHandle != null)
+                    {
+                        GameObject clonedHandle = Object.Instantiate(srcHandle.gameObject, emptyPlate);
+                        clonedHandle.name = "Door_LeverHandle_Fixed";
+                        clonedHandle.transform.localPosition = srcHandle.localPosition;
+                        clonedHandle.transform.localRotation = srcHandle.localRotation;
+                        clonedHandle.transform.localScale = new Vector3(-srcHandle.localScale.x, srcHandle.localScale.y, srcHandle.localScale.z);
+                    }
+                }
+
+                // Locate Frame & Leaf transform(s) — handle glTFast collapsing a single root node (e.g. DoubleDoor.glb's Door_Frame.002 -> "DoubleDoor")!
+                Transform frameTr = null;
+                Transform leafLeftTr = null;
+                Transform leafRightTr = null;
+                foreach (Transform t in model.GetComponentsInChildren<Transform>(true))
+                {
+                    string tn = t.name;
+                    if (frameTr == null && tn.IndexOf("Door_Frame", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                        frameTr = t;
+                    else if (tn.IndexOf("Door_Leaf_Left", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                        leafLeftTr = t;
+                    else if (tn.IndexOf("Door_Leaf_Right", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                        leafRightTr = t;
+                    else if (!isDouble && leafLeftTr == null && tn.IndexOf("Door_Leaf", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                        leafLeftTr = t;
+                }
+
+                // Fallback when glTFast renames the root frame mesh (e.g. DoubleDoor.glb single-root Door_Frame.002 imported as "DoubleDoor"):
+                if (frameTr == null)
+                {
+                    foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+                    {
+                        Transform t = mr.transform;
+                        bool isLeafPart = (leafLeftTr != null && (t == leafLeftTr || t.IsChildOf(leafLeftTr)))
+                                       || (leafRightTr != null && (t == leafRightTr || t.IsChildOf(leafRightTr)));
+                        if (!isLeafPart)
+                        {
+                            frameTr = t;
+                            break;
+                        }
+                    }
+                }
+
+                if (frameTr == null || leafLeftTr == null)
+                {
+                    Debug.LogWarning($"[MansionDiningSetPlacer] Could not find Door Frame/Leaf inside '{srcGlb.name}' for '{door.name}'.");
+                    UnityEngine.Object.DestroyImmediate(tempRoot);
+                    continue;
+                }
+
+                // Detach leaves from frame into tempRoot (keeping exact assembled positions) so frame & leaves measure cleanly
+                frameTr.SetParent(tempRoot.transform, true);
+                leafLeftTr.SetParent(tempRoot.transform, true);
+                if (leafRightTr != null) leafRightTr.SetParent(tempRoot.transform, true);
+                if (model != null && model.transform != frameTr && model.transform != leafLeftTr && model.transform != leafRightTr)
+                    UnityEngine.Object.DestroyImmediate(model);
+
+                // Center frame at X=0, Y_min=0, Z=0
+                Bounds rawFrameB = MeasureSubtreeBounds(frameTr);
+                Vector3 centerShift = new Vector3(-rawFrameB.center.x, -rawFrameB.min.y, -rawFrameB.center.z);
+                frameTr.position += centerShift;
+                leafLeftTr.position += centerShift;
+                if (leafRightTr != null) leafRightTr.position += centerShift;
+
+                // Ensure glTFast coordinate flip never puts a single door's hinge on the wrong side:
+                // GrandMansion40x30Builder expects SingleDoor hinge on LEFT (-X), handle on RIGHT (+X)!
+                if (!isDouble)
+                {
+                    Bounds lb = MeasureSubtreeBounds(leafLeftTr);
+                    Transform lp = FindChildByExactOrContains(leafLeftTr, "LockPlate");
+                    if (lp != null)
+                    {
+                        Bounds lpb = MeasureSubtreeBounds(lp);
+                        if (lpb.center.x < lb.center.x)
+                            tempRoot.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+                    }
+                }
+                else if (leafRightTr != null)
+                {
+                    // Ensure leafLeft is strictly on -X and leafRight is strictly on +X!
+                    if (MeasureSubtreeBounds(leafLeftTr).center.x > MeasureSubtreeBounds(leafRightTr).center.x)
+                    {
+                        Transform tmp = leafLeftTr;
+                        leafLeftTr = leafRightTr;
+                        leafRightTr = tmp;
+                    }
+                }
+
+                // Scale outer casing cleanly to wrap wall edges & wainscoting ends AND hide the lintel underside completely:
+                // - DoubleDoor.glb's vertical pilasters are 84.9% of cornice width (0.736/0.867) -> scale cornice to 3.64m (openW + 0.84m)
+                //   so vertical pilasters reach +/-1.55m (covering +/-1.51m wainscoting ends) while height rises majestically to 3.88m!
+                Bounds orientedFrameB = MeasureSubtreeBounds(frameTr);
+                float sx = (openW + (isDouble ? 0.84f : 0.32f)) / Mathf.Max(0.01f, orientedFrameB.size.x);
+                float sy = (openH + (isDouble ? (door.IsEmergencyExit ? 0.02f : 0.16f) : 0.13f)) / Mathf.Max(0.01f, orientedFrameB.size.y);
+                float frameSz = targetDepth / Mathf.Max(0.01f, orientedFrameB.size.z);
+                float leafSz = Mathf.Clamp(frameSz, 1.0f, 1.32f);
+
+                // Apply uniform XY + realistic leafSz to tempRoot first, then adjust ONLY the static Frame along Z!
+                tempRoot.transform.localScale = new Vector3(sx, sy, leafSz);
+                if (frameSz > leafSz + 0.01f)
+                {
+                    Vector3 fScl = frameTr.localScale;
+                    fScl.z *= frameSz / leafSz;
+                    frameTr.localScale = fScl;
+                }
+
+                // Tuck DoubleDoor leaves solidly up into the transom divider bar & close the center seam cleanly!
+                if (isDouble)
+                {
+                    Vector3 lScl = leafLeftTr.localScale;
+                    lScl.x *= 1.020f;
+                    lScl.y *= 1.072f;
+                    leafLeftTr.localScale = lScl;
+
+                    if (leafRightTr != null)
+                    {
+                        Vector3 rScl = leafRightTr.localScale;
+                        rScl.x *= 1.020f;
+                        rScl.y *= 1.072f;
+                        leafRightTr.localScale = rScl;
+                    }
+                }
+
+                // Re-align exact floor Y=0 & center X/Z after scaling (+ interior wall Z offset for thick exterior exit wall!)
+                Bounds scaledFrameB = MeasureSubtreeBounds(frameTr);
+                Vector3 postShift = new Vector3(-scaledFrameB.center.x, -scaledFrameB.min.y, -scaledFrameB.center.z + doorLocalOffsetZ);
+                frameTr.position += postShift;
+                leafLeftTr.position += postShift;
+                if (leafRightTr != null) leafRightTr.position += postShift;
+
+                // Measure final real-world leaf bounds in doorway-local coordinates (before moving tempRoot to door!)
+                Bounds leafLB = MeasureSubtreeBounds(leafLeftTr);
+                Bounds leafRB = leafRightTr != null ? MeasureSubtreeBounds(leafRightTr) : default;
+
+                // Move tempRoot cleanly onto the target MansionDoor's world position & wall orientation
+                tempRoot.transform.position = door.transform.position;
+                tempRoot.transform.rotation = door.transform.rotation * tempRoot.transform.rotation;
+
+                // 2. Remove old boxy ProBuilder door meshes & any prior 3D door meshes
+                DestroyDoorVisualChildren(door.transform);
+                DestroyDoorVisualChildren(door.HingePivot);
+                if (door.HingePivotRight != null) DestroyDoorVisualChildren(door.HingePivotRight);
+
+                // 3. Attach static Door Frame under door.transform (no blocking collider!)
+                frameTr.SetParent(door.transform, true);
+                frameTr.name = "DoorFrame_3D";
+                MarkStaticVisual(frameTr.gameObject);
+
+                // 3b. For the Exterior Emergency Exit Double Door:
+                //     - Mount stormy moonlit night-sky backdrop directly behind the transom glass & closed door opening
+                //     - Add a dark solid wood top door-stop reveal tucked cleanly under the transom divider so looking up from
+                //       close range NEVER reveals any bright gap above the door leaves!
+                if (isDouble && door.IsEmergencyExit)
+                {
+                    if (backdropMat != null)
+                    {
+                        GameObject bd = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                        bd.name = "DoorFrame_NightBackdrop";
+                        var bdCol = bd.GetComponent<Collider>();
+                        if (bdCol != null) UnityEngine.Object.DestroyImmediate(bdCol);
+                        bd.transform.SetParent(door.transform, false);
+                        bd.transform.localPosition = new Vector3(0f, openH * 0.50f, doorLocalOffsetZ - targetDepth * 0.44f);
+                        bd.transform.localRotation = Quaternion.Euler(0f, 180f, 0f); // Unity Quad faces -Z -> flip to face +Z into Foyer!
+                        bd.transform.localScale = new Vector3(openW * 0.96f, openH * 0.98f, 1f);
+                        var bdMr = bd.GetComponent<MeshRenderer>();
+                        if (bdMr != null)
+                        {
+                            bdMr.sharedMaterial = backdropMat;
+                            bdMr.shadowCastingMode = ShadowCastingMode.Off;
+                            bdMr.receiveShadows = false;
+                        }
+                        MarkStaticVisual(bd);
+                    }
+
+                    // Recessed inner top light-seal baffle tucked strictly INSIDE the pilasters behind the carved transom bar
+                    // (completely invisible from the front, never pokes across the vertical pilasters!)
+                    float innerClearW = leafRightTr != null ? (leafRB.max.x - leafLB.min.x) : (openW * 0.84f);
+                    GameObject stopBar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    stopBar.name = "DoorFrame_TopStopSeal";
+                    var sbCol = stopBar.GetComponent<Collider>();
+                    if (sbCol != null) UnityEngine.Object.DestroyImmediate(sbCol);
+                    stopBar.transform.SetParent(door.transform, false);
+                    stopBar.transform.localPosition = new Vector3(0f, leafLB.max.y + 0.015f, doorLocalOffsetZ - 0.06f);
+                    stopBar.transform.localRotation = Quaternion.identity;
+                    stopBar.transform.localScale = new Vector3(innerClearW * 0.98f, 0.06f, 0.16f);
+                    var sbMr = stopBar.GetComponent<MeshRenderer>();
+                    if (sbMr != null && doorWoodMat != null)
+                    {
+                        sbMr.sharedMaterial = doorWoodMat;
+                        sbMr.shadowCastingMode = ShadowCastingMode.On;
+                        sbMr.receiveShadows = true;
+                    }
+                    MarkStaticVisual(stopBar);
+                }
+
+                // 4. Attach Left/Main Door Leaf under HingePivot at exact scaled left hinge edge (min.x)!
+                door.HingePivot.localPosition = new Vector3(leafLB.min.x, 0f, leafLB.center.z);
+                door.HingePivot.localRotation = Quaternion.identity;
+                door.HingePivot.localScale = Vector3.one;
+                leafLeftTr.SetParent(door.HingePivot, true);
+                leafLeftTr.name = isDouble ? "DoorLeaf_Left_3D" : "DoorLeaf_3D";
+                ClearStaticFlagsRecursive(door.HingePivot.gameObject);
+
+                var colL = door.HingePivot.GetComponent<BoxCollider>();
+                if (colL == null) colL = door.HingePivot.gameObject.AddComponent<BoxCollider>();
+                colL.center = new Vector3(leafLB.center.x - leafLB.min.x, leafLB.center.y, 0f);
+                colL.size = new Vector3(Mathf.Max(0.10f, leafLB.size.x), Mathf.Max(0.20f, leafLB.size.y), Mathf.Max(0.08f, leafLB.size.z));
+
+                // CRITICAL: Exclude movable door leaf collider from static NavMesh bake so Doctor AI can walk smoothly through unlocked doors!
+                var modL = door.HingePivot.GetComponent<NavMeshModifier>();
+                if (modL == null) modL = door.HingePivot.gameObject.AddComponent<NavMeshModifier>();
+                modL.ignoreFromBuild = true;
+
+                // 5. Attach Right Door Leaf under HingePivotRight at exact scaled right hinge edge (max.x) for Double Doors!
+                if (isDouble && door.HingePivotRight != null && leafRightTr != null)
+                {
+                    door.HingePivotRight.localPosition = new Vector3(leafRB.max.x, 0f, leafRB.center.z);
+                    door.HingePivotRight.localRotation = Quaternion.identity;
+                    door.HingePivotRight.localScale = Vector3.one;
+                    leafRightTr.SetParent(door.HingePivotRight, true);
+                    leafRightTr.name = "DoorLeaf_Right_3D";
+                    ClearStaticFlagsRecursive(door.HingePivotRight.gameObject);
+
+                    var colR = door.HingePivotRight.GetComponent<BoxCollider>();
+                    if (colR == null) colR = door.HingePivotRight.gameObject.AddComponent<BoxCollider>();
+                    colR.center = new Vector3(leafRB.center.x - leafRB.max.x, leafRB.center.y, 0f);
+                    colR.size = new Vector3(Mathf.Max(0.10f, leafRB.size.x), Mathf.Max(0.20f, leafRB.size.y), Mathf.Max(0.08f, leafRB.size.z));
+
+                    var modR = door.HingePivotRight.GetComponent<NavMeshModifier>();
+                    if (modR == null) modR = door.HingePivotRight.gameObject.AddComponent<NavMeshModifier>();
+                    modR.ignoreFromBuild = true;
+                }
+
+                // 6. Preserve / rebuild NavMeshObstacle on door root so ONLY locked/unpowered doors carve NavMesh dynamically!
+                var navObs = door.GetComponent<NavMeshObstacle>();
+                if (navObs == null) navObs = door.gameObject.AddComponent<NavMeshObstacle>();
+                navObs.shape = NavMeshObstacleShape.Box;
+                navObs.center = new Vector3(0f, openH * 0.5f, 0f);
+                navObs.size = new Vector3(openW * 0.92f, openH, 0.24f);
+                navObs.carving = true;
+                navObs.carveOnlyStationary = true;
+                navObs.enabled = door.IsLocked || door.RequiresPower;
+                door.LockedNavObstacle = navObs;
+
+                UnityEngine.Object.DestroyImmediate(tempRoot);
+                EditorUtility.SetDirty(door.gameObject);
+                replaced++;
+            }
+
+            return replaced;
+        }
+
+        private static void DestroyDoorVisualChildren(Transform parent)
+        {
+            if (parent == null) return;
+            for (int i = parent.childCount - 1; i >= 0; i--)
+            {
+                Transform ch = parent.GetChild(i);
+                string cn = ch.name;
+                if (cn.Contains("DoorLeaf") || cn.Contains("DoorFrame") || cn.Contains("_PB"))
+                    UnityEngine.Object.DestroyImmediate(ch.gameObject);
+            }
         }
 
         private static bool MeasureSubmeshBoundsZ(

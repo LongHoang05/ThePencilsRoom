@@ -167,6 +167,10 @@ MonoBehaviour:
   SlideDistance: 0.32352048
   MoveSpeed: 8.5
   InitialOpenFraction: 0
+  IsLocked: 0
+  RequiredKeyId: 
+  RequiredKeyDisplayName: 
+  LockedHintMessage: 
 --- !u!1 &1330765298859237992
 GameObject:
   m_ObjectHideFlags: 0
@@ -441,6 +445,10 @@ MonoBehaviour:
   SlideDistance: 0.32352048
   MoveSpeed: 8.5
   InitialOpenFraction: 0
+  IsLocked: 0
+  RequiredKeyId: 
+  RequiredKeyDisplayName: 
+  LockedHintMessage: 
 --- !u!1 &3388613372175983245
 GameObject:
   m_ObjectHideFlags: 0
@@ -515,6 +523,10 @@ MonoBehaviour:
   SlideDistance: 0.42
   MoveSpeed: 7.5
   InitialOpenFraction: 0
+  IsLocked: 0
+  RequiredKeyId: 
+  RequiredKeyDisplayName: 
+  LockedHintMessage: 
 --- !u!1 &4003963865226730748
 GameObject:
   m_ObjectHideFlags: 0
@@ -589,6 +601,10 @@ MonoBehaviour:
   SlideDistance: 0.32352048
   MoveSpeed: 8.5
   InitialOpenFraction: 0.14
+  IsLocked: 0
+  RequiredKeyId: 
+  RequiredKeyDisplayName: 
+  LockedHintMessage: 
 --- !u!1 &4467248919775459410
 GameObject:
   m_ObjectHideFlags: 0
@@ -756,6 +772,10 @@ MonoBehaviour:
   SlideDistance: 0.42
   MoveSpeed: 7.5
   InitialOpenFraction: 0
+  IsLocked: 0
+  RequiredKeyId: 
+  RequiredKeyDisplayName: 
+  LockedHintMessage: 
 --- !u!1 &7455499734642715437
 GameObject:
   m_ObjectHideFlags: 0
@@ -1107,6 +1127,10 @@ MonoBehaviour:
   SlideDistance: 0.42
   MoveSpeed: 7.5
   InitialOpenFraction: 0
+  IsLocked: 0
+  RequiredKeyId: 
+  RequiredKeyDisplayName: 
+  LockedHintMessage: 
 --- !u!1 &8346181982586544410
 GameObject:
   m_ObjectHideFlags: 0
@@ -1274,6 +1298,10 @@ MonoBehaviour:
   SlideDistance: 0.42
   MoveSpeed: 7.5
   InitialOpenFraction: 0
+  IsLocked: 0
+  RequiredKeyId: 
+  RequiredKeyDisplayName: 
+  LockedHintMessage: 
 --- !u!1 &8794772214922522015
 GameObject:
   m_ObjectHideFlags: 0

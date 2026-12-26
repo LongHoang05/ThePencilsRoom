@@ -36,7 +36,7 @@ namespace ThePencilRoom.Mansion
 
         public string GetInteractPrompt(MansionTestPlayer player)
         {
-            return $"[E] Nhặt: {DisplayName}";
+            return "Nhặt";
         }
 
         public void Interact(MansionTestPlayer player)

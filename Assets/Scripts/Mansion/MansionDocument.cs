@@ -42,7 +42,7 @@ namespace ThePencilRoom.Mansion
         public string GetInteractPrompt(MansionTestPlayer player)
         {
             if (_isBeingHeld) return string.Empty;
-            return $"[E] {InteractVerb}: {DocumentTitle}";
+            return string.IsNullOrEmpty(InteractVerb) ? "Xem" : InteractVerb;
         }
 
         public void Interact(MansionTestPlayer player)

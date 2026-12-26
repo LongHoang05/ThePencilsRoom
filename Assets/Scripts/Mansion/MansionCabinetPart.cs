@@ -5,7 +5,8 @@ namespace ThePencilRoom.Mansion
     public enum MansionCabinetPartKind
     {
         HingedDoor = 0,
-        SlidingDrawer = 1
+        SlidingDrawer = 1,
+        HingedLidX = 2
     }
 
     /// <summary>
@@ -44,6 +45,11 @@ namespace ThePencilRoom.Mansion
         [Tooltip("Custom hint shown when locked without a key or locked by a mechanism.")]
         public string LockedHintMessage = "";
 
+        [Header("Optional Interior Light (e.g., Vintage Fridge)")]
+        public Light InteriorLight;
+        public float InteriorLightIntensity = 1.65f;
+        public bool FlickerInteriorLight = true;
+
         public bool IsOpen { get; private set; }
 
         private Vector3 _closedLocalPos;
@@ -64,13 +70,16 @@ namespace ThePencilRoom.Mansion
             _closedLocalRot = MovingPivot.localRotation;
 
             _openLocalPos = _closedLocalPos + Vector3.forward * SlideDistance;
-            _openLocalRot = _closedLocalRot * Quaternion.Euler(0f, SwingAngleDeg, 0f);
+            _openLocalRot = Kind == MansionCabinetPartKind.HingedLidX
+                ? _closedLocalRot * Quaternion.Euler(SwingAngleDeg, 0f, 0f)
+                : _closedLocalRot * Quaternion.Euler(0f, SwingAngleDeg, 0f);
             _activeSpeed = MoveSpeed;
 
             _currentFraction = IsLocked ? 0f : Mathf.Clamp01(InitialOpenFraction);
             _targetFraction = _currentFraction;
             IsOpen = _currentFraction > 0.5f;
             ApplyFraction(_currentFraction);
+            UpdateInteriorLight();
         }
 
         private void Update()
@@ -81,6 +90,7 @@ namespace ThePencilRoom.Mansion
                 _rattleTimer = Mathf.Max(0f, _rattleTimer - Time.deltaTime);
                 float shake = Mathf.Sin(_rattleTimer * 52f) * (_rattleTimer / 0.28f) * 0.035f;
                 ApplyFraction(Mathf.Abs(shake));
+                UpdateInteriorLight();
                 return;
             }
             if (Mathf.Abs(_currentFraction - _targetFraction) > 0.0005f)
@@ -88,6 +98,26 @@ namespace ThePencilRoom.Mansion
                 _currentFraction = Mathf.Lerp(_currentFraction, _targetFraction, Time.deltaTime * _activeSpeed);
                 ApplyFraction(_currentFraction);
             }
+            UpdateInteriorLight();
+        }
+
+        private void UpdateInteriorLight()
+        {
+            if (InteriorLight == null) return;
+            bool lit = _currentFraction > 0.08f;
+            if (InteriorLight.enabled != lit) InteriorLight.enabled = lit;
+            if (!lit) return;
+
+            float fade = Mathf.Clamp01((_currentFraction - 0.08f) / 0.35f);
+            float flicker = 1f;
+            if (FlickerInteriorLight)
+            {
+                float t = Time.time;
+                float n = Mathf.PerlinNoise(t * 9.5f, 3.17f);
+                float dip = Mathf.Sin(t * 27.3f) > 0.94f ? 0.42f : 1f;
+                flicker = Mathf.Lerp(0.84f, 1.08f, n) * dip;
+            }
+            InteriorLight.intensity = InteriorLightIntensity * fade * flicker;
         }
 
         /// <summary>
@@ -105,7 +135,7 @@ namespace ThePencilRoom.Mansion
 
         private void ApplyFraction(float t)
         {
-            if (Kind == MansionCabinetPartKind.HingedDoor)
+            if (Kind == MansionCabinetPartKind.HingedDoor || Kind == MansionCabinetPartKind.HingedLidX)
                 MovingPivot.localRotation = Quaternion.Slerp(_closedLocalRot, _openLocalRot, t);
             else
                 MovingPivot.localPosition = Vector3.Lerp(_closedLocalPos, _openLocalPos, t);

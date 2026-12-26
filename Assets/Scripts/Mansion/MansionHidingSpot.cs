@@ -23,7 +23,56 @@ namespace ThePencilRoom.Mansion
         [Tooltip("Proximity fallback radius if the player crouches directly inside this hiding spot without pressing [E].")]
         [Range(0.8f, 3.5f)] public float RevealRadius = 1.65f;
 
+        [Header("Optional Animated Closet Doors")]
+        public Transform LeftDoorPivot;
+        public Transform RightDoorPivot;
+        [Tooltip("Left door open swing angle in degrees (Y axis).")]
+        public float LeftDoorSwingDeg = 85f;
+        [Tooltip("Right door open swing angle in degrees (Y axis).")]
+        public float RightDoorSwingDeg = -85f;
+        [Tooltip("Fraction open while occupied (e.g., 0.14 = eerie crack to peek out while hiding).")]
+        [Range(0f, 0.5f)] public float OccupiedPeekFraction = 0.14f;
+
         public bool IsOccupied { get; private set; }
+
+        private Quaternion _leftClosedRot;
+        private Quaternion _rightClosedRot;
+        private float _doorFraction;
+        private float _doorTarget;
+        private float _doorBurstTimer;
+        private bool _doorsInit;
+
+        private void Awake()
+        {
+            if (LeftDoorPivot != null) _leftClosedRot = LeftDoorPivot.localRotation;
+            if (RightDoorPivot != null) _rightClosedRot = RightDoorPivot.localRotation;
+            _doorsInit = true;
+        }
+
+        private void Update()
+        {
+            if (!_doorsInit || (LeftDoorPivot == null && RightDoorPivot == null)) return;
+            if (_doorBurstTimer > 0f)
+            {
+                _doorBurstTimer -= Time.deltaTime;
+                if (_doorBurstTimer <= 0f)
+                    _doorTarget = IsOccupied ? OccupiedPeekFraction : 0.04f;
+            }
+            if (Mathf.Abs(_doorFraction - _doorTarget) > 0.001f)
+            {
+                _doorFraction = Mathf.Lerp(_doorFraction, _doorTarget, Time.deltaTime * 8.5f);
+                if (LeftDoorPivot != null)
+                    LeftDoorPivot.localRotation = _leftClosedRot * Quaternion.Euler(0f, LeftDoorSwingDeg * _doorFraction, 0f);
+                if (RightDoorPivot != null)
+                    RightDoorPivot.localRotation = _rightClosedRot * Quaternion.Euler(0f, RightDoorSwingDeg * _doorFraction, 0f);
+            }
+        }
+
+        private void TriggerDoorMotion()
+        {
+            _doorTarget = 0.78f;
+            _doorBurstTimer = 0.28f;
+        }
 
         public string GetInteractPrompt(MansionTestPlayer player)
         {
@@ -39,11 +88,13 @@ namespace ThePencilRoom.Mansion
             {
                 player.ExitHiding();
                 IsOccupied = false;
+                TriggerDoorMotion();
             }
             else if (!player.IsHidden)
             {
                 IsOccupied = true;
                 player.EnterHiding(this);
+                TriggerDoorMotion();
             }
         }
 

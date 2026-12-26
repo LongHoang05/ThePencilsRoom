@@ -28,8 +28,8 @@ namespace ThePencilRoom.Mansion
         public string GetInteractPrompt(MansionTestPlayer player)
         {
             if (player != null && player.CurrentHidingSpot == this)
-                return $"[E] Ra khỏi {SpotLabel}";
-            return $"[E] Ẩn nấp trong {SpotLabel}";
+                return "Bước ra";
+            return "Trốn";
         }
 
         public void Interact(MansionTestPlayer player)

@@ -126,6 +126,7 @@ namespace ThePencilRoom.Mansion
         private Vector3 _placementPos;
         private Quaternion _placementRot;
         private string _debugAimHitText = "Không";
+        private string _minimalPromptText = "";
 
         private GUIStyle _centeredBold;
         private GUIStyle _docTitleStyle;
@@ -133,6 +134,9 @@ namespace ThePencilRoom.Mansion
         private GUIStyle _smallLabel;
         private GUIStyle _gameOverTitleStyle;
         private GUIStyle _gameOverPromptStyle;
+        private GUIStyle _minimalPromptStyle;
+        private GUIStyle _minimalKeyStyle;
+        private Texture2D _pixelTex;
 
         private void Awake()
         {
@@ -821,7 +825,8 @@ namespace ThePencilRoom.Mansion
                     _highlighter.ClearPlacementGhost();
                 }
                 _hoveredInteractable = CurrentHidingSpot;
-                UIManager.GetOrCreate().ShowInteractPrompt(CurrentHidingSpot.GetInteractPrompt(this));
+                UIManager.Instance?.HideInteractPrompt();
+                _minimalPromptText = CleanMinimalPrompt(CurrentHidingSpot.GetInteractPrompt(this));
                 if (kb != null && kb.eKey.wasPressedThisFrame)
                     CurrentHidingSpot.Interact(this);
                 return;
@@ -888,51 +893,25 @@ namespace ThePencilRoom.Mansion
             // Update white outline hover highlight & live translucent placement ghost
             UpdateHoverOutlineAndPlacementGhost();
 
-            // Render unified interact prompt / held prop controls via central UIManager (1920x1080 Canvas)
+            // Render ultra-minimal AAA horror prompt directly below crosshair (NEVER show clunky grey UIManager pill!)
+            UIManager.Instance?.HideInteractPrompt();
+            _minimalPromptText = "";
+
             var activeHeldPrompt = MansionBreakableProp.ActiveHeldProp;
             if (activeHeldPrompt != null)
             {
-                string throwLabel = activeHeldPrompt.CanBreak ? "Ném vỡ" : "Ném";
                 bool isDirectMechanism = _hoveredInteractable is MansionClockWeightHook ||
                                          _hoveredInteractable is MansionClockDialInteract ||
+                                         _hoveredInteractable is MansionDiningTableSlot ||
+                                         _hoveredInteractable is MansionVintageRadio ||
                                          _hoveredInteractable is MansionCabinetPart ||
                                          _hoveredInteractable is MansionDoor;
                 if (isDirectMechanism)
-                {
-                    string mechPrompt = _hoveredInteractable.GetInteractPrompt(this);
-                    if (!string.IsNullOrEmpty(mechPrompt))
-                    {
-                        UIManager.GetOrCreate().ShowInteractPrompt(
-                            $"{mechPrompt}  |  [Q] Thả rơi  |  [G]/[Chuột trái] {throwLabel}");
-                    }
-                    else
-                    {
-                        UIManager.GetOrCreate().ShowInteractPrompt(
-                            $"Đang cầm: {activeHeldPrompt.PropName}  |  [Q] Thả rơi  |  [G]/[Chuột trái] {throwLabel}");
-                    }
-                }
-                else if (_hasValidPlacementPose)
-                {
-                    UIManager.GetOrCreate().ShowInteractPrompt(
-                        $"Đang cầm: {activeHeldPrompt.PropName}  |  [E]/[Chuột phải] Đặt xuống  |  [Q] Thả rơi  |  [G]/[Chuột trái] {throwLabel}");
-                }
-                else
-                {
-                    UIManager.GetOrCreate().ShowInteractPrompt(
-                        $"Đang cầm: {activeHeldPrompt.PropName}  |  [Q]/[E] Thả rơi  |  [G]/[Chuột trái] {throwLabel}");
-                }
+                    _minimalPromptText = CleanMinimalPrompt(_hoveredInteractable.GetInteractPrompt(this));
             }
             else if (_hoveredInteractable != null)
             {
-                string prompt = _hoveredInteractable.GetInteractPrompt(this);
-                if (!string.IsNullOrEmpty(prompt))
-                    UIManager.GetOrCreate().ShowInteractPrompt(prompt);
-                else
-                    UIManager.Instance?.HideInteractPrompt();
-            }
-            else
-            {
-                UIManager.Instance?.HideInteractPrompt();
+                _minimalPromptText = CleanMinimalPrompt(_hoveredInteractable.GetInteractPrompt(this));
             }
 
             if (kb != null && kb.eKey.wasPressedThisFrame)
@@ -944,6 +923,8 @@ namespace ThePencilRoom.Mansion
                     // open/close doors or cabinet doors; otherwise [E] places cleanly on a flat surface or drops gently!
                     if (_hoveredInteractable is MansionClockWeightHook ||
                         _hoveredInteractable is MansionClockDialInteract ||
+                        _hoveredInteractable is MansionDiningTableSlot ||
+                        _hoveredInteractable is MansionVintageRadio ||
                         _hoveredInteractable is MansionCabinetPart ||
                         _hoveredInteractable is MansionDoor)
                     {
@@ -1120,7 +1101,10 @@ namespace ThePencilRoom.Mansion
             {
                 _highlighter.ClearHighlight();
 
-                bool aimingDoor = _hoveredInteractable is MansionCabinetPart || _hoveredInteractable is MansionDoor;
+                bool aimingDoor = _hoveredInteractable is MansionCabinetPart ||
+                                  _hoveredInteractable is MansionDoor ||
+                                  _hoveredInteractable is MansionDiningTableSlot ||
+                                  _hoveredInteractable is MansionClockWeightHook;
                 if (!aimingDoor && heldProp.TryGetPlacementPose(CameraTransform, transform, out _placementPos, out _placementRot))
                 {
                     _hasValidPlacementPose = true;
@@ -1718,13 +1702,87 @@ namespace ThePencilRoom.Mansion
                 return;
             }
 
-            // 5. Subtle Center Crosshair Dot
+            // 5. Subtle Center Crosshair Dot + Ultra-Minimal Resident Evil Style [E] Prompt (ZERO grey box clutter!)
             if (!IsHidden)
             {
-                GUI.color = _hoveredInteractable != null ? new Color(0.98f, 0.86f, 0.42f, 0.95f) : new Color(1f, 1f, 1f, 0.7f);
-                GUI.Box(new Rect(Screen.width * 0.5f - 2.5f, Screen.height * 0.5f - 2.5f, 5f, 5f), "");
+                bool hasInteract = !string.IsNullOrEmpty(_minimalPromptText);
+                GUI.color = hasInteract ? new Color(0.98f, 0.88f, 0.56f, 0.92f) : new Color(1f, 1f, 1f, 0.62f);
+                GUI.Box(new Rect(Screen.width * 0.5f - 2f, Screen.height * 0.5f - 2f, 4f, 4f), "");
                 GUI.color = Color.white;
             }
+
+            if (!string.IsNullOrEmpty(_minimalPromptText) && !IsReadingDocument && _activeVisualInspect == null && _activeClockPuzzle == null)
+            {
+                DrawMinimalHorrorPrompt(_minimalPromptText);
+            }
+        }
+
+        private static string CleanMinimalPrompt(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "";
+            string s = raw.Trim();
+            if (s.StartsWith("[E] ", System.StringComparison.OrdinalIgnoreCase))
+                s = s.Substring(4).Trim();
+            else if (s.StartsWith("[E]", System.StringComparison.OrdinalIgnoreCase))
+                s = s.Substring(3).Trim();
+            return s;
+        }
+
+        private void DrawMinimalHorrorPrompt(string actionText)
+        {
+            if (_pixelTex == null)
+            {
+                _pixelTex = new Texture2D(1, 1);
+                _pixelTex.SetPixel(0, 0, Color.white);
+                _pixelTex.Apply();
+            }
+            if (_minimalKeyStyle == null)
+            {
+                _minimalKeyStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 13,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleCenter
+                };
+                _minimalKeyStyle.normal.textColor = new Color(0.96f, 0.93f, 0.86f, 0.96f);
+            }
+            if (_minimalPromptStyle == null)
+            {
+                _minimalPromptStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 15,
+                    fontStyle = FontStyle.Normal,
+                    alignment = TextAnchor.MiddleLeft
+                };
+                _minimalPromptStyle.normal.textColor = new Color(0.94f, 0.91f, 0.85f, 0.95f);
+            }
+
+            const float keySize = 22f;
+            const float gap = 8f;
+            Vector2 txtSize = _minimalPromptStyle.CalcSize(new GUIContent(actionText));
+            float totalW = keySize + gap + txtSize.x;
+            float startX = Screen.width * 0.5f - totalW * 0.5f;
+            float y = Screen.height * 0.5f + 26f;
+
+            // Delicate translucent 1px keycap outline (no clunky dark pill!)
+            Rect keyRect = new Rect(startX, y, keySize, keySize);
+            GUI.color = new Color(0f, 0f, 0f, 0.34f);
+            GUI.DrawTexture(keyRect, _pixelTex);
+            GUI.color = new Color(0.94f, 0.90f, 0.80f, 0.78f);
+            GUI.DrawTexture(new Rect(keyRect.x, keyRect.y, keyRect.width, 1f), _pixelTex);
+            GUI.DrawTexture(new Rect(keyRect.x, keyRect.yMax - 1f, keyRect.width, 1f), _pixelTex);
+            GUI.DrawTexture(new Rect(keyRect.x, keyRect.y, 1f, keyRect.height), _pixelTex);
+            GUI.DrawTexture(new Rect(keyRect.xMax - 1f, keyRect.y, 1f, keyRect.height), _pixelTex);
+            GUI.color = Color.white;
+            GUI.Label(keyRect, "E", _minimalKeyStyle);
+
+            // Crisp text with soft 1px drop shadow directly next to [E]
+            Rect txtRect = new Rect(startX + keySize + gap, y - 1f, txtSize.x + 8f, keySize + 2f);
+            Color prev = _minimalPromptStyle.normal.textColor;
+            _minimalPromptStyle.normal.textColor = new Color(0f, 0f, 0f, 0.80f);
+            GUI.Label(new Rect(txtRect.x + 1f, txtRect.y + 1f, txtRect.width, txtRect.height), actionText, _minimalPromptStyle);
+            _minimalPromptStyle.normal.textColor = prev;
+            GUI.Label(txtRect, actionText, _minimalPromptStyle);
         }
     }
 }

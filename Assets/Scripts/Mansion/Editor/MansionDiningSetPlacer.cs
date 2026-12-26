@@ -2897,6 +2897,13 @@ namespace ThePencilRoom.Mansion.Editor
             //    reusing shared WindowWood, AntiqueBrass, AntiqueWindowGlass, WindowBackdrop, and alpha-cutout DoorLockPlate!
             int doorsReplaced = ReplaceAllMansionDoors(windowWoodMat, brassMat, doorLockPlateMat, windowGlassMat, windowBackdropMat);
 
+            // G) Wire Complete Package 3 Dining Room Multi-Stage Puzzle:
+            //    1. Secret Sideboard Key hidden inside a rattling breakable Teapot in China Cabinet (smash -> Doctor lure!)
+            //    2. Locked Sideboard Center Drawer holds unbreakable Mother's Gilded Teacup (MotherTeacup)
+            //    3. 3-Seat "Last Supper 1954" Dining Table ritual unlocks Sideboard Lower Center Cupboard -> Clock Brass Weight
+            //    4. Vintage 1950s Radio broadcasts Hour=IX + Butler Notebook "1/3 clock face" = Minute=IV -> 09:20 Clock Climax!
+            ConfigureDiningPackage3Puzzle(g2Root, brassMat);
+
             EditorUtility.SetDirty(g2Root.gameObject);
 
             // 4. Run full-shader Material Deduplicator across Assets/Art/Mansion/ + rebuild NavMesh & Floor 1 Reflection Probe!
@@ -3263,9 +3270,12 @@ namespace ThePencilRoom.Mansion.Editor
                 dr.SetParent(piv.transform, true);
                 ClearStaticFlagsRecursive(piv);
 
+                // Place BoxCollider ONLY on the front drawer face + handle (not covering the hollow interior!)
+                // so the player can cleanly pick up items resting inside the open drawer (e.g., Mother's Gilded Teacup)!
                 var col = piv.AddComponent<BoxCollider>();
-                col.center = Vector3.zero;
-                col.size = new Vector3(Mathf.Max(0.08f, db.size.x), Mathf.Max(0.06f, db.size.y), Mathf.Max(0.08f, db.size.z));
+                float frontFaceDepth = 0.055f;
+                col.center = new Vector3(0f, 0f, db.extents.z - frontFaceDepth * 0.45f);
+                col.size = new Vector3(Mathf.Max(0.08f, db.size.x), Mathf.Max(0.06f, db.size.y), frontFaceDepth);
 
                 var part = piv.AddComponent<MansionCabinetPart>();
                 part.PartLabel = "Ngăn Kéo Tủ Búp-phê";
@@ -4374,6 +4384,306 @@ namespace ThePencilRoom.Mansion.Editor
             }
         }
 
+        /// <summary>
+        /// Wires the complete Package 3 ("Last Supper 1954") multi-stage Dining Room puzzle cleanly in 1 click:
+        /// - Stage 1: Hides SideboardDrawerKey inside a rattling breakable Teapot in Prop_Dining_ChinaCabinet.
+        /// - Stage 2: Locks Sideboard Center Drawer (keyed) holding unbreakable MotherTeacup; locks Sideboard Lower Center
+        ///            Cupboard (mechanism-locked) holding Prop_Dining_BrassWeightPickup.
+        /// - Stage 3: Spawns 3 Dining Table ritual seat slots (Father's Wine Glass, Mother's Teacup, Son's Plate) that
+        ///            mechanically unlock & crack open the Sideboard Lower Cupboard when restored (3/3).
+        /// - Stage 4: Syncs Butler Notebook transcript + enables Radio 1954 9-o'clock broadcast clue (Hour IX + 1/3 face = 09:20).
+        /// </summary>
+        private static void ConfigureDiningPackage3Puzzle(Transform g2Root, Material brassMat)
+        {
+            // 0. Sync Butler Notebook transcript on existing scene instance so [T] overlay matches the new 2K handwritten pages!
+            GameObject bookObj = GameObject.Find(NotebookInstanceName);
+            if (bookObj != null)
+            {
+                var doc = bookObj.GetComponent<MansionDocument>();
+                if (doc != null)
+                {
+                    doc.BodyText =
+                        "\"Bữa tối bắt đầu đúng tiếng chuông báo giờ trong bản tin đêm trên Đài Radio.\n" +
+                        "Nhưng chưa đầy một phần ba vòng đồng hồ sau, chẳng còn ai ngồi lại quanh chiếc bàn này nữa...\"\n\n" +
+                        "Từ đêm ấy, đồng hồ quả lắc ở góc phòng đã ngừng chạy.\n" +
+                        "Quả tạ đồng bị khóa chốt cơ khí trong hộc dưới tủ búp-phê. Muốn bật chốt, hãy bày lại đủ 3 chỗ ngồi còn thiếu trên bàn ăn:\n" +
+                        "• Chủ nhà (Bắc-Tây): Ly rượu vang đỏ\n" +
+                        "• Phu nhân (Bắc-Đông): Tách trà cổ của Mẹ\n" +
+                        "• Cậu chủ (cạnh ghế bị đổ): Đĩa sứ cổ\n\n" +
+                        "Chiếc tách của Mẹ được cất trong ngăn kéo giữa tủ búp-phê. Còn chiếc chìa mở ngăn ấy, ta đã vội giấu vào trong một chiếc ấm trà sứ ở tủ chén...\n" +
+                        "Đừng nhìn quá lâu vào bức tranh treo trên tường... — Quản gia";
+                    EditorUtility.SetDirty(doc);
+                }
+            }
+
+            // 1. Ensure Vintage Radio broadcasts the 1954 Hour=IX clue while playing!
+            GameObject radioObj = GameObject.Find("Prop_Dining_VintageRadio1950s");
+            if (radioObj != null)
+            {
+                var radio = radioObj.GetComponent<MansionVintageRadio>();
+                if (radio != null)
+                {
+                    radio.BroadcastClockHourClue = true;
+                    EditorUtility.SetDirty(radio);
+                }
+            }
+
+            // 2. STAGE 1: Hide SideboardDrawerKey inside 1 rattling breakable Teapot inside Prop_Dining_ChinaCabinet!
+            GameObject oldSbKey = GameObject.Find("Prop_Dining_SideboardKeyPickup");
+            if (oldSbKey != null) UnityEngine.Object.DestroyImmediate(oldSbKey);
+
+            GameObject chinaCab = GameObject.Find("Prop_Dining_ChinaCabinet");
+            MansionBreakableProp secretTeapot = null;
+            if (chinaCab != null)
+            {
+                var teapots = new List<MansionBreakableProp>();
+                foreach (var bp in chinaCab.GetComponentsInChildren<MansionBreakableProp>(true))
+                {
+                    if (bp == null) continue;
+                    // Clear any stale hidden reference on cabinet props first
+                    if (bp.HiddenSceneObject != null && bp.HiddenSceneObject.name == "Prop_Dining_SideboardKeyPickup")
+                        bp.HiddenSceneObject = null;
+
+                    string n = (bp.gameObject.name + " " + bp.PropName).ToLowerInvariant();
+                    if (n.Contains("teapot") || n.Contains("ấm"))
+                        teapots.Add(bp);
+                }
+                if (teapots.Count > 0)
+                    secretTeapot = teapots[teapots.Count > 1 ? 1 : 0]; // Pick middle/second teapot cleanly!
+            }
+
+            // Fallback: search any breakable teapot in scene if China Cabinet hierarchy differed
+            if (secretTeapot == null)
+            {
+                foreach (var bp in Object.FindObjectsByType<MansionBreakableProp>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                {
+                    if (bp == null) continue;
+                    string n = (bp.gameObject.name + " " + bp.PropName).ToLowerInvariant();
+                    if (n.Contains("teapot") || n.Contains("ấm"))
+                    {
+                        secretTeapot = bp;
+                        break;
+                    }
+                }
+            }
+
+            GameObject keyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(AntiqueKeyPrefabPath);
+            if (secretTeapot != null && keyPrefab != null)
+            {
+                GameObject sbKey = (GameObject)PrefabUtility.InstantiatePrefab(keyPrefab, g2Root);
+                sbKey.name = "Prop_Dining_SideboardKeyPickup";
+                sbKey.transform.position = secretTeapot.transform.position + Vector3.up * 0.04f;
+                sbKey.transform.rotation = Quaternion.Euler(0f, 35f, 90f);
+                sbKey.transform.localScale = Vector3.one * 0.78f;
+
+                var pickup = sbKey.GetComponent<MansionPickupItem>();
+                if (pickup == null) pickup = sbKey.AddComponent<MansionPickupItem>();
+                pickup.ItemId = "SideboardDrawerKey";
+                pickup.DisplayName = "Chìa Khóa Ngăn Kéo Búp-phê";
+                pickup.PickupToast = "Đã nhặt [Chìa Khóa Ngăn Kéo Búp-phê]! Hãy mở ngăn kéo giữa của Tủ Búp-phê.";
+                pickup.AnimateHover = false;
+
+                secretTeapot.HiddenSceneObject = sbKey;
+                secretTeapot.RevealOnPickup = false;
+                secretTeapot.PlayRattleHintWhenHidden = true;
+                secretTeapot.RattleHintToast = "";
+                secretTeapot.HiddenRevealToast = "";
+
+                EditorUtility.SetDirty(sbKey);
+                EditorUtility.SetDirty(secretTeapot);
+            }
+
+            // 3. STAGE 2: Lock Sideboard Center Drawer (holds Mother's Gilded Teacup) & Sideboard Lower Center Doors (holds Clock Brass Weight)!
+            var mechLockedDoors = new List<MansionCabinetPart>();
+            GameObject sbObj = GameObject.Find("Prop_Dining_AntiqueSideboard");
+            if (sbObj != null)
+            {
+                // Clean any previous MotherTeacup inside drawer
+                GameObject oldCup = GameObject.Find("Prop_Dining_MotherTeacup");
+                if (oldCup != null) UnityEngine.Object.DestroyImmediate(oldCup);
+
+                Transform centerDrawerPivot = null;
+                foreach (var part in sbObj.GetComponentsInChildren<MansionCabinetPart>(true))
+                {
+                    if (part == null) continue;
+                    string pn = part.gameObject.name;
+
+                    if (pn.IndexOf("Drawer_C", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        part.PartLabel = "Ngăn Kéo Giữa Tủ Búp-phê";
+                        part.IsLocked = true;
+                        part.RequiredKeyId = "SideboardDrawerKey";
+                        part.RequiredKeyDisplayName = "Chìa Khóa Ngăn Kéo Búp-phê";
+                        part.LockedHintMessage = "";
+                        part.InitialOpenFraction = 0f;
+                        centerDrawerPivot = part.MovingPivot != null ? part.MovingPivot : part.transform;
+                        EditorUtility.SetDirty(part);
+                    }
+                    else if (pn.IndexOf("Door_L2", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             pn.IndexOf("Door_R1", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        part.PartLabel = "Cánh Tủ Giữa Búp-phê";
+                        part.IsLocked = true;
+                        part.RequiredKeyId = "";
+                        part.RequiredKeyDisplayName = "";
+                        part.LockedHintMessage = "";
+                        part.InitialOpenFraction = 0f;
+                        mechLockedDoors.Add(part);
+                        EditorUtility.SetDirty(part);
+                    }
+                    else
+                    {
+                        part.IsLocked = false;
+                        part.RequiredKeyId = "";
+                        part.LockedHintMessage = "";
+                        EditorUtility.SetDirty(part);
+                    }
+                }
+
+                // Spawn unbreakable Mother's Gilded Teacup INSIDE the locked Sideboard Center Drawer (moves WITH drawer when pulled open!)
+                GameObject teacupPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(TeacupPrefabPath);
+                if (centerDrawerPivot != null && teacupPrefab != null)
+                {
+                    GameObject motherCup = (GameObject)PrefabUtility.InstantiatePrefab(teacupPrefab, centerDrawerPivot);
+                    motherCup.name = "Prop_Dining_MotherTeacup";
+                    motherCup.transform.localPosition = new Vector3(0f, -0.042f, 0.06f);
+                    motherCup.transform.localRotation = Quaternion.Euler(0f, 35f, 0f);
+                    motherCup.transform.localScale = Vector3.one * 1.12f;
+
+                    var bp = motherCup.GetComponent<MansionBreakableProp>();
+                    if (bp == null) bp = motherCup.AddComponent<MansionBreakableProp>();
+                    bp.PropName = "Tách Trà Cổ Của Mẹ";
+                    bp.PuzzleItemId = "MotherTeacup";
+                    bp.CanBreak = false; // Heirloom unbreakable so player can NEVER softlock!
+                    bp.HiddenSceneObject = null;
+                    EditorUtility.SetDirty(motherCup);
+                }
+
+                // Relocate Prop_Dining_BrassWeightPickup INTO the Sideboard's mechanism-locked lower center cupboard!
+                GameObject weightObj = GameObject.Find(BrassWeightInstanceName);
+                if (weightObj == null)
+                {
+                    GameObject weightPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BrassWeightPrefabPath);
+                    if (weightPrefab != null)
+                    {
+                        weightObj = (GameObject)PrefabUtility.InstantiatePrefab(weightPrefab, g2Root);
+                        weightObj.name = BrassWeightInstanceName;
+                    }
+                }
+                if (weightObj != null)
+                {
+                    // Place cleanly on the lower inner cupboard shelf well clear of backCol, directly behind Door_L2 & Door_R1!
+                    Vector3 sbWorld = sbObj.transform.TransformPoint(new Vector3(0.0f, 0.145f, 0.36f));
+                    weightObj.transform.position = sbWorld;
+                    weightObj.transform.rotation = sbObj.transform.rotation * Quaternion.Euler(0f, 76f, 0f);
+                    weightObj.SetActive(true);
+                    EditorUtility.SetDirty(weightObj);
+                }
+            }
+
+            // 4. STAGE 3: Spawn 3-Seat "Last Supper 1954" Dining Table Ritual Puzzle!
+            GameObject oldPuzzle = GameObject.Find("DiningTablePuzzle_Root");
+            if (oldPuzzle != null) UnityEngine.Object.DestroyImmediate(oldPuzzle);
+
+            // Clear the 3 exact props from the Dining Table so those 3 seats are visibly missing & ready to be restored!
+            foreach (string clearName in new[] { "Banquet_WineGlass_W2", "Banquet_WineGlass_E2", "Banquet_Plate_W1" })
+            {
+                GameObject toRemove = GameObject.Find(clearName);
+                if (toRemove != null) UnityEngine.Object.DestroyImmediate(toRemove);
+            }
+
+            float tableSurfaceY = FloorTopY + RugThickness + TableHeightY + ClothTopLift;
+            Vector3 tableCenter = SetCenterXZ;
+            GameObject tableGo = GameObject.Find("Prop_Dining_WalnutTable");
+            GameObject clothGo = GameObject.Find(ClothInstanceName);
+            if (tableGo != null)
+            {
+                Bounds tb = MeasureBounds(tableGo);
+                tableCenter = new Vector3(tb.center.x, 0f, tb.center.z);
+                tableSurfaceY = tb.max.y + ClothTopLift;
+                if (clothGo != null)
+                {
+                    Bounds cb = MeasureBounds(clothGo);
+                    if (cb.size.sqrMagnitude > 1e-4f)
+                        tableSurfaceY = Mathf.Max(tb.max.y, cb.max.y);
+                }
+            }
+
+            GameObject puzzleRootGo = new GameObject("DiningTablePuzzle_Root");
+            puzzleRootGo.transform.SetParent(g2Root, false);
+            var puzzleCtrl = puzzleRootGo.AddComponent<MansionDiningTablePuzzle>();
+            puzzleCtrl.MechanismLockedParts = mechLockedDoors;
+            puzzleCtrl.CrackOpenFraction = 0.52f;
+
+            // Create the 3 physical place-setting ritual slots with subtle brass coaster markers
+            puzzleCtrl.Slots.Add(CreateDiningTableSlot(
+                puzzleRootGo.transform, puzzleCtrl, brassMat,
+                "Slot_Father_Wine", "Chỗ Ngồi Chủ Nhà (Bắc-Tây)", "Ly Rượu Vang Đỏ",
+                requiredItemId: "", requiredKeywords: "Rượu|WineGlass",
+                worldPos: new Vector3(tableCenter.x - 0.30f, tableSurfaceY + 0.002f, tableCenter.z + 0.72f),
+                markerDiameter: 0.11f, snapYaw: 15f));
+
+            puzzleCtrl.Slots.Add(CreateDiningTableSlot(
+                puzzleRootGo.transform, puzzleCtrl, brassMat,
+                "Slot_Mother_Teacup", "Chỗ Ngồi Phu Nhân (Bắc-Đông)", "Tách Trà Cổ Của Mẹ",
+                requiredItemId: "MotherTeacup", requiredKeywords: "",
+                worldPos: new Vector3(tableCenter.x + 0.30f, tableSurfaceY + 0.002f, tableCenter.z + 0.72f),
+                markerDiameter: 0.13f, snapYaw: -115f));
+
+            puzzleCtrl.Slots.Add(CreateDiningTableSlot(
+                puzzleRootGo.transform, puzzleCtrl, brassMat,
+                "Slot_Son_Plate", "Chỗ Ngồi Cậu Chủ (cạnh ghế đổ)", "Đĩa Sứ Cổ",
+                requiredItemId: "", requiredKeywords: "Đĩa|Plate",
+                worldPos: new Vector3(tableCenter.x - 0.42f, tableSurfaceY + 0.002f, tableCenter.z + 0.00f),
+                markerDiameter: 0.24f, snapYaw: 90f));
+
+            EditorUtility.SetDirty(puzzleRootGo);
+        }
+
+        private static MansionDiningTableSlot CreateDiningTableSlot(
+            Transform parent, MansionDiningTablePuzzle controller, Material coasterMat,
+            string objName, string seatLabel, string requiredDisplayName,
+            string requiredItemId, string requiredKeywords,
+            Vector3 worldPos, float markerDiameter, float snapYaw)
+        {
+            GameObject slotGo = new GameObject(objName);
+            slotGo.transform.SetParent(parent, false);
+            slotGo.transform.position = worldPos;
+            slotGo.transform.rotation = Quaternion.identity;
+
+            var col = slotGo.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0.055f, 0f);
+            col.size = new Vector3(Mathf.Max(0.28f, markerDiameter + 0.10f), 0.12f, Mathf.Max(0.28f, markerDiameter + 0.10f));
+
+            // Subtle antique brass coaster disc marking the missing spot cleanly on the tablecloth
+            GameObject marker = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            marker.name = "CoasterMarker";
+            var mCol = marker.GetComponent<Collider>();
+            if (mCol != null) UnityEngine.Object.DestroyImmediate(mCol);
+            marker.transform.SetParent(slotGo.transform, false);
+            marker.transform.localPosition = new Vector3(0f, 0.0015f, 0f);
+            marker.transform.localScale = new Vector3(markerDiameter, 0.0015f, markerDiameter);
+            var mr = marker.GetComponent<MeshRenderer>();
+            if (mr != null && coasterMat != null)
+            {
+                mr.sharedMaterial = coasterMat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = true;
+            }
+
+            var slot = slotGo.AddComponent<MansionDiningTableSlot>();
+            slot.SeatLabel = seatLabel;
+            slot.RequiredDisplayName = requiredDisplayName;
+            slot.RequiredPuzzleItemId = requiredItemId;
+            slot.RequiredKeywords = requiredKeywords;
+            slot.SnapSurfaceOffsetY = 0.003f;
+            slot.SnapYawDeg = snapYaw;
+            slot.PuzzleController = controller;
+            slot.EmptyMarkerVisual = marker;
+
+            return slot;
+        }
+
         private static bool MeasureSubmeshBoundsZ(
             GameObject root, string matKey1, string matKey2,
             out float minZ, out float maxZ, out float avgZ)
@@ -4949,11 +5259,15 @@ namespace ThePencilRoom.Mansion.Editor
             doc.HoldLocalOffset = new Vector3(0.0f, -0.015f, 0.30f);
             doc.HoldLocalEuler = new Vector3(64f, 180f, 0f);
             doc.BodyText =
-                "\"Tiếng chuông thứ chín vừa dứt, bữa tối bắt đầu.\n" +
-                "Nhưng chỉ hai mươi phút sau, chẳng còn ai ngồi lại quanh chiếc bàn này nữa...\"\n\n" +
-                "Từ đêm ấy, chiếc đồng hồ quả lắc ở góc phòng ngừng chạy hẳn. " +
-                "Một quả tạ đồng đã bị tháo cất vào đâu đó trong căn phòng này để không ai động tới bộ máy nữa.\n" +
-                "Đừng nhìn quá lâu vào bức tranh treo trên tường... mọi thứ đều dừng lại ở đúng khoảnh khắc đó. — Quản gia";
+                "\"Bữa tối bắt đầu đúng tiếng chuông báo giờ trong bản tin đêm trên Đài Radio.\n" +
+                "Nhưng chưa đầy một phần ba vòng đồng hồ sau, chẳng còn ai ngồi lại quanh chiếc bàn này nữa...\"\n\n" +
+                "Từ đêm ấy, đồng hồ quả lắc ở góc phòng đã ngừng chạy.\n" +
+                "Quả tạ đồng bị khóa chốt cơ khí trong hộc dưới tủ búp-phê. Muốn bật chốt, hãy bày lại đủ 3 chỗ ngồi còn thiếu trên bàn ăn:\n" +
+                "• Chủ nhà (Bắc-Tây): Ly rượu vang đỏ\n" +
+                "• Phu nhân (Bắc-Đông): Tách trà cổ của Mẹ\n" +
+                "• Cậu chủ (cạnh ghế bị đổ): Đĩa sứ cổ\n\n" +
+                "Chiếc tách của Mẹ được cất trong ngăn kéo giữa tủ búp-phê. Còn chiếc chìa mở ngăn ấy, ta đã vội giấu vào trong một chiếc ấm trà sứ ở tủ chén...\n" +
+                "Đừng nhìn quá lâu vào bức tranh treo trên tường... — Quản gia";
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, NotebookPrefabPath);
             UnityEngine.Object.DestroyImmediate(root);

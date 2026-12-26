@@ -28,18 +28,31 @@ namespace ThePencilRoom.Mansion
         [Tooltip("Tùy chọn: Kéo file .mp3/.wav nhạc radio 1950s hoặc tiếng rè thật vào đây (để trống sẽ tự mô phỏng AM static).")]
         public AudioClip CustomRadioLoopClip;
 
+        [Header("1954 Night Broadcast Clue (Dining Clock Hour IX)")]
+        public bool BroadcastClockHourClue = true;
+        public float BroadcastCueInterval = 9.5f;
+        public string[] BroadcastSubtitles =
+        {
+            "♪ [Đài Radio 1954 — rè sóng]: \"...Bản tin đêm... tiếng chuông thứ CHÍN vừa điểm...\" ♪",
+            "♪ [Đài Radio 1954 — rè sóng]: \"...Đúng 9 giờ tối... sương dày phủ kín Dinh thự...\" ♪"
+        };
+
         private Quaternion _knobOffRot;
         private Quaternion _knobOnRot;
         private Vector3 _needleBasePos;
         private float _knobT;
         private float _glowT;
         private float _noiseTimer;
+        private float _broadcastTimer;
+        private int _broadcastIndex;
+        private MansionTestPlayer _cachedPlayer;
 
         private MaterialPropertyBlock _dialMpb;
         private AudioSource _loopSource;
         private AudioSource _sfxSource;
         private AudioClip _proceduralStaticClip;
         private AudioClip _switchClickClip;
+        private AudioClip _broadcastChimeClip;
 
         private void Awake()
         {
@@ -62,7 +75,7 @@ namespace ThePencilRoom.Mansion
 
         public string GetInteractPrompt(MansionTestPlayer player)
         {
-            return IsTurnedOn ? "[E] Tắt Đài Radio 1950s" : "[E] Bật Đài Radio 1950s";
+            return IsTurnedOn ? "Tắt" : "Bật";
         }
 
         public void Interact(MansionTestPlayer player)
@@ -78,7 +91,9 @@ namespace ThePencilRoom.Mansion
             {
                 StartRadioLoop();
                 _noiseTimer = 0.6f; // Emit initial lure shortly after turning on
-                player?.ShowToast("Đài Radio 1950s đang rè sóng — tiếng ồn có thể thu hút Giáo sư!", 2.8f);
+                _broadcastTimer = 2.2f; // Reveal eerie 1954 9-o'clock broadcast clue after tube warm-up!
+                if (player != null) _cachedPlayer = player;
+                player?.ShowToast("Đài Radio 1950s đang ấm bóng đèn & dò sóng — tiếng ồn có thể thu hút Giáo sư!", 2.8f);
             }
             else
             {
@@ -124,6 +139,29 @@ namespace ThePencilRoom.Mansion
                     MansionNoiseBus.Emit(transform.position, MansionSoundType.PocketWatch, gameObject, radiusOverride: NoiseRadius);
                     if (MansionGameState.Instance != null)
                         MansionGameState.Instance.EmitNoise(transform.position, NoiseRadius);
+                }
+
+                // Ghostly 1954 night broadcast cue revealing Hour = IX (9h) while player is within hearing range!
+                if (BroadcastClockHourClue && BroadcastSubtitles != null && BroadcastSubtitles.Length > 0)
+                {
+                    _broadcastTimer -= dt;
+                    if (_broadcastTimer <= 0f)
+                    {
+                        _broadcastTimer = BroadcastCueInterval;
+                        if (_cachedPlayer == null) _cachedPlayer = FindAnyObjectByType<MansionTestPlayer>();
+                        if (_cachedPlayer != null &&
+                            Vector3.Distance(_cachedPlayer.transform.position, transform.position) <= MaxHearingDistance)
+                        {
+                            if (_sfxSource != null && _broadcastChimeClip != null)
+                            {
+                                _sfxSource.pitch = 1f;
+                                _sfxSource.PlayOneShot(_broadcastChimeClip, 0.52f);
+                            }
+                            string line = BroadcastSubtitles[_broadcastIndex % BroadcastSubtitles.Length];
+                            _broadcastIndex++;
+                            _cachedPlayer.ShowToast(line, 4.6f);
+                        }
+                    }
                 }
             }
             else if (TuningNeedle != null)
@@ -191,6 +229,42 @@ namespace ThePencilRoom.Mansion
 
             _switchClickClip = CreateSwitchClickClip();
             _proceduralStaticClip = CreateVintageAmStaticClip();
+            _broadcastChimeClip = CreateBroadcastTimePipClip();
+        }
+
+        private static AudioClip CreateBroadcastTimePipClip()
+        {
+            // Eerie 1950s AM BBC-style 3-pip radio time-signal + muffled hollow chime!
+            const int sr = 22050;
+            const float dur = 1.65f;
+            int len = Mathf.RoundToInt(sr * dur);
+            float[] data = new float[len];
+            uint seed = 0x195409u;
+            float[] pips = { 0.05f, 0.42f, 0.79f };
+            for (int i = 0; i < len; i++)
+            {
+                float t = (float)i / sr;
+                seed = seed * 1664525u + 1013904223u;
+                float n = ((seed & 0xFFFF) / 32768f) - 1f;
+                float s = 0f;
+                for (int p = 0; p < pips.Length; p++)
+                {
+                    float dt = t - pips[p];
+                    float pipDur = (p == 2) ? 0.48f : 0.14f;
+                    if (dt >= 0f && dt < pipDur)
+                    {
+                        float env = Mathf.Sin((dt / pipDur) * Mathf.PI);
+                        float freq = (p == 2) ? 880f : 1000f;
+                        // Band-limited AM warble
+                        float tone = Mathf.Sin(2f * Mathf.PI * freq * dt + Mathf.Sin(2f * Mathf.PI * 5f * t) * 0.4f);
+                        s += tone * env * (0.42f + 0.15f * n);
+                    }
+                }
+                data[i] = Mathf.Clamp(s * 0.72f, -1f, 1f);
+            }
+            AudioClip c = AudioClip.Create("Radio_1954_TimeSignal", len, 1, sr, false);
+            c.SetData(data, 0);
+            return c;
         }
 
         private static AudioClip CreateSwitchClickClip()

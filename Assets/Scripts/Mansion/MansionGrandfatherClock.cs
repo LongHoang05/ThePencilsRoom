@@ -316,8 +316,8 @@ namespace ThePencilRoom.Mansion
         {
             if (WeightInstalled) return "";
             if (PlayerHasRequiredWeight(player, out _))
-                return $"[E] Treo {RequiredWeightDisplayName} vào đồng hồ";
-            return "[E] Kiểm tra móc treo (Thiếu Quả Tạ Đồng ở giữa)";
+                return "Treo tạ";
+            return "Kiểm tra";
         }
 
         public void InteractWeightHook(MansionTestPlayer player)
@@ -359,10 +359,8 @@ namespace ThePencilRoom.Mansion
         // ------------------------------------------------------------------
         public string GetDialPrompt(MansionTestPlayer player)
         {
-            if (!EnablePuzzleMode) return "";
-            if (IsSolved) return "Đồng hồ đã mở khóa ngăn bí mật phía dưới";
-            if (!WeightInstalled) return "[E] Kiểm tra mặt đồng hồ (Kim bị kẹt)";
-            return "[E] Chỉnh kim đồng hồ";
+            if (!EnablePuzzleMode || IsSolved) return "";
+            return WeightInstalled ? "Chỉnh kim" : "Kiểm tra";
         }
 
         public void InteractDial(MansionTestPlayer player)

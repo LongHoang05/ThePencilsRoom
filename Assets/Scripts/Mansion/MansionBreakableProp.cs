@@ -78,17 +78,22 @@ namespace ThePencilRoom.Mansion
         private Quaternion _placeTargetRot;
         private const float PlaceGlideDuration = 0.11f;
 
-        // First-person held hand sway inertia (gives tactile weight & drives realistic wine sloshing!)
+        // First-person held hand sway inertia (gives tactile weight & drives realistic wine sloshing + hidden key rattle!)
         private float _lastCamYaw;
+        private float _lastCamPitch;
         private Vector3 _lastCamPos;
         private float _swayRoll;
         private float _swayPitch;
         private float _bobPhase;
         private bool _hasHoldSample;
+        private float _lastShakeRattleTime = -5f;
+        private float _rattleVisualJolt;
+        private bool _shownShakeToast;
+        private AudioSource _heldAudioSource;
 
         private static AudioClip _sharedShatterClip;
         private static AudioClip _sharedClinkClip;
-        private static AudioClip _sharedRattleClip;
+        private static AudioClip[] _sharedRattleClips;
         private static AudioClip _sharedMetalClangClip;
         private static BoxCollider _syncedTableCollider;
 
@@ -161,7 +166,7 @@ namespace ThePencilRoom.Mansion
         public string GetInteractPrompt(MansionTestPlayer player)
         {
             if (_isBroken || _isHeld) return string.Empty;
-            return $"[E] Nhặt {PropName}";
+            return "Nhặt";
         }
 
         public void Interact(MansionTestPlayer player)
@@ -185,6 +190,9 @@ namespace ThePencilRoom.Mansion
             _hasHoldSample = false;
             _swayRoll = 0f;
             _swayPitch = 0f;
+            _rattleVisualJolt = 0f;
+            _shownShakeToast = false;
+            _lastShakeRattleTime = Time.time - 0.10f;
 
             // Detach from cabinet shelf hierarchy so opening/closing cabinet doors never affects the held item
             if (transform.parent != null)
@@ -211,8 +219,9 @@ namespace ThePencilRoom.Mansion
                 }
                 else if (PlayRattleHintWhenHidden)
                 {
-                    PlaySoundAt(GetOrCreateRattleClip(), transform.position, 0.75f);
-                    player.ShowToast(RattleHintToast, 3.6f);
+                    PlayHeldSound(GetOrCreateRattleClip(), 0.72f, Random.Range(0.95f, 1.07f));
+                    if (!string.IsNullOrEmpty(RattleHintToast))
+                        player.ShowToast(RattleHintToast, 3.0f);
                 }
                 else
                 {
@@ -441,14 +450,17 @@ namespace ThePencilRoom.Mansion
             if (!_hasHoldSample)
             {
                 _lastCamYaw = camYaw;
+                _lastCamPitch = camPitch;
                 _lastCamPos = cam.position;
                 _hasHoldSample = true;
             }
 
             // Compute natural wrist sway from mouse turn speed & player walking movement
             float yawRate = Mathf.DeltaAngle(_lastCamYaw, camYaw) / dt;
+            float pitchRate = Mathf.DeltaAngle(_lastCamPitch, camPitch) / dt;
             Vector3 camVel = (cam.position - _lastCamPos) / dt;
             _lastCamYaw = camYaw;
+            _lastCamPitch = camPitch;
             _lastCamPos = cam.position;
 
             float horizSpeed = new Vector2(camVel.x, camVel.z).magnitude;
@@ -458,7 +470,29 @@ namespace ThePencilRoom.Mansion
             float lateralSpeed = Vector3.Dot(camVel, cam.right);
             float forwardSpeed = Vector3.Dot(camVel, new Vector3(cam.forward.x, 0f, cam.forward.z).normalized);
 
-            float targetRoll = Mathf.Clamp(-yawRate * 0.09f - lateralSpeed * 2.4f + Mathf.Sin(_bobPhase) * Mathf.Clamp01(horizSpeed * 0.25f) * 2.6f, -15f, 15f);
+            // Shake-to-detect hidden metal item inside hollow porcelain vessels (e.g., brass key inside a teapot!)
+            if (HasHiddenItem && !_hiddenRevealed && PlayRattleHintWhenHidden)
+            {
+                float shakeEnergy = Mathf.Abs(yawRate) + Mathf.Abs(pitchRate) * 1.15f + Mathf.Abs(lateralSpeed) * 55f;
+                if (shakeEnergy >= 90f && Time.time - _lastShakeRattleTime >= 0.34f)
+                {
+                    _lastShakeRattleTime = Time.time;
+                    _rattleVisualJolt = Mathf.Clamp01(Mathf.InverseLerp(90f, 320f, shakeEnergy) * 0.7f + 0.35f);
+                    float vol = Mathf.Lerp(0.62f, 0.94f, Mathf.InverseLerp(90f, 320f, shakeEnergy));
+                    PlayHeldSound(GetOrCreateRattleClip(), vol, Random.Range(0.95f, 1.08f));
+
+                    if (!_shownShakeToast && _holder != null && !string.IsNullOrEmpty(RattleHintToast))
+                    {
+                        _shownShakeToast = true;
+                        _holder.ShowToast(RattleHintToast, 3.4f);
+                    }
+                }
+            }
+            if (_rattleVisualJolt > 0f)
+                _rattleVisualJolt = Mathf.MoveTowards(_rattleVisualJolt, 0f, dt * 5.5f);
+
+            float joltRoll = _rattleVisualJolt > 0.001f ? Mathf.Sin(Time.time * 58f) * 4.5f * _rattleVisualJolt : 0f;
+            float targetRoll = Mathf.Clamp(-yawRate * 0.09f - lateralSpeed * 2.4f + Mathf.Sin(_bobPhase) * Mathf.Clamp01(horizSpeed * 0.25f) * 2.6f, -15f, 15f) + joltRoll;
             float targetPitch = Mathf.Clamp(forwardSpeed * 1.4f + Mathf.Cos(_bobPhase * 2f) * Mathf.Clamp01(horizSpeed * 0.25f) * 1.6f, -10f, 10f);
             _swayRoll = Mathf.Lerp(_swayRoll, targetRoll, 1f - Mathf.Exp(-9f * dt));
             _swayPitch = Mathf.Lerp(_swayPitch, targetPitch, 1f - Mathf.Exp(-9f * dt));
@@ -730,6 +764,21 @@ namespace ThePencilRoom.Mansion
             AudioSource.PlayClipAtPoint(clip, pos, Mathf.Clamp01(volume));
         }
 
+        private void PlayHeldSound(AudioClip clip, float volume, float pitch)
+        {
+            if (clip == null) return;
+            if (_heldAudioSource == null)
+            {
+                _heldAudioSource = gameObject.AddComponent<AudioSource>();
+                _heldAudioSource.playOnAwake = false;
+                _heldAudioSource.loop = false;
+                _heldAudioSource.spatialBlend = 0.25f; // Crisp & immediate right in the player's hands!
+                _heldAudioSource.dopplerLevel = 0f;
+            }
+            _heldAudioSource.pitch = pitch;
+            _heldAudioSource.PlayOneShot(clip, Mathf.Clamp01(volume));
+        }
+
         /// <summary>
         /// Synthesizes a crisp, realistic porcelain/ceramic shatter clip once and caches it statically.
         /// </summary>
@@ -810,36 +859,80 @@ namespace ThePencilRoom.Mansion
 
         private static AudioClip GetOrCreateRattleClip()
         {
-            if (_sharedRattleClip != null) return _sharedRattleClip;
+            if (_sharedRattleClips == null || _sharedRattleClips.Length == 0)
+            {
+                _sharedRattleClips = new AudioClip[3];
+                // 3 organic micro-bounce rhythm variations of a small lightweight brass key tapping inside thin hollow porcelain (44.1 kHz!)
+                _sharedRattleClips[0] = SynthesizeKeyInPorcelainClip("KeyInPorcelain_A", 0x4A1954u,
+                    new[] { 0.008f, 0.044f, 0.079f, 0.132f },
+                    new[] { 1.00f,  0.62f,  0.42f,  0.22f  });
+                _sharedRattleClips[1] = SynthesizeKeyInPorcelainClip("KeyInPorcelain_B", 0x7B2198u,
+                    new[] { 0.006f, 0.036f, 0.088f, 0.121f },
+                    new[] { 0.88f,  0.74f,  0.45f,  0.24f  });
+                _sharedRattleClips[2] = SynthesizeKeyInPorcelainClip("KeyInPorcelain_C", 0x9C4311u,
+                    new[] { 0.010f, 0.056f, 0.095f },
+                    new[] { 0.95f,  0.58f,  0.30f  });
+            }
+            return _sharedRattleClips[Random.Range(0, _sharedRattleClips.Length)];
+        }
 
-            const int sampleRate = 22050;
-            const float duration = 0.38f;
-            int samples = Mathf.RoundToInt(sampleRate * duration);
+        private static AudioClip SynthesizeKeyInPorcelainClip(string clipName, uint seed, float[] hitTimes, float[] hitAmps)
+        {
+            // 44.1 kHz preserves crisp thin 6–14 kHz metallic-key & glazed-porcelain micro-transients (zero thick/muddy low-mid!)
+            const int sr = 44100;
+            const float dur = 0.24f;
+            int samples = Mathf.RoundToInt(sr * dur);
             float[] data = new float[samples];
-            float[] hits = { 0.02f, 0.11f, 0.21f };
+
+            // High-pass state to keep the sound razor-thin, delicate, and glassy (no thick hollow boom!)
+            float prevIn = 0f;
+            float hpState = 0f;
+            const float hpAlpha = 0.72f;
 
             for (int i = 0; i < samples; i++)
             {
-                float t = (float)i / sampleRate;
+                float t = (float)i / sr;
+                seed = seed * 1664525u + 1013904223u;
+                float white = ((seed & 0xFFFF) / 32768f) - 1f;
+
                 float sig = 0f;
-                for (int k = 0; k < hits.Length; k++)
+                for (int k = 0; k < hitTimes.Length; k++)
                 {
-                    float dt = t - hits[k];
-                    if (dt > 0f && dt < 0.08f)
-                    {
-                        float env = Mathf.Exp(-dt * 45f);
-                        // Metallic/key clink inside hollow porcelain vessel
-                        sig += (Mathf.Sin(2f * Mathf.PI * 3420f * dt) * 0.45f +
-                                Mathf.Sin(2f * Mathf.PI * 5180f * dt) * 0.35f +
-                                Mathf.Sin(2f * Mathf.PI * 1950f * dt) * 0.20f) * env;
-                    }
+                    float dt = t - hitTimes[k];
+                    if (dt < 0f || dt > 0.055f) continue;
+
+                    float amp = hitAmps[k];
+                    // Slight per-bounce pitch shift as different edges of the brass key strike the thin curved ceramic wall
+                    float detune = 1.0f + (k * 0.045f) - 0.03f;
+
+                    // 1. Crisp 1.8ms contact click (key edge hitting glazed porcelain)
+                    float clickEnv = Mathf.Exp(-dt * 520f);
+                    float click = white * 0.42f * clickEnv;
+
+                    // 2. Thin glazed ceramic shell ping (~4.6 kHz & ~7.1 kHz, very short decay ~12ms)
+                    float ceramicEnv = Mathf.Exp(-dt * 155f);
+                    float ceramic = (Mathf.Sin(2f * Mathf.PI * (4620f * detune) * dt) * 0.24f +
+                                     Mathf.Sin(2f * Mathf.PI * (7180f * detune) * dt) * 0.16f) * ceramicEnv;
+
+                    // 3. Delicate small brass key high metallic partials (~6.3 kHz, 9.8 kHz, 12.9 kHz — thin & sparkling!)
+                    float brassEnv = Mathf.Exp(-dt * 115f);
+                    float brass = (Mathf.Sin(2f * Mathf.PI * (6340f * detune) * dt) * 0.28f +
+                                   Mathf.Sin(2f * Mathf.PI * (9850f * detune) * dt) * 0.26f +
+                                   Mathf.Sin(2f * Mathf.PI * (12920f * detune) * dt) * 0.18f) * brassEnv;
+
+                    sig += (click + ceramic + brass) * amp;
                 }
-                data[i] = Mathf.Clamp(sig * 0.72f, -1f, 1f);
+
+                // 1st-order high-pass filter removes any residual low/mid thickness
+                hpState = hpAlpha * (hpState + sig - prevIn);
+                prevIn = sig;
+
+                data[i] = Mathf.Clamp(hpState * 0.82f, -1f, 1f);
             }
 
-            _sharedRattleClip = AudioClip.Create("ProceduralHiddenRattle", samples, 1, sampleRate, false);
-            _sharedRattleClip.SetData(data, 0);
-            return _sharedRattleClip;
+            AudioClip clip = AudioClip.Create(clipName, samples, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
         }
 
         private static AudioClip GetOrCreateMetalClangClip()

@@ -209,6 +209,11 @@ MonoBehaviour:
   RadioVolume: 0.34
   MaxHearingDistance: 11.5
   CustomRadioLoopClip: {fileID: 0}
+  BroadcastClockHourClue: 1
+  BroadcastCueInterval: 9.5
+  BroadcastSubtitles:
+  - "\u266A [\u0110\xE0i Radio 1954 \u2014 r\xE8 s\xF3ng]: \"...B\u1EA3n tin \u0111\xEAm... ti\u1EBFng chu\xF4ng th\u1EE9 CH\xCDN v\u1EEBa \u0111i\u1EC3m...\" \u266A"
+  - "\u266A [\u0110\xE0i Radio 1954 \u2014 r\xE8 s\xF3ng]: \"...\u0110\xFAng 9 gi\u1EDD t\u1ED1i... s\u01B0\u01A1ng d\xE0y ph\u1EE7 k\xEDn Dinh th\u1EF1...\" \u266A"
 --- !u!1 &1915563900215960527
 GameObject:
   m_ObjectHideFlags: 0

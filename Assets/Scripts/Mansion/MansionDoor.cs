@@ -240,23 +240,10 @@ namespace ThePencilRoom.Mansion
 
         public string GetPrompt(MansionTestPlayer player)
         {
-            bool powerOk = IsPowerSatisfied();
-            if (!IsLocked && powerOk)
-                return IsOpen
-                    ? $"[E] Đóng: {DoorLabel}  |  [Shift+E] Đóng mạnh"
-                    : $"[E] Mở: {DoorLabel}";
+            if (IsLocked && !string.IsNullOrEmpty(RequiredKeyId) && player != null && player.HasKey(RequiredKeyId))
+                return "Mở khóa";
 
-            if (RequiresPower && !powerOk)
-            {
-                if (IsLocked && (player == null || !player.HasKey(RequiredKeyId)))
-                    return $"[KHÓA ĐIỆN] {DoorLabel} (Cần: Khôi phục nguồn điện & {GetKeyLabel()})";
-                return $"[MẤT ĐIỆN] {DoorLabel} (Cần gạt cầu dao điện ở Phòng Thí Nghiệm Tầng 2)";
-            }
-
-            if (player != null && !string.IsNullOrEmpty(RequiredKeyId) && player.HasKey(RequiredKeyId))
-                return $"[E] Dùng [{GetKeyLabel()}] mở khóa: {DoorLabel}";
-
-            return $"[KHÓA ĐỎ] {DoorLabel} (Cần: {GetKeyLabel()})";
+            return IsOpen ? "Đóng" : "Mở";
         }
 
         public string TryInteract(MansionTestPlayer player, bool slam = false)
